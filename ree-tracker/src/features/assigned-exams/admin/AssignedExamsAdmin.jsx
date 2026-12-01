@@ -1,6 +1,7 @@
 // Admin › Assigned exams: the exams the admin has put together from the bank,
 // drafts and published, the builder for a new one or an edit (?exam=new or
-// ?exam=<id>, so Back leaves it) and one exam's results (?results=<id>).
+// ?exam=<id>, so Back leaves it), one exam's results (?results=<id>) and the
+// module-pack import (?import=1, PackImport).
 // Learners see only published ones.
 //
 // The list (2026-12-01): subject tabs (Math, ESAS, EE, Mixed), then one card
@@ -14,12 +15,13 @@ import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toDisplaySubject } from '@ree/shared';
 import { Badge, Button, Card, EmptyState, FormField, Input, SectionHeader, SegmentedControl, Select, Skeleton, StatusPill } from '../../../components/ui';
-import { BarChart3, ClipboardList, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
+import { BarChart3, ClipboardList, FileUp, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
 import { EXAM_KINDS, examLength, groupByModule, kindCounts, kindOf, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { deleteAdminExam, listAdminExams, setAdminExamKind, setAdminExamLocked, setAdminExamStatus } from '../assignedExamsApi';
 import ExamBuilder from './ExamBuilder';
 import ExamResults from './ExamResults';
+import PackImport from './PackImport';
 
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const STATUS_FILTERS = [{ value: 'all', label: 'All' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }];
@@ -111,6 +113,7 @@ export default function AssignedExamsAdmin() {
   const [params, setParams] = useSearchParams();
   const editing = params.get('exam');
   const viewing = params.get('results');
+  const importing = params.get('import');
   const [state, setState] = useState({ items: null, error: '' });
   const [busyId, setBusyId] = useState(null);
   const [search, setSearch] = useState('');
@@ -122,12 +125,13 @@ export default function AssignedExamsAdmin() {
     (items) => setState({ items, error: '' }),
     (err) => setState({ items: null, error: plainError(err) }),
   ), []);
-  useEffect(() => { if (!editing && !viewing) load(); }, [editing, viewing, load]);
+  useEffect(() => { if (!editing && !viewing && !importing) load(); }, [editing, viewing, importing, load]);
 
   const show = (key, id) => setParams((prev) => {
     const next = new URLSearchParams(prev);
     next.delete('exam');
     next.delete('results');
+    next.delete('import');
     if (id) next.set(key, id);
     return next;
   });
@@ -176,13 +180,19 @@ export default function AssignedExamsAdmin() {
   const groups = groupByModule(shown);
   const counts = kindCounts(inSubject);
 
+  if (importing) return <PackImport onDone={() => show('import', null)} />;
   if (viewing) return <ExamResults key={viewing} examId={viewing} onBack={() => show('results', null)} />;
   if (editing) return <ExamBuilder key={editing} examId={editing === 'new' ? null : editing} onDone={() => open(null)} />;
 
   const newButton = (
-    <Button onClick={() => open('new')}>
-      <Plus size={16} strokeWidth={2} aria-hidden="true" /> New exam
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      <Button variant="secondary" onClick={() => show('import', '1')}>
+        <FileUp size={16} strokeWidth={1.75} aria-hidden="true" /> Import pack
+      </Button>
+      <Button onClick={() => open('new')}>
+        <Plus size={16} strokeWidth={2} aria-hidden="true" /> New exam
+      </Button>
+    </div>
   );
   const filtering = search.trim() || kind !== 'all' || status !== 'all';
   const clear = () => { setSearch(''); setKind('all'); setStatus('all'); };

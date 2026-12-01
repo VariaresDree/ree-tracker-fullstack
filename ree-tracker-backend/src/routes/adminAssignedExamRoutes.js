@@ -7,6 +7,8 @@ const adminMiddleware = require('../middlewares/adminMiddleware');
 const { validate } = require('../middlewares/validate');
 const { assignedExamSchema, assignedExamStatusSchema } = require('../schemas/assignedExamSchemas');
 const assignedExams = require('../services/assignedExams');
+const { modulePackSchema } = require('../schemas/modulePackSchemas');
+const { importPack } = require('../services/modulePack');
 const logger = require('../utils/logger');
 
 router.use(authMiddleware, adminMiddleware);
@@ -30,6 +32,12 @@ router.get('/:id/results', handle('load the results of', async (req, res) => res
 
 router.post('/', validate(assignedExamSchema), handle('save', async (req, res) => (
     res.status(201).json({ item: await assignedExams.create(req.body, req.user.id) })
+)));
+
+// A module pack: a handout's questions and its sets in one file (services/modulePack).
+// 200 with ok:false and the problems when it can't go in; nothing is written then.
+router.post('/import-pack', validate(modulePackSchema), handle('import', async (req, res) => (
+    res.status(200).json(await importPack(req.body, req.user.id))
 )));
 
 router.put('/:id', validate(assignedExamSchema), handle('save', async (req, res) => (
