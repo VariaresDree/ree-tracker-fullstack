@@ -10,6 +10,7 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../../services/dbQueries', () => ({ apiRequest: vi.fn() }));
 vi.mock('./ExamBuilder', () => ({ default: ({ examId }) => <p>builder {String(examId)}</p> }));
 vi.mock('./ExamResults', () => ({ default: ({ examId }) => <p>results {examId}</p> }));
+vi.mock('./PackImport', () => ({ default: () => <p>pack import</p> }));
 
 const exam = (over = {}) => ({
   id: 'x1', title: 'EE prelim', subject: 'EE', itemCount: 40, timeLimitSecs: 8640, status: 'draft',
@@ -133,6 +134,13 @@ describe('AssignedExamsAdmin', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Results' }));
     expect(screen.getByTestId('where')).toHaveTextContent('?tab=exams&results=x1');
     expect(screen.getByText('results x1')).toBeInTheDocument();
+  });
+
+  it('opens the pack import in the address', async () => {
+    renderAt();
+    fireEvent.click(await screen.findByRole('button', { name: /Import pack/ }));
+    expect(screen.getByText('pack import')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('?tab=exams&import=1');
   });
 
   it('opens a saved exam for editing', () => {

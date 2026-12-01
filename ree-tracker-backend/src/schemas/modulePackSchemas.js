@@ -1,0 +1,56 @@
+// A module pack (services/modulePack.js; format in docs/module-packs.md): a
+// handout's questions and the assigned sets made from them, in one file.
+const { z } = require('zod');
+const { matchOption } = require('@ree/shared');
+const { EXAM_KINDS, MAX_ITEMS } = require('./assignedExamSchemas');
+
+const PACK_FORMAT = 'ree-module-pack/1';
+const MAX_PACK_QUESTIONS = 600;
+
+const ref = z.union([z.number().int().positive(), z.string().trim().min(1).max(40)]);
+
+const packQuestionSchema = z.object({
+    ref,
+    text: z.string().trim().min(1).max(20000),
+    options: z.array(z.string().trim().min(1).max(2000)).min(2).max(6),
+    // The option's text, or its letter (A to F) when no option reads exactly so.
+    answer: z.string().trim().min(1).max(2000),
+    explanation: z.string().trim().min(1).max(20000),
+    type: z.enum(['calculation', 'conceptual']).optional(),
+    difficulty: z.number().min(1).max(3).optional(),
+    // Another topic of the pack's subject, for the odd item outside the module.
+    topic: z.string().trim().min(1).max(120).optional(),
+});
+
+const packSetSchema = z.object({
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(500).optional(),
+    kind: z.enum(EXAM_KINDS).default('exam'),
+    timeLimitMins: z.number().int().min(1).max(24 * 60),
+    items: z.array(ref).min(1).max(MAX_ITEMS),
+});
+
+const modulePackSchema = z.object({
+    format: z.literal(PACK_FORMAT),
+    subject: z.string().trim().min(1).max(40),
+    topic: z.string().trim().min(1).max(120),
+    source: z.string().regex(/^[a-z0-9-]{1,60}$/, 'lowercase letters, digits and dashes').optional(),
+    publish: z.boolean().default(false),
+    questions: z.array(packQuestionSchema).min(1).max(MAX_PACK_QUESTIONS),
+    sets: z.array(packSetSchema).max(12).default([]),
+    // Check and preview only; nothing is written.
+    dryRun: z.boolean().default(false),
+});
+
+const LETTERS = 'ABCDEF';
+
+/** Pure: the option an answer names, by its text or (failing that) its letter; null when none. */
+function answerOf(answer, options) {
+    const byText = matchOption(answer, options);
+    if (byText) return byText;
+    const letter = /^\(?([A-Fa-f])[).]?$/.exec(String(answer).trim());
+    const at = letter ? LETTERS.indexOf(letter[1].toUpperCase()) : -1;
+    return at >= 0 && at < options.length ? options[at] : null;
+}
+
+module.exports = { modulePackSchema, answerOf, PACK_FORMAT, MAX_PACK_QUESTIONS };
