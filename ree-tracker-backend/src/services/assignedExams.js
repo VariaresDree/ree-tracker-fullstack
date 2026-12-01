@@ -153,9 +153,9 @@ function summarize(rows) {
         const pct = pctOf(r);
         const was = learners.get(r.userId);
         if (!was) {
-            learners.set(r.userId, { userId: r.userId, first: pct, firstSessionId: r.id, firstMode: r.mode, best: pct, attempts: 1, last: r.createdAt });
+            learners.set(r.userId, { userId: r.userId, first: pct, firstSessionId: r.id, firstMode: r.mode, best: pct, attempts: 1, last: r.createdAt, lastSessionId: r.id });
         } else {
-            Object.assign(was, { best: Math.max(was.best, pct), attempts: was.attempts + 1, last: r.createdAt });
+            Object.assign(was, { best: Math.max(was.best, pct), attempts: was.attempts + 1, last: r.createdAt, lastSessionId: r.id });
         }
     }
     const out = {};
@@ -316,6 +316,19 @@ async function remove(id) {
     if (count === 0) throw new AssignedExamError(404, 'That exam isn’t there any more.');
 }
 
+/** This learner's latest answer to each question of these exams, in one read: Map questionId → isCorrect. */
+async function latestAnswers(userId, exams) {
+    const ids = [...new Set(exams.flatMap((e) => e.questionIds || []))];
+    if (!userId || !ids.length) return new Map();
+    const rows = await prisma.questionAttempt.findMany({
+        where: { userId, questionId: { in: ids } },
+        orderBy: { createdAt: 'desc' },
+        distinct: ['questionId'],
+        select: { questionId: true, isCorrect: true },
+    });
+    return new Map(rows.map((r) => [r.questionId, r.isCorrect]));
+}
+
 /** The published exams, each with this learner's tries and, once they've sat it, the class's. */
 async function listForLearner(userId) {
     const exams = await prisma.assignedExam.findMany({
@@ -323,17 +336,20 @@ async function listForLearner(userId) {
         orderBy: { publishedAt: 'desc' },
         select: { id: true, title: true, description: true, subject: true, questionIds: true, timeLimitSecs: true, publishedAt: true, opensAt: true, closesAt: true, locked: true, kind: true },
     });
-    const [rows, topics] = await Promise.all([sittingsFor(exams.map((e) => e.id)), topicsByExam(exams)]);
+    const [rows, topics, latest] = await Promise.all([sittingsFor(exams.map((e) => e.id)), topicsByExam(exams), latestAnswers(userId, exams)]);
     const stats = summarize(rows);
     return exams.map(({ questionIds, ...e }) => {
         const s = stats[e.id];
         const me = s?.learners.find((l) => l.userId === userId);
+        const mineHere = questionIds.filter((id) => latest.has(id));
         return {
             ...e,
             itemCount: questionIds.length,
             availability: availabilityOf(e),
             topics: topics.get(e.id),
-            mine: me ? { attempts: me.attempts, best: me.best, first: me.first } : null,
+            mine: me ? { attempts: me.attempts, best: me.best, first: me.first, lastSessionId: me.lastSessionId, lastAt: me.last } : null,
+            // Answered in any mode (untimed practice included), each item by its latest answer.
+            practised: mineHere.length ? { answered: mineHere.length, right: mineHere.filter((id) => latest.get(id)).length } : null,
             class: me && s.takers >= CLASS_MIN ? { average: s.average, takers: s.takers } : null,
         };
     });

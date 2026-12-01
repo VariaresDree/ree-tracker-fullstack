@@ -54,7 +54,10 @@ describe('summarize', () => {
 });
 
 describe('GET /api/assigned-exams (learner)', () => {
-    beforeEach(() => { vi.spyOn(prisma.question, 'findMany').mockResolvedValue([]); });
+    beforeEach(() => {
+        vi.spyOn(prisma.question, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.questionAttempt, 'findMany').mockResolvedValue([]);
+    });
     const published = [{ id: 'x1', title: 'EE prelim', description: null, subject: 'EE', questionIds: ['q1', 'q2', 'q3', 'q4', 'q5'], timeLimitSecs: 1080, publishedAt: at(0) }];
 
     it('lists published exams only, with no question ids', async () => {
@@ -82,6 +85,26 @@ describe('GET /api/assigned-exams (learner)', () => {
 
         res = await request(makeApp()).get('/api/assigned-exams').set(as('dee'));
         expect(res.body.items[0]).toMatchObject({ mine: null, class: null });
+    });
+
+    it('names the learner’s last try, to open its review', async () => {
+        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue(published);
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([sitting('a1', 'ana', 6, 1), sitting('a2', 'ana', 9, 4)]);
+        const res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
+        expect(res.body.items[0].mine).toMatchObject({ attempts: 2, best: 90, first: 60, lastSessionId: 'a2', lastAt: at(4).toISOString() });
+    });
+
+    it('counts what the learner has practised of each set, by each item’s latest answer, in one read', async () => {
+        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue(published);
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        vi.mocked(prisma.questionAttempt.findMany).mockResolvedValue([
+            { questionId: 'q1', isCorrect: true }, { questionId: 'q2', isCorrect: false }, { questionId: 'q3', isCorrect: true },
+        ]);
+        const res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
+        expect(res.body.items[0].practised).toEqual({ answered: 3, right: 2 });
+        const read = prisma.questionAttempt.findMany.mock.calls[0][0];
+        expect(read).toMatchObject({ where: { userId: 'ana', questionId: { in: ['q1', 'q2', 'q3', 'q4', 'q5'] } }, distinct: ['questionId'], orderBy: { createdAt: 'desc' } });
+        expect(prisma.questionAttempt.findMany).toHaveBeenCalledTimes(1);
     });
 });
 
