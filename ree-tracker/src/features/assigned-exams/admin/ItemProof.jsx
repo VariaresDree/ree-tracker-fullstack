@@ -8,6 +8,8 @@ import { StatusPill } from '../../../components/ui';
 import { CircleAlert } from '../../../components/ui/icons';
 
 const LETTERS = 'ABCDEF';
+/** A problem as the server words it, without its markdown (**Key idea:** reads Key idea:). */
+export const plainProblem = (p) => String(p).replace(/\*\*/g, '');
 
 export default function ItemProof({ label, meta, text, options = [], answer, explanation, problems = [], children }) {
   return (
@@ -40,7 +42,7 @@ export default function ItemProof({ label, meta, text, options = [], answer, exp
         <ul className="flex flex-col gap-1 text-sm" aria-label="Problems with this item">
           {problems.map((p) => (
             <li key={p} className="flex items-start gap-2" style={{ color: 'var(--accent-danger)' }}>
-              <CircleAlert size={14} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" /> <span>{p}</span>
+              <CircleAlert size={14} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" /> <span>{plainProblem(p)}</span>
             </li>
           ))}
         </ul>

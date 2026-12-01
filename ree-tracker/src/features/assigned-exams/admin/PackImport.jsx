@@ -16,7 +16,7 @@ import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons'
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
 import { examLength, groupProblems, importLabel, keyOf, kindOf } from '../examMath';
-import ItemProof from './ItemProof';
+import ItemProof, { plainProblem } from './ItemProof';
 
 const SOURCES = [{ value: 'file', label: 'File' }, { value: 'link', label: 'Link' }, { value: 'paste', label: 'Paste' }];
 const PAGE = 20;
@@ -40,11 +40,11 @@ function Problems({ problems }) {
       <p className="font-semibold text-[var(--accent-danger)]">Nothing can go in until {problems.length === 1 ? 'this is' : `these ${problems.length} are`} fixed in the pack:</p>
       <ul aria-label="Problems" className="flex flex-col gap-2 text-textMain">
         {groups.map((g) => (g.ref === null
-          ? g.lines.map((line) => <li key={line}>{line}</li>)
+          ? g.lines.map((line) => <li key={line}>{plainProblem(line)}</li>)
           : (
             <li key={g.ref} className="flex flex-col gap-0.5">
               <span className="font-semibold">Item {g.ref}</span>
-              <ul className="list-disc pl-5">{g.lines.map((line) => <li key={line}>{line}</li>)}</ul>
+              <ul className="list-disc pl-5">{g.lines.map((line) => <li key={line}>{plainProblem(line)}</li>)}</ul>
             </li>
           )))}
       </ul>
@@ -63,7 +63,7 @@ function PackItems({ questions, problems }) {
   return (
     <section aria-labelledby="pack-items" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 id="pack-items" className="text-eyebrow text-muted2">Items, as learners will see them</h4>
+        <p id="pack-items" className="text-eyebrow text-muted2">Items, as learners will see them</p>
         {flagged.length > 0 && (
           <SegmentedControl
             label="Show items"

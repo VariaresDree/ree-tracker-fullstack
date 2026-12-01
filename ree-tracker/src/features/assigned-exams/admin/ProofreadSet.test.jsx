@@ -39,6 +39,7 @@ describe('ProofreadSet', () => {
     expect(apiRequest).toHaveBeenCalledWith('/api/admin/assigned-exams/x1/proof', 'GET', null, expect.anything());
     expect(shown()).toEqual(['Item 1', 'Item 2', 'Item 3']);
     expect(screen.getByText('1 item has a problem.')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Problems with this item' })).toHaveTextContent(/^the explanation needs Key idea:$/);
     const third = screen.getByText('Item 3').closest('li');
     expect(third).toHaveTextContent('0 of 2 right on first tries');
     expect(third).toHaveTextContent('most picked wrong: 2 A');

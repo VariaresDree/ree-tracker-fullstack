@@ -12,7 +12,20 @@ section 1).
 
 Thermodynamics tools, fluids and mechanics tools, a complex-number calculator mode, engineering economics and more are listed, with how to add them, in [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md).
 
-## 0k. Round of 2026-11-26 (read this first)
+## 0l. Assigned exams round of 2026-12-01 (read this first)
+
+Spec `docs/superpowers/specs/2026-12-01-assigned-exams-round-design.md`, plan `docs/superpowers/plans/2026-12-01-assigned-exams-round.md` (Tasks 1–9 are PR 1; Tasks 10–13, the learner side, are PR 2).
+
+- **PR 1 (admin):**
+  - `.coachg/` removed from the repo (it held 348 Coach G Algebra items) and ignored with `packs/` and `*.pack.json`. Old commits still hold it; history was not rewritten (owner's decision).
+  - Import pack: all or nothing including sets, one push per import, File / Link / Paste one at a time, problems grouped by item, every item previewed.
+  - Proofread view, richer Results (wrong choice picked most, exam order, not taken yet), module-card Publish all / Unpublish all, builder guard, inline errors and move-to-number.
+  - Editor keeps 5–6 choices; `PUT /api/questions/:id` saves `type`.
+- **Live numbers (read-only, 2026-12-01):** sets exist only for Math (Trigonometry, Analytic Geometry 1 and 2, Algebra, D2026F Quiz No.1); ESAS and EE have none. Two timed tries in total. The Algebra Coach G items still carry the short explanations (the re-done pack was never imported).
+- **Content route:** packs come as files now (a session bound to this repo can't make gists): the owner picks them in Import pack › File. Coach G modules arrive as chat attachments (PROBS PDF, plus ANSWER KEY and SOLUTION when there are). The 22 topics with no handout get **Topic Check** sets made from the bank (`docs/module-packs.md` › Topic Check sets from the bank).
+- **Not verified live:** none of PR 1 on production yet. After deploy: import a small pack and check the one push; open Proofread on Trigonometry - Test; edit a 5-choice item and save.
+
+## 0k. Round of 2026-11-26
 
 Plan: `pasted-content-id-8a6f-help-me-functional-book.md` (owner's machine): ranking fix, deleted assigned-exam sittings, then Mathematics in full module form (Coach G Math 2–11 and Powerline 1–8), then a ranked list of improvements.
 

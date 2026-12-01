@@ -13,6 +13,7 @@ import QuestionEditModal from '../../library/QuestionEditModal';
 import { fetchQuestionById, updateQuestionInBank } from '../../../services/dbQueries';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { getAdminExamProof } from '../assignedExamsApi';
+import LatexRenderer from '../../../components/LatexRenderer';
 import ItemProof from './ItemProof';
 
 const LOW = 50;
@@ -22,7 +23,7 @@ function Stats({ stats }) {
   return (
     <p className="text-xs text-muted2">
       {stats.correct} of {stats.answered} right on first tries ({stats.pct}%)
-      {stats.topWrong && <>{' · '}most picked wrong: <span className="text-textMain">{stats.topWrong.text}</span> ({stats.topWrong.count})</>}
+      {stats.topWrong && <>{' · '}most picked wrong: <span className="text-textMain"><LatexRenderer content={stats.topWrong.text} inline /></span> ({stats.topWrong.count})</>}
     </p>
   );
 }
