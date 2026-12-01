@@ -588,7 +588,10 @@ router.put('/:id', authMiddleware, requireAdmin, validate(questionUpdateSchema),
                     options: data.options,
                     answer,
                     difficulty: data.difficulty,
+                    type: data.type,
                     fixedExplanation: data.fixedExplanation,
+                    // A rewritten explanation goes back to Explanation review, as a pack's does.
+                    explanationStatus: data.fixedExplanation !== undefined && (data.fixedExplanation || '') !== (previous.fixedExplanation || '') ? 'PENDING' : undefined,
                     isFlagged: data.isFlagged
                 }
             }),

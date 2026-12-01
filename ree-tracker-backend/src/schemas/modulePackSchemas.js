@@ -76,4 +76,19 @@ function explanationProblems(explanation, answer) {
     return out;
 }
 
-module.exports = { modulePackSchema, answerOf, explanationProblems, PACK_FORMAT, MAX_PACK_QUESTIONS };
+/** Pure: a problem for each title two of the pack's sets share (case aside); the checker and the server say the same. */
+function duplicateTitles(sets) {
+    const seen = new Set();
+    const out = [];
+    for (const s of sets || []) {
+        const key = s.title.trim().toLowerCase();
+        if (seen.has(key)) out.push(`Two sets are named "${s.title}".`);
+        seen.add(key);
+    }
+    return out;
+}
+
+/** The warning for an item a set lists twice: the server leaves the repeat out once. */
+const repeatInSet = (title, ref) => `"${title}": item ${ref} repeats an earlier item, so it's left out once.`;
+
+module.exports = { modulePackSchema, answerOf, explanationProblems, duplicateTitles, repeatInSet, PACK_FORMAT, MAX_PACK_QUESTIONS };

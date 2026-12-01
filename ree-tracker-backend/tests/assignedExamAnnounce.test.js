@@ -77,3 +77,33 @@ describe('a push names the kind of set', () => {
         expect(send.mock.calls[0][1].title).toBe('New problem set from your reviewer');
     });
 });
+
+describe('announcing several sets at once (a module pack)', () => {
+    const exam = (title, over = {}) => ({ id: title, title, kind: 'exam', questionIds: ids, locked: false, opensAt: null, closesAt: null, ...over });
+
+    it('sends each learner one push naming the sets', async () => {
+        await assignedExams.announceMany([exam('Calculus 1 - Test'), exam('Calculus 1 - Practice Problems', { kind: 'practice-set' })]);
+        expect(send.mock.calls.map((c) => c[0])).toEqual(['ana', 'ben']);
+        expect(send.mock.calls[0][1]).toEqual({
+            title: 'New sets from your reviewer',
+            body: '2 sets: Calculus 1 - Test · Calculus 1 - Practice Problems. Take them on Exams › Assigned.',
+            data: { route: '/exams?tab=assigned' },
+        });
+    });
+
+    it('names three and counts the rest', async () => {
+        await assignedExams.announceMany(['A', 'B', 'C', 'D', 'E'].map((t) => exam(t)));
+        expect(send.mock.calls[0][1].body).toBe('5 sets: A · B · C and 2 more. Take them on Exams › Assigned.');
+    });
+
+    it('one set reads as a single announcement; locked and closed ones are left out', async () => {
+        await assignedExams.announceMany([exam('Only'), exam('Shut', { locked: true }), exam('Gone', { closesAt: new Date('2000-01-01T00:00:00Z') })]);
+        expect(send.mock.calls[0][1]).toMatchObject({ title: 'New exam from your reviewer', body: 'Only · 5 items. Take it on Exams › Assigned.' });
+    });
+
+    it('nothing to start, nothing sent', async () => {
+        await assignedExams.announceMany([exam('Shut', { locked: true })]);
+        await assignedExams.announceMany([]);
+        expect(prisma.deviceToken.findMany).not.toHaveBeenCalled();
+    });
+});

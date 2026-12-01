@@ -18,7 +18,7 @@ const { hasUnbalancedMath, normalizeSubject } = require('@ree/shared');
 const prisma = require('../config/db');
 const { resolveQuestionTopic } = require('./topicResolver');
 const { buildQuestionCreateData, storageOrder } = require('./reviewService');
-const { answerOf, explanationProblems } = require('../schemas/modulePackSchemas');
+const { answerOf, explanationProblems, duplicateTitles, repeatInSet } = require('../schemas/modulePackSchemas');
 const { SUBJECT_VARIANTS } = require('../utils/subject');
 const questionBankCache = require('./questionBankCache');
 const assignedExams = require('./assignedExams');
@@ -116,11 +116,13 @@ async function importPack(pack, userId) {
         for (const r of s.items) {
             const x = byRef.get(String(r));
             if (!x) { problems.push(`"${s.title}" lists item ${r}, which isn't in the pack.`); continue; }
-            if (ids.includes(x.id)) { warnings.push(`"${s.title}": item ${r} repeats an earlier item, so it's left out once.`); continue; }
+            if (ids.includes(x.id)) { warnings.push(repeatInSet(s.title, r)); continue; }
             ids.push(x.id);
         }
         return { ...s, ids };
     });
+
+    problems.push(...duplicateTitles(pack.sets));
 
     const preview = {
         subject,
@@ -147,35 +149,39 @@ async function importPack(pack, userId) {
             source: pack.source || 'module-pack',
         }, topic, id);
     });
-    const chunks = [];
-    for (let i = 0; i < rows.length; i += CREATE_CHUNK) chunks.push(prisma.question.createMany({ data: rows.slice(i, i + CREATE_CHUNK) }));
-    if (updates.length) {
-        // One statement for every explanation, and the old text kept in QuestionVersion.
-        const ids = updates.map((u) => u.id);
-        const texts = updates.map((u) => u.explanation);
-        chunks.push(prisma.$executeRaw`
-            UPDATE "Question" AS q SET "fixedExplanation" = v.e, "explanationStatus" = 'PENDING'
-            FROM unnest(${ids}::text[], ${texts}::text[]) AS v(id, e) WHERE q."id" = v.id`);
-        chunks.push(prisma.questionVersion.createMany({
-            data: updates.map((u) => ({ questionId: u.id, action: 'LIVE_EDIT', editor: userId || null, snapshot: { fixedExplanation: u.before, via: 'module-pack' } })),
-        }));
-    }
-    if (chunks.length) await prisma.$transaction(chunks, TX_OPTS);
+    // One transaction for the questions, the explanations and the sets: a set
+    // that can't be made (a title another import just took) leaves nothing behind.
+    const made = await prisma.$transaction(async (tx) => {
+        for (let i = 0; i < rows.length; i += CREATE_CHUNK) await tx.question.createMany({ data: rows.slice(i, i + CREATE_CHUNK) });
+        if (updates.length) {
+            // One statement for every explanation, and the old text kept in QuestionVersion.
+            const ids = updates.map((u) => u.id);
+            const texts = updates.map((u) => u.explanation);
+            await tx.$executeRaw`
+                UPDATE "Question" AS q SET "fixedExplanation" = v.e, "explanationStatus" = 'PENDING'
+                FROM unnest(${ids}::text[], ${texts}::text[]) AS v(id, e) WHERE q."id" = v.id`;
+            await tx.questionVersion.createMany({
+                data: updates.map((u) => ({ questionId: u.id, action: 'LIVE_EDIT', editor: userId || null, snapshot: { fixedExplanation: u.before, via: 'module-pack' } })),
+            });
+        }
+        const out = [];
+        for (const s of sets) {
+            out.push(await assignedExams.create({
+                title: s.title,
+                description: s.description,
+                questionIds: s.ids,
+                timeLimitSecs: s.timeLimitMins * 60,
+                status: pack.publish ? 'published' : 'draft',
+                kind: s.kind,
+            }, userId, { tx, quiet: true }));
+        }
+        return out;
+    }, TX_OPTS);
     questionBankCache.invalidateAll();
+    // Learners hear once of every set this pack published, after it is saved.
+    assignedExams.announceMany(made.filter((e) => e.status === 'published'));
 
-    const made = [];
-    for (const s of sets) {
-        const exam = await assignedExams.create({
-            title: s.title,
-            description: s.description,
-            questionIds: s.ids,
-            timeLimitSecs: s.timeLimitMins * 60,
-            status: pack.publish ? 'published' : 'draft',
-            kind: s.kind,
-        }, userId);
-        made.push({ id: exam.id, title: exam.title, items: exam.questionIds.length, status: exam.status });
-    }
-    return { ok: true, problems, warnings, preview, created: rows.length, updated: updates.length, sets: made };
+    return { ok: true, problems, warnings, preview, created: rows.length, updated: updates.length, sets: made.map((e) => ({ id: e.id, title: e.title, items: e.questionIds.length, status: e.status })) };
 }
 
 module.exports = { importPack, answerOf };

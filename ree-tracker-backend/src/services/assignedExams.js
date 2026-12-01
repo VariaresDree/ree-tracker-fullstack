@@ -111,8 +111,8 @@ async function topicsByExam(exams) {
 }
 
 /** The ids still in the bank, in the exam's order, and how many dropped out. */
-async function liveQuestions(questionIds, select) {
-    const questions = await questionPool.byIds(questionIds, select);
+async function liveQuestions(questionIds, select, client = prisma) {
+    const questions = await questionPool.byIds(questionIds, select, client);
     return { questions, missing: (questionIds?.length || 0) - questions.length };
 }
 
@@ -193,8 +193,8 @@ async function getForAdmin(id) {
  * deleted from the bank since the admin picked them left out. Refuses an exam
  * that would be left too short.
  */
-async function prepare(input, prior = null) {
-    const { questions } = await liveQuestions(input.questionIds, { id: true, subject: true });
+async function prepare(input, prior = null, client = prisma) {
+    const { questions } = await liveQuestions(input.questionIds, { id: true, subject: true }, client);
     if (questions.length < MIN_ITEMS) {
         throw new AssignedExamError(422, questions.length === 0
             ? 'None of those questions are still in the bank. Pick others.'
@@ -222,30 +222,52 @@ const manilaWhen = (at) => new Date(at).toLocaleString('en-US', {
 });
 
 /**
- * Learners who turned on notifications hear of an exam the first time it is
- * published. Best effort and not awaited. A locked or already closed exam says
- * nothing: there would be nothing to start.
+ * What a push says about `exams` (those learners can start or will soon): one
+ * names its kind, items and when it opens; several are named together. Null
+ * when there is nothing to start: a locked or already closed exam says nothing.
  */
-function announce(exam) {
-    const state = availabilityOf(exam);
-    if (state === 'locked' || state === 'closed') return Promise.resolve();
-    const items = `${exam.questionIds.length} items`;
-    const body = state === 'upcoming'
-        ? `${exam.title} · ${items}. Opens ${manilaWhen(exam.opensAt)}.`
-        : `${exam.title} · ${items}. Take it on Exams › Assigned.`;
-    return prisma.deviceToken.findMany({ where: { user: { role: 'USER' } }, distinct: ['userId'], select: { userId: true } })
-        .then((rows) => Promise.all(rows.map((r) => pushService.sendToUser(r.userId, {
+const NAMED = 3;
+function noticeFor(exams) {
+    const live = exams.filter((e) => !['locked', 'closed'].includes(availabilityOf(e)));
+    if (live.length === 0) return null;
+    if (live.length === 1) {
+        const [exam] = live;
+        const items = `${exam.questionIds.length} items`;
+        return {
             title: `New ${KIND_NAME[exam.kind] || 'exam'} from your reviewer`,
-            body,
-            data: { route: '/exams?tab=assigned' },
-        }))))
-        .catch((err) => logger.warn('assigned exam announce failed', { examId: exam.id, error: err.message }));
+            body: availabilityOf(exam) === 'upcoming'
+                ? `${exam.title} · ${items}. Opens ${manilaWhen(exam.opensAt)}.`
+                : `${exam.title} · ${items}. Take it on Exams › Assigned.`,
+        };
+    }
+    const named = live.slice(0, NAMED).map((e) => e.title).join(' · ');
+    const rest = live.length > NAMED ? ` and ${live.length - NAMED} more` : '';
+    return { title: 'New sets from your reviewer', body: `${live.length} sets: ${named}${rest}. Take them on Exams › Assigned.` };
 }
 
-async function create(input, userId) {
-    const data = await prepare(input);
-    const exam = await prisma.assignedExam.create({ data: { ...data, createdBy: userId }, select: LIST_SELECT });
-    if (exam.status === 'published') announce(exam);
+/**
+ * Learners who turned on notifications hear of exams the first time they are
+ * published: one push per learner, however many sets a module pack adds. Best
+ * effort; callers don't wait for it.
+ */
+function announceMany(exams) {
+    const notice = noticeFor(exams || []);
+    if (!notice) return Promise.resolve();
+    return prisma.deviceToken.findMany({ where: { user: { role: 'USER' } }, distinct: ['userId'], select: { userId: true } })
+        .then((rows) => Promise.all(rows.map((r) => pushService.sendToUser(r.userId, { ...notice, data: { route: '/exams?tab=assigned' } }))))
+        .catch((err) => logger.warn('assigned exam announce failed', { examIds: exams.map((e) => e.id), error: err.message }));
+}
+
+const announce = (exam) => announceMany([exam]);
+
+/**
+ * `tx`: a transaction's client (a module pack writes its questions and sets in
+ * one); `quiet`: the caller announces, once for all its sets.
+ */
+async function create(input, userId, { tx = prisma, quiet = false } = {}) {
+    const data = await prepare(input, null, tx);
+    const exam = await tx.assignedExam.create({ data: { ...data, createdBy: userId }, select: LIST_SELECT });
+    if (exam.status === 'published' && !quiet) announce(exam);
     return exam;
 }
 
@@ -382,5 +404,5 @@ async function results(id) {
 
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
-    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, announce,
+    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, announce, announceMany,
 };
