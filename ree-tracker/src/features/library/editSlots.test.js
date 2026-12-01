@@ -1,7 +1,7 @@
 // Editing a live question keeps every choice in its slot. The editor used to
 // rebuild [answer, ...distractors], moving the key to A on every edit.
 import { describe, it, expect } from 'vitest';
-import { answerSlotOf, distractorSlots, slotsOf, withAnswer, withDistractor } from './editSlots';
+import { answerSlotOf, distractorSlots, slotCount, slotsOf, withAnswer, withDistractor } from './editSlots';
 
 const Q = { id: 'q1', options: ['w1', 'w2', 'KEY', 'w3'], answer: 'KEY' };
 
@@ -47,5 +47,17 @@ describe('editSlots', () => {
   it('pads a short question to four slots', () => {
     const q = { id: 'q2', options: ['KEY', 'w1'], answer: 'KEY' };
     expect(slotsOf(q, answerSlotOf(q))).toEqual(['KEY', 'w1', '', '']);
+  });
+
+  it('keeps every choice of a five- or six-choice question (packs allow up to six)', () => {
+    const Q6 = { id: 'q6', options: ['a', 'b', 'c', 'd', 'e', 'KEY'], answer: 'KEY' };
+    expect(slotCount(Q6)).toBe(6);
+    const at = answerSlotOf(Q6);
+    expect(at).toBe(5);
+    expect(distractorSlots(at, 6)).toEqual([0, 1, 2, 3, 4]);
+    expect(withDistractor(Q6, at, 4, 'e!').options).toEqual(['a', 'b', 'c', 'd', 'e!', 'KEY']);
+    expect(withAnswer(Q6, at, 'KEY!')).toMatchObject({ answer: 'KEY!', options: ['a', 'b', 'c', 'd', 'e', 'KEY!'] });
+    const Q5 = { id: 'q5', options: ['KEY', 'b', 'c', 'd', 'e'], answer: 'KEY' };
+    expect(slotsOf(Q5, answerSlotOf(Q5))).toEqual(['KEY', 'b', 'c', 'd', 'e']);
   });
 });
