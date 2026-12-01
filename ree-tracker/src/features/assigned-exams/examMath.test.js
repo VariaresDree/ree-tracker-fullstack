@@ -46,3 +46,13 @@ describe('subjects and modules', () => {
     expect(topicsLine([])).toBe('');
   });
 });
+
+describe('shortTitle', () => {
+  it('drops the module and the subject tag the card already shows', async () => {
+    const { shortTitle } = await import('./examMath');
+    expect(shortTitle('Algebra - Test (MATH) CG2026A', 'Algebra')).toBe('Test CG2026A');
+    expect(shortTitle('Analytic Geometry 1 - Practice Problems (MATH)', 'Analytic Geometry')).toBe('Analytic Geometry 1 - Practice Problems');
+    expect(shortTitle('EE prelim, week 3', 'Mixed topics')).toBe('EE prelim, week 3');
+    expect(shortTitle('Algebra', 'Algebra')).toBe('Algebra');
+  });
+});

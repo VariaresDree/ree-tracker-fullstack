@@ -174,3 +174,28 @@ export function topicsLine(topics, max = 2) {
   return `${names.slice(0, max).join(', ')} and ${names.length - max} more`;
 }
 
+
+const SUBJECT_TAG = /\s*\((?:MATH|ESAS|EE)\)/gi;
+/**
+ * A set's title inside its module card: "Algebra - Test (MATH) CG2026A" under
+ * Algebra reads "Test CG2026A". The card already names the module and the
+ * tab the subject. Anything else stays as the reviewer wrote it.
+ */
+export function shortTitle(title, moduleName) {
+  let t = String(title ?? '').replace(SUBJECT_TAG, '');
+  if (moduleName) {
+    const name = moduleName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t.replace(new RegExp(`^${name}\\s*[-–—:]\\s*`, 'i'), '');
+  }
+  return t.replace(/\s+/g, ' ').trim() || title;
+}
+
+/** "Import 40 questions and 2 sets", or "Replace 348 explanations" for a pack that only re-does them. */
+export function importLabel(p) {
+  const parts = [];
+  if (p.questions.new > 0 || (!p.questions.updated && !p.sets.length)) parts.push(`${p.questions.new} questions`);
+  if (p.questions.updated > 0) parts.push(`${p.questions.updated} explanations`);
+  if (p.sets.length) parts.push(`${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'}`);
+  const verb = p.questions.updated > 0 && p.questions.new === 0 && !p.sets.length ? 'Replace' : 'Import';
+  return `${verb} ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
+}

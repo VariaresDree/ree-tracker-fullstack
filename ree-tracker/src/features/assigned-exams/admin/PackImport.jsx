@@ -13,7 +13,7 @@ import { Badge, Button, Card, FormField, Input, SectionHeader, Textarea } from '
 import { ChevronLeft, FileText } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, kindOf } from '../examMath';
+import { examLength, importLabel, kindOf } from '../examMath';
 
 /** The pack in a file or pasted text; a readable reason when it isn't one. */
 function parsePack(text) {
@@ -147,6 +147,7 @@ export default function PackImport({ onDone }) {
               {p.questions.total} questions: {p.questions.new} new
               {p.questions.reused > 0 && `, ${p.questions.reused} already in the bank (reused, not copied)`}
               {p.questions.repeats > 0 && `, ${p.questions.repeats} repeating another in the pack`}
+              {p.questions.updated > 0 && `. ${p.questions.updated} of those get the pack's explanation`}
             </p>
           </div>
           {p.sets.length > 0 && (
@@ -175,13 +176,15 @@ export default function PackImport({ onDone }) {
           )}
           {check.problems.length === 0 && (
             <>
-              <label className="flex items-start gap-2 text-sm text-textMain">
-                <input type="checkbox" className="mt-1" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
-                <span>Publish the sets for every learner now (those with notifications on hear of them). Leave it off to save them as drafts.</span>
-              </label>
+              {p.sets.length > 0 && (
+                <label className="flex items-start gap-2 text-sm text-textMain">
+                  <input type="checkbox" className="mt-1" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
+                  <span>Publish the sets for every learner now (those with notifications on hear of them). Leave it off to save them as drafts.</span>
+                </label>
+              )}
               <div>
                 <Button onClick={run} loading={busy} disabled={busy}>
-                  <FileText size={16} strokeWidth={1.75} aria-hidden="true" /> Import {p.questions.new} questions{p.sets.length ? ` and ${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'}` : ''}
+                  <FileText size={16} strokeWidth={1.75} aria-hidden="true" /> {importLabel(p)}
                 </Button>
               </div>
             </>
@@ -191,7 +194,9 @@ export default function PackImport({ onDone }) {
 
       {done && (
         <Card padding="md" className="flex flex-col gap-3" role="status">
-          <p className="font-semibold text-textMain">Imported {done.created} new questions.</p>
+          <p className="font-semibold text-textMain">
+            Imported {done.created} new questions.{done.updated > 0 ? ` Replaced ${done.updated} explanations; the old ones are kept in each question's history.` : ''}
+          </p>
           {done.sets.length > 0 && (
             <ul className="list-disc pl-5 text-sm text-textMain">
               {done.sets.map((s) => <li key={s.id}>{s.title}: {s.items} items, {s.status === 'published' ? 'published' : 'saved as a draft'}</li>)}

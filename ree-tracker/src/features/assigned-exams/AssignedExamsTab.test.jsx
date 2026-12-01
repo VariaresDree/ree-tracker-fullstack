@@ -48,8 +48,9 @@ describe('Exams › Assigned', () => {
   it('shows each posted set in its module card: kind, size, time, and whether this learner has sat it', async () => {
     renderTab();
     const fresh = (await screen.findByText('EE prelim, week 3')).closest('article');
-    expect(within(fresh).getByText('New')).toBeInTheDocument();
+    expect(within(fresh).getByText('Up next')).toBeInTheDocument();
     expect(fresh).toHaveTextContent('40 items · 2 h 24 min timed, or untimed practice');
+    expect(screen.getByRole('progressbar', { name: 'Mixed topics: 0 of 1 sets taken' })).toBeInTheDocument();
     expect(within(fresh).getByText('Circuits 1 and Machinery 1.')).toBeInTheDocument();
     expect(within(fresh).getByRole('button', { name: 'Start: EE prelim, week 3' })).toBeInTheDocument();
 
@@ -68,12 +69,19 @@ describe('Exams › Assigned', () => {
       exam({ id: 'e1', title: 'Circuits drill', subject: 'EE', topics: [T('EE', 'Circuits')] }),
     ];
     renderTab();
-    await screen.findByText('Algebra - Test');
+    // Inside its module card a set drops the module's name: "Algebra - Test" reads "Test".
+    const algebra = (await screen.findByRole('heading', { name: 'Algebra' })).closest('section');
+    expect(within(algebra).getByText('Test')).toHaveAttribute('title', 'Algebra - Test');
     expect(within(screen.getByRole('radiogroup', { name: 'Subject' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Math 3', 'EE 1']);
     expect(screen.queryByText('Circuits drill')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Algebra', 'Trigonometry']);
     const trig = screen.getByRole('heading', { name: 'Trigonometry' }).closest('section');
     expect(within(trig).getAllByRole('article').map((a) => (a.textContent.includes('Test') ? 'test' : 'practice'))).toEqual(['test', 'practice']);
+    expect(within(trig).getAllByRole('article')[1]).toHaveTextContent('40 items · untimed, or 2 h 24 min timed');
+    // A practice set opens on untimed practice.
+    fireEvent.click(within(trig).getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
+    expect(within(screen.getByRole('dialog', { name: 'Before you start' })).getByRole('radio', { name: 'Practice' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     fireEvent.click(screen.getByRole('radio', { name: 'EE 1' }));
     expect(screen.getByText('Circuits drill')).toBeInTheDocument();
   });
