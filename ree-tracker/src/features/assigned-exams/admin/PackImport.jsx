@@ -98,7 +98,10 @@ export default function PackImport({ onDone }) {
         setCheck(res);
       } else {
         setDone(res);
-        toast.success(publish ? 'Imported and published.' : 'Imported as drafts.');
+        // Drafts or published is about sets; a pack with none only adds questions or replaces explanations.
+        toast.success(res.sets?.length
+          ? (publish ? 'Imported and published.' : 'Imported as drafts.')
+          : (res.updated && !res.created ? 'Explanations replaced.' : 'Imported.'));
       }
     } catch (err) {
       setError(plainError(err));
