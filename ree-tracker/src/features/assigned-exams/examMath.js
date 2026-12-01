@@ -114,45 +114,57 @@ export function sectionOrder(a, b) {
   return (state(a) === 'closed') - (state(b) === 'closed');
 }
 
-// Subjects and topics (2026-11-25): the server lists each exam's
-// `topics`, [{ subject, topic, count }], biggest first; the lists filter by them.
-const SUBJECT_ORDER = ['Mathematics', 'ESAS', 'EE'];
-const subjectRank = (s) => (SUBJECT_ORDER.includes(s) ? SUBJECT_ORDER.indexOf(s) : SUBJECT_ORDER.length);
+// Subjects and modules (2026-12-01): the server lists each exam's `topics`,
+// [{ subject, topic, count, order }], biggest first (order: the topic's place
+// in the syllabus). Both lists show subject tabs, then one card per module
+// (the topic an exam is about) holding its sets.
+const SUBJECT_ORDER = ['Mathematics', 'ESAS', 'EE', 'Mixed'];
+const subjectLabel = (s) => (s === 'Mixed' ? 'Mixed' : toDisplaySubject(s));
 
-/** The subjects an exam covers; its own subject when the server sent no topics. */
-export function subjectsOf(exam) {
-  const covered = [...new Set((exam.topics || []).map((t) => t.subject))];
-  if (covered.length) return covered;
-  return exam.subject && exam.subject !== 'Mixed' ? [exam.subject] : [];
+/** The subject tab an exam sits under: its own subject, or Mixed. */
+export function subjectOf(exam) {
+  const s = exam.subject && exam.subject !== 'Mixed' ? normalizeSubject(exam.subject) : null;
+  return SUBJECT_ORDER.includes(s) ? s : 'Mixed';
 }
 
-/** The subjects in `items`, board order (Math, ESAS, EE), each with how many exams cover it. */
-export function subjectCounts(items) {
+/** The subjects in `items`, in board order, each with how many exams. */
+export function subjectTabs(items) {
   const n = {};
-  for (const e of items || []) for (const s of subjectsOf(e)) n[s] = (n[s] || 0) + 1;
-  return Object.keys(n)
-    .sort((a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b))
-    .map((value) => ({ value, label: toDisplaySubject(value), count: n[value] }));
+  for (const e of items || []) { const s = subjectOf(e); n[s] = (n[s] || 0) + 1; }
+  return SUBJECT_ORDER.filter((s) => n[s]).map((value) => ({ value, label: subjectLabel(value), count: n[value] }));
 }
 
-/** The topics in `items` (only `subject`'s, unless 'all'), by subject then name, each with how many exams hold it. */
-export function topicCounts(items, subject = 'all') {
-  const n = new Map();
-  for (const e of items || []) {
-    for (const t of e.topics || []) {
-      if (subject !== 'all' && t.subject !== subject) continue;
-      const key = `${t.subject}\u0000${t.topic}`;
-      if (n.has(key)) n.get(key).count += 1;
-      else n.set(key, { subject: t.subject, topic: t.topic, count: 1 });
-    }
+// A module is the topic most of an exam's items share; below this share, Mixed topics.
+const MODULE_SHARE = 0.7;
+const LAST = Number.MAX_SAFE_INTEGER;
+const MIXED = { key: 'mixed', name: 'Mixed topics', order: LAST };
+
+/** The module an exam belongs to: { key, name, order }. */
+export function moduleOf(exam) {
+  const topics = exam.topics || [];
+  const total = topics.reduce((sum, t) => sum + t.count, 0);
+  const top = topics[0];
+  if (!top || !total || top.count / total < MODULE_SHARE) return MIXED;
+  return { key: `${top.subject}|${top.topic}`, name: top.topic, order: top.order ?? LAST - 1 };
+}
+
+const kindRank = (e) => EXAM_KINDS.findIndex((k) => k.value === kindOf(e.kind).value);
+// "Analytic Geometry 2 - Test (MATH)" and "… 2 - Practice Problems (MATH)" are one series.
+const seriesOf = (title) => title.replace(/\b(test|exam|quiz|practice problems?|practice set|problem set)\b/gi, '').replace(/\s+/g, ' ').trim();
+
+/** Exams grouped by module, in syllabus order; inside, by series (1, 2, …), its test before its practice. */
+export function groupByModule(exams) {
+  const map = new Map();
+  for (const e of exams || []) {
+    const m = moduleOf(e);
+    if (!map.has(m.key)) map.set(m.key, { ...m, exams: [] });
+    map.get(m.key).exams.push(e);
   }
-  return [...n.values()].sort((a, b) => subjectRank(a.subject) - subjectRank(b.subject) || a.topic.localeCompare(b.topic));
-}
-
-/** Whether an exam passes the subject and topic filters ('all' lets everything through). */
-export function coversFilter(exam, subject, topic) {
-  if (subject !== 'all' && !subjectsOf(exam).includes(subject)) return false;
-  return topic === 'all' || (exam.topics || []).some((t) => t.topic === topic && (subject === 'all' || t.subject === subject));
+  const groups = [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  for (const g of groups) {
+    g.exams.sort((a, b) => seriesOf(a.title).localeCompare(seriesOf(b.title), undefined, { numeric: true }) || kindRank(a) - kindRank(b));
+  }
+  return groups;
 }
 
 /** "Trigonometry, Algebra and 2 more": what an exam covers, biggest share first. */
@@ -161,3 +173,4 @@ export function topicsLine(topics, max = 2) {
   if (names.length <= max + 1) return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] || '');
   return `${names.slice(0, max).join(', ')} and ${names.length - max} more`;
 }
+

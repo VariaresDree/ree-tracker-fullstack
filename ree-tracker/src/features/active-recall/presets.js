@@ -81,4 +81,5 @@ export const todayLoopPreset = (loop = null) => ({
  * Past sittings › Review › Practise missed). The questions travel with the
  * preset, so it works offline once they are on screen.
  */
-export const itemsPreset = (items = []) => ({ ...BASE, count: items.length, source: 'items', items });
+// keepOrder: run them in the order given (an assigned exam's numbering), not shuffled.
+export const itemsPreset = (items = [], { keepOrder = false } = {}) => ({ ...BASE, count: items.length, source: 'items', items, ...(keepOrder ? { keepOrder: true } : {}) });

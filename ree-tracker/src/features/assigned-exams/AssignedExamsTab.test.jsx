@@ -28,6 +28,7 @@ const renderTab = () => render(
     <Routes>
       <Route path="/exams" element={<AssignedExamsTab />} />
       <Route path="/simulator" element={<Simulator />} />
+      <Route path="/practice" element={<Simulator />} />
       <Route path="/battle/:id" element={<p>battle lobby</p>} />
     </Routes>
   </MemoryRouter>,
@@ -41,31 +42,60 @@ beforeEach(() => {
   apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? run : { items }));
 });
 
+const T = (subject, topic, count = 10, order = null) => ({ subject, topic, count, order });
+
 describe('Exams › Assigned', () => {
-  it('shows each posted exam: subject, size, time, note, and whether this learner has sat it', async () => {
+  it('shows each posted set in its module card: kind, size, time, and whether this learner has sat it', async () => {
     renderTab();
     const fresh = (await screen.findByText('EE prelim, week 3')).closest('article');
     expect(within(fresh).getByText('New')).toBeInTheDocument();
-    expect(fresh).toHaveTextContent('40 items · 2 h 24 min · posted');
+    expect(fresh).toHaveTextContent('40 items · 2 h 24 min timed, or untimed practice');
     expect(within(fresh).getByText('Circuits 1 and Machinery 1.')).toBeInTheDocument();
-    expect(within(fresh).getByRole('button', { name: 'Take exam' })).toBeInTheDocument();
+    expect(within(fresh).getByRole('button', { name: 'Start: EE prelim, week 3' })).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('radio', { name: /Mixed/ }));
     const sat = screen.getByText('Mixed mock').closest('article');
     expect(within(sat).getByText('Best 78% · 2 tries')).toBeInTheDocument();
-    expect(within(sat).getByText('Mixed subjects')).toBeInTheDocument();
     expect(within(sat).getByText('Class average 66% · 5 took it')).toBeInTheDocument();
-    expect(within(sat).getByRole('button', { name: 'Take again' })).toBeInTheDocument();
+    expect(within(sat).getByRole('button', { name: 'Take again: Mixed mock' })).toBeInTheDocument();
   });
 
-  it('says what the sitting is before it starts, then runs it in the simulator with its own time', async () => {
+  it('puts subjects in tabs and sets in module cards, in syllabus order, each test before its practice', async () => {
+    items = [
+      exam({ id: 'p1', title: 'Trigonometry - Practice Problems', kind: 'practice-set', subject: 'Mathematics', topics: [T('Mathematics', 'Trigonometry', 120, 2)] }),
+      exam({ id: 't1', title: 'Trigonometry - Test', subject: 'Mathematics', topics: [T('Mathematics', 'Trigonometry', 50, 2)] }),
+      exam({ id: 'a1', title: 'Algebra - Test', subject: 'Mathematics', topics: [T('Mathematics', 'Algebra', 50, 1)] }),
+      exam({ id: 'e1', title: 'Circuits drill', subject: 'EE', topics: [T('EE', 'Circuits')] }),
+    ];
     renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Take exam' }));
+    await screen.findByText('Algebra - Test');
+    expect(within(screen.getByRole('radiogroup', { name: 'Subject' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Math 3', 'EE 1']);
+    expect(screen.queryByText('Circuits drill')).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Algebra', 'Trigonometry']);
+    const trig = screen.getByRole('heading', { name: 'Trigonometry' }).closest('section');
+    expect(within(trig).getAllByRole('article').map((a) => (a.textContent.includes('Test') ? 'test' : 'practice'))).toEqual(['test', 'practice']);
+    fireEvent.click(screen.getByRole('radio', { name: 'EE 1' }));
+    expect(screen.getByText('Circuits drill')).toBeInTheDocument();
+  });
+
+  it('shows what is left to take, or what is taken', async () => {
+    items = [exam({ id: 't', title: 'Taken one', mine: { attempts: 1, best: 80, first: 80 } }), exam({ id: 'n', title: 'New one' })];
+    renderTab();
+    await screen.findByText('New one');
+    fireEvent.click(screen.getByRole('radio', { name: 'To take 1' }));
+    expect(screen.queryByText('Taken one')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Taken 1' }));
+    expect(screen.queryByText('New one')).toBeNull();
+    expect(screen.getByText('Taken one')).toBeInTheDocument();
+  });
+
+  it('runs it timed in the simulator with its own time', async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
     const sheet = screen.getByRole('dialog', { name: 'Before you start' });
-    expect(sheet).toHaveTextContent('40 items');
-    expect(sheet).toHaveTextContent('Pass mark 70%');
-    expect(sheet).toHaveTextContent('Answers and explanations show after you submit.');
-    expect(sheet).toHaveTextContent('Your reviewer sees your first attempt');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Start' }));
+    expect(sheet).toHaveTextContent('40 items, numbered as your reviewer set them. Pass mark 70%');
+    expect(sheet).toHaveTextContent('Your reviewer sees your first timed attempt');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Start timed' }));
     expect(await screen.findByTestId('simulator-state')).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/api/assigned-exams/x1/questions', 'GET', null, expect.anything());
     expect(simulatorState().retake).toMatchObject({
@@ -74,14 +104,26 @@ describe('Exams › Assigned', () => {
     expect(simulatorState().retake.questions[0]).toMatchObject({ id: 'q1', question: 'Find P', explanation: 'P = VI', subtopic: 'General' });
   });
 
+  it('practises it untimed, in order, outside the reviewer’s results', async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    const sheet = screen.getByRole('dialog', { name: 'Before you start' });
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Practice' }));
+    expect(sheet).toHaveTextContent('No time limit');
+    expect(sheet).toHaveTextContent('not your reviewer’s results');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Start practice' }));
+    await screen.findByTestId('simulator-state');
+    expect(simulatorState().preset).toMatchObject({ source: 'items', keepOrder: true, count: 1, items: [expect.objectContaining({ id: 'q1' })] });
+  });
+
   it('keeps the sheet open with the reason when the exam can’t be opened', async () => {
     apiRequest.mockImplementation(async (url) => {
       if (url.endsWith('/questions')) throw Object.assign(new Error('You’re in a battle with some of these questions. Finish it first.'), { status: 409 });
       return { items };
     });
     renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Take exam' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start timed' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Finish it first');
     expect(screen.queryByTestId('simulator-state')).toBeNull();
   });
@@ -89,8 +131,9 @@ describe('Exams › Assigned', () => {
   it('hosts a battle on the exam and opens its lobby', async () => {
     createMultiplayerBattle.mockResolvedValue('ABC123');
     renderTab();
-    const card = (await screen.findByText('EE prelim, week 3')).closest('article');
-    fireEvent.click(within(card).getByRole('button', { name: 'Battle with friends' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Battle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Host battle' }));
     expect(await screen.findByText('battle lobby')).toBeInTheDocument();
     expect(createMultiplayerBattle).toHaveBeenCalledWith({ mode: 'assigned', assignedExamId: 'x1' }, 8640);
   });
@@ -98,13 +141,14 @@ describe('Exams › Assigned', () => {
   it('says why a battle couldn’t be hosted', async () => {
     createMultiplayerBattle.mockRejectedValue(new Error('Question pool unavailable for that configuration.'));
     renderTab();
-    const card = (await screen.findByText('EE prelim, week 3')).closest('article');
-    fireEvent.click(within(card).getByRole('button', { name: 'Battle with friends' }));
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Question pool unavailable for that configuration.'));
-    expect(within(card).getByRole('button', { name: 'Battle with friends' })).toBeEnabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Battle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Host battle' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Question pool unavailable');
+    expect(screen.getByRole('button', { name: 'Host battle' })).toBeEnabled();
   });
 
-  it('shows exams it can’t start yet, or any more, after the open ones, without a way in', async () => {
+  it('shows sets it can’t start yet, or any more, without a way in', async () => {
     items = [
       exam({ id: 'c', title: 'Closed one', availability: 'closed', closesAt: '2026-11-20T09:00:00Z', mine: { attempts: 1, best: 55, first: 55 } }),
       exam({ id: 'l', title: 'Locked one', availability: 'locked' }),
@@ -113,8 +157,6 @@ describe('Exams › Assigned', () => {
     ];
     renderTab();
     await screen.findByText('Open one');
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['To take 1', 'Coming up 1', 'Locked or closed 2']);
-    expect(screen.getAllByRole('article', { name: /one$/ }).map((a) => a.getAttribute('aria-labelledby')).map((id) => document.getElementById(id).textContent)).toEqual(['Open one', 'Upcoming one', 'Locked one', 'Closed one']);
     const card = (title) => screen.getByText(title).closest('article');
     expect(card('Open one')).toHaveTextContent(/Closes /);
     expect(within(card('Upcoming one')).getByText('Not open yet')).toBeInTheDocument();
@@ -122,60 +164,14 @@ describe('Exams › Assigned', () => {
     expect(within(card('Locked one')).getByText('Your reviewer has locked it for now.')).toBeInTheDocument();
     expect(within(card('Closed one')).getByText('Best 55% · 1 try')).toBeInTheDocument();
     for (const t of ['Upcoming one', 'Locked one', 'Closed one']) expect(within(card(t)).queryByRole('button')).toBeNull();
-    expect(within(card('Open one')).getByRole('button', { name: 'Take exam' })).toBeInTheDocument();
+    expect(within(card('Open one')).getByRole('button', { name: 'Start: Open one' })).toBeInTheDocument();
   });
 
-  it('sorts the list into what to take, what’s taken, and the rest', async () => {
-    items = [exam({ id: 't', title: 'Taken one', mine: { attempts: 1, best: 80, first: 80 } }), exam({ id: 'n', title: 'New one' })];
+  it('offers no subject tabs when there is one subject', async () => {
+    items = [exam()];
     renderTab();
-    await screen.findByText('New one');
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['To take 1', 'Taken 1']);
-  });
-
-  it('filters by subject and topic, names each exam’s topics, and clears the filters', async () => {
-    items = [
-      exam({ id: 'm1', title: 'Trig test', subject: 'Mathematics', topics: [{ subject: 'Mathematics', topic: 'Trigonometry', count: 30 }] }),
-      exam({ id: 'm2', title: 'Algebra quiz', subject: 'Mathematics', topics: [{ subject: 'Mathematics', topic: 'Algebra', count: 20 }] }),
-      exam({ id: 'e1', title: 'Circuits drill', subject: 'EE', topics: [{ subject: 'EE', topic: 'Circuits', count: 10 }] }),
-    ];
-    renderTab();
-    await screen.findByText('Trig test');
-    expect(screen.getByText('Trig test').closest('article')).toHaveTextContent('Trigonometry');
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } });
-    expect(screen.queryByText('Circuits drill')).toBeNull();
-    expect([...screen.getByLabelText('Topic').options].map((o) => o.value)).toEqual(['all', 'Algebra', 'Trigonometry']);
-    fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'Algebra' } });
-    expect(screen.queryByText('Trig test')).toBeNull();
-    expect(screen.getByText('Algebra quiz')).toBeInTheDocument();
-    // A new subject starts from every topic.
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'EE' } });
-    expect(screen.getByText('Circuits drill')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Topic')).toBeNull();
-  });
-
-  it('offers no subject or topic picker when there is nothing to choose', async () => {
-    renderTab();
-    await screen.findByText('Mixed mock');
-    expect(screen.queryByLabelText('Subject')).toBeNull();
-    expect(screen.queryByLabelText('Topic')).toBeNull();
-  });
-
-  it('filters by kind with chips, when there is more than one kind', async () => {
-    items = [exam({ id: 'e1', title: 'Big exam' }), exam({ id: 'q1', title: 'Quiz one', kind: 'quiz' }), exam({ id: 'q2', title: 'Quiz two', kind: 'quiz' })];
-    renderTab();
-    await screen.findByText('Quiz one');
-    const chips = within(screen.getByRole('group', { name: 'Show' }));
-    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual(['All 3', 'Exams 1', 'Quizzes 2']);
-    fireEvent.click(chips.getByRole('button', { name: /Quizzes/ }));
-    expect(chips.getByRole('button', { name: /Quizzes/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByText('Big exam')).toBeNull();
-    expect(within(screen.getByText('Quiz one').closest('article')).getByRole('button', { name: 'Take quiz' })).toBeInTheDocument();
-  });
-
-  it('shows no chips when everything is one kind', async () => {
-    renderTab();
-    await screen.findByText('Mixed mock');
-    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
+    await screen.findByText('EE prelim, week 3');
+    expect(screen.queryByRole('radiogroup', { name: 'Subject' })).toBeNull();
   });
 
   it('says so when nothing is posted yet', async () => {
@@ -189,7 +185,7 @@ describe('Exams › Assigned', () => {
     renderTab();
     expect(await screen.findByText(/You’re offline/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Mixed mock')).toBeInTheDocument();
+    expect(await screen.findByText('EE prelim, week 3')).toBeInTheDocument();
   });
 });
 
