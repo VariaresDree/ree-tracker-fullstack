@@ -67,6 +67,8 @@ const ADMIN_QUESTION_SELECT = {
 // What a learner's device needs to run the exam (the retake path's shape).
 const RUN_SELECT = {
     id: true, subject: true, subtopic: true, text: true, options: true, answer: true, fixedExplanation: true, type: true, difficulty: true,
+    // The finer syllabus tag, for the results by subtopic.
+    syllabusSubtopic: { select: { name: true } },
 };
 
 // A learner sees the class average only once this many have taken the exam:
@@ -370,7 +372,8 @@ async function questionsForLearner(id, userId) {
     if ((await lockedQuestionIds(userId, exam.questionIds)).size > 0) {
         throw new AssignedExamError(409, 'You’re in a battle with some of these questions. Finish it first.');
     }
-    const questions = await questionPool.byIds(exam.questionIds, RUN_SELECT);
+    const rows = await questionPool.byIds(exam.questionIds, RUN_SELECT);
+    const questions = rows.map(({ syllabusSubtopic, ...q }) => ({ ...q, subtopicName: syllabusSubtopic?.name || null }));
     return { id: exam.id, title: exam.title, timeLimitSecs: exam.timeLimitSecs, questions };
 }
 

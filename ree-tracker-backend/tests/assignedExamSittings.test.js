@@ -109,13 +109,23 @@ describe('GET /api/assigned-exams (learner)', () => {
 });
 
 describe('GET /api/assigned-exams/:id/questions (learner)', () => {
+    it('names each item’s syllabus subtopic, for the results by subtopic', async () => {
+        vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue({ id: 'x1', title: 'EE prelim', questionIds: ['q1'], timeLimitSecs: 600 });
+        vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
+        const read = vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', answer: 'A', syllabusSubtopic: { name: 'Nodal Analysis' } }]);
+        const res = await request(makeApp()).get('/api/assigned-exams/x1/questions').set(as('ana'));
+        expect(read.mock.calls[0][0].select.syllabusSubtopic).toEqual({ select: { name: true } });
+        expect(res.body.questions[0]).toMatchObject({ id: 'q1', subtopicName: 'Nodal Analysis' });
+        expect(res.body.questions[0].syllabusSubtopic).toBeUndefined();
+    });
+
     it('gives a published exam’s questions with their keys, in the exam’s order', async () => {
         vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue({ id: 'x1', title: 'EE prelim', questionIds: ['q2', 'q1'], timeLimitSecs: 600 });
         vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', answer: 'A' }, { id: 'q2', answer: 'B' }]);
         const res = await request(makeApp()).get('/api/assigned-exams/x1/questions').set(as('ana'));
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ id: 'x1', title: 'EE prelim', timeLimitSecs: 600, questions: [{ id: 'q2', answer: 'B' }, { id: 'q1', answer: 'A' }] });
+        expect(res.body).toEqual({ id: 'x1', title: 'EE prelim', timeLimitSecs: 600, questions: [{ id: 'q2', answer: 'B', subtopicName: null }, { id: 'q1', answer: 'A', subtopicName: null }] });
         expect(prisma.assignedExam.findFirst.mock.calls[0][0].where).toEqual({ id: 'x1', status: 'published' });
     });
 

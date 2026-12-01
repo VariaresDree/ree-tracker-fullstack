@@ -18,6 +18,9 @@ const listAssignedExams = vi.fn(() => Promise.resolve([]));
 vi.mock('../assigned-exams/assignedExamsApi', () => ({ listAssignedExams: (...a) => listAssignedExams(...a) }));
 
 const { default: SimulatorDiagnostics } = await import('./SimulatorDiagnostics');
+function Where() {
+  return <p data-testid="where">{useLocation().search}</p>;
+}
 
 describe('what comes next', () => {
   const QS = [
@@ -48,6 +51,32 @@ describe('what comes next', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'EE prelim, week 3' })).toBeInTheDocument();
     expect(await screen.findByText('Class average 64% · 12 took it.')).toBeInTheDocument();
     expect(listAssignedExams).toHaveBeenCalledWith({ fresh: true });
+  });
+
+  it('a one-subject assigned set reads as a score against the pass mark, by subtopic, with its own ways on', async () => {
+    const e = { ...engine(), config: { retake: { kind: 'assigned', assignedExamId: 'x1', title: 'Circuits - Test (EE)', timeLimitSecs: 3600 } } };
+    const qs = QS.map((q, i) => ({ ...q, subtopic: 'Electric Circuits 1', subtopicName: i === 0 ? 'Nodal Analysis' : 'Ohm’s Law' }));
+    render(
+      <MemoryRouter initialEntries={['/simulator']}>
+        <Routes>
+          <Route path="/simulator" element={<SimulatorDiagnostics session={{ ...session({ verdict: 'FAILED', score: 33, generalAverage: 33, sessionId: 's1' }), questions: qs }} engine={e} />} />
+          <Route path="/exams" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText('33%').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Score · pass mark 70%/)).toBeInTheDocument();
+    expect(screen.getByText('Under the 70% pass mark.')).toBeInTheDocument();
+    expect(screen.queryByText('Not asked')).toBeNull();
+    const by = screen.getByRole('heading', { name: 'By subtopic' }).closest('section, div');
+    expect(by).toHaveTextContent('Nodal Analysis');
+    expect(by).toHaveTextContent('0 of 1');
+    expect(by).toHaveTextContent('1 of 2');
+    expect(screen.queryByRole('button', { name: 'Take another' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Take it again' }));
+    expect(e.startSimulation.mock.calls[0][0]).toMatchObject({ count: 3, retake: { kind: 'assigned', assignedExamId: 'x1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Assigned' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('?tab=assigned');
   });
 
   it('takes another from setup', () => {
