@@ -104,7 +104,16 @@ export function learnerSection(exam) {
   const state = exam.availability ?? 'open';
   if (state === 'upcoming') return 'upcoming';
   if (state !== 'open') return 'shut';
-  return exam.mine ? 'taken' : 'todo';
+  return isDone(exam) ? 'taken' : 'todo';
+}
+
+/** Done: taken timed at least once, or every item answered (untimed practice counts). */
+export const isDone = (exam) => !!exam?.mine || (exam?.practised?.answered ?? 0) >= (exam?.itemCount || Infinity);
+
+/** "Practised 120 of 294 · 78% right": the set's items answered in any mode, each by its latest answer. */
+export function practisedLine(practised, itemCount) {
+  if (!practised?.answered) return null;
+  return `Practised ${practised.answered} of ${itemCount} · ${Math.round((practised.right / practised.answered) * 100)}% right`;
 }
 
 /** Order inside a part of the learner's list: what opens soonest first; locked before closed. */

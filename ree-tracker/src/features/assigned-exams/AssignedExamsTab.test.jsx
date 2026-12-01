@@ -30,6 +30,7 @@ const renderTab = () => render(
       <Route path="/simulator" element={<Simulator />} />
       <Route path="/practice" element={<Simulator />} />
       <Route path="/battle/:id" element={<p>battle lobby</p>} />
+      <Route path="/exams/sittings/:id" element={<p>review page</p>} />
     </Routes>
   </MemoryRouter>,
 );
@@ -38,6 +39,7 @@ let items;
 beforeEach(() => {
   __resetAssignedExamList();
   vi.clearAllMocks();
+  localStorage.clear();
   items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'Mixed', mine: { attempts: 2, best: 78, first: 64 }, class: { average: 66, takers: 5 } })];
   apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? run : { items }));
 });
@@ -50,7 +52,7 @@ describe('Exams › Assigned', () => {
     const fresh = (await screen.findByText('EE prelim, week 3')).closest('article');
     expect(within(fresh).getByText('Up next')).toBeInTheDocument();
     expect(fresh).toHaveTextContent('40 items · 2 h 24 min timed, or untimed practice');
-    expect(screen.getByRole('progressbar', { name: 'Mixed topics: 0 of 1 sets taken' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Mixed topics: 0 of 1 sets done' })).toBeInTheDocument();
     expect(within(fresh).getByText('Circuits 1 and Machinery 1.')).toBeInTheDocument();
     expect(within(fresh).getByRole('button', { name: 'Start: EE prelim, week 3' })).toBeInTheDocument();
 
@@ -95,6 +97,47 @@ describe('Exams › Assigned', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Taken 1' }));
     expect(screen.queryByText('New one')).toBeNull();
     expect(screen.getByText('Taken one')).toBeInTheDocument();
+  });
+
+  it('shows how much of a set the learner has practised, and counts a set practised in full as done', async () => {
+    items = [
+      exam({ id: 'p1', title: 'Algebra - Practice Problems', kind: 'practice-set', itemCount: 4, practised: { answered: 4, right: 3 }, topics: [T('Mathematics', 'Algebra', 4, 1)], subject: 'Mathematics' }),
+      exam({ id: 'p2', title: 'Algebra - Test', kind: 'exam', itemCount: 50, practised: { answered: 20, right: 15 }, topics: [T('Mathematics', 'Algebra', 50, 1)], subject: 'Mathematics' }),
+    ];
+    renderTab();
+    const practice = (await screen.findByText('Practice Problems')).closest('article');
+    expect(practice).toHaveTextContent('Practised 4 of 4 · 75% right');
+    expect(screen.getByRole('progressbar', { name: 'Algebra: 1 of 2 sets done' })).toBeInTheDocument();
+    expect(within(screen.getByText('Test').closest('article')).getByText('Up next')).toBeInTheDocument();
+  });
+
+  it('opens the review of the learner’s last try', async () => {
+    items = [exam({ mine: { attempts: 2, best: 80, first: 60, lastSessionId: 's9', lastAt: '2026-11-30T00:00:00Z' } })];
+    renderTab();
+    fireEvent.click(await screen.findByRole('link', { name: 'Review last try: EE prelim, week 3' }));
+    expect(await screen.findByText('review page')).toBeInTheDocument();
+  });
+
+  it('resumes an unfinished timed sitting of the set from its card', async () => {
+    localStorage.setItem('ree_sim_cache', JSON.stringify({
+      config: { retake: { kind: 'assigned', assignedExamId: 'x1' } }, questions: [{ id: 'q1' }, { id: 'q2' }], answers: { q1: 'A' }, endTime: Date.now() + 30 * 60 * 1000,
+    }));
+    renderTab();
+    const card = (await screen.findByText('EE prelim, week 3')).closest('article');
+    expect(card).toHaveTextContent(/Unfinished: 1 of 2 answered · (30m 00s|29m \d\ds) left/);
+    fireEvent.click(within(card).getByRole('button', { name: 'Resume: EE prelim, week 3' }));
+    expect(simulatorState()).toEqual({ resumeDraft: true });
+  });
+
+  it('asks before a timed start replaces another unfinished exam', async () => {
+    localStorage.setItem('ree_sim_cache', JSON.stringify({ config: {}, questions: [{ id: 'q1' }], answers: {}, endTime: Date.now() + 60 * 60 * 1000 }));
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('You have an unfinished exam on this device');
+    expect(within(sheet).getByRole('button', { name: 'Start anyway' })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Resume that one' }));
+    expect(simulatorState()).toEqual({ resumeDraft: true });
   });
 
   it('runs it timed in the simulator with its own time', async () => {

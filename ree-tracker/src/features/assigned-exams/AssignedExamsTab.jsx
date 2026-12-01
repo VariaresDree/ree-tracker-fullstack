@@ -14,16 +14,17 @@
 //     exam's items in order, itemsPreset keepOrder). Not in the results.
 //   - Battle: hosts a ranked battle on the exam and opens its lobby.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Badge, Button, Card, EmptyState, Modal, ProgressIndicator, SegmentedControl, Skeleton, StatusPill } from '../../components/ui';
-import { ClipboardList, Clock, FileText, Play } from '../../components/ui/icons';
+import { ClipboardList, Clock, FileText, Play, RotateCcw } from '../../components/ui/icons';
 import { createMultiplayerBattle } from '../../services/dbQueries';
 import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
 import { getAssignedExamRun, listAssignedExams } from './assignedExamsApi';
+import { savedSitting } from '../exams/savedRuns';
 import {
-  availabilityLine, classLine, examLength, groupByModule, kindOf, learnerSection, PASS, shortTitle, subjectOf, subjectTabs, topicsLine, triesLine,
+  availabilityLine, classLine, examLength, groupByModule, isDone, kindOf, learnerSection, PASS, practisedLine, shortTitle, subjectOf, subjectTabs, topicsLine, triesLine,
 } from './examMath';
 
 // The pill for a set a learner can't start now.
@@ -39,7 +40,12 @@ const lengthLine = (exam) => (isPractice(exam)
 
 // One row per set. Only the module's next set to take gets the filled button,
 // so a card never shows a stack of equal purple bars.
-function ExamRow({ exam, moduleName, next, onStart }) {
+const RESUME = { resumeDraft: true };
+
+function ExamRow({ exam, moduleName, next, saved, onStart }) {
+  const navigate = useNavigate();
+  const resuming = saved?.assignedExamId === exam.id;
+  const practised = practisedLine(exam.practised, exam.itemCount);
   const shut = SHUT[exam.availability];
   const when = availabilityLine(exam);
   const kind = kindOf(exam.kind);
@@ -61,10 +67,22 @@ function ExamRow({ exam, moduleName, next, onStart }) {
           <p className="text-sm text-muted2">{lengthLine(exam)}</p>
           {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">{covers}</p>}
           {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}
+          {practised && <p className="text-sm text-muted2">{practised}</p>}
           {exam.class && <p className="text-sm text-muted2">{classLine(exam.class)}</p>}
+          {resuming && <p className="text-sm text-textMain">Unfinished: {saved.summary}</p>}
+          {exam.mine?.lastSessionId && (
+            <Link to={`/exams/sittings/${encodeURIComponent(exam.mine.lastSessionId)}`} className="text-sm font-medium text-[var(--accent-velocity)] hover:underline self-start" aria-label={`Review last try: ${exam.title}`}>
+              Review last try
+            </Link>
+          )}
           {when && <p className={shut ? 'text-sm text-textMain' : 'text-sm text-muted2'}>{when}</p>}
         </div>
-        {!shut && (
+        {!shut && resuming && (
+          <Button size="sm" onClick={() => navigate('/simulator', { state: RESUME })} className="self-start shrink-0 sm:self-center" aria-label={`Resume: ${exam.title}`}>
+            <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> Resume
+          </Button>
+        )}
+        {!shut && !resuming && (
           <Button
             size="sm"
             variant={next ? 'primary' : 'secondary'}
@@ -80,9 +98,9 @@ function ExamRow({ exam, moduleName, next, onStart }) {
   );
 }
 
-function ModuleCard({ group, onStart }) {
+function ModuleCard({ group, saved, onStart }) {
   const headingId = `module-${group.key.replace(/[^a-z0-9]+/gi, '-')}`;
-  const taken = group.exams.filter((e) => e.mine).length;
+  const taken = group.exams.filter(isDone).length;
   const total = group.exams.length;
   const next = group.exams.find((e) => learnerSection(e) === 'todo');
   return (
@@ -91,13 +109,13 @@ function ModuleCard({ group, onStart }) {
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 id={headingId} className="text-base font-semibold text-textMain">{group.name}</h3>
-            <p className="text-sm text-muted2 tabular-nums">{taken} of {total} {total === 1 ? 'set' : 'sets'} taken</p>
+            <p className="text-sm text-muted2 tabular-nums">{taken} of {total} {total === 1 ? 'set' : 'sets'} done</p>
           </div>
-          <ProgressIndicator size="sm" value={taken} max={total} tone={taken === total ? 'success' : 'velocity'} ariaLabel={`${group.name}: ${taken} of ${total} sets taken`} />
+          <ProgressIndicator size="sm" value={taken} max={total} tone={taken === total ? 'success' : 'velocity'} ariaLabel={`${group.name}: ${taken} of ${total} sets done`} />
         </div>
         <ul className="flex flex-col divide-y divide-border">
           {group.exams.map((exam) => (
-            <ExamRow key={exam.id} exam={exam} moduleName={group.name} next={exam === next} onStart={onStart} />
+            <ExamRow key={exam.id} exam={exam} moduleName={group.name} next={exam === next} saved={saved} onStart={onStart} />
           ))}
         </ul>
       </Card>
@@ -118,6 +136,9 @@ export function StartSheet({ exam, onClose }) {
   const [mode, setMode] = useState(isPractice(exam) ? 'practice' : 'timed');
   const [state, setState] = useState({ loading: false, error: '' });
   const length = examLength(exam.timeLimitSecs);
+  // The simulator holds one timed sitting at a time: starting another replaces it.
+  const [saved] = useState(() => savedSitting());
+  const replacing = mode === 'timed' && saved;
 
   const start = async () => {
     setState({ loading: true, error: '' });
@@ -165,8 +186,11 @@ export function StartSheet({ exam, onClose }) {
       footer={(
         <>
           <Button variant="secondary" onClick={onClose} disabled={state.loading}>Not now</Button>
+          {replacing && (
+            <Button variant="secondary" onClick={() => navigate('/simulator', { state: RESUME })} disabled={state.loading}>Resume that one</Button>
+          )}
           <Button onClick={start} loading={state.loading} disabled={state.loading}>
-            {mode === 'battle' ? 'Host battle' : mode === 'practice' ? 'Start practice' : 'Start timed'}
+            {mode === 'battle' ? 'Host battle' : mode === 'practice' ? 'Start practice' : replacing ? 'Start anyway' : 'Start timed'}
           </Button>
         </>
       )}
@@ -180,6 +204,11 @@ export function StartSheet({ exam, onClose }) {
         <SegmentedControl label="How do you want to take it?" value={mode} onChange={setMode} options={MODES} />
         <p className="text-sm text-muted2" aria-live="polite">{note}</p>
       </div>
+      {replacing && (
+        <p role="alert" className="text-sm text-textMain mt-3">
+          You have an unfinished exam on this device ({saved.summary}). Starting this one timed replaces it.
+        </p>
+      )}
       {state.error && <p role="alert" className="text-sm text-[var(--accent-danger)] mt-3">{state.error}</p>}
     </Modal>
   );
@@ -203,8 +232,9 @@ export default function AssignedExamsTab() {
   const firstTodo = tabs.find((t) => (items || []).some((e) => subjectOf(e) === t.value && learnerSection(e) === 'todo'));
   const active = tabs.some((t) => t.value === subject) ? subject : (firstTodo || tabs[0])?.value;
   const inSubject = (items || []).filter((e) => subjectOf(e) === active);
-  const counts = { all: inSubject.length, todo: inSubject.filter((e) => learnerSection(e) === 'todo').length, taken: inSubject.filter((e) => e.mine).length };
-  const shown = inSubject.filter((e) => show === 'all' || (show === 'todo' ? learnerSection(e) === 'todo' : !!e.mine));
+  const counts = { all: inSubject.length, todo: inSubject.filter((e) => learnerSection(e) === 'todo').length, taken: inSubject.filter(isDone).length };
+  const shown = inSubject.filter((e) => show === 'all' || (show === 'todo' ? learnerSection(e) === 'todo' : isDone(e)));
+  const saved = useMemo(() => savedSitting(), []);
   const groups = groupByModule(shown);
 
   if (state.error) {
@@ -244,7 +274,7 @@ export default function AssignedExamsTab() {
           description={show === 'todo' ? 'You’ve taken every open set in this subject.' : 'Sets you take show here with your best score.'}
           action={<Button variant="secondary" size="sm" onClick={() => setShow('all')}>Show all</Button>}
         />
-      ) : groups.map((g) => <ModuleCard key={g.key} group={g} onStart={setTaking} />)}
+      ) : groups.map((g) => <ModuleCard key={g.key} group={g} saved={saved} onStart={setTaking} />)}
       {taking && <StartSheet exam={taking} onClose={() => setTaking(null)} />}
     </div>
   );
