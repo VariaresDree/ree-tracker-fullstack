@@ -1,32 +1,36 @@
 // Admin › Assigned exams: the exams the admin has put together from the bank,
 // drafts and published, the builder for a new one or an edit (?exam=new or
 // ?exam=<id>, so Back leaves it), one exam's results (?results=<id>) and the
-// module-pack import (?import=1, PackImport).
+// module-pack import (?import=1, PackImport) and a set's proofread
+// (?proof=<id>, ProofreadSet: every item with its key and explanation).
 // Learners see only published ones.
 //
 // The list (2026-12-01): subject tabs (Math, ESAS, EE, Mixed), then one card
 // per module (the topic a set is about, in syllabus order) holding its sets,
 // each series' test before its practice set; search, type and draft or
-// published narrow it. A row shows what it is and how it went; Results and
-// Edit (and Publish, for a draft) are on it, and More holds the rest: the
-// kind, Lock, Unpublish and Delete.
+// published narrow it. A row shows what it is (its short title inside the
+// card, the full one beneath) and how it went; Proofread, Results and Edit
+// (and Publish, for a draft) are on it, and More holds the rest: the kind,
+// Lock, Unpublish and Delete. A card's own More publishes all its drafts at
+// once, or takes all its sets back to draft (a module pack's sets go together).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toDisplaySubject } from '@ree/shared';
 import { Badge, Button, Card, EmptyState, FormField, Input, SectionHeader, SegmentedControl, Select, Skeleton, StatusPill } from '../../../components/ui';
-import { BarChart3, ClipboardList, FileUp, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
-import { EXAM_KINDS, examLength, groupByModule, kindCounts, kindOf, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
+import { BarChart3, ClipboardList, FileUp, ListChecks, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
+import { EXAM_KINDS, examLength, groupByModule, kindCounts, kindOf, shortTitle, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { deleteAdminExam, listAdminExams, setAdminExamKind, setAdminExamLocked, setAdminExamStatus } from '../assignedExamsApi';
 import ExamBuilder from './ExamBuilder';
 import ExamResults from './ExamResults';
 import PackImport from './PackImport';
+import ProofreadSet from './ProofreadSet';
 
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const STATUS_FILTERS = [{ value: 'all', label: 'All' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }];
 
-function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDelete }) {
+function ExamRow({ exam, moduleName, busy, onEdit, onProof, onResults, onStatus, onLock, onKind, onDelete }) {
   const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const published = exam.status === 'published';
@@ -43,7 +47,8 @@ function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDe
               {!exam.locked && exam.availability === 'upcoming' && <StatusPill tone="velocity">Scheduled</StatusPill>}
               {!exam.locked && exam.availability === 'closed' && <StatusPill tone="neutral">Closed</StatusPill>}
             </div>
-            <p className="font-semibold text-textMain break-words min-w-0">{exam.title}</p>
+            <p className="font-semibold text-textMain break-words min-w-0">{shortTitle(exam.title, moduleName)}</p>
+            {shortTitle(exam.title, moduleName) !== exam.title && <p className="text-xs text-muted2 break-words min-w-0">{exam.title}</p>}
             <p className="text-sm text-muted2">
               {subject} · {exam.itemCount} items · {examLength(exam.timeLimitSecs)}
               {' · '}{published ? `posted ${day(exam.publishedAt)}` : `saved ${day(exam.updatedAt)}`}
@@ -61,6 +66,9 @@ function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDe
             )}
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
+            <Button size="sm" variant="secondary" onClick={() => onProof(exam)} disabled={busy}>
+              <ListChecks size={14} strokeWidth={1.75} aria-hidden="true" /> Proofread
+            </Button>
             {published && (
               <Button size="sm" variant="secondary" onClick={() => onResults(exam)} disabled={busy}>
                 <BarChart3 size={14} strokeWidth={1.75} aria-hidden="true" /> Results
@@ -109,11 +117,48 @@ function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDe
   );
 }
 
+/** One module's card: its sets, and a More that publishes its drafts or takes them all back. */
+function ModuleCard({ group, busy, onAll, children }) {
+  const [more, setMore] = useState(false);
+  const drafts = group.exams.filter((e) => e.status !== 'published');
+  const live = group.exams.filter((e) => e.status === 'published');
+  const headingId = `module-${group.key.replace(/[^a-z0-9]+/gi, '-')}`;
+  return (
+    <section aria-labelledby={headingId}>
+      <Card padding="sm" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h3 id={headingId} className="text-base font-semibold text-textMain">{group.name}</h3>
+          <div className="flex items-center gap-1">
+            <p className="text-sm text-muted2">{group.exams.length} {group.exams.length === 1 ? 'set' : 'sets'}</p>
+            {group.exams.length > 1 && (
+              <Button size="sm" variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-label={`More for ${group.name}`}>
+                <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        </div>
+        {more && (
+          <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+            {drafts.length > 0 && (
+              <Button size="sm" onClick={() => onAll(drafts, 'published')} loading={busy} disabled={busy}>Publish {drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'}</Button>
+            )}
+            {live.length > 0 && (
+              <Button size="sm" variant="secondary" onClick={() => onAll(live, 'draft')} disabled={busy}>Unpublish all {live.length}</Button>
+            )}
+          </div>
+        )}
+        {children}
+      </Card>
+    </section>
+  );
+}
+
 export default function AssignedExamsAdmin() {
   const [params, setParams] = useSearchParams();
   const editing = params.get('exam');
   const viewing = params.get('results');
   const importing = params.get('import');
+  const proofing = params.get('proof');
   const [state, setState] = useState({ items: null, error: '' });
   const [busyId, setBusyId] = useState(null);
   const [search, setSearch] = useState('');
@@ -125,13 +170,14 @@ export default function AssignedExamsAdmin() {
     (items) => setState({ items, error: '' }),
     (err) => setState({ items: null, error: plainError(err) }),
   ), []);
-  useEffect(() => { if (!editing && !viewing && !importing) load(); }, [editing, viewing, importing, load]);
+  useEffect(() => { if (!editing && !viewing && !importing && !proofing) load(); }, [editing, viewing, importing, proofing, load]);
 
   const show = (key, id) => setParams((prev) => {
     const next = new URLSearchParams(prev);
     next.delete('exam');
     next.delete('results');
     next.delete('import');
+    next.delete('proof');
     if (id) next.set(key, id);
     return next;
   });
@@ -161,6 +207,22 @@ export default function AssignedExamsAdmin() {
     patch(exam, await setAdminExamKind(exam.id, next));
     toast.success(`Moved to ${kindOf(next).plural}.`);
   });
+  // A module's sets in one go: one after another, one toast, the list read again.
+  const [bulkKey, setBulkKey] = useState(null);
+  const onAll = async (group, exams, next) => {
+    setBulkKey(group.key);
+    let done = 0;
+    try {
+      for (const exam of exams) {
+        patch(exam, await setAdminExamStatus(exam.id, next));
+        done += 1;
+      }
+      toast.success(next === 'published' ? `Published ${done} sets for every learner.` : `${done} sets back to draft. Learners no longer see them.`);
+    } catch (err) {
+      toast.error(`${done} of ${exams.length} done. ${plainError(err)}`);
+    }
+    setBulkKey(null);
+  };
   const onDelete = (exam) => act(exam, async () => {
     await deleteAdminExam(exam.id);
     setState((s) => ({ ...s, items: s.items.filter((e) => e.id !== exam.id) }));
@@ -180,7 +242,8 @@ export default function AssignedExamsAdmin() {
   const groups = groupByModule(shown);
   const counts = kindCounts(inSubject);
 
-  if (importing) return <PackImport onDone={() => show('import', null)} />;
+  if (importing) return <PackImport onDone={() => show('import', null)} onProof={(id) => show('proof', id)} />;
+  if (proofing) return <ProofreadSet key={proofing} examId={proofing} onBack={() => show('proof', null)} onResults={(id) => show('results', id)} />;
   if (viewing) return <ExamResults key={viewing} examId={viewing} onBack={() => show('results', null)} />;
   if (editing) return <ExamBuilder key={editing} examId={editing === 'new' ? null : editing} onDone={() => open(null)} />;
 
@@ -242,19 +305,16 @@ export default function AssignedExamsAdmin() {
               action={filtering && <Button variant="secondary" size="sm" onClick={clear}>Clear filters</Button>}
             />
           ) : groups.map((g) => (
-            <section key={g.key} aria-labelledby={`module-${g.key.replace(/[^a-z0-9]+/gi, '-')}`}>
-              <Card padding="sm" className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h3 id={`module-${g.key.replace(/[^a-z0-9]+/gi, '-')}`} className="text-base font-semibold text-textMain">{g.name}</h3>
-                <p className="text-sm text-muted2">{g.exams.length} {g.exams.length === 1 ? 'set' : 'sets'}</p>
-              </div>
+            <ModuleCard key={g.key} group={g} busy={bulkKey === g.key} onAll={(exams, next) => onAll(g, exams, next)}>
               <ul className="flex flex-col divide-y divide-border">
                 {g.exams.map((exam) => (
                   <ExamRow
                     key={exam.id}
                     exam={exam}
+                    moduleName={g.key === 'mixed' ? null : g.name}
                     busy={busyId === exam.id}
                     onEdit={(e) => open(e.id)}
+                    onProof={(e) => show('proof', e.id)}
                     onResults={(e) => show('results', e.id)}
                     onStatus={onStatus}
                     onLock={onLock}
@@ -263,8 +323,7 @@ export default function AssignedExamsAdmin() {
                   />
                 ))}
               </ul>
-              </Card>
-            </section>
+            </ModuleCard>
           ))}
         </>
       )}

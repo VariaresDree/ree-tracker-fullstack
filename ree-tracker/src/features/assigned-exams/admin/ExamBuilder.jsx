@@ -2,7 +2,9 @@
 // name the exam, set its time, save it as a draft or publish it for every
 // learner. Two panes side by side on wide screens; on a phone one at a time,
 // switched by "Bank" / "Your exam". Learners get the questions in the order
-// numbered here (move one up or down), each with their own order of choices.
+// numbered here (move one up or down, or type its number), each with their
+// own order of choices. A save that can't go says why under the field; Back
+// asks first while there are changes not saved.
 import { useEffect, useId, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { normalizeSubject, toDisplaySubject } from '@ree/shared';
@@ -21,6 +23,10 @@ import { getAdminExam, saveAdminExam } from '../assignedExamsApi';
 import { EXAM_KINDS, fromLocalInput, MAX_ITEMS, MAX_MINUTES, MIN_ITEMS, paceMinutes, subjectMix, toLocalInput } from '../examMath';
 
 const PAGE = 30;
+const EMPTY_FORM = { title: '', description: '', minutes: '', opensAt: '', closesAt: '' };
+/** What a save would send, as one string: Back compares it with the last one loaded or saved. */
+const editSignature = (form, picked, kind) => JSON.stringify([form, picked.map((q) => q.id), kind]);
+
 const RANDOM_SIZES = [10, 25, 50, 100];
 const letter = (i) => String.fromCharCode(65 + i);
 
@@ -89,11 +95,35 @@ function BankRow({ q, picked, full, onToggle }) {
   );
 }
 
-function PickedRow({ q, index, last, onRemove, onMove }) {
+/** The question's number, typed: it moves there on Enter or when the box loses focus. */
+function PlaceBox({ index, count, onMoveTo }) {
+  const [draft, setDraft] = useState(String(index + 1));
+  const commit = () => {
+    const to = Number(draft);
+    if (Number.isInteger(to) && to >= 1 && to <= count && to !== index + 1) onMoveTo(index, to - 1);
+    else setDraft(String(index + 1));
+  };
+  return (
+    <Input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={count}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
+      aria-label={`Number of question ${index + 1}`}
+      className="w-16 text-center tabular-nums"
+    />
+  );
+}
+
+function PickedRow({ q, index, last, count, onRemove, onMove, onMoveTo }) {
   return (
     <li>
       <Card variant="inset" padding="sm" className="flex gap-3 items-start">
-        <span className="font-mono text-xs text-muted2 pt-1 tabular-nums w-6 shrink-0 text-right">{index + 1}</span>
+        <PlaceBox key={`${q.id}-${index}`} index={index} count={count} onMoveTo={onMoveTo} />
         <div className="min-w-0 flex-1 flex flex-col gap-1.5">
           <QuestionMeta q={q} />
           <div className="text-sm text-textMain leading-relaxed line-clamp-3 min-w-0 break-words"><LatexRenderer content={q.text} /></div>
@@ -145,7 +175,7 @@ export default function ExamBuilder({ examId = null, onDone }) {
   const dynamicTOS = useStore((s) => s.dynamicTOS) || {};
   const [loading, setLoading] = useState(!!examId);
   const [loadError, setLoadError] = useState('');
-  const [form, setForm] = useState({ title: '', description: '', minutes: '', opensAt: '', closesAt: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [picked, setPicked] = useState([]);
   const [status, setStatus] = useState('draft');
   const [kind, setKind] = useState('exam');
@@ -153,6 +183,10 @@ export default function ExamBuilder({ examId = null, onDone }) {
   const [takers, setTakers] = useState(0);
   const [saving, setSaving] = useState(null);
   const [view, setView] = useState('bank');
+  const [tried, setTried] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  // What was last loaded or saved, to tell whether Back would lose anything.
+  const [baseline, setBaseline] = useState(() => editSignature(EMPTY_FORM, [], 'exam'));
 
   const [subject, setSubject] = useState('All');
   const [topic, setTopic] = useState('All');
@@ -170,14 +204,16 @@ export default function ExamBuilder({ examId = null, onDone }) {
     getAdminExam(examId).then(
       (item) => {
         if (!live) return;
-        setForm({
+        const loaded = {
           title: item.title,
           description: item.description || '',
           minutes: String(Math.round(item.timeLimitSecs / 60)),
           opensAt: toLocalInput(item.opensAt),
           closesAt: toLocalInput(item.closesAt),
-        });
+        };
+        setForm(loaded);
         setPicked(item.questions || []);
+        setBaseline(editSignature(loaded, item.questions || [], item.kind || 'exam'));
         setStatus(item.status);
         setKind(item.kind || 'exam');
         setMissing(item.missing || 0);
@@ -197,6 +233,14 @@ export default function ExamBuilder({ examId = null, onDone }) {
   const toggle = (q) => setPicked((prev) => (
     prev.some((p) => p.id === q.id) ? prev.filter((p) => p.id !== q.id) : (prev.length >= MAX_ITEMS ? prev : [...prev, q])
   ));
+
+  // Straight to a number: the others close up around it.
+  const moveTo = (from, to) => setPicked((prev) => {
+    const next = [...prev];
+    const [q] = next.splice(from, 1);
+    next.splice(to, 0, q);
+    return next;
+  });
 
   // Swap with the neighbour above (-1) or below (+1): the numbers learners see.
   const move = (index, by) => setPicked((prev) => {
@@ -225,6 +269,19 @@ export default function ExamBuilder({ examId = null, onDone }) {
     setAddingRandom(false);
   };
 
+  const dirty = editSignature(form, picked, kind) !== baseline;
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const back = () => (dirty && !saving ? setLeaving(true) : onDone(null));
+
+  const titleError = !form.title.trim() ? 'Give the exam a title.' : undefined;
+  const timeError = !(minutes >= 1 && minutes <= MAX_MINUTES) ? `Set a time between 1 and ${MAX_MINUTES} minutes (24 hours).` : undefined;
+  const closeError = form.opensAt && form.closesAt && new Date(form.closesAt) <= new Date(form.opensAt) ? 'It has to close after it opens.' : undefined;
+  const itemsError = picked.length < MIN_ITEMS ? 'Pick at least one question.' : undefined;
   const problem = !form.title.trim() ? 'Give the exam a title.'
     : picked.length < MIN_ITEMS ? 'Pick at least one question.'
       : !(minutes >= 1 && minutes <= MAX_MINUTES) ? `Set a time between 1 and ${MAX_MINUTES} minutes (24 hours).`
@@ -232,7 +289,7 @@ export default function ExamBuilder({ examId = null, onDone }) {
           : null;
 
   const save = async (nextStatus) => {
-    if (problem) { toast.error(problem); return; }
+    if (problem) { setTried(true); toast.error(problem); return; }
     setSaving(nextStatus);
     try {
       const saved = await saveAdminExam(examId, {
@@ -246,6 +303,7 @@ export default function ExamBuilder({ examId = null, onDone }) {
         closesAt: fromLocalInput(form.closesAt),
       });
       toast.success(nextStatus === 'published' ? (status === 'published' ? 'Changes saved.' : 'Published for every learner.') : 'Draft saved.');
+      setBaseline(editSignature(form, picked, kind));
       onDone(saved);
     } catch (err) {
       toast.error(plainError(err));
@@ -274,11 +332,18 @@ export default function ExamBuilder({ examId = null, onDone }) {
         title={examId ? 'Edit exam' : 'New exam'}
         description="Pick questions from the bank. Learners get them in the order numbered under Your exam (move one up or down to change it), each with their own order of choices; answers and explanations show after they submit."
         actions={(
-          <Button variant="ghost" size="sm" onClick={() => onDone(null)}>
+          <Button variant="ghost" size="sm" onClick={back}>
             <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" /> All assigned exams
           </Button>
         )}
       />
+      {leaving && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[var(--radius-default)] border border-border bg-surface2/60 p-3 text-sm text-textMain">
+          <span className="min-w-0 flex-1">You have changes not saved. Leave anyway?</span>
+          <Button size="sm" variant="ghost" tone="danger" onClick={() => onDone(null)}>Leave without saving</Button>
+          <Button size="sm" variant="secondary" onClick={() => setLeaving(false)}>Keep editing</Button>
+        </div>
+      )}
 
       <StickyToolbar role="region" aria-label="Save this exam">
         <span className="text-sm text-textMain tabular-nums" aria-live="polite">
@@ -384,13 +449,13 @@ export default function ExamBuilder({ examId = null, onDone }) {
               onChange={setKind}
               options={EXAM_KINDS.map((k) => ({ value: k.value, label: k.label }))}
             />
-            <FormField label="Title" required>
+            <FormField label="Title" required error={tried ? titleError : undefined}>
               <Input value={form.title} maxLength={120} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
             </FormField>
             <FormField label="Note for learners" hint="Optional. What it covers, or when to take it.">
               <Textarea rows={2} value={form.description} maxLength={500} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
             </FormField>
-            <FormField label="Time (minutes)" hint={`The board’s pace for these questions is ${autoMinutes} min.`}>
+            <FormField label="Time (minutes)" hint={`The board’s pace for these questions is ${autoMinutes} min.`} error={tried ? timeError : undefined}>
               <Input
                 type="number"
                 inputMode="numeric"
@@ -407,18 +472,19 @@ export default function ExamBuilder({ examId = null, onDone }) {
                 <FormField label="Opens">
                   <Input type="datetime-local" value={form.opensAt} onChange={(e) => setForm((f) => ({ ...f, opensAt: e.target.value }))} />
                 </FormField>
-                <FormField label="Closes">
+                <FormField label="Closes" error={tried ? closeError : undefined}>
                   <Input type="datetime-local" value={form.closesAt} min={form.opensAt || undefined} onChange={(e) => setForm((f) => ({ ...f, closesAt: e.target.value }))} />
                 </FormField>
               </div>
               <p className="text-xs text-muted2">Leave either empty for no limit. Learners see it before it opens and after it closes, but can only start it in between; a sitting started before it closes still counts. Lock it from the list to stop it at any time.</p>
             </fieldset>
             {picked.length > 0 && <p className="text-sm text-muted2">{subjectMix(picked)}</p>}
+            {tried && itemsError && <p role="alert" className="text-sm text-[var(--accent-danger)]">{itemsError}</p>}
             {picked.length === 0 ? (
               <EmptyState compact title="No questions yet" description="Tick questions in the bank, or add some at random." />
             ) : (
               <ol className="flex flex-col gap-2">
-                {picked.map((q, i) => <PickedRow key={q.id} q={q} index={i} last={i === picked.length - 1} onRemove={toggle} onMove={move} />)}
+                {picked.map((q, i) => <PickedRow key={q.id} q={q} index={i} count={picked.length} last={i === picked.length - 1} onRemove={toggle} onMove={move} onMoveTo={moveTo} />)}
               </ol>
             )}
           </section>

@@ -1,12 +1,13 @@
 // Admin › Assigned exams › Results: how the learners did on one exam. Each
 // learner's FIRST sitting is the one that counts here (the honest one), with
 // their best and how many tries beside it. Below, every question by the share
-// right on first sittings, hardest first: under 30% is a hard question or a
-// wrong key, and Edit opens it.
+// right on first sittings, hardest first or in the exam's own order, with the
+// wrong choice picked most: under 30% is a hard question or a wrong key, and
+// Edit opens it. Last, the learners active lately who haven't taken it.
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { toDisplaySubject, normalizeSubject } from '@ree/shared';
-import { Button, Card, DataTable, EmptyState, Grid, KpiTile, SectionHeader, Skeleton, StatusPill } from '../../../components/ui';
+import { Button, Card, DataTable, EmptyState, Grid, KpiTile, SectionHeader, SegmentedControl, Skeleton, StatusPill } from '../../../components/ui';
 import { ChevronLeft, Download, Pencil, TriangleAlert } from '../../../components/ui/icons';
 import LatexRenderer from '../../../components/LatexRenderer';
 import QuestionEditModal from '../../library/QuestionEditModal';
@@ -37,6 +38,7 @@ function ItemRow({ item, onEdit, busy }) {
     <li>
       <Card variant="inset" padding="sm" className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
         <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0 sm:w-28">
+          {item.n != null && <span className="text-xs font-semibold text-muted2 tabular-nums">Item {item.n}</span>}
           <StatusPill tone={tone(item.pct)}>{item.pct}% right</StatusPill>
           <span className="text-xs text-muted2 tabular-nums">{item.correct} of {item.answered}</span>
         </div>
@@ -47,6 +49,11 @@ function ItemRow({ item, onEdit, busy }) {
               <div className="text-sm text-textMain leading-relaxed line-clamp-3 min-w-0 break-words"><LatexRenderer content={q.text} /></div>
             </>
           ) : <p className="text-sm text-muted2">This question was deleted from the bank.</p>}
+          {item.topWrong && (
+            <p className="text-xs text-muted2 min-w-0 break-words">
+              Most picked wrong: <span className="text-textMain"><LatexRenderer content={item.topWrong.text} inline /></span> ({item.topWrong.count} of {item.answered})
+            </p>
+          )}
           {hard && q && (
             <p className="text-xs text-textMain flex items-center gap-1.5">
               <TriangleAlert size={14} strokeWidth={1.75} aria-hidden="true" className="text-[var(--color-reeAmber-text)] shrink-0" />
@@ -64,7 +71,22 @@ function ItemRow({ item, onEdit, busy }) {
   );
 }
 
+const ORDERS = [{ value: 'hardest', label: 'Hardest first' }, { value: 'exam', label: 'In exam order' }];
+const byPlace = (a, b) => (a.n ?? Infinity) - (b.n ?? Infinity);
+
+function NotTaken({ learners }) {
+  if (!learners?.length) return null;
+  return (
+    <section aria-labelledby="results-not-taken" className="flex flex-col gap-2">
+      <h3 id="results-not-taken" className="text-eyebrow text-muted2">Not taken yet · {learners.length}</h3>
+      <p className="text-sm text-textMain">{learners.map((l) => l.displayName).join(', ')}</p>
+      <p className="text-xs text-muted2">Learners active in the last 30 days with no counted try.</p>
+    </section>
+  );
+}
+
 export default function ExamResults({ examId, onBack }) {
+  const [order, setOrder] = useState('hardest');
   const [state, setState] = useState({ data: null, error: '' });
   const [editing, setEditing] = useState(null);
   const [edit, setEdit] = useState({ saving: false, error: '' });
@@ -121,7 +143,8 @@ export default function ExamResults({ examId, onBack }) {
   if (state.error) return <EmptyState title="Couldn’t load the results" description={state.error} action={back} />;
   if (!state.data) return <div className="flex flex-col gap-3"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-28" /><Skeleton className="h-64" /></div>;
 
-  const { exam, takers, average, passed, learners, items } = state.data;
+  const { exam, takers, average, passed, learners, items, notTaken } = state.data;
+  const ordered = order === 'exam' ? [...items].sort(byPlace) : items;
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
@@ -140,7 +163,10 @@ export default function ExamResults({ examId, onBack }) {
       />
       {saved && <p role="status" className="text-sm text-muted2">{saved}</p>}
       {takers === 0 ? (
-        <EmptyState title="No one has taken it yet" description={exam.status === 'published' ? 'Results show here as learners finish it.' : 'It’s a draft: publish it so learners can take it.'} />
+        <>
+          <EmptyState title="No one has taken it yet" description={exam.status === 'published' ? 'Results show here as learners finish it.' : 'It’s a draft: publish it so learners can take it.'} />
+          <NotTaken learners={notTaken} />
+        </>
       ) : (
         <>
           <Grid kind="kpi" gap="sm">
@@ -153,11 +179,15 @@ export default function ExamResults({ examId, onBack }) {
             <DataTable columns={COLUMNS} rows={learners} rowKey={(r) => r.userId} initialSort={{ key: 'first', dir: 'desc' }} />
           </section>
           <section aria-labelledby="results-items" className="flex flex-col gap-3">
-            <h3 id="results-items" className="text-eyebrow text-muted2">Questions, hardest first</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="results-items" className="text-eyebrow text-muted2">{order === 'exam' ? 'Questions, in exam order' : 'Questions, hardest first'}</h3>
+              <SegmentedControl label="Order" size="sm" value={order} onChange={setOrder} options={ORDERS} />
+            </div>
             <ol className="flex flex-col gap-2">
-              {items.map((item) => <ItemRow key={item.questionId} item={item} onEdit={onEdit} busy={busyId === item.questionId} />)}
+              {ordered.map((item) => <ItemRow key={item.questionId} item={item} onEdit={onEdit} busy={busyId === item.questionId} />)}
             </ol>
           </section>
+          <NotTaken learners={notTaken} />
         </>
       )}
       <QuestionEditModal

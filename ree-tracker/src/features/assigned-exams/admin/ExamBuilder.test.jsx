@@ -178,6 +178,44 @@ describe('ExamBuilder', () => {
     expect(apiRequest.mock.calls[0][2].questionIds).toEqual(['b3', 'b1', 'b2']);
   });
 
+  it('moves a question straight to a number', async () => {
+    render(<ExamBuilder onDone={vi.fn()} />);
+    await screen.findByText('Question b1');
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Jump' } });
+    ['b1', 'b2', 'b3', 'b4'].forEach(pick);
+    const box = screen.getByRole('spinbutton', { name: 'Number of question 4' });
+    fireEvent.change(box, { target: { value: '1' } });
+    fireEvent.blur(box);
+    fireEvent.click(within(toolbar()).getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalled());
+    expect(apiRequest.mock.calls[0][2].questionIds).toEqual(['b4', 'b1', 'b2', 'b3']);
+  });
+
+  it('says what to fix under the field itself', async () => {
+    render(<ExamBuilder onDone={vi.fn()} />);
+    await screen.findByText('Question b1');
+    expect(screen.getByLabelText(/Title/)).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(within(toolbar()).getByRole('button', { name: 'Publish' }));
+    expect(screen.getByLabelText(/Title/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Give the exam a title.', { selector: 'p, span' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'EE prelim' } });
+    expect(screen.getByLabelText(/Title/)).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('asks before leaving with changes not saved', async () => {
+    const onDone = vi.fn();
+    render(<ExamBuilder onDone={onDone} />);
+    await screen.findByText('Question b1');
+    fireEvent.click(screen.getByRole('button', { name: 'All assigned exams' }));
+    expect(onDone).toHaveBeenCalledWith(null);
+    onDone.mockClear();
+    pick('b1');
+    fireEvent.click(screen.getByRole('button', { name: 'All assigned exams' }));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
+    expect(onDone).toHaveBeenCalledWith(null);
+  });
+
   it('keeps the time the admin set', async () => {
     render(<ExamBuilder onDone={vi.fn()} />);
     await screen.findByText('Question b1');

@@ -11,6 +11,7 @@ vi.mock('../../../services/dbQueries', () => ({ apiRequest: vi.fn() }));
 vi.mock('./ExamBuilder', () => ({ default: ({ examId }) => <p>builder {String(examId)}</p> }));
 vi.mock('./ExamResults', () => ({ default: ({ examId }) => <p>results {examId}</p> }));
 vi.mock('./PackImport', () => ({ default: () => <p>pack import</p> }));
+vi.mock('./ProofreadSet', () => ({ default: ({ examId }) => <p>proof {examId}</p> }));
 
 const exam = (over = {}) => ({
   id: 'x1', title: 'EE prelim', subject: 'EE', itemCount: 40, timeLimitSecs: 8640, status: 'draft',
@@ -141,6 +142,40 @@ describe('AssignedExamsAdmin', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Import pack/ }));
     expect(screen.getByText('pack import')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('?tab=exams&import=1');
+  });
+
+  it('opens a set’s proofread in the address', async () => {
+    renderAt();
+    const row = (await screen.findByText('EE prelim')).closest('li');
+    fireEvent.click(within(row).getByRole('button', { name: 'Proofread' }));
+    expect(await screen.findByText('proof x1')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('proof=x1');
+  });
+
+  it('names a set by its short title inside its module card, with the full title beneath', async () => {
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topics: [{ subject: 'Mathematics', topic: 'Algebra', count: 50, order: 1 }] })];
+    renderAt();
+    const row = (await screen.findByText('Test CG2026A')).closest('li');
+    expect(row).toHaveTextContent('Algebra - Test (MATH) CG2026A');
+  });
+
+  it('publishes every draft of a module, and takes them all back', async () => {
+    const alg = [{ subject: 'Mathematics', topic: 'Algebra', count: 50, order: 1 }];
+    items = [
+      exam({ id: 'a1', title: 'Algebra - Test', subject: 'Mathematics', topics: alg }),
+      exam({ id: 'a2', title: 'Algebra - Practice', subject: 'Mathematics', topics: alg }),
+      exam({ id: 'a3', title: 'Algebra - Quiz', subject: 'Mathematics', topics: alg, status: 'published', publishedAt: '2026-11-18T03:00:00Z' }),
+    ];
+    renderAt();
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Algebra' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish 2 drafts' }));
+    await waitFor(() => expect(apiRequest.mock.calls.filter((c) => c[1] === 'PATCH').map((c) => [c[0], c[2]])).toEqual([
+      ['/api/admin/assigned-exams/a1', { status: 'published' }],
+      ['/api/admin/assigned-exams/a2', { status: 'published' }],
+    ]));
+    expect(toast.success).toHaveBeenCalledWith('Published 2 sets for every learner.');
+    fireEvent.click(screen.getByRole('button', { name: 'Unpublish all 3' }));
+    await waitFor(() => expect(apiRequest.mock.calls.filter((c) => c[1] === 'PATCH')).toHaveLength(5));
   });
 
   it('opens a saved exam for editing', () => {
