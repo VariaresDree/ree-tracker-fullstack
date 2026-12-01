@@ -98,9 +98,19 @@ The checker and the server refuse an explanation with no Key idea, no Solution o
 6. **Check the pack** with `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>`. It runs the same checks the server does apart from the database ones, so fix everything it reports.
 7. **Hand it over without making it public.** The repository is public, so never commit a pack or any handout content to it.
    - Create a **secret gist** (`gh gist create --secret pack.json`) and give the owner its **Raw** link. They paste it in Import pack › Pack link.
-   - If the gist can't be made, give the file as a download, or paste it if it is small.
+   - If the gist can't be made, give the file as a download, or paste it if it is small. A cloud session bound to this repository can't make gists: it writes the pack in its scratchpad (never inside the repository) and sends the file; the owner picks it in Import pack › Pack file. `.gitignore` refuses `*.pack.json`, `packs/` and `.coachg/` as a second guard.
    - Alongside the link, give the change list: the items whose key differs from the official key and why, every wording fix, any repeats, and any item you are unsure of.
 8. **The owner imports it** in Admin › Assigned exams › Import pack. The preview shows new versus reused questions and the sets; Import writes them. No password or token is ever shared with a session.
+
+## Topic Check sets from the bank
+
+A syllabus topic with no handout still gets a set: a **Topic Check** made from questions already in the bank. The pack is written the same way, with three differences.
+
+- **The text is the bank's, character for character.** The import matches a live stem and reuses that question, so nothing is copied. Copy `text`, `options` and `answer` from the bank row.
+- **`updateExplanations: true`.** Each item's explanation is the bank's when it already teaches in the layout, or a rewrite when it doesn't; a rewrite replaces the bank's text (the old one goes to the question's history). The server refuses the pack when any key differs from the bank's, so solve every item again first: an item whose key is wrong or doubtful leaves the set and goes on the change list with its question id, for the owner to fix in Proofread or the question editor.
+- **The set:** about 50 items spread across the topic's subtopics with a mix of difficulty (every item that checks out when the topic has fewer than 70), `kind: "exam"`, at the board's pace for the subject. Title: `<Topic> - Topic Check (<SUBJ>)`, such as `Power System Protection - Topic Check (EE)`.
+
+One pack can hold a subject's Topic Checks (up to 12 sets); each question names its own `topic`.
 
 ## What's done, and what's waiting
 
