@@ -1,5 +1,5 @@
 // Small pure rules for assigned exams, shared by the builder and its tests.
-import { boardPaceSeconds, normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { boardPaceSeconds, matchOption, normalizeSubject, toDisplaySubject } from '@ree/shared';
 
 // The server's limits (backend schemas/assignedExamSchemas.js): any size up to
 // a full PRC board's worth, any time up to a day.
@@ -198,4 +198,33 @@ export function importLabel(p) {
   if (p.sets.length) parts.push(`${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'}`);
   const verb = p.questions.updated > 0 && p.questions.new === 0 && !p.sets.length ? 'Replace' : 'Import';
   return `${verb} ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
+}
+
+/**
+ * A pack's problems for the preview: the pack-wide ones first, then each
+ * item's, in the handout's order. "Item 12: …" and "Item 12 appears twice …"
+ * file under 12. [{ ref: string|null, lines: string[] }].
+ */
+export function groupProblems(problems) {
+  const general = [];
+  const byRef = new Map();
+  for (const p of problems || []) {
+    const m = /^Item (\S+?)(?::\s*|\s+)(.*)$/.exec(p);
+    if (!m) { general.push(p); continue; }
+    if (!byRef.has(m[1])) byRef.set(m[1], []);
+    byRef.get(m[1]).push(m[2]);
+  }
+  const items = [...byRef].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([ref, lines]) => ({ ref, lines }));
+  return [...(general.length ? [{ ref: null, lines: general }] : []), ...items];
+}
+
+const KEY_LETTERS = 'ABCDEF';
+/** The choice a pack item's answer names, by its text or its letter (A to F), as the server reads it; null when none. */
+export function keyOf(q) {
+  const options = q?.options || [];
+  const byText = matchOption(q?.answer, options);
+  if (byText) return byText;
+  const letter = /^\(?([A-Fa-f])[).]?$/.exec(String(q?.answer ?? '').trim());
+  const at = letter ? KEY_LETTERS.indexOf(letter[1].toUpperCase()) : -1;
+  return at >= 0 && at < options.length ? options[at] : null;
 }

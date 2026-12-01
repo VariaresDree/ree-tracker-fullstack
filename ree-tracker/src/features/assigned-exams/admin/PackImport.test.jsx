@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { apiRequest } from '../../../services/dbQueries';
 import PackImport from './PackImport';
-import { importLabel } from '../examMath';
+import { groupProblems, importLabel, keyOf } from '../examMath';
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
@@ -16,7 +16,8 @@ const preview = {
   sets: [{ title: 'Algebra - Test', kind: 'exam', items: 50, minutes: 90 }, { title: 'Algebra - Practice Problems', kind: 'practice-set', items: 294, minutes: 588 }],
 };
 const paste = (text) => {
-  fireEvent.change(screen.getByLabelText(/Or paste the pack/), { target: { value: text } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Paste' }));
+  fireEvent.change(screen.getByLabelText(/Paste the pack/), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Check pasted pack' }));
 };
 
@@ -47,13 +48,14 @@ describe('PackImport', () => {
     apiRequest.mockResolvedValue({ ok: false, problems: ['Item 1: the answer "E" is none of its choices.'], warnings: [], preview });
     render(<PackImport onDone={vi.fn()} />);
     paste(JSON.stringify(pack));
-    expect(await screen.findByText('Item 1: the answer "E" is none of its choices.')).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Problems' })).toHaveTextContent('Item 1the answer "E" is none of its choices.');
     expect(screen.queryByRole('button', { name: /^Import/ })).toBeNull();
   });
 
   it('reads a pack from its link', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, text: async () => JSON.stringify(pack) });
     render(<PackImport onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Link' }));
     fireEvent.change(screen.getByLabelText(/Pack link/), { target: { value: 'https://gist.githubusercontent.com/u/abc/raw/pack.json' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check link' }));
     expect(await screen.findByRole('heading', { name: 'Math · Algebra' })).toBeInTheDocument();
@@ -68,6 +70,62 @@ describe('PackImport', () => {
     paste(JSON.stringify({ hello: 1 }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('isn’t a module pack'));
     expect(apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('opens on a pack file and shows one source at a time', () => {
+    render(<PackImport onDone={vi.fn()} />);
+    expect(screen.getByRole('radio', { name: 'File' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Pick a pack file')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Pack link/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Link' }));
+    expect(screen.getByLabelText(/Pack link/)).toBeInTheDocument();
+    expect(screen.queryByText('Pick a pack file')).toBeNull();
+  });
+
+  it('groups the problems by item, the pack-wide ones first', async () => {
+    apiRequest.mockResolvedValue({ ok: false, warnings: [], preview, problems: [
+      'Item 12: the answer "E" is none of its choices.', 'A set named "Algebra - Test" already exists.', 'Item 12: two choices read the same.',
+    ] });
+    render(<PackImport onDone={vi.fn()} />);
+    paste(JSON.stringify(pack));
+    const list = await screen.findByRole('list', { name: 'Problems' });
+    expect(list).toHaveTextContent(/^A set named "Algebra - Test" already exists\.Item 12the answer "E" is none of its choices\.two choices read the same\.$/);
+  });
+
+  it('shows every item with its key, and filters to the items with problems', async () => {
+    const items = [
+      { ref: 1, text: 'One plus one?', options: ['1', '2'], answer: 'B', explanation: '**Key idea:** Add.\n\n**Solution:** 2.\n\n**Answer:** 2' },
+      { ref: 2, text: 'Two plus two?', options: ['4', '5'], answer: '6', explanation: 'none' },
+    ];
+    apiRequest.mockResolvedValue({ ok: false, warnings: [], preview, problems: ['Item 2: the answer "6" is none of its choices.'] });
+    render(<PackImport onDone={vi.fn()} />);
+    paste(JSON.stringify({ ...pack, questions: items }));
+    const list = await screen.findByRole('list', { name: 'Items in the pack' });
+    expect(list.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(screen.getByText('One plus one?').closest('li')).toHaveTextContent('Key');
+    fireEvent.click(screen.getByRole('radio', { name: 'With problems · 1' }));
+    expect(screen.getByRole('list', { name: 'Items in the pack' }).querySelectorAll(':scope > li')).toHaveLength(1);
+    expect(screen.queryByText('One plus one?')).toBeNull();
+  });
+
+  it('links each imported set to its proofread', async () => {
+    const onProof = vi.fn();
+    render(<PackImport onDone={vi.fn()} onProof={onProof} />);
+    paste(JSON.stringify(pack));
+    fireEvent.click(await screen.findByRole('button', { name: /^Import/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Proofread Algebra - Test' }));
+    expect(onProof).toHaveBeenCalledWith('x1');
+  });
+
+  it('groupProblems and keyOf', () => {
+    expect(groupProblems(['Item 3: a.', 'Pack-wide.', 'Item 10 appears twice in the pack.', 'Item 3: b.'])).toEqual([
+      { ref: null, lines: ['Pack-wide.'] },
+      { ref: '3', lines: ['a.', 'b.'] },
+      { ref: '10', lines: ['appears twice in the pack.'] },
+    ]);
+    expect(keyOf({ answer: 'C', options: ['1', '2', '3'] })).toBe('3');
+    expect(keyOf({ answer: '$2$', options: ['1', '2'] })).toBe('2');
+    expect(keyOf({ answer: 'G', options: ['1', '2'] })).toBeNull();
   });
 
   it('names what a pack writes: new questions, replaced explanations and sets', () => {
