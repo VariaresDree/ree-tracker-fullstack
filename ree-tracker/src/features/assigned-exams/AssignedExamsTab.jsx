@@ -72,7 +72,7 @@ function ExamRow({ exam, moduleName, next, saved, onStart }) {
           {exam.class && <p className="text-sm text-muted2">{classLine(exam.class)}</p>}
           {resuming && <p className="text-sm text-textMain">Unfinished: {saved.summary}</p>}
           {exam.mine?.lastSessionId && (
-            <Link to={`/exams/sittings/${encodeURIComponent(exam.mine.lastSessionId)}`} className="text-sm font-medium text-[var(--accent-velocity)] hover:underline self-start" aria-label={`Review last try: ${exam.title}`}>
+            <Link to={`/exams/sittings/${encodeURIComponent(exam.mine.lastSessionId)}`} className="text-sm font-medium text-[var(--accent-text)] hover:underline self-start" aria-label={`Review last try: ${exam.title}`}>
               Review last try
             </Link>
           )}
