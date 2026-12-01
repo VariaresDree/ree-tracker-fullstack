@@ -41,6 +41,21 @@ describe('PackImport', () => {
     expect(await screen.findByText('Imported 340 new questions.')).toBeInTheDocument();
     expect(apiRequest.mock.calls[1][2]).toMatchObject({ publish: false, dryRun: false });
     expect(screen.getByText('Algebra - Test: 50 items, saved as a draft')).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Imported as drafts.');
+  });
+
+  it('says explanations were replaced, not "drafts", for a pack with no sets', async () => {
+    const only = { ...preview, questions: { total: 340, new: 0, reused: 340, repeats: 0, updated: 335 }, sets: [] };
+    apiRequest.mockImplementation(async (url, method, body) => (body.dryRun
+      ? { ok: true, problems: [], warnings: [], preview: only }
+      : { ok: true, problems: [], warnings: [], preview: only, created: 0, updated: 335, sets: [] }));
+    render(<PackImport onDone={vi.fn()} />);
+    paste(JSON.stringify({ ...pack, updateExplanations: true }));
+    expect(await screen.findByText(/335 of those get the pack's explanation/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace 335 explanations' }));
+    expect(await screen.findByText(/Replaced 335 explanations/)).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Explanations replaced.');
   });
 
   it('lists the problems and offers no import while there are any', async () => {
