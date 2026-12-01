@@ -17,6 +17,12 @@ export const saveAdminExam = async (id, exam) => (
 export const setAdminExamStatus = async (id, status) => (await apiRequest(one(id), 'PATCH', { status }, { timeoutMs: SLOW })).item;
 export const setAdminExamLocked = async (id, locked) => (await apiRequest(one(id), 'PATCH', { locked }, { timeoutMs: SLOW })).item;
 export const deleteAdminExam = (id) => apiRequest(one(id), 'DELETE', null, { timeoutMs: SLOW });
+/**
+ * A module pack (docs/module-packs.md): checked and previewed on a dry run,
+ * written otherwise. { ok, problems, warnings, preview, created?, sets? }.
+ * Two minutes: a few hundred questions and the sets go in one request.
+ */
+export const importModulePack = (pack, { dryRun }) => apiRequest(`${ADMIN}/import-pack`, 'POST', { ...pack, dryRun }, { timeoutMs: 120_000 });
 
 // Learners (backend routes/assignedExamRoutes.js). The published list is shared
 // by the Exams tab's badge and the Assigned tab, so a visit asks once: the

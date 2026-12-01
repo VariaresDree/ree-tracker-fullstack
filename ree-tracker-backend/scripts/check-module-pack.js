@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Check a module pack before handing it over (docs/module-packs.md):
+//   node ree-tracker-backend/scripts/check-module-pack.js path/to/pack.json
+// The server's own checks that need no database: the format, every key a
+// choice, no two choices the same, no unmatched $, unique refs, every set's
+// items in the pack and no repeats inside a set. Topic names and "already in
+// the bank" are checked by the app's dry run at import.
+'use strict';
+
+const fs = require('fs');
+const { hasUnbalancedMath } = require('@ree/shared');
+const { modulePackSchema, answerOf } = require('../src/schemas/modulePackSchemas');
+
+function checkPack(raw) {
+    const problems = [];
+    const parsed = modulePackSchema.safeParse(raw);
+    if (!parsed.success) {
+        return { problems: parsed.error.issues.map((i) => `${i.path.join('.') || 'pack'}: ${i.message}`), summary: null };
+    }
+    const pack = parsed.data;
+    const refs = new Set();
+    for (const q of pack.questions) {
+        const label = `Item ${q.ref}`;
+        if (refs.has(String(q.ref))) problems.push(`${label} appears twice.`);
+        refs.add(String(q.ref));
+        if (!answerOf(q.answer, q.options)) problems.push(`${label}: the answer "${q.answer}" is none of its choices.`);
+        if (new Set(q.options).size !== q.options.length) problems.push(`${label}: two choices read the same.`);
+        if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
+    }
+    for (const s of pack.sets) {
+        const seen = new Set();
+        for (const r of s.items) {
+            if (!refs.has(String(r))) problems.push(`"${s.title}" lists item ${r}, which isn't in the pack.`);
+            if (seen.has(String(r))) problems.push(`"${s.title}" lists item ${r} twice.`);
+            seen.add(String(r));
+        }
+    }
+    const summary = `${pack.subject} · ${pack.topic}: ${pack.questions.length} questions; ${pack.sets.map((s) => `${s.title} (${s.items.length} items, ${s.timeLimitMins} min)`).join('; ') || 'no sets'}`;
+    return { problems, summary };
+}
+
+if (require.main === module) {
+    const file = process.argv[2];
+    if (!file) {
+        console.error('Usage: node scripts/check-module-pack.js <pack.json>');
+        process.exit(2);
+    }
+    let raw;
+    try {
+        raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (err) {
+        console.error(`Not valid JSON: ${err.message}`);
+        process.exit(1);
+    }
+    const { problems, summary } = checkPack(raw);
+    if (summary) console.log(summary);
+    if (problems.length) {
+        console.error(`\n${problems.length} problem(s):\n- ${problems.join('\n- ')}`);
+        process.exit(1);
+    }
+    console.log('OK: ready to import.');
+}
+
+module.exports = { checkPack };

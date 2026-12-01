@@ -1,0 +1,90 @@
+# Module packs: a handout into the app, from any device
+
+A **module pack** is one JSON file holding a review module's questions (each with its key and a short worked solution) and the assigned sets made from them, such as its test and its practice set. The owner imports it in **Admin › Assigned exams › Import pack** by link, file or pasted text. The app checks it first with a dry run, then writes everything in one request (`POST /api/admin/assigned-exams/import-pack`, `ree-tracker-backend/src/services/modulePack.js`).
+
+This page is the recipe a session (usually a cloud session the owner starts from a phone) follows to turn a module into a pack.
+
+## The format
+
+```json
+{
+  "format": "ree-module-pack/1",
+  "subject": "Mathematics",
+  "topic": "Algebra",
+  "source": "coach-g-cg2026a",
+  "publish": true,
+  "questions": [
+    {
+      "ref": 1,
+      "text": "Solve for $w$: $3x - 2y + w = 11$, $x + 5y - 2w = -9$, $2x + y - 3w = -6$.",
+      "options": ["1", "2", "3", "4"],
+      "answer": "C",
+      "explanation": "Elimination gives $x = 2$, $y = -1$, $w = 3$.",
+      "type": "calculation"
+    }
+  ],
+  "sets": [
+    { "title": "Algebra - Test (MATH) CG2026A", "kind": "exam", "timeLimitMins": 90, "items": [1, 2, 3] },
+    { "title": "Algebra - Practice Problems (MATH) CG2026A", "kind": "practice-set", "timeLimitMins": 588, "items": [51, 52] }
+  ]
+}
+```
+
+**Pack fields:**
+- `subject`: `Mathematics`, `ESAS` or `EE`.
+- `topic`: a topic of that subject's syllabus, as the app names it, such as `Algebra`, `Trigonometry`, `Analytic Geometry` or `Electric Circuits 1`. An unknown topic is refused and the refusal names it. A question can carry its own `topic` for an odd item from another topic of the same subject.
+- `source`: lowercase letters, digits and dashes. It is stored on each new question, so the module's questions can be found later.
+- `publish`: whether the sets go live at once (the import screen can still change it).
+
+**Question fields:**
+- `ref`: the handout's item number. It must be unique in the pack.
+- `options`: 2 to 6 choices, in the handout's order, all different.
+- `answer`: the key, as the choice's text or its letter (`A` to `F`).
+- `explanation`: required.
+- `type`: `calculation` (the default) or `conceptual`.
+- `difficulty`: optional, 1 to 3.
+
+**Set fields:**
+- `kind`: `exam`, `quiz`, `problem-set` or `practice-set`.
+- `timeLimitMins`: 1 to 1440.
+- `items`: refs, 1 to 300 per set, in the order learners get them.
+
+A pack holds up to 600 questions and 12 sets.
+
+**What the server does:**
+- **Reuses questions:** a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied, so importing a pack twice adds nothing twice.
+- **Handles repeats:** a repeat inside the pack points at its first copy. A repeat inside one set is left out once, and the preview says so.
+- **All or nothing:** any problem refuses the whole pack, and every problem is listed. Problems are a key that is no choice, two identical choices, an unmatched `$`, an unknown topic, a set naming a missing item, or a set title that already exists.
+
+## How to write one
+
+1. **Read the whole handout first.** Scanned PDFs are images, so read them a few pages at a time. If there is an ANSWER KEY file, read it too: the key comes from there.
+2. **Transcribe faithfully:** the handout's numbering, wording and choice order. Fix only plain typos, such as a garbled exponent, a unit that contradicts the choices, or a question that asks nothing. Every fix goes on the change list (step 6).
+3. **Solve every item** and write a short worked solution of 1 to 3 sentences with the key steps in LaTeX.
+   - When your answer differs from the official key, check twice. Keep the official key unless the question as printed cannot give it, and put each change on the change list.
+   - With no official key, your solution is the key. Mark items you are unsure of on the change list.
+4. **Write the math in LaTeX** between `$…$`.
+   - A literal dollar sign is `\$` (in JSON, `\\$`). A stray `$` refuses the pack.
+   - Pesos are `₱`.
+   - Fractions: `\frac{a}{b}`. Roots: `\sqrt{…}`. Degrees: `^\circ`.
+5. **Make the sets the owner's way:**
+   - **Test:** items 1–50 (the handout's "TEST YOURSELF"), `kind: "exam"`, the handout's time (usually 90 min).
+   - **Practice set:** the rest, `kind: "practice-set"`, at 2 minutes an item. A set holds at most 300 items, so split a longer remainder into "Practice Problems 1" and "Practice Problems 2".
+   - **Titles:** `<Module> - Test (<SUBJ>) CG2026A` and `<Module> - Practice Problems (<SUBJ>) CG2026A`, with SUBJ being MATH, ESAS or EE. A handout in parts names the part, as in `Analytic Geometry 2 - Test (MATH) CG2026A`.
+   - **Order:** sets keep this order for every learner, and learners can also take any set untimed as practice.
+6. **Check the pack** with `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>`. It runs the same checks the server does apart from the database ones, so fix everything it reports.
+7. **Hand it over without making it public.** The repository is public, so never commit a pack or any handout content to it.
+   - Create a **secret gist** (`gh gist create --secret pack.json`) and give the owner its **Raw** link. They paste it in Import pack › Pack link.
+   - If the gist can't be made, give the file as a download, or paste it if it is small.
+   - Alongside the link, give the change list: the items whose key differs from the official key and why, every wording fix, any repeats, and any item you are unsure of.
+8. **The owner imports it** in Admin › Assigned exams › Import pack. The preview shows new versus reused questions and the sets; Import writes them. No password or token is ever shared with a session.
+
+## What's done, and what's waiting
+
+The owner's handouts are in `Downloads/COACH G PRACTICE SOLVE (MATH ESAS EE)` on the owner's computer, with an ANSWER KEY and a SOLUTION file for most modules. A cloud session needs them uploaded.
+
+| Subject | Live as test + practice | Waiting (handout files) |
+|---|---|---|
+| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra | Geometry & Complex, Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
+| ESAS | none yet | Chemistry, Computers & PEC; Engineering Economy; Fluid Mechanics; Mechanics 1, 2 |
+| EE | none yet | DC Circuits; AC Single Phase; AC 3-Phase; Electrostatics; Electromagnetics; Transient & LC; DC Machine; Transformer 1, 2; Induction Motor; Synchronous Machine; Transmission Line; Power Plant & Illumination |
