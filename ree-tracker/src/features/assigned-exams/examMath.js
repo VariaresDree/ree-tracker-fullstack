@@ -92,14 +92,7 @@ export function kindCounts(items) {
   return EXAM_KINDS.filter((k) => n[k.value]).map((k) => ({ ...k, count: n[k.value] }));
 }
 
-// The learner's list in four parts: what to take now, what they've taken,
-// what opens later, and what they can't start.
-export const LEARNER_SECTIONS = [
-  { id: 'todo', title: 'To take' },
-  { id: 'taken', title: 'Taken' },
-  { id: 'upcoming', title: 'Coming up' },
-  { id: 'shut', title: 'Locked or closed' },
-];
+/** Where a set sits for this learner: 'todo', 'taken', 'upcoming' or 'shut'. */
 export function learnerSection(exam) {
   const state = exam.availability ?? 'open';
   if (state === 'upcoming') return 'upcoming';
@@ -116,12 +109,6 @@ export function practisedLine(practised, itemCount) {
   return `Practised ${practised.answered} of ${itemCount} · ${Math.round((practised.right / practised.answered) * 100)}% right`;
 }
 
-/** Order inside a part of the learner's list: what opens soonest first; locked before closed. */
-export function sectionOrder(a, b) {
-  const state = (e) => e.availability ?? 'open';
-  if (state(a) === 'upcoming' && state(b) === 'upcoming') return new Date(a.opensAt) - new Date(b.opensAt);
-  return (state(a) === 'closed') - (state(b) === 'closed');
-}
 
 // Subjects and modules (2026-12-01): the server lists each exam's `topics`,
 // [{ subject, topic, count, order }], biggest first (order: the topic's place

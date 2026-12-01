@@ -63,7 +63,7 @@ describe('AssignedExamsAdmin', () => {
     await screen.findByText('Trig test');
     expect(screen.queryByText('Machines drill')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Algebra', 'Trigonometry']);
-    fireEvent.click(screen.getByRole('radio', { name: 'EE 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'EE · 1' }));
     expect(screen.getByText('Machines drill')).toBeInTheDocument();
     expect(screen.queryByText('Trig test')).toBeNull();
   });

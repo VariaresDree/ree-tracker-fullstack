@@ -63,7 +63,8 @@ function ExamRow({ exam, moduleName, next, saved, onStart }) {
               : !shut && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
             {shut && <StatusPill tone={shut.tone}>{shut.label}</StatusPill>}
           </div>
-          <p id={titleId} className="font-semibold text-textMain break-words" title={title === exam.title ? undefined : exam.title}>{title}</p>
+          <p id={titleId} className="font-semibold text-textMain break-words">{title}</p>
+          {title !== exam.title && <p className="text-xs text-muted2 break-words">{exam.title}</p>}
           <p className="text-sm text-muted2">{lengthLine(exam)}</p>
           {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">{covers}</p>}
           {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}
@@ -254,7 +255,7 @@ export default function AssignedExamsTab() {
             label="Subject"
             value={active}
             onChange={(v) => { setSubject(v); setShow('all'); }}
-            options={tabs.map((t) => ({ value: t.value, label: `${t.label} ${t.count}` }))}
+            options={tabs.map((t) => ({ value: t.value, label: `${t.label} · ${t.count}` }))}
             className="sm:max-w-md"
           />
         )}
@@ -263,7 +264,7 @@ export default function AssignedExamsTab() {
           size="sm"
           value={show}
           onChange={setShow}
-          options={SHOW.map((o) => ({ ...o, label: `${o.label} ${counts[o.value]}` }))}
+          options={SHOW.map((o) => ({ ...o, label: `${o.label} · ${counts[o.value]}` }))}
           className="sm:max-w-xs"
         />
       </div>

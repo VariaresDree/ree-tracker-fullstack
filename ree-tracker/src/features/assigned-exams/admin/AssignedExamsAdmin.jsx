@@ -279,7 +279,7 @@ export default function AssignedExamsAdmin() {
               label="Subject"
               value={active}
               onChange={(v) => { setSubject(v); setKind('all'); }}
-              options={tabs.map((t) => ({ value: t.value, label: `${t.label} ${t.count}` }))}
+              options={tabs.map((t) => ({ value: t.value, label: `${t.label} · ${t.count}` }))}
               className="sm:max-w-md"
             />
           )}

@@ -71,10 +71,10 @@ describe('Exams › Assigned', () => {
       exam({ id: 'e1', title: 'Circuits drill', subject: 'EE', topics: [T('EE', 'Circuits')] }),
     ];
     renderTab();
-    // Inside its module card a set drops the module's name: "Algebra - Test" reads "Test".
+    // Inside its module card a set leads with its short title ("Test"); the full one shows beneath, not only as a tooltip.
     const algebra = (await screen.findByRole('heading', { name: 'Algebra' })).closest('section');
-    expect(within(algebra).getByText('Test')).toHaveAttribute('title', 'Algebra - Test');
-    expect(within(screen.getByRole('radiogroup', { name: 'Subject' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Math 3', 'EE 1']);
+    expect(within(algebra).getByText('Test').closest('article')).toHaveTextContent('Algebra - Test');
+    expect(within(screen.getByRole('radiogroup', { name: 'Subject' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Math · 3', 'EE · 1']);
     expect(screen.queryByText('Circuits drill')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Algebra', 'Trigonometry']);
     const trig = screen.getByRole('heading', { name: 'Trigonometry' }).closest('section');
@@ -84,7 +84,7 @@ describe('Exams › Assigned', () => {
     fireEvent.click(within(trig).getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
     expect(within(screen.getByRole('dialog', { name: 'Before you start' })).getByRole('radio', { name: 'Practice' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'EE 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'EE · 1' }));
     expect(screen.getByText('Circuits drill')).toBeInTheDocument();
   });
 
@@ -92,9 +92,9 @@ describe('Exams › Assigned', () => {
     items = [exam({ id: 't', title: 'Taken one', mine: { attempts: 1, best: 80, first: 80 } }), exam({ id: 'n', title: 'New one' })];
     renderTab();
     await screen.findByText('New one');
-    fireEvent.click(screen.getByRole('radio', { name: 'To take 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'To take · 1' }));
     expect(screen.queryByText('Taken one')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'Taken 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Taken · 1' }));
     expect(screen.queryByText('New one')).toBeNull();
     expect(screen.getByText('Taken one')).toBeInTheDocument();
   });
