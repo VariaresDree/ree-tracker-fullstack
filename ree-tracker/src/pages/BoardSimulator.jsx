@@ -345,6 +345,7 @@ export default function BoardSimulator() {
           engine={engine}
           formatTime={formatTimerMinutes}
           onExitReview={exitReview}
+          onLeave={() => navigate('/exams?tab=assigned')}
           isOnline={isOnline}
         />
       )}
