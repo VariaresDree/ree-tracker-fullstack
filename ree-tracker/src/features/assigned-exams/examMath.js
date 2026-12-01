@@ -228,3 +228,6 @@ export function keyOf(q) {
   const at = letter ? KEY_LETTERS.indexOf(letter[1].toUpperCase()) : -1;
   return at >= 0 && at < options.length ? options[at] : null;
 }
+
+/** A problem as the server words it, without its markdown (**Key idea:** reads Key idea:). */
+export const plainProblem = (p) => String(p).replace(/\*\*/g, '');

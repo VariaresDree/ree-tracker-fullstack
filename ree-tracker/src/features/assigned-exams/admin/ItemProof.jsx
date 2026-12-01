@@ -6,10 +6,9 @@ import LatexRenderer from '../../../components/LatexRenderer';
 import ExplanationBody from '../../quiz/ExplanationBody';
 import { StatusPill } from '../../../components/ui';
 import { CircleAlert } from '../../../components/ui/icons';
+import { plainProblem } from '../examMath';
 
 const LETTERS = 'ABCDEF';
-/** A problem as the server words it, without its markdown (**Key idea:** reads Key idea:). */
-export const plainProblem = (p) => String(p).replace(/\*\*/g, '');
 
 export default function ItemProof({ label, meta, text, options = [], answer, explanation, problems = [], children }) {
   return (

@@ -15,8 +15,8 @@ import { Badge, Button, Card, FormField, Input, SectionHeader, SegmentedControl,
 import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, groupProblems, importLabel, keyOf, kindOf } from '../examMath';
-import ItemProof, { plainProblem } from './ItemProof';
+import { examLength, groupProblems, importLabel, keyOf, kindOf, plainProblem } from '../examMath';
+import ItemProof from './ItemProof';
 
 const SOURCES = [{ value: 'file', label: 'File' }, { value: 'link', label: 'Link' }, { value: 'paste', label: 'Paste' }];
 const PAGE = 20;
