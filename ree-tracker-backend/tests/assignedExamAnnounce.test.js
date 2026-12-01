@@ -107,3 +107,20 @@ describe('announcing several sets at once (a module pack)', () => {
         expect(prisma.deviceToken.findMany).not.toHaveBeenCalled();
     });
 });
+
+describe('publishing a module’s sets together', () => {
+    it('saves each quietly and tells each learner once, naming only the sets published for the first time', async () => {
+        const rows = {
+            a: { id: 'a', title: 'Calc - Test', kind: 'exam', questionIds: ids, status: 'draft', publishedAt: null, locked: false, timeLimitSecs: 60 },
+            b: { id: 'b', title: 'Calc - Practice', kind: 'practice-set', questionIds: ids, status: 'draft', publishedAt: null, locked: false, timeLimitSecs: 60 },
+            c: { id: 'c', title: 'Calc - Quiz', kind: 'quiz', questionIds: ids, status: 'draft', publishedAt: new Date('2026-11-01T00:00:00Z'), locked: false, timeLimitSecs: 60 },
+        };
+        vi.spyOn(prisma.assignedExam, 'findUnique').mockImplementation(async ({ where }) => rows[where.id]);
+        vi.mocked(prisma.assignedExam.update).mockImplementation(async ({ where, data }) => ({ ...rows[where.id], ...data }));
+        const saved = await assignedExams.setStatusMany(['a', 'b', 'c'], 'published');
+        await flush();
+        expect(saved.map((e) => [e.id, e.status])).toEqual([['a', 'published'], ['b', 'published'], ['c', 'published']]);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.calls[0][1].body).toBe('2 sets: Calc - Test · Calc - Practice. Take them on Exams › Assigned.');
+    });
+});

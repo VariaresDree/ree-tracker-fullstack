@@ -272,13 +272,33 @@ async function create(input, userId, { tx = prisma, quiet = false } = {}) {
     return exam;
 }
 
-async function update(id, input) {
+async function update(id, input, { quiet = false } = {}) {
     const prior = await prisma.assignedExam.findUnique({ where: { id }, select: { publishedAt: true } });
     if (!prior) throw new AssignedExamError(404, 'That exam isn’t there any more.');
     const exam = await prisma.assignedExam.update({ where: { id }, data: await prepare(input, prior), select: LIST_SELECT });
     // Published for the first time: a re-save or a republish after a draft spell keeps its date and stays quiet.
-    if (exam.status === 'published' && !prior.publishedAt) announce(exam);
-    return exam;
+    const first = exam.status === 'published' && !prior.publishedAt;
+    if (first && !quiet) announce(exam);
+    return quiet ? { exam, first } : exam;
+}
+
+/**
+ * A module's sets published or taken back together (the list's card More):
+ * each saved quietly, then learners hear once of the ones published for the
+ * first time, as after a module pack.
+ */
+async function setStatusMany(ids, status) {
+    const saved = [];
+    const firsts = [];
+    for (const id of ids) {
+        const exam = await prisma.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
+        if (!exam) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
+        const { exam: done, first } = await update(id, { ...exam, status }, { quiet: true });
+        saved.push(done);
+        if (first) firsts.push(done);
+    }
+    announceMany(firsts);
+    return saved;
 }
 
 /** Publish or take back to draft, lock or unlock, re-sort, without resending the questions. */
@@ -382,10 +402,13 @@ async function itemStats(firstIds) {
     const picks = await prisma.$queryRaw`
         SELECT "questionId", "selectedAnswer", COUNT(*)::int AS "n"
         FROM "QuestionAttempt"
-        WHERE "sessionId" = ANY(${firstIds}::text[]) AND NOT "isCorrect" AND "selectedAnswer" IS NOT NULL
-        GROUP BY "questionId", "selectedAnswer"`;
+        WHERE "sessionId" = ANY(${firstIds}::text[]) AND NOT "isCorrect" AND "selectedAnswer" IS NOT NULL AND btrim("selectedAnswer") <> ''
+        GROUP BY "questionId", "selectedAnswer"
+        ORDER BY "n" DESC, "selectedAnswer"`;
     const topWrong = new Map();
     for (const p of picks || []) {
+        // A blank (time ran out, or skipped) is no choice: the reviewer wants the distractor.
+        if (!String(p.selectedAnswer ?? '').trim()) continue;
         const was = topWrong.get(p.questionId);
         if (!was || p.n > was.count) topWrong.set(p.questionId, { text: p.selectedAnswer, count: p.n });
     }
@@ -472,5 +495,5 @@ async function proof(id) {
 
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
-    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany,
+    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany,
 };

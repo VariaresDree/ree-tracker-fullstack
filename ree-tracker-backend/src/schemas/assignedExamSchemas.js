@@ -38,4 +38,10 @@ const assignedExamStatusSchema = z.object({
     kind: z.enum(EXAM_KINDS).optional(),
 }).strict().refine((p) => p.status !== undefined || p.locked !== undefined || p.kind !== undefined, 'Nothing to change.');
 
-module.exports = { assignedExamSchema, assignedExamStatusSchema, MIN_ITEMS, MAX_ITEMS, MAX_SECS, EXAM_KINDS };
+// A module's sets published or taken back together (the list's card More).
+const assignedExamBulkStatusSchema = z.object({
+    ids: z.array(z.string().min(1).max(100)).min(1).max(50),
+    status: z.enum(['draft', 'published']),
+});
+
+module.exports = { assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema, MIN_ITEMS, MAX_ITEMS, MAX_SECS, EXAM_KINDS };

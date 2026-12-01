@@ -21,7 +21,7 @@ import { Badge, Button, Card, EmptyState, FormField, Input, SectionHeader, Segme
 import { BarChart3, ClipboardList, FileUp, ListChecks, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
 import { EXAM_KINDS, examLength, groupByModule, kindCounts, kindOf, shortTitle, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
-import { deleteAdminExam, listAdminExams, setAdminExamKind, setAdminExamLocked, setAdminExamStatus } from '../assignedExamsApi';
+import { deleteAdminExam, listAdminExams, setAdminExamKind, setAdminExamLocked, setAdminExamStatus, setAdminExamsStatus } from '../assignedExamsApi';
 import ExamBuilder from './ExamBuilder';
 import ExamResults from './ExamResults';
 import PackImport from './PackImport';
@@ -207,19 +207,18 @@ export default function AssignedExamsAdmin() {
     patch(exam, await setAdminExamKind(exam.id, next));
     toast.success(`Moved to ${kindOf(next).plural}.`);
   });
-  // A module's sets in one go: one after another, one toast, the list read again.
+  // A module's sets in one go: one request (learners hear once), one toast.
   const [bulkKey, setBulkKey] = useState(null);
   const onAll = async (group, exams, next) => {
     setBulkKey(group.key);
-    let done = 0;
     try {
-      for (const exam of exams) {
-        patch(exam, await setAdminExamStatus(exam.id, next));
-        done += 1;
-      }
-      toast.success(next === 'published' ? `Published ${done} sets for every learner.` : `${done} sets back to draft. Learners no longer see them.`);
+      const saved = await setAdminExamsStatus(exams.map((e) => e.id), next);
+      const byId = new Map(saved.map((e) => [e.id, e]));
+      setState((s) => ({ ...s, items: s.items.map((e) => (byId.has(e.id) ? { ...e, ...byId.get(e.id) } : e)) }));
+      const sets = saved.length === 1 ? '1 set' : `${saved.length} sets`;
+      toast.success(next === 'published' ? `Published ${sets} for every learner.` : `${sets} back to draft. Learners no longer see ${saved.length === 1 ? 'it' : 'them'}.`);
     } catch (err) {
-      toast.error(`${done} of ${exams.length} done. ${plainError(err)}`);
+      toast.error(plainError(err));
     }
     setBulkKey(null);
   };

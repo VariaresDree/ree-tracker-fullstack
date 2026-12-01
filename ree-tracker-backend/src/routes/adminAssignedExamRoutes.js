@@ -5,7 +5,7 @@ const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const adminMiddleware = require('../middlewares/adminMiddleware');
 const { validate } = require('../middlewares/validate');
-const { assignedExamSchema, assignedExamStatusSchema } = require('../schemas/assignedExamSchemas');
+const { assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema } = require('../schemas/assignedExamSchemas');
 const assignedExams = require('../services/assignedExams');
 const { modulePackSchema } = require('../schemas/modulePackSchemas');
 const { importPack } = require('../services/modulePack');
@@ -40,6 +40,11 @@ router.post('/', validate(assignedExamSchema), handle('save', async (req, res) =
 // 200 with ok:false and the problems when it can't go in; nothing is written then.
 router.post('/import-pack', validate(modulePackSchema), handle('import', async (req, res) => (
     res.status(200).json(await importPack(req.body, req.user.id))
+)));
+
+// Several sets at once: learners hear once of the ones published for the first time.
+router.patch('/', validate(assignedExamBulkStatusSchema), handle('update', async (req, res) => (
+    res.status(200).json({ items: await assignedExams.setStatusMany(req.body.ids, req.body.status) })
 )));
 
 router.put('/:id', validate(assignedExamSchema), handle('save', async (req, res) => (

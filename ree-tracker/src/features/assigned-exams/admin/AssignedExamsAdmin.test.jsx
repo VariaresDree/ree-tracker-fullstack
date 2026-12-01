@@ -31,7 +31,7 @@ beforeEach(() => {
   items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'EE', status: 'published', publishedAt: '2026-11-18T03:00:00Z' })];
   apiRequest.mockImplementation(async (url, method, body) => {
     if (method === 'GET') return { items };
-    if (method === 'PATCH') return { item: body };
+    if (method === 'PATCH') return body.ids ? { items: body.ids.map((id) => ({ id, status: body.status })) } : { item: body };
     return { success: true };
   });
 });
@@ -169,13 +169,13 @@ describe('AssignedExamsAdmin', () => {
     renderAt();
     fireEvent.click(await screen.findByRole('button', { name: 'More for Algebra' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish 2 drafts' }));
+    // One request, so learners hear once (the server announces the sets together).
     await waitFor(() => expect(apiRequest.mock.calls.filter((c) => c[1] === 'PATCH').map((c) => [c[0], c[2]])).toEqual([
-      ['/api/admin/assigned-exams/a1', { status: 'published' }],
-      ['/api/admin/assigned-exams/a2', { status: 'published' }],
+      ['/api/admin/assigned-exams', { ids: ['a1', 'a2'], status: 'published' }],
     ]));
     expect(toast.success).toHaveBeenCalledWith('Published 2 sets for every learner.');
     fireEvent.click(screen.getByRole('button', { name: 'Unpublish all 3' }));
-    await waitFor(() => expect(apiRequest.mock.calls.filter((c) => c[1] === 'PATCH')).toHaveLength(5));
+    await waitFor(() => expect(apiRequest.mock.calls.filter((c) => c[1] === 'PATCH')).toHaveLength(2));
   });
 
   it('opens a saved exam for editing', () => {

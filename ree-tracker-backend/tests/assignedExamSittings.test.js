@@ -193,6 +193,7 @@ describe('GET /api/admin/assigned-exams/:id/results', () => {
             .mockResolvedValueOnce([{ questionId: 'q4', answered: 2, correct: 0 }])
             .mockResolvedValueOnce([
                 { questionId: 'q4', selectedAnswer: '12 A', n: 1 },
+                { questionId: 'q4', selectedAnswer: '', n: 9 },
                 { questionId: 'q4', selectedAnswer: '1.2 A', n: 3 },
             ]);
         vi.spyOn(prisma.user, 'findMany')
@@ -245,5 +246,17 @@ describe('GET /api/admin/assigned-exams/:id/proof', () => {
         expect(res.body.items[1]).toMatchObject({ problems: [], stats: { answered: 1, correct: 0, pct: 0, topWrong: { text: '12 A', count: 1 } } });
         expect(res.body.items[2].problems).toContain('the key "4 W" is none of its choices');
         expect(res.body.items[0].stats).toBeNull();
+    });
+});
+
+describe('PATCH /api/admin/assigned-exams (a module’s sets together)', () => {
+    it('publishes several sets in one request, for admins only', async () => {
+        const spy = vi.spyOn(require('../src/services/assignedExams'), 'setStatusMany').mockResolvedValue([{ id: 'a', status: 'published' }, { id: 'b', status: 'published' }]);
+        const res = await request(makeApp()).patch('/api/admin/assigned-exams').set(as('admin')).send({ ids: ['a', 'b'], status: 'published' });
+        expect(res.status).toBe(200);
+        expect(res.body.items).toHaveLength(2);
+        expect(spy).toHaveBeenCalledWith(['a', 'b'], 'published');
+        expect((await request(makeApp()).patch('/api/admin/assigned-exams').set(as('ana')).send({ ids: ['a'], status: 'draft' })).status).toBe(403);
+        expect((await request(makeApp()).patch('/api/admin/assigned-exams').set(as('admin')).send({ ids: [], status: 'draft' })).status).toBe(400);
     });
 });
