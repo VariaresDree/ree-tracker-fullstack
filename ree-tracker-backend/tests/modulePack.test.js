@@ -14,6 +14,7 @@ const { invalidateRole } = require('../src/middlewares/roleMiddleware');
 const { invalidateTopicCache } = require('../src/services/topicResolver');
 const { stemKey } = require('../src/services/questionImport');
 const { answerOf } = require('../src/services/modulePack');
+const { explanationProblems } = require('../src/schemas/modulePackSchemas');
 const routes = require('../src/routes/adminAssignedExamRoutes');
 
 const ADMIN = 'uid-admin';
@@ -21,7 +22,9 @@ const as = (uid) => ({ Authorization: `Bearer ${uid}` });
 const app = () => { const a = express(); a.use(express.json()); a.use('/api/admin/assigned-exams', routes); return a; };
 const send = (body, uid = ADMIN) => request(app()).post('/api/admin/assigned-exams/import-pack').set(as(uid)).send(body);
 
-const q = (ref, over = {}) => ({ ref, text: `Find $x$ in item ${ref}.`, options: ['1', '2', '3', '4'], answer: 'C', explanation: 'It is $3$.', ...over });
+// The app's layout (aiPrompts EXPLANATION_RULES): Key idea, the worked part, an Answer line.
+const EXPLAIN = '**Key idea:** Read it off.\n\n**Solution:** It is $3$.\n\n**Answer:** 3';
+const q = (ref, over = {}) => ({ ref, text: `Find $x$ in item ${ref}.`, options: ['1', '2', '3', '4'], answer: 'C', explanation: EXPLAIN, ...over });
 const pack = (over = {}) => ({
     format: 'ree-module-pack/1', subject: 'Mathematics', topic: 'Algebra', source: 'coach-g-test', publish: true,
     questions: [q(1), q(2), q(3), q(4)],
@@ -69,6 +72,17 @@ describe('answerOf', () => {
     });
 });
 
+describe('explanationProblems', () => {
+    it(`asks for the app's layout and an Answer line that gives the key`, () => {
+        expect(explanationProblems(EXPLAIN, '3')).toEqual([]);
+        expect(explanationProblems('**Key idea:** A.\n\n**Why:** Because.\n\n**Answer:** zero', 'zero')).toEqual([]);
+        expect(explanationProblems('It is $3$.', '3')).toEqual(['the explanation needs **Key idea:**, **Solution:** (or **Why:** for a conceptual item), **Answer:**']);
+        expect(explanationProblems(EXPLAIN.replace('**Answer:** 3', '**Answer:** 13'), '3')).toEqual([`the explanation's **Answer:** line doesn't give the key "3"`]);
+        // Labels written on one line still count, as the app shows them.
+        expect(explanationProblems('Key idea: A. Solution: 1) x 2) y Answer: $\\frac{8}{3}$ units', '8/3 units')).toEqual([]);
+    });
+});
+
 describe('POST /import-pack', () => {
     it('previews without writing on a dry run', async () => {
         const res = await send(pack({ dryRun: true }));
@@ -91,7 +105,7 @@ describe('POST /import-pack', () => {
         expect(created.map((r) => [r.subject, r.subtopic, r.topicId, r.source, r.answer])).toEqual(
             Array(4).fill(['Mathematics', 'Algebra', 't-alg', 'coach-g-test', '3']),
         );
-        expect(created.every((r) => r.options.includes(r.answer) && r.fixedExplanation === 'It is $3$.')).toBe(true);
+        expect(created.every((r) => r.options.includes(r.answer) && r.fixedExplanation === EXPLAIN)).toBe(true);
         const [test, practice] = examCreate.mock.calls.map((c) => c[0].data);
         expect(test).toMatchObject({ title: 'Algebra - Test', status: 'published', kind: 'exam', timeLimitSecs: 5400 });
         expect(test.questionIds).toEqual([created[0].id, created[1].id]);
@@ -130,6 +144,46 @@ describe('POST /import-pack', () => {
         expect(examCreate).not.toHaveBeenCalled();
     });
 
+    it('refuses an explanation that works out another option', async () => {
+        const res = await send(pack({ questions: [q(1), q(2, { explanation: EXPLAIN.replace('**Answer:** 3', '**Answer:** 2') }), q(3), q(4)] }));
+        expect(res.body.ok).toBe(false);
+        expect(res.body.problems).toEqual([`Item 2: the explanation's **Answer:** line doesn't give the key "3".`]);
+        expect(created).toHaveLength(0);
+    });
+
+    it(`replaces a live question's explanation when asked and the keys agree, keeping the old one`, async () => {
+        live.set(stemKey(q(1).text), 'live-1');
+        live.set(stemKey(q(2).text), 'live-2');
+        live.set(stemKey(q(3).text), 'live-3');
+        vi.mocked(prisma.question.findMany).mockImplementation(async ({ where, select }) => (select?.fixedExplanation
+            ? [{ id: 'live-1', answer: '3', fixedExplanation: 'It is 3.' }, { id: 'live-2', answer: '3', fixedExplanation: EXPLAIN }, { id: 'live-3', answer: '3', fixedExplanation: 'old' }]
+            : where.id.in.map((id) => ({ id, subject: 'Mathematics' }))));
+        const executeRaw = vi.spyOn(prisma, '$executeRaw').mockResolvedValue(2);
+        const versions = vi.spyOn(prisma.questionVersion, 'createMany').mockImplementation(async ({ data }) => ({ count: data.length }));
+
+        const body = { questions: [q(1), q(2), q(3)], sets: [], updateExplanations: true };
+        const dry = await send(pack({ ...body, dryRun: true }));
+        expect(dry.body.preview.questions).toMatchObject({ new: 0, reused: 3, updated: 2 });
+        expect(executeRaw).not.toHaveBeenCalled();
+
+        const res = await send(pack(body));
+        expect(res.body).toMatchObject({ ok: true, created: 0, updated: 2 });
+        const [, ids, texts] = executeRaw.mock.calls[0];
+        expect(ids).toEqual(['live-1', 'live-3']);
+        expect(texts).toEqual([EXPLAIN, EXPLAIN]);
+        expect(versions.mock.calls[0][0].data.map((v) => [v.questionId, v.action, v.snapshot.fixedExplanation])).toEqual([
+            ['live-1', 'LIVE_EDIT', 'It is 3.'], ['live-3', 'LIVE_EDIT', 'old'],
+        ]);
+    });
+
+    it(`refuses to replace an explanation when the bank's key differs`, async () => {
+        live.set(stemKey(q(1).text), 'live-1');
+        vi.mocked(prisma.question.findMany).mockResolvedValue([{ id: 'live-1', answer: '4', fixedExplanation: 'old' }]);
+        const res = await send(pack({ questions: [q(1)], sets: [], updateExplanations: true }));
+        expect(res.body.ok).toBe(false);
+        expect(res.body.problems).toEqual([`Item 1: the bank's key is "4" but the pack's is "3". Settle the key in Questions to check first.`]);
+    });
+
     it('turns away a malformed pack and a learner', async () => {
         expect((await send({ ...pack(), format: 'something-else' })).status).toBe(400);
         expect((await send(pack({ questions: [] }))).status).toBe(400);
@@ -142,7 +196,7 @@ describe('scripts/check-module-pack', () => {
     it('passes a sound pack and names each problem in a broken one', () => {
         expect(checkPack(pack()).problems).toEqual([]);
         const broken = checkPack(pack({
-            questions: [q(1, { answer: 'E' }), q(1), q(2, { explanation: 'Costs $5.' })],
+            questions: [q(1, { answer: 'E' }), q(1), q(2, { explanation: `${EXPLAIN} Costs $5.` })],
             sets: [{ title: 'T', timeLimitMins: 5, items: [1, 1, 7] }],
         }));
         expect(broken.problems).toEqual([

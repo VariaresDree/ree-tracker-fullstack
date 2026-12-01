@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { apiRequest } from '../../../services/dbQueries';
 import PackImport from './PackImport';
+import { importLabel } from '../examMath';
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
@@ -67,5 +68,13 @@ describe('PackImport', () => {
     paste(JSON.stringify({ hello: 1 }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('isn’t a module pack'));
     expect(apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('names what a pack writes: new questions, replaced explanations and sets', () => {
+    const p = (q, sets = 0) => ({ questions: { new: 0, updated: 0, ...q }, sets: Array(sets).fill({}) });
+    expect(importLabel(p({ new: 340 }, 2))).toBe('Import 340 questions and 2 sets');
+    expect(importLabel(p({ updated: 348 }))).toBe('Replace 348 explanations');
+    expect(importLabel(p({ new: 4, updated: 6 }, 1))).toBe('Import 4 questions, 6 explanations and 1 set');
+    expect(importLabel(p({}))).toBe('Import 0 questions');
   });
 });

@@ -1,6 +1,6 @@
 # Module packs: a handout into the app, from any device
 
-A **module pack** is one JSON file holding a review module's questions (each with its key and a short worked solution) and the assigned sets made from them, such as its test and its practice set. The owner imports it in **Admin › Assigned exams › Import pack** by link, file or pasted text. The app checks it first with a dry run, then writes everything in one request (`POST /api/admin/assigned-exams/import-pack`, `ree-tracker-backend/src/services/modulePack.js`).
+A **module pack** is one JSON file holding a review module's questions (each with its key and a worked explanation in the app's layout) and the assigned sets made from them, such as its test and its practice set. The owner imports it in **Admin › Assigned exams › Import pack** by link, file or pasted text. The app checks it first with a dry run, then writes everything in one request (`POST /api/admin/assigned-exams/import-pack`, `ree-tracker-backend/src/services/modulePack.js`).
 
 This page is the recipe a session (usually a cloud session the owner starts from a phone) follows to turn a module into a pack.
 
@@ -19,7 +19,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
       "text": "Solve for $w$: $3x - 2y + w = 11$, $x + 5y - 2w = -9$, $2x + y - 3w = -6$.",
       "options": ["1", "2", "3", "4"],
       "answer": "C",
-      "explanation": "Elimination gives $x = 2$, $y = -1$, $w = 3$.",
+      "explanation": "**Key idea:** Three linear equations in three unknowns: eliminate one variable from two pairs, then check all three.\n\n**Solution:**\n1. **Eliminate $w$.** Twice the first plus the second: $7x + y = 13$.\n2. **Eliminate $w$ again.** Three times the first plus the third: $11x - 5y = 27$.\n3. **Solve the pair.** $x = 2$, $y = -1$, then $w = 11 - 3(2) + 2(-1) = 3$.\n\n**Answer:** 3\n\n**Remember:** Check the values in all three equations before you choose.",
       "type": "calculation"
     }
   ],
@@ -35,12 +35,13 @@ This page is the recipe a session (usually a cloud session the owner starts from
 - `topic`: a topic of that subject's syllabus, as the app names it, such as `Algebra`, `Trigonometry`, `Analytic Geometry` or `Electric Circuits 1`. An unknown topic is refused and the refusal names it. A question can carry its own `topic` for an odd item from another topic of the same subject.
 - `source`: lowercase letters, digits and dashes. It is stored on each new question, so the module's questions can be found later.
 - `publish`: whether the sets go live at once (the import screen can still change it).
+- `updateExplanations`: optional. When `true`, a question already in the bank gets the pack's explanation, but only where the bank's key is the pack's key (otherwise the pack is refused). The old text is kept in the question's history. Use it to re-do a live module's explanations: a pack with `"sets": []` and this flag only replaces explanations.
 
 **Question fields:**
 - `ref`: the handout's item number. It must be unique in the pack.
 - `options`: 2 to 6 choices, in the handout's order, all different.
 - `answer`: the key, as the choice's text or its letter (`A` to `F`).
-- `explanation`: required.
+- `explanation`: required, in the app's layout (see [Explanations](#explanations)). Its `**Answer:**` line must give the key.
 - `type`: `calculation` (the default) or `conceptual`.
 - `difficulty`: optional, 1 to 3.
 
@@ -54,13 +55,35 @@ A pack holds up to 600 questions and 12 sets.
 **What the server does:**
 - **Reuses questions:** a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied, so importing a pack twice adds nothing twice.
 - **Handles repeats:** a repeat inside the pack points at its first copy. A repeat inside one set is left out once, and the preview says so.
-- **All or nothing:** any problem refuses the whole pack, and every problem is listed. Problems are a key that is no choice, two identical choices, an unmatched `$`, an unknown topic, a set naming a missing item, or a set title that already exists.
+- **All or nothing:** any problem refuses the whole pack, and every problem is listed. Problems are a key that is no choice, an explanation out of the app's layout or whose `**Answer:**` line doesn't give the key, two identical choices, an unmatched `$`, an unknown topic, a set naming a missing item, a set title that already exists, or (with `updateExplanations`) a bank key that differs from the pack's.
+
+## Explanations
+
+Learners read the explanation right after they answer, so it has to teach, not just confirm. Write it in the layout every explanation in the app uses (`EXPLANATION_RULES` in `ree-tracker/src/services/aiPrompts.js`; the app shows each part under its own label and folds "Why the others are wrong"). Put a blank line between parts (`\n\n` inside the JSON string).
+
+**A calculation item:**
+- `**Key idea:**` one sentence on the principle or setup that solves it. Required.
+- `**Given:**` and `**Find:**` the values with units, and what is asked. Use them when the item has several values.
+- `**Solution:**` numbered steps, each starting with a short bold label saying what it does (`1. **Find the line current.**`), then the formula, the numbers and the result with its unit. Required.
+- `**Answer:**` the key, written as the choice reads. Required, and checked: it must give the key.
+- `**Why the others are wrong:**` the mistake behind each wrong choice, when you can tell.
+- `**Remember:**` one line to carry into the exam.
+
+**A conceptual item:** `**Key idea:**`, then `**Why:**` (two to four sentences) instead of the solution, then `**Answer:**`, and the optional parts above.
+
+**Rules:**
+- Short sentences and plain words; no paragraph longer than three sentences.
+- Only the finished solution: no false starts or "wait, let me recheck".
+- Name a wrong choice by its content ("the 2.4 kA choice"), never by its letter: the app shuffles the choices.
+- When the handout's choice is rounded differently from your result, say so in the solution ("The choice rounds it to 5.46").
+
+The checker and the server refuse an explanation with no Key idea, no Solution or Why, or an Answer line that doesn't give the key.
 
 ## How to write one
 
 1. **Read the whole handout first.** Scanned PDFs are images, so read them a few pages at a time. If there is an ANSWER KEY file, read it too: the key comes from there.
 2. **Transcribe faithfully:** the handout's numbering, wording and choice order. Fix only plain typos, such as a garbled exponent, a unit that contradicts the choices, or a question that asks nothing. Every fix goes on the change list (step 6).
-3. **Solve every item** and write a short worked solution of 1 to 3 sentences with the key steps in LaTeX.
+3. **Solve every item** and write its explanation as [Explanations](#explanations) says: Key idea, numbered Solution steps, and an Answer line that is the key.
    - When your answer differs from the official key, check twice. Keep the official key unless the question as printed cannot give it, and put each change on the change list.
    - With no official key, your solution is the key. Mark items you are unsure of on the change list.
 4. **Write the math in LaTeX** between `$…$`.
@@ -85,6 +108,6 @@ The owner's handouts are in `Downloads/COACH G PRACTICE SOLVE (MATH ESAS EE)` on
 
 | Subject | Live as test + practice | Waiting (handout files) |
 |---|---|---|
-| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra | Geometry & Complex, Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
+| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack) | Geometry & Complex, Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
 | ESAS | none yet | Chemistry, Computers & PEC; Engineering Economy; Fluid Mechanics; Mechanics 1, 2 |
 | EE | none yet | DC Circuits; AC Single Phase; AC 3-Phase; Electrostatics; Electromagnetics; Transient & LC; DC Machine; Transformer 1, 2; Induction Motor; Synchronous Machine; Transmission Line; Power Plant & Illumination |

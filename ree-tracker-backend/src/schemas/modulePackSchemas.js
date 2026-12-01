@@ -1,7 +1,8 @@
 // A module pack (services/modulePack.js; format in docs/module-packs.md): a
 // handout's questions and the assigned sets made from them, in one file.
 const { z } = require('zod');
-const { matchOption } = require('@ree/shared');
+const { matchOption, structureExplanation, explanationSections } = require('@ree/shared');
+const { normMath, containsMath } = require('../engine/keyCheck');
 const { EXAM_KINDS, MAX_ITEMS } = require('./assignedExamSchemas');
 
 const PACK_FORMAT = 'ree-module-pack/1';
@@ -38,6 +39,9 @@ const modulePackSchema = z.object({
     publish: z.boolean().default(false),
     questions: z.array(packQuestionSchema).min(1).max(MAX_PACK_QUESTIONS),
     sets: z.array(packSetSchema).max(12).default([]),
+    // For a question already in the bank with the same key, replace its
+    // explanation with the pack's (a pack re-done in the app's layout).
+    updateExplanations: z.boolean().default(false),
     // Check and preview only; nothing is written.
     dryRun: z.boolean().default(false),
 });
@@ -53,4 +57,23 @@ function answerOf(answer, options) {
     return at >= 0 && at < options.length ? options[at] : null;
 }
 
-module.exports = { modulePackSchema, answerOf, PACK_FORMAT, MAX_PACK_QUESTIONS };
+/**
+ * Pure: what keeps an explanation from the app's layout (aiPrompts
+ * EXPLANATION_RULES, read back by ExplanationBody): a **Key idea:**, the worked
+ * part (**Solution:**, or **Why:** for a conceptual item), and an **Answer:**
+ * line that gives the key. That line is also what Questions to check reads, so
+ * a pack can't bring in an explanation that works out a different option.
+ */
+function explanationProblems(explanation, answer) {
+    const parts = new Map(explanationSections(structureExplanation(explanation)).map((s) => [s.label, s.body]));
+    const missing = [];
+    if (!parts.get('Key idea')) missing.push('**Key idea:**');
+    if (!parts.get('Solution') && !parts.get('Why')) missing.push('**Solution:** (or **Why:** for a conceptual item)');
+    const line = parts.get('Answer');
+    if (!line) missing.push('**Answer:**');
+    const out = missing.length ? [`the explanation needs ${missing.join(', ')}`] : [];
+    if (line && answer && !containsMath(normMath(line), normMath(answer))) out.push(`the explanation's **Answer:** line doesn't give the key "${answer}"`);
+    return out;
+}
+
+module.exports = { modulePackSchema, answerOf, explanationProblems, PACK_FORMAT, MAX_PACK_QUESTIONS };

@@ -18,7 +18,7 @@ const { hasUnbalancedMath, normalizeSubject } = require('@ree/shared');
 const prisma = require('../config/db');
 const { resolveQuestionTopic } = require('./topicResolver');
 const { buildQuestionCreateData, storageOrder } = require('./reviewService');
-const { answerOf } = require('../schemas/modulePackSchemas');
+const { answerOf, explanationProblems } = require('../schemas/modulePackSchemas');
 const { SUBJECT_VARIANTS } = require('../utils/subject');
 const questionBankCache = require('./questionBankCache');
 const assignedExams = require('./assignedExams');
@@ -72,6 +72,7 @@ async function importPack(pack, userId) {
         if (!answer) problems.push(`${label}: the answer "${q.answer}" is none of its choices.`);
         if (new Set(q.options).size !== q.options.length) problems.push(`${label}: two choices read the same.`);
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
+        for (const p of explanationProblems(q.explanation, answer)) problems.push(`${label}: ${p}.`);
         byRef.set(String(q.ref), { q, answer, key: stemKey(q.text) });
     }
 
@@ -85,6 +86,26 @@ async function importPack(pack, userId) {
         x.id = randomUUID();
         x.isNew = true;
         firstOfStem.set(x.key, { id: x.id, ref });
+    }
+
+    // A question already live keeps its row; with updateExplanations its
+    // explanation becomes the pack's, but only where the bank's key is the pack's.
+    const updates = [];
+    if (pack.updateExplanations) {
+        const reusedIds = [...new Set([...byRef.values()].filter((x) => !x.isNew && !x.repeatOf).map((x) => x.id))];
+        const rows = reusedIds.length ? await prisma.question.findMany({ where: { id: { in: reusedIds } }, select: { id: true, answer: true, fixedExplanation: true } }) : [];
+        const liveRow = new Map(rows.map((r) => [r.id, r]));
+        const seen = new Set();
+        for (const [ref, x] of byRef) {
+            const row = liveRow.get(x.id);
+            if (!row || seen.has(x.id) || !x.answer) continue;
+            seen.add(x.id);
+            if (String(row.answer).trim() !== x.answer.trim()) {
+                problems.push(`Item ${ref}: the bank's key is "${row.answer}" but the pack's is "${x.answer}". Settle the key in Questions to check first.`);
+            } else if ((row.fixedExplanation || '').trim() !== x.q.explanation.trim()) {
+                updates.push({ id: x.id, explanation: x.q.explanation, before: row.fixedExplanation });
+            }
+        }
     }
 
     // Each set: its items as ids, a repeat left out once.
@@ -104,7 +125,7 @@ async function importPack(pack, userId) {
     const preview = {
         subject,
         topic: topics.get(pack.topic)?.name || pack.topic,
-        questions: { total: pack.questions.length, new: firstOfStem.size, reused, repeats },
+        questions: { total: pack.questions.length, new: firstOfStem.size, reused, repeats, updated: updates.length },
         sets: sets.map((s) => ({ title: s.title, kind: s.kind, items: s.ids.length, minutes: s.timeLimitMins })),
         publish: pack.publish,
     };
@@ -128,6 +149,17 @@ async function importPack(pack, userId) {
     });
     const chunks = [];
     for (let i = 0; i < rows.length; i += CREATE_CHUNK) chunks.push(prisma.question.createMany({ data: rows.slice(i, i + CREATE_CHUNK) }));
+    if (updates.length) {
+        // One statement for every explanation, and the old text kept in QuestionVersion.
+        const ids = updates.map((u) => u.id);
+        const texts = updates.map((u) => u.explanation);
+        chunks.push(prisma.$executeRaw`
+            UPDATE "Question" AS q SET "fixedExplanation" = v.e, "explanationStatus" = 'PENDING'
+            FROM unnest(${ids}::text[], ${texts}::text[]) AS v(id, e) WHERE q."id" = v.id`);
+        chunks.push(prisma.questionVersion.createMany({
+            data: updates.map((u) => ({ questionId: u.id, action: 'LIVE_EDIT', editor: userId || null, snapshot: { fixedExplanation: u.before, via: 'module-pack' } })),
+        }));
+    }
     if (chunks.length) await prisma.$transaction(chunks, TX_OPTS);
     questionBankCache.invalidateAll();
 
@@ -143,7 +175,7 @@ async function importPack(pack, userId) {
         }, userId);
         made.push({ id: exam.id, title: exam.title, items: exam.questionIds.length, status: exam.status });
     }
-    return { ok: true, problems, warnings, preview, created: rows.length, sets: made };
+    return { ok: true, problems, warnings, preview, created: rows.length, updated: updates.length, sets: made };
 }
 
 module.exports = { importPack, answerOf };

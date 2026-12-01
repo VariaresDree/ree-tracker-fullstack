@@ -2,14 +2,15 @@
 // Check a module pack before handing it over (docs/module-packs.md):
 //   node ree-tracker-backend/scripts/check-module-pack.js path/to/pack.json
 // The server's own checks that need no database: the format, every key a
-// choice, no two choices the same, no unmatched $, unique refs, every set's
+// choice, an explanation in the app's layout whose Answer line gives the key,
+// no two choices the same, no unmatched $, unique refs, every set's
 // items in the pack and no repeats inside a set. Topic names and "already in
 // the bank" are checked by the app's dry run at import.
 'use strict';
 
 const fs = require('fs');
 const { hasUnbalancedMath } = require('@ree/shared');
-const { modulePackSchema, answerOf } = require('../src/schemas/modulePackSchemas');
+const { modulePackSchema, answerOf, explanationProblems } = require('../src/schemas/modulePackSchemas');
 
 function checkPack(raw) {
     const problems = [];
@@ -23,8 +24,10 @@ function checkPack(raw) {
         const label = `Item ${q.ref}`;
         if (refs.has(String(q.ref))) problems.push(`${label} appears twice.`);
         refs.add(String(q.ref));
-        if (!answerOf(q.answer, q.options)) problems.push(`${label}: the answer "${q.answer}" is none of its choices.`);
+        const answer = answerOf(q.answer, q.options);
+        if (!answer) problems.push(`${label}: the answer "${q.answer}" is none of its choices.`);
         if (new Set(q.options).size !== q.options.length) problems.push(`${label}: two choices read the same.`);
+        for (const p of explanationProblems(q.explanation, answer)) problems.push(`${label}: ${p}.`);
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
     }
     for (const s of pack.sets) {

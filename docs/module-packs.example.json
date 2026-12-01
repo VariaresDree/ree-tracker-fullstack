@@ -10,21 +10,21 @@
       "text": "Find $x$ if $2x + 6 = 20$.",
       "options": ["5", "6", "7", "8"],
       "answer": "C",
-      "explanation": "Subtract 6: $2x = 14$, so $x = 7$."
+      "explanation": "**Key idea:** Undo each operation in reverse order to isolate $x$.\n\n**Solution:**\n1. **Remove the 6.** $2x = 20 - 6 = 14$.\n2. **Divide by 2.** $x = \\frac{14}{2} = 7$.\n\n**Answer:** 7\n\n**Why the others are wrong:** Each fails the check: $2(5) + 6 = 16$, $2(6) + 6 = 18$ and $2(8) + 6 = 22$.\n\n**Remember:** Substitute your answer back: $2(7) + 6 = 20$."
     },
     {
       "ref": 2,
       "text": "A shirt costs \\$40 after a 20% discount. What was its price before the discount?",
       "options": ["\\$48", "\\$50", "\\$52", "\\$60"],
       "answer": "\\$50",
-      "explanation": "$0.8P = 40$, so $P = 50$."
+      "explanation": "**Key idea:** After a 20% discount you pay 80% of the original price.\n\n**Solution:**\n1. **Write the discount as a factor.** $0.8P = 40$.\n2. **Solve for the original price.** $P = \\frac{40}{0.8} = 50$.\n\n**Answer:** \\$50\n\n**Why the others are wrong:** The \\$48 choice adds 20% of \\$40 back, but the discount was 20% of the original, not of \\$40.\n\n**Remember:** Undo a percent change by dividing by its factor, not by adding the percent back."
     },
     {
       "ref": 3,
       "text": "The logarithm of 1 to any base is:",
       "options": ["zero", "one", "infinity", "undefined"],
       "answer": "A",
-      "explanation": "$b^0 = 1$ for every base $b$, so $\\log_b 1 = 0$.",
+      "explanation": "**Key idea:** A logarithm asks what power of the base gives the number.\n\n**Why:** Every nonzero base raised to the power 0 is 1, so $b^0 = 1$ and $\\log_b 1 = 0$ for any valid base $b$.\n\n**Answer:** zero\n\n**Remember:** $\\log_b 1 = 0$ and $\\log_b b = 1$.",
       "type": "conceptual"
     }
   ],

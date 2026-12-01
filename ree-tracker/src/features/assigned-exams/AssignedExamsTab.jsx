@@ -16,14 +16,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Badge, Button, Card, EmptyState, Modal, SegmentedControl, Skeleton, StatusPill } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Modal, ProgressIndicator, SegmentedControl, Skeleton, StatusPill } from '../../components/ui';
 import { ClipboardList, Clock, FileText, Play } from '../../components/ui/icons';
 import { createMultiplayerBattle } from '../../services/dbQueries';
 import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
 import { getAssignedExamRun, listAssignedExams } from './assignedExamsApi';
 import {
-  availabilityLine, classLine, examLength, groupByModule, kindOf, learnerSection, PASS, subjectOf, subjectTabs, topicsLine, triesLine,
+  availabilityLine, classLine, examLength, groupByModule, kindOf, learnerSection, PASS, shortTitle, subjectOf, subjectTabs, topicsLine, triesLine,
 } from './examMath';
 
 // The pill for a set a learner can't start now.
@@ -31,12 +31,21 @@ const SHUT = { locked: { tone: 'amber', label: 'Locked' }, upcoming: { tone: 've
 
 const SHOW = [{ value: 'all', label: 'All' }, { value: 'todo', label: 'To take' }, { value: 'taken', label: 'Taken' }];
 
-function ExamRow({ exam, onStart }) {
+// A practice set is meant to be worked through untimed; a test, on the clock.
+const isPractice = (exam) => exam.kind === 'practice-set';
+const lengthLine = (exam) => (isPractice(exam)
+  ? `${exam.itemCount} items · untimed, or ${examLength(exam.timeLimitSecs)} timed`
+  : `${exam.itemCount} items · ${examLength(exam.timeLimitSecs)} timed, or untimed practice`);
+
+// One row per set. Only the module's next set to take gets the filled button,
+// so a card never shows a stack of equal purple bars.
+function ExamRow({ exam, moduleName, next, onStart }) {
   const shut = SHUT[exam.availability];
   const when = availabilityLine(exam);
   const kind = kindOf(exam.kind);
   const titleId = `exam-${exam.id}`;
   const covers = topicsLine(exam.topics);
+  const title = shortTitle(exam.title, moduleName);
   return (
     <li className="min-w-0 py-3 first:pt-0 last:pb-0">
       <article aria-labelledby={titleId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -45,18 +54,24 @@ function ExamRow({ exam, onStart }) {
             <Badge tone="neutral">{kind.label}</Badge>
             {exam.mine
               ? <StatusPill tone={exam.mine.best >= PASS ? 'success' : 'amber'}>{triesLine(exam.mine)}</StatusPill>
-              : !shut && <StatusPill tone="velocity">New</StatusPill>}
+              : !shut && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
             {shut && <StatusPill tone={shut.tone}>{shut.label}</StatusPill>}
           </div>
-          <p id={titleId} className="font-semibold text-textMain break-words">{exam.title}</p>
-          <p className="text-sm text-muted2">{exam.itemCount} items · {examLength(exam.timeLimitSecs)} timed, or untimed practice</p>
+          <p id={titleId} className="font-semibold text-textMain break-words" title={title === exam.title ? undefined : exam.title}>{title}</p>
+          <p className="text-sm text-muted2">{lengthLine(exam)}</p>
           {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">{covers}</p>}
           {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}
           {exam.class && <p className="text-sm text-muted2">{classLine(exam.class)}</p>}
           {when && <p className={shut ? 'text-sm text-textMain' : 'text-sm text-muted2'}>{when}</p>}
         </div>
         {!shut && (
-          <Button size="sm" onClick={() => onStart(exam)} className="w-full shrink-0 sm:w-auto" aria-label={`${exam.mine ? 'Take again' : 'Start'}: ${exam.title}`}>
+          <Button
+            size="sm"
+            variant={next ? 'primary' : 'secondary'}
+            onClick={() => onStart(exam)}
+            className="self-start shrink-0 sm:self-center"
+            aria-label={`${exam.mine ? 'Take again' : 'Start'}: ${exam.title}`}
+          >
             <Play size={14} strokeWidth={1.75} aria-hidden="true" /> {exam.mine ? 'Take again' : 'Start'}
           </Button>
         )}
@@ -67,18 +82,23 @@ function ExamRow({ exam, onStart }) {
 
 function ModuleCard({ group, onStart }) {
   const headingId = `module-${group.key.replace(/[^a-z0-9]+/gi, '-')}`;
-  const toTake = group.exams.filter((e) => learnerSection(e) === 'todo').length;
+  const taken = group.exams.filter((e) => e.mine).length;
+  const total = group.exams.length;
+  const next = group.exams.find((e) => learnerSection(e) === 'todo');
   return (
     <section aria-labelledby={headingId}>
       <Card padding="sm" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 id={headingId} className="text-base font-semibold text-textMain">{group.name}</h3>
-          <p className="text-sm text-muted2">
-            {group.exams.length} {group.exams.length === 1 ? 'set' : 'sets'}{toTake > 0 ? ` · ${toTake} to take` : ''}
-          </p>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 id={headingId} className="text-base font-semibold text-textMain">{group.name}</h3>
+            <p className="text-sm text-muted2 tabular-nums">{taken} of {total} {total === 1 ? 'set' : 'sets'} taken</p>
+          </div>
+          <ProgressIndicator size="sm" value={taken} max={total} tone={taken === total ? 'success' : 'velocity'} ariaLabel={`${group.name}: ${taken} of ${total} sets taken`} />
         </div>
         <ul className="flex flex-col divide-y divide-border">
-          {group.exams.map((exam) => <ExamRow key={exam.id} exam={exam} onStart={onStart} />)}
+          {group.exams.map((exam) => (
+            <ExamRow key={exam.id} exam={exam} moduleName={group.name} next={exam === next} onStart={onStart} />
+          ))}
         </ul>
       </Card>
     </section>
@@ -95,7 +115,7 @@ const MODES = [
 export function StartSheet({ exam, onClose }) {
   const navigate = useNavigate();
   const uid = useAuth()?.currentUser?.uid;
-  const [mode, setMode] = useState('timed');
+  const [mode, setMode] = useState(isPractice(exam) ? 'practice' : 'timed');
   const [state, setState] = useState({ loading: false, error: '' });
   const length = examLength(exam.timeLimitSecs);
 

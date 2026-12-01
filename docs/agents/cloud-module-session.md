@@ -13,7 +13,8 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
 3. **Write the pack** as `docs/module-packs.md` says:
    - transcribe faithfully, in the handout's numbering;
    - use the official key, changing a key only when the printed question can't give it;
-   - give every item a 1–3 sentence worked solution, with the math in `$…$` and `\$` for a dollar sign;
+   - solve every item yourself, and write its explanation in the app's layout ("Explanations" in `docs/module-packs.md`): a **Key idea**, numbered **Solution** steps a learner can follow, and an **Answer** line that is the key, with the math in `$…$` and `\$` for a dollar sign;
+   - make sure every key is one of the item's choices and your solution reaches it; when the handout's choice is rounded differently, say so in the solution;
    - make the sets the owner's way: the Test is items 1–50 at the handout's time, and the Practice Problems are the rest at 2 minutes an item, split in two when over 300 items;
    - title them `<Module> - Test (<MATH|ESAS|EE>) CG2026A` and `<Module> - Practice Problems (<MATH|ESAS|EE>) CG2026A`;
    - set `"publish": true` unless I say drafts.
