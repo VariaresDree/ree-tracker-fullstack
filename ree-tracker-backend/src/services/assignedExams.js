@@ -12,7 +12,8 @@
 'use strict';
 
 const prisma = require('../config/db');
-const { normalizeSubject, fallbackDisplayName } = require('@ree/shared');
+const { normalizeSubject, fallbackDisplayName, matchOption } = require('@ree/shared');
+const { explanationProblems } = require('../schemas/modulePackSchemas');
 const questionPool = require('./questionPool');
 const { lockedQuestionIds } = require('./answerGate');
 const pushService = require('./pushService');
@@ -366,29 +367,71 @@ async function tagFor(examId, userId, sessionId) {
 }
 
 /**
- * For the reviewer: each learner's first, best and number of sittings, and
- * how each question went on first sittings, hardest first.
+ * How each question went on these first sittings: Map questionId →
+ * { answered, correct, pct, topWrong: { text, count } | null } (the wrong
+ * choice picked most, by its text: the app shuffles letters).
  */
-async function results(id) {
+async function itemStats(firstIds) {
+    if (!firstIds.length) return new Map();
+    const perItem = await prisma.$queryRaw`
+        SELECT "questionId", COUNT(*)::int AS "answered", COUNT(*) FILTER (WHERE "isCorrect")::int AS "correct"
+        FROM "QuestionAttempt"
+        WHERE "sessionId" = ANY(${firstIds}::text[])
+        GROUP BY "questionId"`;
+    if (!perItem.length) return new Map();
+    const picks = await prisma.$queryRaw`
+        SELECT "questionId", "selectedAnswer", COUNT(*)::int AS "n"
+        FROM "QuestionAttempt"
+        WHERE "sessionId" = ANY(${firstIds}::text[]) AND NOT "isCorrect" AND "selectedAnswer" IS NOT NULL
+        GROUP BY "questionId", "selectedAnswer"`;
+    const topWrong = new Map();
+    for (const p of picks || []) {
+        const was = topWrong.get(p.questionId);
+        if (!was || p.n > was.count) topWrong.set(p.questionId, { text: p.selectedAnswer, count: p.n });
+    }
+    return new Map(perItem.map((r) => [r.questionId, {
+        answered: r.answered, correct: r.correct, pct: Math.round((r.correct / r.answered) * 100), topWrong: topWrong.get(r.questionId) || null,
+    }]));
+}
+
+// Learners seen in this many days are the ones the reviewer expects to take a set.
+const ACTIVE_DAYS = 30;
+
+/** Learners active lately who have no counted sitting of the exam, by name. */
+async function notTakenBy(learnerIds) {
+    const since = new Date(Date.now() - ACTIVE_DAYS * 24 * 60 * 60 * 1000);
+    const took = new Set(learnerIds);
+    const active = await prisma.user.findMany({ where: { role: 'USER', lastActive: { gte: since } }, select: { id: true, displayName: true } });
+    return active
+        .filter((u) => !took.has(u.id))
+        .map((u) => ({ userId: u.id, displayName: u.displayName || fallbackDisplayName(u.id) }))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+}
+
+async function examForAdmin(id) {
     const exam = await prisma.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
     if (!exam) throw new AssignedExamError(404, 'That exam isn’t there any more.');
+    return exam;
+}
+
+/**
+ * For the reviewer: each learner's first, best and number of sittings, how
+ * each question went on first sittings (hardest first, with its place in the
+ * exam and the wrong choice picked most), and who hasn't taken it yet.
+ */
+async function results(id) {
+    const exam = await examForAdmin(id);
     const s = summarize(await sittingsFor([id]))[id] || { learners: [], takers: 0, average: null, passed: 0 };
     const users = s.learners.length
         ? await prisma.user.findMany({ where: { id: { in: s.learners.map((l) => l.userId) } }, select: { id: true, displayName: true } })
         : [];
     const nameOf = new Map(users.map((u) => [u.id, u.displayName]));
-    const firstIds = s.learners.map((l) => l.firstSessionId);
-    const perItem = firstIds.length
-        ? await prisma.$queryRaw`
-            SELECT "questionId", COUNT(*)::int AS "answered", COUNT(*) FILTER (WHERE "isCorrect")::int AS "correct"
-            FROM "QuestionAttempt"
-            WHERE "sessionId" = ANY(${firstIds}::text[])
-            GROUP BY "questionId"`
-        : [];
-    const shown = await questionPool.byIds(perItem.map((r) => r.questionId), { id: true, subject: true, subtopic: true, text: true });
+    const [stats, notTaken] = await Promise.all([itemStats(s.learners.map((l) => l.firstSessionId)), notTakenBy(s.learners.map((l) => l.userId))]);
+    const shown = await questionPool.byIds([...stats.keys()], { id: true, subject: true, subtopic: true, text: true });
     const questionOf = new Map(shown.map((q) => [q.id, q]));
-    const items = perItem
-        .map((r) => ({ ...r, pct: Math.round((r.correct / r.answered) * 100), question: questionOf.get(r.questionId) || null }))
+    const place = new Map(exam.questionIds.map((qid, i) => [qid, i + 1]));
+    const items = [...stats]
+        .map(([questionId, st]) => ({ questionId, n: place.get(questionId) ?? null, ...st, question: questionOf.get(questionId) || null }))
         .sort((a, b) => a.pct - b.pct || b.answered - a.answered);
     return {
         exam: { ...exam, itemCount: exam.questionIds.length },
@@ -399,10 +442,35 @@ async function results(id) {
             .map(({ firstSessionId: _first, ...l }) => ({ ...l, displayName: nameOf.get(l.userId) || fallbackDisplayName(l.userId) }))
             .sort((a, b) => b.first - a.first),
         items,
+        notTaken,
+    };
+}
+
+/** What keeps a question from going to learners as it is: a key that is no choice, an explanation out of the layout. */
+function proofProblems(q) {
+    const key = matchOption(q.answer, q.options || []);
+    const out = key ? [] : [`the key "${q.answer}" is none of its choices`];
+    return [...out, ...explanationProblems(q.fixedExplanation || '', key || q.answer)];
+}
+
+/**
+ * Proofread (Admin › Assigned exams): every item of the exam in its order, as
+ * the reviewer checks it before learners do, with what keeps it from the
+ * app's layout and, once learners have sat it, how it went on first tries.
+ */
+async function proof(id) {
+    const exam = await examForAdmin(id);
+    const [{ questions, missing }, rows] = await Promise.all([liveQuestions(exam.questionIds, ADMIN_QUESTION_SELECT), sittingsFor([id])]);
+    const s = summarize(rows)[id];
+    const stats = await itemStats((s?.learners || []).map((l) => l.firstSessionId));
+    return {
+        exam: { ...exam, itemCount: exam.questionIds.length, takers: s?.takers || 0 },
+        missing,
+        items: questions.map((q, i) => ({ n: i + 1, question: q, problems: proofProblems(q), stats: stats.get(q.id) || null })),
     };
 }
 
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
-    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, announce, announceMany,
+    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany,
 };

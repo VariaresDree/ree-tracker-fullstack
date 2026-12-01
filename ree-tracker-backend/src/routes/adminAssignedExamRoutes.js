@@ -30,6 +30,8 @@ router.get('/:id', handle('load', async (req, res) => res.status(200).json({ ite
 
 router.get('/:id/results', handle('load the results of', async (req, res) => res.status(200).json(await assignedExams.results(req.params.id))));
 
+router.get('/:id/proof', handle('load', async (req, res) => res.status(200).json(await assignedExams.proof(req.params.id))));
+
 router.post('/', validate(assignedExamSchema), handle('save', async (req, res) => (
     res.status(201).json({ item: await assignedExams.create(req.body, req.user.id) })
 )));
