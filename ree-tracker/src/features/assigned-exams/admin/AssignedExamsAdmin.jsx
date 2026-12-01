@@ -3,20 +3,19 @@
 // ?exam=<id>, so Back leaves it) and one exam's results (?results=<id>).
 // Learners see only published ones.
 //
-// The list (2026-11-25): search by title, filter by kind (Exam, Quiz, Problem
-// set, Practice set), by subject and topic (SubjectTopicFilters) and by draft
-// or published, grouped under each kind with
-// its count. A row shows what it is and how it went; Results and Edit (and
-// Publish, for a draft) are on it, and More holds the rest: the kind, Lock,
-// Unpublish and Delete.
+// The list (2026-12-01): subject tabs (Math, ESAS, EE, Mixed), then one card
+// per module (the topic a set is about, in syllabus order) holding its sets,
+// each series' test before its practice set; search, type and draft or
+// published narrow it. A row shows what it is and how it went; Results and
+// Edit (and Publish, for a draft) are on it, and More holds the rest: the
+// kind, Lock, Unpublish and Delete.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toDisplaySubject } from '@ree/shared';
 import { Badge, Button, Card, EmptyState, FormField, Input, SectionHeader, SegmentedControl, Select, Skeleton, StatusPill } from '../../../components/ui';
 import { BarChart3, ClipboardList, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
-import { coversFilter, EXAM_KINDS, examLength, kindCounts, kindOf, topicsLine, whenLabel } from '../examMath';
-import SubjectTopicFilters from '../SubjectTopicFilters';
+import { EXAM_KINDS, examLength, groupByModule, kindCounts, kindOf, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { deleteAdminExam, listAdminExams, setAdminExamKind, setAdminExamLocked, setAdminExamStatus } from '../assignedExamsApi';
 import ExamBuilder from './ExamBuilder';
@@ -32,11 +31,11 @@ function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDe
   const subject = exam.subject === 'Mixed' ? 'Mixed subjects' : toDisplaySubject(exam.subject);
   const moreId = `more-${exam.id}`;
   return (
-    <li>
-      <Card padding="sm" className="flex flex-col gap-3">
+    <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="neutral">{kindOf(exam.kind).label}</Badge>
               <StatusPill tone={published ? 'success' : 'neutral'}>{published ? 'Published' : 'Draft'}</StatusPill>
               {exam.locked && <StatusPill tone="amber">Locked</StatusPill>}
               {!exam.locked && exam.availability === 'upcoming' && <StatusPill tone="velocity">Scheduled</StatusPill>}
@@ -47,7 +46,7 @@ function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDe
               {subject} · {exam.itemCount} items · {examLength(exam.timeLimitSecs)}
               {' · '}{published ? `posted ${day(exam.publishedAt)}` : `saved ${day(exam.updatedAt)}`}
             </p>
-            {exam.topics?.length > 0 && <p className="text-sm text-muted2 break-words">{topicsLine(exam.topics)}</p>}
+            {exam.topics?.length > 1 && <p className="text-sm text-muted2 break-words">{topicsLine(exam.topics)}</p>}
             {(exam.opensAt || exam.closesAt) && (
               <p className="text-sm text-muted2">
                 {[exam.opensAt && `Opens ${whenLabel(exam.opensAt)}`, exam.closesAt && `Closes ${whenLabel(exam.closesAt)}`].filter(Boolean).join(' · ')}
@@ -104,7 +103,6 @@ function ExamRow({ exam, busy, onEdit, onResults, onStatus, onLock, onKind, onDe
             )}
           </div>
         )}
-      </Card>
     </li>
   );
 }
@@ -118,8 +116,7 @@ export default function AssignedExamsAdmin() {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState('all');
   const [status, setStatus] = useState('all');
-  const [subject, setSubject] = useState('all');
-  const [topic, setTopic] = useState('all');
+  const [subject, setSubject] = useState(null);
 
   const load = useCallback(() => listAdminExams().then(
     (items) => setState({ items, error: '' }),
@@ -167,15 +164,17 @@ export default function AssignedExamsAdmin() {
   });
 
   const items = state.items;
+  const tabs = useMemo(() => subjectTabs(items), [items]);
+  const active = tabs.some((t) => t.value === subject) ? subject : tabs[0]?.value;
+  const inSubject = useMemo(() => (items || []).filter((e) => subjectOf(e) === active), [items, active]);
   const shown = useMemo(() => {
     const words = search.trim().toLowerCase();
-    return (items || []).filter((e) => (kind === 'all' || kindOf(e.kind).value === kind)
+    return inSubject.filter((e) => (kind === 'all' || kindOf(e.kind).value === kind)
       && (status === 'all' || e.status === status)
-      && coversFilter(e, subject, topic)
       && (!words || e.title.toLowerCase().includes(words)));
-  }, [items, search, kind, status, subject, topic]);
-  const groups = kindCounts(shown).map((k) => ({ ...k, exams: shown.filter((e) => kindOf(e.kind).value === k.value) }));
-  const counts = kindCounts(items);
+  }, [inSubject, search, kind, status]);
+  const groups = groupByModule(shown);
+  const counts = kindCounts(inSubject);
 
   if (viewing) return <ExamResults key={viewing} examId={viewing} onBack={() => show('results', null)} />;
   if (editing) return <ExamBuilder key={editing} examId={editing === 'new' ? null : editing} onDone={() => open(null)} />;
@@ -185,8 +184,8 @@ export default function AssignedExamsAdmin() {
       <Plus size={16} strokeWidth={2} aria-hidden="true" /> New exam
     </Button>
   );
-  const filtering = search.trim() || kind !== 'all' || status !== 'all' || subject !== 'all' || topic !== 'all';
-  const clear = () => { setSearch(''); setKind('all'); setStatus('all'); setSubject('all'); setTopic('all'); };
+  const filtering = search.trim() || kind !== 'all' || status !== 'all';
+  const clear = () => { setSearch(''); setKind('all'); setStatus('all'); };
 
   return (
     <div className="flex flex-col gap-5">
@@ -203,17 +202,25 @@ export default function AssignedExamsAdmin() {
         <EmptyState icon={ClipboardList} title="No exams yet" description="Pick questions from the bank, set the time, and publish it for your learners." action={newButton} />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:items-end" role="search" aria-label="Find an exam">
+          {tabs.length > 1 && (
+            <SegmentedControl
+              label="Subject"
+              value={active}
+              onChange={(v) => { setSubject(v); setKind('all'); }}
+              options={tabs.map((t) => ({ value: t.value, label: `${t.label} ${t.count}` }))}
+              className="sm:max-w-md"
+            />
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto] sm:items-end" role="search" aria-label="Find an exam">
             <FormField label="Search">
               <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title" />
             </FormField>
             <FormField label="Type">
               <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="all">All types · {items.length}</option>
+                <option value="all">All types · {inSubject.length}</option>
                 {counts.map((k) => <option key={k.value} value={k.value}>{k.plural} · {k.count}</option>)}
               </Select>
             </FormField>
-            <SubjectTopicFilters items={items} subject={subject} topic={topic} onSubject={setSubject} onTopic={setTopic} />
             <SegmentedControl label="Show" size="sm" value={status} onChange={setStatus} options={STATUS_FILTERS} />
           </div>
 
@@ -221,15 +228,17 @@ export default function AssignedExamsAdmin() {
             <EmptyState
               compact
               title="No exams match"
-              description="Try another type, subject or topic, or fewer words."
+              description="Try another type or fewer words."
               action={filtering && <Button variant="secondary" size="sm" onClick={clear}>Clear filters</Button>}
             />
           ) : groups.map((g) => (
-            <section key={g.value} aria-labelledby={`kind-${g.value}`} className="flex flex-col gap-2">
-              <h3 id={`kind-${g.value}`} className="text-eyebrow text-muted2 flex items-center gap-2">
-                {g.plural} <Badge tone="neutral">{g.count}</Badge>
-              </h3>
-              <ul className="flex flex-col gap-2">
+            <section key={g.key} aria-labelledby={`module-${g.key.replace(/[^a-z0-9]+/gi, '-')}`}>
+              <Card padding="sm" className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 id={`module-${g.key.replace(/[^a-z0-9]+/gi, '-')}`} className="text-base font-semibold text-textMain">{g.name}</h3>
+                <p className="text-sm text-muted2">{g.exams.length} {g.exams.length === 1 ? 'set' : 'sets'}</p>
+              </div>
+              <ul className="flex flex-col divide-y divide-border">
                 {g.exams.map((exam) => (
                   <ExamRow
                     key={exam.id}
@@ -244,6 +253,7 @@ export default function AssignedExamsAdmin() {
                   />
                 ))}
               </ul>
+              </Card>
             </section>
           ))}
         </>

@@ -1,41 +1,48 @@
-// src/features/assigned-exams/examMath.test.js: the subject and topic rules.
+// src/features/assigned-exams/examMath.test.js: subjects, modules and topics.
 import { describe, it, expect } from 'vitest';
-import { coversFilter, subjectCounts, subjectsOf, topicCounts, topicsLine } from './examMath';
+import { groupByModule, moduleOf, subjectOf, subjectTabs, topicsLine } from './examMath';
 
-const t = (subject, topic, count = 1) => ({ subject, topic, count });
-const trig = { id: 'a', subject: 'Mathematics', topics: [t('Mathematics', 'Trigonometry', 30)] };
-const mixed = { id: 'b', subject: 'Mixed', topics: [t('EE', 'Circuits', 20), t('Mathematics', 'Algebra', 10), t('Mathematics', 'Trigonometry', 5)] };
-const old = { id: 'c', subject: 'ESAS' }; // listed before the server sent topics
+const t = (subject, topic, count = 1, order = null) => ({ subject, topic, count, order });
+const set = (over) => ({ id: over.title, kind: 'exam', subject: 'Mathematics', ...over });
 
-describe('subjects and topics', () => {
-  it('reads an exam’s subjects from its topics, or its own subject', () => {
-    expect(subjectsOf(mixed)).toEqual(['EE', 'Mathematics']);
-    expect(subjectsOf(old)).toEqual(['ESAS']);
-    expect(subjectsOf({ subject: 'Mixed' })).toEqual([]);
+describe('subjects and modules', () => {
+  it('puts an exam under its own subject, or Mixed', () => {
+    expect(subjectOf({ subject: 'Math' })).toBe('Mathematics');
+    expect(subjectOf({ subject: 'Mixed' })).toBe('Mixed');
+    expect(subjectOf({})).toBe('Mixed');
   });
 
-  it('counts the exams under each subject, in board order', () => {
-    expect(subjectCounts([mixed, trig, old]).map((s) => [s.value, s.count])).toEqual([['Mathematics', 2], ['ESAS', 1], ['EE', 1]]);
+  it('lists the subjects present in board order, with counts', () => {
+    const tabs = subjectTabs([{ subject: 'EE' }, { subject: 'Mixed' }, { subject: 'Mathematics' }, { subject: 'EE' }]);
+    expect(tabs.map((x) => [x.value, x.label, x.count])).toEqual([['Mathematics', 'Math', 1], ['EE', 'EE', 2], ['Mixed', 'Mixed', 1]]);
   });
 
-  it('counts the exams holding each topic, by subject then name, for one subject or all', () => {
-    expect(topicCounts([trig, mixed]).map((x) => [x.topic, x.count])).toEqual([['Algebra', 1], ['Trigonometry', 2], ['Circuits', 1]]);
-    expect(topicCounts([trig, mixed], 'EE').map((x) => x.topic)).toEqual(['Circuits']);
+  it('names an exam’s module by the topic most of its items share', () => {
+    expect(moduleOf({ topics: [t('Mathematics', 'Algebra', 50, 1)] })).toEqual({ key: 'Mathematics|Algebra', name: 'Algebra', order: 1 });
+    expect(moduleOf({ topics: [t('Mathematics', 'Algebra', 8), t('Mathematics', 'Trigonometry', 2)] }).name).toBe('Algebra');
+    expect(moduleOf({ topics: [t('Mathematics', 'Algebra', 25), t('Mathematics', 'Trigonometry', 21), t('Mathematics', 'Calculus', 20)] }).name).toBe('Mixed topics');
+    expect(moduleOf({}).name).toBe('Mixed topics');
   });
 
-  it('lets an exam through when it covers the subject and topic', () => {
-    expect(coversFilter(mixed, 'EE', 'all')).toBe(true);
-    expect(coversFilter(trig, 'EE', 'all')).toBe(false);
-    expect(coversFilter(mixed, 'all', 'Trigonometry')).toBe(true);
-    expect(coversFilter(mixed, 'EE', 'Trigonometry')).toBe(false);
-    expect(coversFilter(old, 'ESAS', 'all')).toBe(true);
-    expect(coversFilter(old, 'all', 'all')).toBe(true);
+  it('orders modules by the syllabus, and each series’ test before its practice', () => {
+    const groups = groupByModule([
+      set({ title: 'Analytic Geometry 2 - Practice Problems', kind: 'practice-set', topics: [t('Mathematics', 'Analytic Geometry', 195, 5)] }),
+      set({ title: 'Analytic Geometry 1 - Test', topics: [t('Mathematics', 'Analytic Geometry', 50, 5)] }),
+      set({ title: 'Analytic Geometry 2 - Test', topics: [t('Mathematics', 'Analytic Geometry', 50, 5)] }),
+      set({ title: 'Analytic Geometry 1 - Practice Problems', kind: 'practice-set', topics: [t('Mathematics', 'Analytic Geometry', 120, 5)] }),
+      set({ title: 'Quiz No.1', kind: 'quiz', topics: [t('Mathematics', 'Algebra', 25), t('Mathematics', 'Trigonometry', 21)] }),
+      set({ title: 'Algebra - Test', topics: [t('Mathematics', 'Algebra', 50, 1)] }),
+    ]);
+    expect(groups.map((g) => g.name)).toEqual(['Algebra', 'Analytic Geometry', 'Mixed topics']);
+    expect(groups[1].exams.map((e) => e.title)).toEqual([
+      'Analytic Geometry 1 - Test', 'Analytic Geometry 1 - Practice Problems', 'Analytic Geometry 2 - Test', 'Analytic Geometry 2 - Practice Problems',
+    ]);
   });
 
   it('names the topics in a line, biggest share first', () => {
     expect(topicsLine([t('M', 'Trigonometry')])).toBe('Trigonometry');
-    expect(topicsLine(mixed.topics)).toBe('Circuits, Algebra and Trigonometry');
-    expect(topicsLine([...mixed.topics, t('EE', 'Machines'), t('EE', 'Protection')])).toBe('Circuits, Algebra and 3 more');
+    expect(topicsLine([t('EE', 'Circuits'), t('M', 'Algebra'), t('M', 'Trigonometry')])).toBe('Circuits, Algebra and Trigonometry');
+    expect(topicsLine([t('EE', 'Circuits'), t('M', 'Algebra'), t('M', 'Trig'), t('EE', 'Machines'), t('EE', 'Protection')])).toBe('Circuits, Algebra and 3 more');
     expect(topicsLine([])).toBe('');
   });
 });

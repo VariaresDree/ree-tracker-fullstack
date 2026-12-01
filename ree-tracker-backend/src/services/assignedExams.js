@@ -81,7 +81,9 @@ function subjectOf(questions) {
 
 /**
  * Pure: an exam's question ids and the bank's rows ({id, subject, subtopic})
- * → what it covers, [{ subject, topic, count }], biggest share first. The
+ * → what it covers, [{ subject, topic, count, order }], biggest share first
+ * (order: the topic's place in the syllabus, Topic.sortOrder; null when the
+ * question has no topic row). The
  * lists sort and filter by these; `subtopic` holds the topic's name.
  */
 function topicsOf(questionIds, rowsById) {
@@ -93,7 +95,7 @@ function topicsOf(questionIds, rowsById) {
         const key = `${subject}\u0000${q.subtopic}`;
         const was = counts.get(key);
         if (was) was.count += 1;
-        else counts.set(key, { subject, topic: q.subtopic, count: 1 });
+        else counts.set(key, { subject, topic: q.subtopic, count: 1, order: q.topic?.sortOrder ?? null });
     }
     return [...counts.values()].sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
 }
@@ -102,7 +104,7 @@ function topicsOf(questionIds, rowsById) {
 async function topicsByExam(exams) {
     const ids = [...new Set(exams.flatMap((e) => e.questionIds || []))];
     const rows = ids.length
-        ? await prisma.question.findMany({ where: { id: { in: ids } }, select: { id: true, subject: true, subtopic: true } })
+        ? await prisma.question.findMany({ where: { id: { in: ids } }, select: { id: true, subject: true, subtopic: true, topic: { select: { sortOrder: true } } } })
         : [];
     const byId = new Map(rows.map((r) => [r.id, r]));
     return new Map(exams.map((e) => [e.id, topicsOf(e.questionIds, byId)]));

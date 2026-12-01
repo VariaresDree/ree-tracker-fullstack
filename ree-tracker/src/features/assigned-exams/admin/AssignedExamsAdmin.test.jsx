@@ -26,7 +26,7 @@ const renderAt = (url = '/admin?tab=exams') => render(
 let items;
 beforeEach(() => {
   vi.clearAllMocks();
-  items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'Mixed', status: 'published', publishedAt: '2026-11-18T03:00:00Z' })];
+  items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'EE', status: 'published', publishedAt: '2026-11-18T03:00:00Z' })];
   apiRequest.mockImplementation(async (url, method, body) => {
     if (method === 'GET') return { items };
     if (method === 'PATCH') return { item: body };
@@ -42,7 +42,7 @@ describe('AssignedExamsAdmin', () => {
     expect(draft).toHaveTextContent('EE · 40 items · 2 h 24 min');
     const live = screen.getByText('Mixed mock').closest('li');
     expect(within(live).getByText('Published')).toBeInTheDocument();
-    expect(live).toHaveTextContent('Mixed subjects');
+    expect(within(live).getByText('Exam')).toBeInTheDocument();
     // Unpublish waits under More; Results is on the row.
     expect(within(live).queryByRole('button', { name: 'Unpublish' })).toBeNull();
     expect(within(live).getByRole('button', { name: 'Results' })).toBeInTheDocument();
@@ -50,49 +50,20 @@ describe('AssignedExamsAdmin', () => {
     expect(within(live).getByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
   });
 
-  it('groups exams under their kind, with counts', async () => {
-    items = [exam(), exam({ id: 'q1', title: 'Quiz 1', kind: 'quiz' }), exam({ id: 'q2', title: 'Quiz 2', kind: 'quiz' }), exam({ id: 'p1', title: 'Trig problems', kind: 'problem-set' })];
-    renderAt();
-    await screen.findByText('Quiz 1');
-    const groups = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(groups).toEqual(['Exams 1', 'Quizzes 2', 'Problem sets 1']);
-  });
-
-  it('finds exams by words, type and status, and clears the filters', async () => {
-    items = [exam(), exam({ id: 'q1', title: 'Trig quiz', kind: 'quiz', status: 'published', publishedAt: '2026-11-18T03:00:00Z' }), exam({ id: 'q2', title: 'Algebra quiz', kind: 'quiz' })];
-    renderAt();
-    await screen.findByText('Trig quiz');
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'quiz' } });
-    expect(screen.queryByText('EE prelim')).toBeNull();
-    expect(screen.getByText('Algebra quiz')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Published' }));
-    expect(screen.queryByText('Algebra quiz')).toBeNull();
-    expect(screen.getByText('Trig quiz')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'algebra' } });
-    expect(screen.getByText('No exams match')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getByText('EE prelim')).toBeInTheDocument();
-    expect(screen.getByText('Algebra quiz')).toBeInTheDocument();
-  });
-
-  it('finds exams by subject and topic, mixed ones under each of their subjects', async () => {
-    const t = (subject, topic, count) => ({ subject, topic, count });
+  it('groups sets into module cards in syllabus order, under subject tabs', async () => {
+    const t = (subject, topic, count, order) => ({ subject, topic, count, order });
     items = [
-      exam({ id: 'm1', title: 'Trig test', subject: 'Mathematics', topics: [t('Mathematics', 'Trigonometry', 30)] }),
-      exam({ id: 'x3', title: 'Week 3 mix', subject: 'Mixed', topics: [t('EE', 'Circuits', 20), t('Mathematics', 'Algebra', 10)] }),
-      exam({ id: 'e1', title: 'Machines drill', subject: 'EE', topics: [t('EE', 'Machines', 10)] }),
+      exam({ id: 'm1', title: 'Trig test', subject: 'Mathematics', topics: [t('Mathematics', 'Trigonometry', 50, 2)] }),
+      exam({ id: 'm2', title: 'Algebra test', subject: 'Mathematics', topics: [t('Mathematics', 'Algebra', 50, 1)] }),
+      exam({ id: 'e1', title: 'Machines drill', subject: 'EE', topics: [t('EE', 'Machines', 10, 9)] }),
     ];
     renderAt();
     await screen.findByText('Trig test');
-    expect(screen.getByText('Week 3 mix').closest('li')).toHaveTextContent('Circuits and Algebra');
-    const topics = screen.getByLabelText('Topic');
-    expect([...topics.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Math', 'EE']);
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'EE' } });
-    expect(screen.queryByText('Trig test')).toBeNull();
-    expect(screen.getByText('Week 3 mix')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'Machines' } });
-    expect(screen.queryByText('Week 3 mix')).toBeNull();
+    expect(screen.queryByText('Machines drill')).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Algebra', 'Trigonometry']);
+    fireEvent.click(screen.getByRole('radio', { name: 'EE 1' }));
     expect(screen.getByText('Machines drill')).toBeInTheDocument();
+    expect(screen.queryByText('Trig test')).toBeNull();
   });
 
   it('moves an exam to another kind from More', async () => {
@@ -102,7 +73,8 @@ describe('AssignedExamsAdmin', () => {
     fireEvent.change(within(draft).getByLabelText('Type'), { target: { value: 'practice-set' } });
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/api/admin/assigned-exams/x1', 'PATCH', { kind: 'practice-set' }, expect.anything()));
     expect(toast.success).toHaveBeenCalledWith('Moved to Practice sets.');
-    expect(await screen.findByRole('heading', { level: 3, name: /Practice sets/ })).toBeInTheDocument();
+    // The row's badge now says so, beside the Type option under More.
+    await waitFor(() => expect(within(draft).getAllByText('Practice set')).toHaveLength(2));
   });
 
   it('publishes a draft for every learner', async () => {

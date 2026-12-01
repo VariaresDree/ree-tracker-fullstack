@@ -30,13 +30,13 @@ describe('subjectOf', () => {
 describe('topicsOf', () => {
     it('counts each subject and topic, biggest first, skipping questions gone from the bank', () => {
         const rows = new Map([
-            ['a', { id: 'a', subject: 'Math', subtopic: 'Trigonometry' }],
-            ['b', { id: 'b', subject: 'Mathematics', subtopic: 'Trigonometry' }],
+            ['a', { id: 'a', subject: 'Math', subtopic: 'Trigonometry', topic: { sortOrder: 2 } }],
+            ['b', { id: 'b', subject: 'Mathematics', subtopic: 'Trigonometry', topic: { sortOrder: 2 } }],
             ['c', { id: 'c', subject: 'EE', subtopic: 'Circuits' }],
         ]);
         expect(topicsOf(['c', 'a', 'gone', 'b'], rows)).toEqual([
-            { subject: 'Mathematics', topic: 'Trigonometry', count: 2 },
-            { subject: 'EE', topic: 'Circuits', count: 1 },
+            { subject: 'Mathematics', topic: 'Trigonometry', count: 2, order: 2 },
+            { subject: 'EE', topic: 'Circuits', count: 1, order: null },
         ]);
         expect(topicsOf([], rows)).toEqual([]);
     });
@@ -178,6 +178,6 @@ describe('admin assigned-exam routes', () => {
     it('lists every exam with its item count', async () => {
         exam.findMany.mockResolvedValue([{ id: 'x1', title: 'A', questionIds: ids(7) }]);
         const res = await request(app).get('/api/admin/assigned-exams').set(as('admin'));
-        expect(res.body.items).toEqual([{ id: 'x1', title: 'A', questionIds: ids(7), itemCount: 7, availability: 'open', topics: [{ subject: 'EE', topic: 'Circuits', count: 7 }], takers: 0, average: null }]);
+        expect(res.body.items).toEqual([{ id: 'x1', title: 'A', questionIds: ids(7), itemCount: 7, availability: 'open', topics: [{ subject: 'EE', topic: 'Circuits', count: 7, order: null }], takers: 0, average: null }]);
     });
 });

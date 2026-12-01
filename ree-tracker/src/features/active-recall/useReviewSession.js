@@ -160,7 +160,7 @@ export const useReviewSession = (currentUser, isOnline) => {
         // A preset's own question list (itemsPreset) never lands in the form
         // config: it would ride along into every later session.
         // eslint-disable-next-line no-unused-vars
-        const { items: _presetItems, ...cfg } = overrides ? { ...config, ...overrides } : config;
+        const { items: _presetItems, keepOrder: _keepOrder, ...cfg } = overrides ? { ...config, ...overrides } : config;
         // A drill's target comes ONLY from the launching preset (a Today
         // action, a heatmap tile). Read from `cfg` it would survive into the
         // next untargeted weak-spot drill, since overrides are merged into the
@@ -328,7 +328,8 @@ export const useReviewSession = (currentUser, isOnline) => {
             // subject-wide ("All") session spans the whole subject instead of
             // collapsing onto the dominant subtopic (Math→Algebra, ESAS→Chemistry).
             // For a pinned subtopic this is just a uniform Fisher-Yates pick.
-            const finalSessionQuestions = cfg.source === 'today-loop'
+            // An assigned exam practised untimed keeps its numbered order (target.keepOrder).
+            const finalSessionQuestions = cfg.source === 'today-loop' || (cfg.source === 'items' && target.keepOrder)
                 ? filteredData.slice(0, cfg.count || filteredData.length)
                 : cfg.source === 'adaptive'
                     ? filteredData
@@ -348,7 +349,7 @@ export const useReviewSession = (currentUser, isOnline) => {
                 ? { ...cfg, drillTopicId: target.drillTopicId ?? null, drillTopic: target.drillTopic ?? null, drillSubject: target.drillSubject ?? null, drillMode: target.drillMode ?? null }
                 : cfg.source === 'items'
                     // "Practise again" repeats the same set.
-                    ? { ...cfg, items: freshData }
+                    ? { ...cfg, items: freshData, ...(target.keepOrder ? { keepOrder: true } : {}) }
                     : cfg.source === 'today-loop'
                         // Again repeats the same questions, without the formula
                         // cards: each was rated here already, and rating it again

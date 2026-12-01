@@ -334,6 +334,14 @@ describe('items source (a past sitting’s misses)', () => {
     expect(result.current.config.source).toBe('items');
   });
 
+  it('keeps an assigned exam’s numbered order when asked, and never keeps the ask in the form', async () => {
+    const items = Array.from({ length: 12 }, (_, i) => q(`n${i + 1}`, 'Mathematics', 'Algebra'));
+    const { result } = setup(false);
+    await act(() => result.current.startSession(itemsPreset(items, { keepOrder: true })));
+    expect(result.current.session.questions.map((x) => x.id)).toEqual(items.map((x) => x.id));
+    expect(result.current.config.keepOrder).toBeUndefined();
+  });
+
   it('says so when there is nothing to practise', async () => {
     const { result } = setup();
     await act(() => result.current.startSession(itemsPreset([])));
