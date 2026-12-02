@@ -76,11 +76,25 @@ async function importPack(pack, userId) {
         byRef.set(String(q.ref), { q, answer, key: stemKey(q.text) });
     }
 
-    const live = await liveStems([...new Set([...byRef.values()].map((x) => x.key))]);
+    // An item that names its bank question (a pack built from the bank) is that
+    // question, whatever older copy shares its text; the text must still match.
+    const namedIds = [...new Set([...byRef.values()].map((x) => x.q.id).filter(Boolean))];
+    const namedRows = namedIds.length ? await prisma.question.findMany({ where: { id: { in: namedIds } }, select: { id: true, text: true } }) : [];
+    const rowById = new Map(namedRows.map((r) => [r.id, r]));
+    for (const [ref, x] of byRef) {
+        if (!x.q.id) continue;
+        const row = rowById.get(x.q.id);
+        if (!row) problems.push(`Item ${ref}: no question in the bank has the id "${x.q.id}".`);
+        else if (stemKey(row.text) !== x.key) problems.push(`Item ${ref}: the bank question "${x.q.id}" has different text. Copy its text exactly, or leave the id out.`);
+        else x.named = row.id;
+    }
+
+    const live = await liveStems([...new Set([...byRef.values()].filter((x) => !x.named).map((x) => x.key))]);
     const firstOfStem = new Map();
     let reused = 0;
     let repeats = 0;
     for (const [ref, x] of byRef) {
+        if (x.named) { x.id = x.named; reused += 1; continue; }
         if (live.has(x.key)) { x.id = live.get(x.key); reused += 1; continue; }
         if (firstOfStem.has(x.key)) { x.id = firstOfStem.get(x.key).id; x.repeatOf = firstOfStem.get(x.key).ref; repeats += 1; continue; }
         x.id = randomUUID();

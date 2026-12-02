@@ -21,6 +21,9 @@ const packQuestionSchema = z.object({
     difficulty: z.number().min(1).max(3).optional(),
     // Another topic of the pack's subject, for the odd item outside the module.
     topic: z.string().trim().min(1).max(120).optional(),
+    // The bank question this item is (a pack built from the bank): used instead
+    // of matching its text, which picks the oldest of two copies.
+    id: z.string().trim().min(1).max(100).optional(),
 });
 
 const packSetSchema = z.object({
