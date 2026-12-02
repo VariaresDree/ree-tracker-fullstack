@@ -115,12 +115,14 @@ One pack can hold a subject's Topic Checks (up to 12 sets); each question names 
 
 ## What's done, and what's waiting
 
+**Duplicate stems (2026-12-02):** the bank holds some questions twice with the same stem. The import matched the oldest copy, while 22 set items use a newer one, so two explanation packs were refused. Those 22 rows got their explanations directly (`QuestionVersion` via `dup-fix-2026-12-02`), and packs now carry the bank `id` (see Question fields) so it can't recur.
+
 **Topic Checks (2026-12-01):** packs built from the bank and handed to the owner as files, not yet imported. Mathematics: Advanced Engineering Mathematics, Vector Analysis, Math in the Modern World (50 each). ESAS: nine topics at 50 plus Quantities (20). EE: Distribution, Apparatus, Electronics, Feedback Control, Industrial Electronics, Instrumentation (50 each), Communications (43), Power System Protection (24), Quantities (30). Every key was re-solved; items with doubtful keys were left out and listed for the owner (EE Laws had 26 such items: its bank needs verified questions).
 
 The owner's handouts are in `Downloads/COACH G PRACTICE SOLVE (MATH ESAS EE)` on the owner's computer, with an ANSWER KEY and a SOLUTION file for most modules. A cloud session needs them uploaded.
 
 | Subject | Live as test + practice | Waiting (handout files) |
 |---|---|---|
-| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack). Geometry & Complex: pack handed over 2026-12-02 with the Test (1–50) and Practice Problems 1 (51–167); items 168–250 wait for the problem pages (the SOLUTION file covers 1–50 only) | Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
+| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack). Geometry & Complex: packs handed over 2026-12-02, the Test (1–50) and Practice Problems 1 (51–167), then Practice Problems 2 (168–250; item 224 left out, its vectors aren't printed). Calculus 1: pack handed over 2026-12-02, Test (1–50, 90 min) and Practice Problems (51–200); key of item 148 corrected to 20, items 1, 34, 161 and 175 rebuilt so the printed numbers give the key (listed for the owner) | Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
 | ESAS | none yet | Chemistry, Computers & PEC; Engineering Economy; Fluid Mechanics; Mechanics 1, 2 |
 | EE | none yet | DC Circuits; AC Single Phase; AC 3-Phase; Electrostatics; Electromagnetics; Transient & LC; DC Machine; Transformer 1, 2; Induction Motor; Synchronous Machine; Transmission Line; Power Plant & Illumination |
