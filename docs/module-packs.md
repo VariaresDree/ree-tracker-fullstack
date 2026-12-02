@@ -44,6 +44,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
 - `explanation`: required, in the app's layout (see [Explanations](#explanations)). Its `**Answer:**` line must give the key.
 - `type`: `calculation` (the default) or `conceptual`.
 - `difficulty`: optional, 1 to 3.
+- `id`: optional, the bank question this item is. Give it for every item taken from the bank (Topic Checks, explanation packs). The import then uses that exact question; without it, the import matches the text and takes the **oldest** live question with that stem, which may not be the copy a set holds. The id must exist and its question's text must match `text` (ignoring spaces, case and `$`), or the pack is refused.
 
 **Set fields:**
 - `kind`: `exam`, `quiz`, `problem-set` or `practice-set`.
@@ -53,7 +54,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
 A pack holds up to 600 questions and 12 sets.
 
 **What the server does:**
-- **Reuses questions:** a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied, so importing a pack twice adds nothing twice.
+- **Reuses questions:** an item with an `id` is that question. Otherwise a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied (the oldest such question), so importing a pack twice adds nothing twice.
 - **Handles repeats:** a repeat inside the pack points at its first copy. A repeat inside one set is left out once, and the preview says so.
 - **All or nothing:** any problem refuses the whole pack, and every problem is listed. Problems are a key that is no choice, an explanation out of the app's layout or whose `**Answer:**` line doesn't give the key, two identical choices, an unmatched `$`, an unknown topic, a set naming a missing item, a set title that already exists, or (with `updateExplanations`) a bank key that differs from the pack's.
 
@@ -106,7 +107,7 @@ The checker and the server refuse an explanation with no Key idea, no Solution o
 
 A syllabus topic with no handout still gets a set: a **Topic Check** made from questions already in the bank. The pack is written the same way, with three differences.
 
-- **The text is the bank's, character for character.** The import matches a live stem and reuses that question, so nothing is copied. Copy `text`, `options` and `answer` from the bank row.
+- **The text is the bank's, character for character, with its `id`.** Copy `id`, `text`, `options` and `answer` from the bank row. The `id` makes the import use that exact question: the bank holds some duplicate stems, and matching the text alone picks the oldest copy, not necessarily the one a set uses.
 - **`updateExplanations: true`.** Each item's explanation is the bank's when it already teaches in the layout, or a rewrite when it doesn't; a rewrite replaces the bank's text (the old one goes to the question's history). The server refuses the pack when any key differs from the bank's, so solve every item again first: an item whose key is wrong or doubtful leaves the set and goes on the change list with its question id, for the owner to fix in Proofread or the question editor.
 - **The set:** about 50 items spread across the topic's subtopics with a mix of difficulty (every item that checks out when the topic has fewer than 70), `kind: "exam"`, at the board's pace for the subject. Title: `<Topic> - Topic Check (<SUBJ>)`, such as `Power System Protection - Topic Check (EE)`.
 
@@ -114,12 +115,14 @@ One pack can hold a subject's Topic Checks (up to 12 sets); each question names 
 
 ## What's done, and what's waiting
 
+**Duplicate stems (2026-12-02):** the bank holds some questions twice with the same stem. The import matched the oldest copy, while 22 set items use a newer one, so two explanation packs were refused. Those 22 rows got their explanations directly (`QuestionVersion` via `dup-fix-2026-12-02`), and packs now carry the bank `id` (see Question fields) so it can't recur.
+
 **Topic Checks (2026-12-01):** packs built from the bank and handed to the owner as files, not yet imported. Mathematics: Advanced Engineering Mathematics, Vector Analysis, Math in the Modern World (50 each). ESAS: nine topics at 50 plus Quantities (20). EE: Distribution, Apparatus, Electronics, Feedback Control, Industrial Electronics, Instrumentation (50 each), Communications (43), Power System Protection (24), Quantities (30). Every key was re-solved; items with doubtful keys were left out and listed for the owner (EE Laws had 26 such items: its bank needs verified questions).
 
 The owner's handouts are in `Downloads/COACH G PRACTICE SOLVE (MATH ESAS EE)` on the owner's computer, with an ANSWER KEY and a SOLUTION file for most modules. A cloud session needs them uploaded.
 
 | Subject | Live as test + practice | Waiting (handout files) |
 |---|---|---|
-| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack) | Geometry & Complex, Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
+| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack). Geometry & Complex: packs handed over 2026-12-02, the Test (1–50) and Practice Problems 1 (51–167), then Practice Problems 2 (168–250; item 224 left out, its vectors aren't printed). Calculus 1: pack handed over 2026-12-02, Test (1–50, 90 min) and Practice Problems (51–200); key of item 148 corrected to 20, items 1, 34, 161 and 175 rebuilt so the printed numbers give the key (listed for the owner) | Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
 | ESAS | none yet | Chemistry, Computers & PEC; Engineering Economy; Fluid Mechanics; Mechanics 1, 2 |
 | EE | none yet | DC Circuits; AC Single Phase; AC 3-Phase; Electrostatics; Electromagnetics; Transient & LC; DC Machine; Transformer 1, 2; Induction Motor; Synchronous Machine; Transmission Line; Power Plant & Illumination |

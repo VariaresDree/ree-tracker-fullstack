@@ -237,6 +237,44 @@ describe('POST /import-pack', () => {
         expect(res.body.problems).toEqual(['Two sets are named "algebra - test".']);
     });
 
+    describe('a question named by its bank id', () => {
+        const bank = (rows) => vi.mocked(prisma.question.findMany).mockImplementation(async ({ where, select }) => {
+            if (select?.text) return rows.filter((r) => where.id.in.includes(r.id));
+            if (select?.fixedExplanation) return rows.filter((r) => where.id.in.includes(r.id));
+            return where.id.in.map((id) => ({ id, subject: 'Mathematics' }));
+        });
+
+        it('uses that exact question, not an older copy with the same text', async () => {
+            live.set(stemKey(q(1).text), 'old-copy');
+            bank([{ id: 'set-row', text: q(1).text, answer: '3', fixedExplanation: 'old' }]);
+            const executeRaw = vi.spyOn(prisma, '$executeRaw').mockResolvedValue(1);
+            vi.spyOn(prisma.questionVersion, 'createMany').mockResolvedValue({ count: 1 });
+            const res = await send(pack({ questions: [q(1, { id: 'set-row' })], sets: [], updateExplanations: true }));
+            expect(res.body).toMatchObject({ ok: true, created: 0, updated: 1 });
+            expect(executeRaw.mock.calls[0][1]).toEqual(['set-row']);
+        });
+
+        it('refuses an id that is not in the bank', async () => {
+            bank([]);
+            const res = await send(pack({ questions: [q(1, { id: 'gone' })], sets: [], dryRun: true }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toEqual(['Item 1: no question in the bank has the id "gone".']);
+        });
+
+        it('refuses an id whose question reads differently', async () => {
+            bank([{ id: 'other', text: 'Something else entirely.', answer: '3', fixedExplanation: '' }]);
+            const res = await send(pack({ questions: [q(1, { id: 'other' })], sets: [], dryRun: true }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toEqual(['Item 1: the bank question "other" has different text. Copy its text exactly, or leave the id out.']);
+        });
+
+        it('puts the named question in a set', async () => {
+            bank([{ id: 'set-row', text: q(1).text, answer: '3', fixedExplanation: EXPLAIN }]);
+            await send(pack({ questions: [q(1, { id: 'set-row' }), q(2)], sets: [{ title: 'S', timeLimitMins: 5, items: [1, 2] }] }));
+            expect(examCreate.mock.calls[0][0].data.questionIds).toEqual(['set-row', created[0].id]);
+        });
+    });
+
     it('turns away a malformed pack and a learner', async () => {
         expect((await send({ ...pack(), format: 'something-else' })).status).toBe(400);
         expect((await send(pack({ questions: [] }))).status).toBe(400);
