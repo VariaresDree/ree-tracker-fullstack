@@ -120,6 +120,6 @@ The owner's handouts are in `Downloads/COACH G PRACTICE SOLVE (MATH ESAS EE)` on
 
 | Subject | Live as test + practice | Waiting (handout files) |
 |---|---|---|
-| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack) | Geometry & Complex, Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
+| Math | Trigonometry, Analytic Geometry 1, Analytic Geometry 2, Algebra (explanations re-done in the layout on 2026-12-01; the owner imports that pack). Geometry & Complex: pack handed over 2026-12-02 with the Test (1–50) and Practice Problems 1 (51–167); items 168–250 wait for the problem pages (the SOLUTION file covers 1–50 only) | Calculus 1, Calculus 2 (parts 1, 2), Differential Equations, Engineering Data Analysis, Numerical Methods |
 | ESAS | none yet | Chemistry, Computers & PEC; Engineering Economy; Fluid Mechanics; Mechanics 1, 2 |
 | EE | none yet | DC Circuits; AC Single Phase; AC 3-Phase; Electrostatics; Electromagnetics; Transient & LC; DC Machine; Transformer 1, 2; Induction Motor; Synchronous Machine; Transmission Line; Power Plant & Illumination |
