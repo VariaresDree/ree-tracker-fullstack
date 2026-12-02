@@ -65,7 +65,7 @@ describe('assigned exam sittings', () => {
 
     it('gives the learner their tries and the class average of first sittings', async () => {
         const mine = (await assignedExams.listForLearner(U(1))).find((e) => e.id === examId);
-        expect(mine).toMatchObject({ itemCount: 5, mine: { attempts: 2, first: 40, best: 100 }, class: { average: 60, takers: 3 } });
+        expect(mine).toMatchObject({ itemCount: 5, mine: { attempts: 2, first: 40, best: 100, lastSessionId: S(2) }, class: { average: 60, takers: 3 } });
         expect(mine.topics).toEqual([{ subject: 'EE', topic: 'Circuits', count: 5, order: null }]);
     });
 
@@ -96,7 +96,8 @@ describe('assigned exam sittings', () => {
         expect((await assignedExams.results(examId)).takers).toBe(2);
         await hideSession({ userId: U(1), sessionId: S(1) });
         const one = (await assignedExams.listForLearner(U(1))).find((e) => e.id === examId);
-        expect(one.mine).toEqual({ attempts: 1, first: 100, best: 100 });
+        // The retake is now the only try: its first, its best, and the try Review last try opens.
+        expect(one.mine).toEqual({ attempts: 1, first: 100, best: 100, lastSessionId: S(2), lastAt: expect.any(Date) });
 
         await unhideSession({ userId: U(3), sessionId: S(4) });
         await unhideSession({ userId: U(1), sessionId: S(1) });
