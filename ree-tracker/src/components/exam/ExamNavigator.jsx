@@ -20,11 +20,17 @@ import { useDragScroll } from '../../hooks/useDragScroll';
 import AnswerSheet from './AnswerSheet';
 
 const VIEWS = [{ value: 'strip', label: 'Strip' }, { value: 'sheet', label: 'Answer sheet' }];
+// A sitting this long gets "To do": the strip narrowed to unanswered and marked items.
+const LONG = 20;
 
 export default function ExamNavigator({ count, currentIndex, onSelect, isAnswered, reviewStateOf, isMarked, numberOf, sheet }) {
   const scrollRef = useRef(null);
   const [view, setView] = useState('strip');
+  const [only, setOnly] = useState('all');
   const drag = useDragScroll();
+  const canFilter = count > LONG && !reviewStateOf;
+  const todo = canFilter ? Array.from({ length: count }, (_, i) => i).filter((i) => !isAnswered?.(i) || !!isMarked?.(i)) : [];
+  const indices = canFilter && only === 'todo' ? todo : Array.from({ length: count }, (_, i) => i);
 
   // Keep the active item centered in the horizontal strip — otherwise on a phone
   // (only ~6 cells visible) the current cell scrolls off-screen past item ~7 and
@@ -41,9 +47,18 @@ export default function ExamNavigator({ count, currentIndex, onSelect, isAnswere
 
   return (
     <div className="bg-surface/80 backdrop-blur-md border border-border2/50 rounded-[var(--radius-lg)] p-4 shadow-sm relative z-10">
-      {sheet && (
-        <div className="flex justify-end mb-3">
-          <SegmentedControl label="Navigator view" size="sm" options={VIEWS} value={view} onChange={setView} />
+      {(sheet || canFilter) && (
+        <div className="flex flex-wrap justify-end gap-2 mb-3">
+          {canFilter && view === 'strip' && (
+            <SegmentedControl
+              label="Show items"
+              size="sm"
+              options={[{ value: 'all', label: `All · ${count}` }, { value: 'todo', label: `To do · ${todo.length}` }]}
+              value={only}
+              onChange={setOnly}
+            />
+          )}
+          {sheet && <SegmentedControl label="Navigator view" size="sm" options={VIEWS} value={view} onChange={setView} />}
         </div>
       )}
       {sheet && view === 'sheet' ? (
@@ -58,7 +73,8 @@ export default function ExamNavigator({ count, currentIndex, onSelect, isAnswere
         />
       ) : (
       <div ref={scrollRef} {...drag} className="flex overflow-x-auto gap-2.5 pb-4 items-center px-2 scroll-smooth [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface2/50 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-500/80 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-gray-400">
-        {Array.from({ length: count }).map((_, idx) => {
+        {only === 'todo' && canFilter && todo.length === 0 && <p className="text-sm text-muted2 px-1">Every item is answered, and none is marked.</p>}
+        {indices.map((idx) => {
           const answered = !!isAnswered?.(idx);
           const isCurrent = idx === currentIndex;
           const reviewState = reviewStateOf?.(idx) ?? null;

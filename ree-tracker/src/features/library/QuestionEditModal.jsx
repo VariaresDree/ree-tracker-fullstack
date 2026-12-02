@@ -16,9 +16,9 @@ import { useStore } from '../../store/useStore';
 import { Button, Modal, FormField, Select, Input, Textarea } from '../../components/ui';
 import { Pencil, Copy, Check, CircleAlert } from '../../components/ui/icons';
 import { editIssues } from './editIssues';
-import { answerSlotOf, distractorSlots, slotsOf, withAnswer, withDistractor } from './editSlots';
+import { answerSlotOf, distractorSlots, slotCount, slotsOf, withAnswer, withDistractor } from './editSlots';
 
-const LETTERS = ['A', 'B', 'C', 'D'];
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 function CopyId({ id }) {
   const [copied, setCopied] = useState(false);
@@ -82,9 +82,9 @@ export default function QuestionEditModal({ question, onChange, onClose, onSave,
   if (question && answerSlot.id !== question.id) setAnswerSlot({ id: question.id, at: answerSlotOf(question) });
   const answerAt = question && answerSlot.id === question.id ? answerSlot.at : answerSlotOf(question);
 
-  // The slots as they'd be saved, so the preview and the checks see all four.
+  // The slots as they'd be saved, so the preview and the checks see them all.
   const shaped = useMemo(() => (question ? { ...question, options: slotsOf(question, answerAt) } : null), [question, answerAt]);
-  const distractors = useMemo(() => (shaped ? distractorSlots(answerAt).map((i) => shaped.options[i]) : ['', '', '']), [shaped, answerAt]);
+  const distractors = useMemo(() => (shaped ? distractorSlots(answerAt, slotCount(shaped)).map((i) => shaped.options[i]) : ['', '', '']), [shaped, answerAt]);
   const { blocking, warnings } = useMemo(() => (shaped ? editIssues(shaped) : { blocking: [], warnings: [] }), [shaped]);
 
   const save = () => {

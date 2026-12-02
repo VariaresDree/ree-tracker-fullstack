@@ -9,7 +9,7 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
 **Task.** Turn the review module I attach into one module pack and hand it to me to import.
 
 1. **Read the files I attach.** These are the module's PROBS PDF, plus its ANSWER KEY and SOLUTION files when I have them. Read every page; scanned PDFs are images, so read a few pages at a time. Tell me the subject, the topic and the item count before you start writing.
-2. **Name the topic** as the app does. `ree-tracker-backend/src/config/prcTaxonomy.js` lists the syllabus topics and their aliases. Production may name a topic slightly differently: the import's dry run says so, and I'll tell you the exact name.
+2. **Name the topic** as the app does. The live topic names (the curriculum's, such as `Electric Circuits 1` or `Calculus 1`) are listed in `ree-tracker/src/config/constants.js`; `ree-tracker-backend/src/config/prcTaxonomy.js` holds the PRC names, which resolve only where the live topic carries them as an alias. The import's dry run names any topic it doesn't know, and I'll tell you the exact name.
 3. **Write the pack** as `docs/module-packs.md` says:
    - transcribe faithfully, in the handout's numbering;
    - use the official key, changing a key only when the printed question can't give it;
@@ -21,7 +21,7 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
 4. **Check it.** Run `npm ci` once, then `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>` until it prints `OK: ready to import.`
 5. **Hand it over without making it public.** Never commit the pack or any handout text: the repository is public.
    - Make a secret gist with `gh gist create --secret <pack.json>` and give me its **Raw** link.
-   - If you can't make a gist, say so and give me the file another way (a download, or the text if it's small).
+   - If you can't make a gist, say so and give me the file another way (a download, or the text if it's small). A cloud session whose GitHub access is bound to this repository can't make gists: write the pack outside the repository (the session's scratchpad) and send it as a file. I pick it in Import pack › Pack file.
 6. **Reply** with:
    - the Raw link;
    - each set's title, item count and time;

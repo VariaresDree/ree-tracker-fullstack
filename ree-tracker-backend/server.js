@@ -104,6 +104,7 @@ async function bootstrap() {
     const { setupBattleSocket } = require('./src/sockets/battleSocket');
     const battleLifecycle = require('./src/services/battleLifecycle');
     const logger = require('./src/utils/logger');
+    const { tooLargeMessage } = require('./src/utils/tooLarge');
     const ServerErrorCapture = require('./src/services/serverErrorCapture');
     logger.add(new ServerErrorCapture());
 
@@ -386,7 +387,7 @@ async function bootstrap() {
         // admin's photos for image extraction were the usual cause).
         if (err?.type === 'entity.too.large') {
             logger.warn('Request body too large', { path: req.path, length: err.length, limit: err.limit });
-            return res.status(413).json({ error: 'That upload is too large. Send fewer or smaller images.', code: 'TOO_LARGE' });
+            return res.status(413).json({ error: tooLargeMessage(req.path), code: 'TOO_LARGE' });
         }
         logger.error('Unhandled error', { error: err.message, stack: err.stack, path: req.path });
         res.status(500).json({ error: 'Internal Server Error' });

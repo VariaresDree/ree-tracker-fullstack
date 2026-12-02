@@ -147,4 +147,19 @@ describe('SimulatorActive', () => {
     render(<SimulatorActive engine={engine()} isOnline />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
+
+  it('names an assigned set while it is taken, and can leave it with the clock running', () => {
+    const onLeave = vi.fn();
+    render(<SimulatorActive isOnline onLeave={onLeave} engine={engine({ config: { retake: { kind: 'assigned', title: 'Algebra - Test (MATH) CG2026A' } } })} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Algebra - Test (MATH) CG2026A in progress' })).toBeInTheDocument();
+    expect(screen.getByText('Algebra - Test (MATH) CG2026A')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave for now. The clock keeps running; resume from Exams › Assigned.' }));
+    expect(onLeave).toHaveBeenCalled();
+  });
+
+  it('a mock board has no Leave', () => {
+    render(<SimulatorActive isOnline onLeave={vi.fn()} engine={engine()} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Mock board in progress' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Leave for now/ })).toBeNull();
+  });
 });

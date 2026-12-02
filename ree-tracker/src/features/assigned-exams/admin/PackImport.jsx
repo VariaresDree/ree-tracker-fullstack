@@ -1,19 +1,25 @@
 // Admin › Assigned exams › Import pack (?import=1): a module pack (a
 // handout's questions and the sets made from them, docs/module-packs.md),
-// usually written by a cloud session and opened here on a phone: from its
-// link (a secret gist's Raw link), a file, or pasted text. Each asks the
-// server for a dry run, which lists any problems and what
-// would go in; Import writes it all in one request (backend
-// services/modulePack.js), or nothing when anything is wrong.
-import { useState } from 'react';
+// usually written by a cloud session and opened here on a phone: a file (what
+// a session hands over when it can't make a gist), a secret gist's Raw link,
+// or pasted text, one at a time. Each asks the server for a dry run, which
+// lists any problems (grouped by item) and what would go in; every item shows
+// with its key and its explanation before Import writes it all in one request
+// (backend services/modulePack.js), or nothing when anything is wrong.
+// Once in, each set links to its Proofread.
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { toDisplaySubject } from '@ree/shared';
 import FileDrop from '../../../components/FileDrop';
-import { Badge, Button, Card, FormField, Input, SectionHeader, Textarea } from '../../../components/ui';
-import { ChevronLeft, FileText } from '../../../components/ui/icons';
+import { Badge, Button, Card, FormField, Input, SectionHeader, SegmentedControl, Textarea } from '../../../components/ui';
+import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, importLabel, kindOf } from '../examMath';
+import { examLength, groupProblems, importLabel, keyOf, kindOf, plainProblem } from '../examMath';
+import ItemProof from './ItemProof';
+
+const SOURCES = [{ value: 'file', label: 'File' }, { value: 'link', label: 'Link' }, { value: 'paste', label: 'Paste' }];
+const PAGE = 20;
 
 /** The pack in a file or pasted text; a readable reason when it isn't one. */
 function parsePack(text) {
@@ -27,7 +33,74 @@ function parsePack(text) {
   return pack;
 }
 
-export default function PackImport({ onDone }) {
+function Problems({ problems }) {
+  const groups = groupProblems(problems);
+  return (
+    <div role="alert" className="flex flex-col gap-2 text-sm">
+      <p className="font-semibold text-[var(--accent-danger)]">Nothing can go in until {problems.length === 1 ? 'this is' : `these ${problems.length} are`} fixed in the pack:</p>
+      <ul aria-label="Problems" className="flex flex-col gap-2 text-textMain">
+        {groups.map((g) => (g.ref === null
+          ? g.lines.map((line) => <li key={line}>{plainProblem(line)}</li>)
+          : (
+            <li key={g.ref} className="flex flex-col gap-0.5">
+              <span className="font-semibold">Item {g.ref}</span>
+              <ul className="list-disc pl-5">{g.lines.map((line) => <li key={line}>{plainProblem(line)}</li>)}</ul>
+            </li>
+          )))}
+      </ul>
+    </div>
+  );
+}
+
+/** The pack's items as learners will meet them, with the key marked; a filter to the ones with problems. */
+function PackItems({ questions, problems }) {
+  const byRef = useMemo(() => new Map(groupProblems(problems).filter((g) => g.ref !== null).map((g) => [g.ref, g.lines])), [problems]);
+  const flagged = questions.filter((q) => byRef.has(String(q.ref)));
+  const [show, setShow] = useState('all');
+  const [limit, setLimit] = useState(PAGE);
+  const list = show === 'problems' ? flagged : questions;
+  if (!questions.length) return null;
+  return (
+    <section aria-labelledby="pack-items" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p id="pack-items" className="text-eyebrow text-muted2">Items, as learners will see them</p>
+        {flagged.length > 0 && (
+          <SegmentedControl
+            label="Show items"
+            size="sm"
+            value={show}
+            onChange={(v) => { setShow(v); setLimit(PAGE); }}
+            options={[{ value: 'all', label: `All · ${questions.length}` }, { value: 'problems', label: `With problems · ${flagged.length}` }]}
+          />
+        )}
+      </div>
+      <ol aria-label="Items in the pack" className="flex flex-col gap-3">
+        {list.slice(0, limit).map((q) => (
+          <ItemProof
+            key={String(q.ref)}
+            label={`Item ${q.ref}`}
+            meta={[q.topic, q.type === 'conceptual' ? 'conceptual' : null].filter(Boolean).join(' · ')}
+            text={q.text}
+            options={q.options}
+            answer={keyOf(q)}
+            explanation={q.explanation}
+            problems={byRef.get(String(q.ref)) || []}
+          />
+        ))}
+      </ol>
+      {list.length > limit && (
+        <div>
+          <Button variant="secondary" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+            Show {Math.min(PAGE, list.length - limit)} more of {list.length - limit}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function PackImport({ onDone, onProof }) {
+  const [source, setSource] = useState('file');
   const [pack, setPack] = useState(null);
   const [check, setCheck] = useState(null);
   const [publish, setPublish] = useState(true);
@@ -78,11 +151,10 @@ export default function PackImport({ onDone }) {
       text = await res.text();
     } catch (err) {
       setBusy(false);
-      setError(`Couldn’t open that link (${err.message}). Open it, download the file, and pick it below instead.`);
+      setError(`Couldn’t open that link (${err.message}). Open it, download the file, and pick it under File instead.`);
       return;
     }
-    setBusy(false);
-    preview(text);
+    await preview(text);
   };
 
   const onFiles = async ([file]) => {
@@ -109,6 +181,7 @@ export default function PackImport({ onDone }) {
     setBusy(false);
   };
 
+  const reset = () => { setDone(null); setCheck(null); setPack(null); setPasted(''); setLink(''); };
   const p = check?.preview;
   return (
     <div className="flex flex-col gap-5">
@@ -119,24 +192,33 @@ export default function PackImport({ onDone }) {
       </div>
       <SectionHeader
         title="Import a module pack"
-        description="A pack holds a module’s questions (with answers and solutions) and the sets made from them, such as its test and practice set. Open the link, file or text a cloud session gave you; you’ll see what goes in before anything is saved."
+        description="A pack holds a module’s questions (with answers and solutions) and the sets made from them, such as its test and practice set. Open the file, link or text a cloud session gave you; you’ll see every item before anything is saved."
       />
 
       {!done && (
         <Card padding="md" className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <FormField label="Pack link" hint="The Raw link the cloud session gave you.">
-              <Input type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://gist.githubusercontent.com/…" />
-            </FormField>
-            <Button variant="secondary" onClick={fromLink} disabled={busy || !link.trim()}>Check link</Button>
-          </div>
-          <FileDrop label="Pick a module pack" title="Pick a pack file" hint=".json, from a cloud session" accept=".json,application/json" compact onFiles={onFiles} />
-          <FormField label="Or paste the pack" hint="The whole file, from { to }.">
-            <Textarea rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{ "format": "ree-module-pack/1", … }' />
-          </FormField>
-          <div>
-            <Button variant="secondary" size="sm" onClick={() => preview(pasted)} disabled={busy || !pasted.trim()} loading={busy && !check}>Check pasted pack</Button>
-          </div>
+          <SegmentedControl label="Open the pack from" value={source} onChange={(v) => { setSource(v); setError(''); }} options={SOURCES} className="sm:max-w-sm" />
+          {source === 'file' && (
+            <FileDrop label="Pick a module pack" title="Pick a pack file" hint={busy ? 'Checking the pack…' : '.json, from a cloud session'} accept=".json,application/json" compact onFiles={onFiles} />
+          )}
+          {source === 'link' && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <FormField label="Pack link" hint="The Raw link the cloud session gave you.">
+                <Input type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://gist.githubusercontent.com/…" />
+              </FormField>
+              <Button variant="secondary" onClick={fromLink} disabled={busy || !link.trim()} loading={busy}>Check link</Button>
+            </div>
+          )}
+          {source === 'paste' && (
+            <>
+              <FormField label="Paste the pack" hint="The whole file, from { to }.">
+                <Textarea rows={5} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{ "format": "ree-module-pack/1", … }' />
+              </FormField>
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => preview(pasted)} disabled={busy || !pasted.trim()} loading={busy}>Check pasted pack</Button>
+              </div>
+            </>
+          )}
         </Card>
       )}
 
@@ -164,14 +246,7 @@ export default function PackImport({ onDone }) {
               ))}
             </ul>
           )}
-          {check.problems.length > 0 && (
-            <div role="alert" className="flex flex-col gap-1 text-sm">
-              <p className="font-semibold text-[var(--accent-danger)]">Nothing can go in until these are fixed in the pack:</p>
-              <ul className="list-disc pl-5 text-textMain">
-                {check.problems.map((x) => <li key={x}>{x}</li>)}
-              </ul>
-            </div>
-          )}
+          {check.problems.length > 0 && <Problems problems={check.problems} />}
           {check.warnings.length > 0 && (
             <ul className="list-disc pl-5 text-sm text-muted2">
               {check.warnings.map((x) => <li key={x}>{x}</li>)}
@@ -182,7 +257,7 @@ export default function PackImport({ onDone }) {
               {p.sets.length > 0 && (
                 <label className="flex items-start gap-2 text-sm text-textMain">
                   <input type="checkbox" className="mt-1" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
-                  <span>Publish the sets for every learner now (those with notifications on hear of them). Leave it off to save them as drafts.</span>
+                  <span>Publish the sets for every learner now (those with notifications on hear of them once). Leave it off to save them as drafts.</span>
                 </label>
               )}
               <div>
@@ -192,22 +267,32 @@ export default function PackImport({ onDone }) {
               </div>
             </>
           )}
+          <PackItems questions={pack?.questions || []} problems={check.problems} />
         </Card>
       )}
 
       {done && (
         <Card padding="md" className="flex flex-col gap-3" role="status">
           <p className="font-semibold text-textMain">
-            Imported {done.created} new questions.{done.updated > 0 ? ` Replaced ${done.updated} explanations; the old ones are kept in each question's history.` : ''}
+            Imported {done.created} new questions.{done.updated > 0 ? ` Replaced ${done.updated} explanations; the old ones are kept in each question's history and the new ones wait in Explanation review.` : ''}
           </p>
           {done.sets.length > 0 && (
-            <ul className="list-disc pl-5 text-sm text-textMain">
-              {done.sets.map((s) => <li key={s.id}>{s.title}: {s.items} items, {s.status === 'published' ? 'published' : 'saved as a draft'}</li>)}
+            <ul className="flex flex-col divide-y divide-border">
+              {done.sets.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                  <span className="text-sm text-textMain min-w-0 break-words">{s.title}: {s.items} items, {s.status === 'published' ? 'published' : 'saved as a draft'}</span>
+                  {onProof && (
+                    <Button size="sm" variant="secondary" onClick={() => onProof(s.id)} aria-label={`Proofread ${s.title}`}>
+                      <ListChecks size={14} strokeWidth={1.75} aria-hidden="true" /> Proofread
+                    </Button>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
             <Button onClick={onDone}>Back to the list</Button>
-            <Button variant="secondary" onClick={() => { setDone(null); setCheck(null); setPack(null); setPasted(''); setLink(''); }}>Import another</Button>
+            <Button variant="secondary" onClick={reset}>Import another</Button>
           </div>
         </Card>
       )}

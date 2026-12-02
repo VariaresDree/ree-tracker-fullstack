@@ -1,5 +1,5 @@
 // Small pure rules for assigned exams, shared by the builder and its tests.
-import { boardPaceSeconds, normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { boardPaceSeconds, matchOption, normalizeSubject, toDisplaySubject } from '@ree/shared';
 
 // The server's limits (backend schemas/assignedExamSchemas.js): any size up to
 // a full PRC board's worth, any time up to a day.
@@ -92,27 +92,23 @@ export function kindCounts(items) {
   return EXAM_KINDS.filter((k) => n[k.value]).map((k) => ({ ...k, count: n[k.value] }));
 }
 
-// The learner's list in four parts: what to take now, what they've taken,
-// what opens later, and what they can't start.
-export const LEARNER_SECTIONS = [
-  { id: 'todo', title: 'To take' },
-  { id: 'taken', title: 'Taken' },
-  { id: 'upcoming', title: 'Coming up' },
-  { id: 'shut', title: 'Locked or closed' },
-];
+/** Where a set sits for this learner: 'todo', 'taken', 'upcoming' or 'shut'. */
 export function learnerSection(exam) {
   const state = exam.availability ?? 'open';
   if (state === 'upcoming') return 'upcoming';
   if (state !== 'open') return 'shut';
-  return exam.mine ? 'taken' : 'todo';
+  return isDone(exam) ? 'taken' : 'todo';
 }
 
-/** Order inside a part of the learner's list: what opens soonest first; locked before closed. */
-export function sectionOrder(a, b) {
-  const state = (e) => e.availability ?? 'open';
-  if (state(a) === 'upcoming' && state(b) === 'upcoming') return new Date(a.opensAt) - new Date(b.opensAt);
-  return (state(a) === 'closed') - (state(b) === 'closed');
+/** Done: taken timed at least once, or every item answered (untimed practice counts). */
+export const isDone = (exam) => !!exam?.mine || (exam?.practised?.answered ?? 0) >= (exam?.itemCount || Infinity);
+
+/** "Practised 120 of 294 · 78% right": the set's items answered in any mode, each by its latest answer. */
+export function practisedLine(practised, itemCount) {
+  if (!practised?.answered) return null;
+  return `Practised ${practised.answered} of ${itemCount} · ${Math.round((practised.right / practised.answered) * 100)}% right`;
 }
+
 
 // Subjects and modules (2026-12-01): the server lists each exam's `topics`,
 // [{ subject, topic, count, order }], biggest first (order: the topic's place
@@ -199,3 +195,35 @@ export function importLabel(p) {
   const verb = p.questions.updated > 0 && p.questions.new === 0 && !p.sets.length ? 'Replace' : 'Import';
   return `${verb} ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
 }
+
+/**
+ * A pack's problems for the preview: the pack-wide ones first, then each
+ * item's, in the handout's order. "Item 12: …" and "Item 12 appears twice …"
+ * file under 12. [{ ref: string|null, lines: string[] }].
+ */
+export function groupProblems(problems) {
+  const general = [];
+  const byRef = new Map();
+  for (const p of problems || []) {
+    const m = /^Item (\S+?)(?::\s*|\s+)(.*)$/.exec(p);
+    if (!m) { general.push(p); continue; }
+    if (!byRef.has(m[1])) byRef.set(m[1], []);
+    byRef.get(m[1]).push(m[2]);
+  }
+  const items = [...byRef].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([ref, lines]) => ({ ref, lines }));
+  return [...(general.length ? [{ ref: null, lines: general }] : []), ...items];
+}
+
+const KEY_LETTERS = 'ABCDEF';
+/** The choice a pack item's answer names, by its text or its letter (A to F), as the server reads it; null when none. */
+export function keyOf(q) {
+  const options = q?.options || [];
+  const byText = matchOption(q?.answer, options);
+  if (byText) return byText;
+  const letter = /^\(?([A-Fa-f])[).]?$/.exec(String(q?.answer ?? '').trim());
+  const at = letter ? KEY_LETTERS.indexOf(letter[1].toUpperCase()) : -1;
+  return at >= 0 && at < options.length ? options[at] : null;
+}
+
+/** A problem as the server words it, without its markdown (**Key idea:** reads Key idea:). */
+export const plainProblem = (p) => String(p).replace(/\*\*/g, '');

@@ -40,6 +40,15 @@ describe('QuestionEditModal', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'q1', difficulty: 3, isFlagged: false }));
   });
 
+  it('shows every wrong option of a six-choice question and saves all six', () => {
+    const onSave = vi.fn();
+    const Q6 = { ...Q, options: ['NOR', 'NAND', 'XOR', 'AND', 'OR', 'XNOR'] };
+    render(<QuestionEditModal question={Q6} onChange={() => {}} onClose={() => {}} onSave={onSave} />);
+    expect(screen.getByLabelText('Wrong option 5')).toHaveValue('XNOR');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onSave.mock.calls[0][0].options).toEqual(['NOR', 'NAND', 'XOR', 'AND', 'OR', 'XNOR']);
+  });
+
   it('keeps Save off and says why while the math is broken', () => {
     const onSave = vi.fn();
     render(<QuestionEditModal question={{ ...Q, text: 'Which gate gives $F = A\'B\' for A and B?' }} onChange={() => {}} onClose={() => {}} onSave={onSave} />);

@@ -96,6 +96,7 @@ describe('a learner starting it', () => {
     it('sees it in the list either way, with its state', async () => {
         vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue([exam({ locked: true }), exam({ id: 'x2', closesAt: ago(1) })]);
         vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        vi.spyOn(prisma.questionAttempt, 'findMany').mockResolvedValue([]);
         const res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
         expect(res.body.items.map((e) => [e.id, e.availability])).toEqual([['x1', 'locked'], ['x2', 'closed']]);
     });

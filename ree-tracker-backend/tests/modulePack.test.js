@@ -53,7 +53,8 @@ beforeEach(() => {
     ));
     created = [];
     vi.spyOn(prisma.question, 'createMany').mockImplementation(async ({ data }) => { created.push(...data); return { count: data.length }; });
-    vi.spyOn(prisma, '$transaction').mockImplementation(async (ops) => Promise.all(ops));
+    // An interactive transaction runs its function on the client; a batch runs its operations.
+    vi.spyOn(prisma, '$transaction').mockImplementation(async (arg) => (typeof arg === 'function' ? arg(prisma) : Promise.all(arg)));
     vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue([]);
     // The set's questions read back as live (assignedExams.prepare checks them).
     vi.spyOn(prisma.question, 'findMany').mockImplementation(async ({ where }) => where.id.in.map((id) => ({ id, subject: 'Mathematics' })));
@@ -184,6 +185,58 @@ describe('POST /import-pack', () => {
         expect(res.body.problems).toEqual([`Item 1: the bank's key is "4" but the pack's is "3". Settle the key in Questions to check first.`]);
     });
 
+    it('writes the questions and the sets in one transaction', async () => {
+        const tx = {
+            question: { createMany: vi.fn(async ({ data }) => { created.push(...data); return { count: data.length }; }), findMany: prisma.question.findMany },
+            assignedExam: { create: vi.fn(async ({ data }) => ({ id: `tx-${data.title}`, ...data })) },
+        };
+        vi.mocked(prisma.$transaction).mockImplementation(async (arg) => arg(tx));
+        const res = await send(pack());
+        expect(res.body).toMatchObject({ ok: true, created: 4 });
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(tx.question.createMany).toHaveBeenCalledTimes(1);
+        expect(tx.assignedExam.create.mock.calls.map((c) => c[0].data.title)).toEqual(['Algebra - Test', 'Algebra - Practice Problems']);
+        expect(examCreate).not.toHaveBeenCalled();
+        expect(res.body.sets.map((s) => s.id)).toEqual(['tx-Algebra - Test', 'tx-Algebra - Practice Problems']);
+    });
+
+    it(`writes nothing when a set can't be made: the questions roll back with it`, async () => {
+        let inside = false;
+        vi.mocked(prisma.$transaction).mockImplementation(async (arg) => { inside = true; try { return await arg(prisma); } finally { inside = false; } });
+        const writes = [];
+        vi.mocked(prisma.question.createMany).mockImplementation(async ({ data }) => { writes.push(inside); return { count: data.length }; });
+        examCreate.mockImplementationOnce(async ({ data }) => { writes.push(inside); return { id: 'x1', ...data }; })
+            .mockRejectedValueOnce(new Error('unique constraint'));
+        const res = await send(pack());
+        expect(res.status).toBe(500);
+        expect(res.body.sets).toBeUndefined();
+        expect(writes).toEqual([true, true]);
+        expect(prisma.deviceToken.findMany).not.toHaveBeenCalled();
+    });
+
+    it('tells each learner once about every set a published pack adds', async () => {
+        const pushService = require('../src/services/pushService');
+        const push = vi.spyOn(pushService, 'sendToUser').mockResolvedValue({ sent: 1 });
+        vi.mocked(prisma.deviceToken.findMany).mockResolvedValue([{ userId: 'ana' }, { userId: 'ben' }]);
+        await send(pack());
+        await new Promise((r) => setTimeout(r, 0));
+        expect(push.mock.calls.map((c) => c[0])).toEqual(['ana', 'ben']);
+        expect(push.mock.calls[0][1]).toEqual({
+            title: 'New sets from your reviewer',
+            body: '2 sets: Algebra - Test · Algebra - Practice Problems. Take them on Exams › Assigned.',
+            data: { route: '/exams?tab=assigned' },
+        });
+    });
+
+    it('refuses two sets with one title in the same pack', async () => {
+        const res = await send(pack({ dryRun: true, sets: [
+            { title: 'Algebra - Test', timeLimitMins: 5, items: [1] },
+            { title: 'algebra - test', timeLimitMins: 5, items: [2] },
+        ] }));
+        expect(res.body.ok).toBe(false);
+        expect(res.body.problems).toEqual(['Two sets are named "algebra - test".']);
+    });
+
     it('turns away a malformed pack and a learner', async () => {
         expect((await send({ ...pack(), format: 'something-else' })).status).toBe(400);
         expect((await send(pack({ questions: [] }))).status).toBe(400);
@@ -203,9 +256,17 @@ describe('scripts/check-module-pack', () => {
             'Item 1: the answer "E" is none of its choices.',
             'Item 1 appears twice.',
             'Item 2: a $ is unmatched (write \\$ for a dollar sign).',
-            '"T" lists item 1 twice.',
             '"T" lists item 7, which isn\'t in the pack.',
         ]);
         expect(checkPack({ format: 'other' }).problems.length).toBeGreaterThan(0);
+    });
+
+    it('agrees with the server: a repeat inside a set is a warning, a title used twice a problem', () => {
+        const out = checkPack(pack({ sets: [
+            { title: 'T', timeLimitMins: 5, items: [1, 2, 1] },
+            { title: 't', timeLimitMins: 5, items: [3] },
+        ] }));
+        expect(out.warnings).toEqual([`"T": item 1 repeats an earlier item, so it's left out once.`]);
+        expect(out.problems).toEqual(['Two sets are named "t".']);
     });
 });

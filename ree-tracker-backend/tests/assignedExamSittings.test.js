@@ -54,7 +54,10 @@ describe('summarize', () => {
 });
 
 describe('GET /api/assigned-exams (learner)', () => {
-    beforeEach(() => { vi.spyOn(prisma.question, 'findMany').mockResolvedValue([]); });
+    beforeEach(() => {
+        vi.spyOn(prisma.question, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.questionAttempt, 'findMany').mockResolvedValue([]);
+    });
     const published = [{ id: 'x1', title: 'EE prelim', description: null, subject: 'EE', questionIds: ['q1', 'q2', 'q3', 'q4', 'q5'], timeLimitSecs: 1080, publishedAt: at(0) }];
 
     it('lists published exams only, with no question ids', async () => {
@@ -83,16 +86,46 @@ describe('GET /api/assigned-exams (learner)', () => {
         res = await request(makeApp()).get('/api/assigned-exams').set(as('dee'));
         expect(res.body.items[0]).toMatchObject({ mine: null, class: null });
     });
+
+    it('names the learner’s last try, to open its review', async () => {
+        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue(published);
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([sitting('a1', 'ana', 6, 1), sitting('a2', 'ana', 9, 4)]);
+        const res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
+        expect(res.body.items[0].mine).toMatchObject({ attempts: 2, best: 90, first: 60, lastSessionId: 'a2', lastAt: at(4).toISOString() });
+    });
+
+    it('counts what the learner has practised of each set, by each item’s latest answer, in one read', async () => {
+        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue(published);
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        vi.mocked(prisma.questionAttempt.findMany).mockResolvedValue([
+            { questionId: 'q1', isCorrect: true }, { questionId: 'q2', isCorrect: false }, { questionId: 'q3', isCorrect: true },
+        ]);
+        const res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
+        expect(res.body.items[0].practised).toEqual({ answered: 3, right: 2 });
+        const read = prisma.questionAttempt.findMany.mock.calls[0][0];
+        expect(read).toMatchObject({ where: { userId: 'ana', questionId: { in: ['q1', 'q2', 'q3', 'q4', 'q5'] } }, distinct: ['questionId'], orderBy: { createdAt: 'desc' } });
+        expect(prisma.questionAttempt.findMany).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('GET /api/assigned-exams/:id/questions (learner)', () => {
+    it('names each item’s syllabus subtopic, for the results by subtopic', async () => {
+        vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue({ id: 'x1', title: 'EE prelim', questionIds: ['q1'], timeLimitSecs: 600 });
+        vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
+        const read = vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', answer: 'A', syllabusSubtopic: { name: 'Nodal Analysis' } }]);
+        const res = await request(makeApp()).get('/api/assigned-exams/x1/questions').set(as('ana'));
+        expect(read.mock.calls[0][0].select.syllabusSubtopic).toEqual({ select: { name: true } });
+        expect(res.body.questions[0]).toMatchObject({ id: 'q1', subtopicName: 'Nodal Analysis' });
+        expect(res.body.questions[0].syllabusSubtopic).toBeUndefined();
+    });
+
     it('gives a published exam’s questions with their keys, in the exam’s order', async () => {
         vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue({ id: 'x1', title: 'EE prelim', questionIds: ['q2', 'q1'], timeLimitSecs: 600 });
         vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', answer: 'A' }, { id: 'q2', answer: 'B' }]);
         const res = await request(makeApp()).get('/api/assigned-exams/x1/questions').set(as('ana'));
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ id: 'x1', title: 'EE prelim', timeLimitSecs: 600, questions: [{ id: 'q2', answer: 'B' }, { id: 'q1', answer: 'A' }] });
+        expect(res.body).toEqual({ id: 'x1', title: 'EE prelim', timeLimitSecs: 600, questions: [{ id: 'q2', answer: 'B', subtopicName: null }, { id: 'q1', answer: 'A', subtopicName: null }] });
         expect(prisma.assignedExam.findFirst.mock.calls[0][0].where).toEqual({ id: 'x1', status: 'published' });
     });
 
@@ -170,7 +203,8 @@ describe('GET /api/admin/assigned-exams/:id/results', () => {
     it('ranks learners by first sitting and the questions hardest first, from first sittings only', async () => {
         vi.spyOn(prisma, '$queryRaw')
             .mockResolvedValueOnce([sitting('a1', 'ana', 5, 1), sitting('b1', 'ben', 9, 2, { mode: 'BATTLE' }), sitting('a2', 'ana', 10, 3)])
-            .mockResolvedValueOnce([{ questionId: 'q1', answered: 2, correct: 2 }, { questionId: 'q2', answered: 2, correct: 0 }]);
+            .mockResolvedValueOnce([{ questionId: 'q1', answered: 2, correct: 2 }, { questionId: 'q2', answered: 2, correct: 0 }])
+            .mockResolvedValueOnce([]);
         vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', displayName: 'Ana' }, { id: 'ben', displayName: null }]);
         vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', text: 'Easy one' }, { id: 'q2', text: 'Hard one' }]);
 
@@ -186,9 +220,76 @@ describe('GET /api/admin/assigned-exams/:id/results', () => {
         expect(res.body.items.map((i) => [i.questionId, i.pct, i.question?.text])).toEqual([['q2', 0, 'Hard one'], ['q1', 100, 'Easy one']]);
     });
 
+    it('names each question’s most-picked wrong choice, its place in the exam, and who hasn’t taken it', async () => {
+        vi.spyOn(prisma, '$queryRaw')
+            .mockResolvedValueOnce([sitting('a1', 'ana', 5, 1), sitting('b1', 'ben', 9, 2)])
+            .mockResolvedValueOnce([{ questionId: 'q4', answered: 2, correct: 0 }])
+            .mockResolvedValueOnce([
+                { questionId: 'q4', selectedAnswer: '12 A', n: 1 },
+                { questionId: 'q4', selectedAnswer: '', n: 9 },
+                { questionId: 'q4', selectedAnswer: '1.2 A', n: 3 },
+            ]);
+        vi.spyOn(prisma.user, 'findMany')
+            .mockResolvedValueOnce([{ id: 'ana', displayName: 'Ana' }, { id: 'ben', displayName: 'Ben' }])
+            .mockResolvedValueOnce([{ id: 'ana', displayName: 'Ana' }, { id: 'cy', displayName: 'Cy' }, { id: 'ben', displayName: 'Ben' }]);
+        vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q4', text: 'Current?' }]);
+
+        const res = await request(makeApp()).get('/api/admin/assigned-exams/x1/results').set(as('admin'));
+        expect(res.body.items[0]).toMatchObject({ questionId: 'q4', n: 4, topWrong: { text: '1.2 A', count: 3 } });
+        expect(res.body.notTaken).toEqual([{ userId: 'cy', displayName: 'Cy' }]);
+        // Learners active in the last 30 days are the ones expected to take it.
+        const activeQuery = prisma.user.findMany.mock.calls[1][0];
+        expect(activeQuery.where.role).toBe('USER');
+        expect(activeQuery.where.lastActive.gte).toBeInstanceOf(Date);
+    });
+
     it('with no sittings yet', async () => {
         vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', displayName: 'Ana' }]);
         const res = await request(makeApp()).get('/api/admin/assigned-exams/x1/results').set(as('admin'));
-        expect(res.body).toMatchObject({ takers: 0, average: null, passed: 0, learners: [], items: [] });
+        expect(res.body).toMatchObject({ takers: 0, average: null, passed: 0, learners: [], items: [], notTaken: [{ userId: 'ana', displayName: 'Ana' }] });
+    });
+});
+
+describe('GET /api/admin/assigned-exams/:id/proof', () => {
+    const EXPLAIN = '**Key idea:** Ohm.\n\n**Solution:** $I = 12/10$.\n\n**Answer:** 1.2 A';
+    beforeEach(() => {
+        vi.spyOn(prisma.assignedExam, 'findUnique').mockResolvedValue({ id: 'x1', title: 'EE prelim', questionIds: ['q2', 'q1', 'q3'], status: 'published' });
+        vi.spyOn(prisma.question, 'findMany').mockResolvedValue([
+            { id: 'q1', subject: 'EE', subtopic: 'Electric Circuits 1', text: 'Current?', options: ['1.2 A', '12 A'], answer: '1.2 A', fixedExplanation: EXPLAIN, type: 'calculation' },
+            { id: 'q2', subject: 'EE', subtopic: 'Electric Circuits 1', text: 'Voltage?', options: ['5 V', '6 V'], answer: '6 V', fixedExplanation: 'It is 6 V.', type: 'calculation' },
+            { id: 'q3', subject: 'EE', subtopic: 'Electric Circuits 1', text: 'Power?', options: ['2 W', '3 W'], answer: '4 W', fixedExplanation: EXPLAIN, type: 'calculation' },
+        ]);
+    });
+
+    it('is for admins only', async () => {
+        expect((await request(makeApp()).get('/api/admin/assigned-exams/x1/proof').set(as('ana'))).status).toBe(403);
+    });
+
+    it('lists every item in exam order with what keeps it from the layout, and first-try numbers once taken', async () => {
+        vi.spyOn(prisma, '$queryRaw')
+            .mockResolvedValueOnce([sitting('a1', 'ana', 5, 1)])
+            .mockResolvedValueOnce([{ questionId: 'q1', answered: 1, correct: 0 }])
+            .mockResolvedValueOnce([{ questionId: 'q1', selectedAnswer: '12 A', n: 1 }]);
+        const res = await request(makeApp()).get('/api/admin/assigned-exams/x1/proof').set(as('admin'));
+        expect(res.status).toBe(200);
+        expect(res.body.exam).toMatchObject({ id: 'x1', title: 'EE prelim', itemCount: 3 });
+        expect(res.body.items.map((i) => [i.n, i.question.id])).toEqual([[1, 'q2'], [2, 'q1'], [3, 'q3']]);
+        expect(res.body.items[0].problems).toEqual(['the explanation needs **Key idea:**, **Solution:** (or **Why:** for a conceptual item), **Answer:**']);
+        expect(res.body.items[1]).toMatchObject({ problems: [], stats: { answered: 1, correct: 0, pct: 0, topWrong: { text: '12 A', count: 1 } } });
+        expect(res.body.items[2].problems).toContain('the key "4 W" is none of its choices');
+        expect(res.body.items[0].stats).toBeNull();
+    });
+});
+
+describe('PATCH /api/admin/assigned-exams (a module’s sets together)', () => {
+    it('publishes several sets in one request, for admins only', async () => {
+        const spy = vi.spyOn(require('../src/services/assignedExams'), 'setStatusMany').mockResolvedValue([{ id: 'a', status: 'published' }, { id: 'b', status: 'published' }]);
+        const res = await request(makeApp()).patch('/api/admin/assigned-exams').set(as('admin')).send({ ids: ['a', 'b'], status: 'published' });
+        expect(res.status).toBe(200);
+        expect(res.body.items).toHaveLength(2);
+        expect(spy).toHaveBeenCalledWith(['a', 'b'], 'published');
+        expect((await request(makeApp()).patch('/api/admin/assigned-exams').set(as('ana')).send({ ids: ['a'], status: 'draft' })).status).toBe(403);
+        expect((await request(makeApp()).patch('/api/admin/assigned-exams').set(as('admin')).send({ ids: [], status: 'draft' })).status).toBe(400);
     });
 });

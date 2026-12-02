@@ -139,10 +139,13 @@ async function samplePool({ subject = null, subtopic = null, topics = null, limi
     return byIds(idList);
 }
 
-/** Question rows for `idList`, in that order; ids no longer in the bank drop out. */
-async function byIds(idList, select = undefined) {
+/**
+ * Question rows for `idList`, in that order; ids no longer in the bank drop out.
+ * `client`: a transaction's client, to see rows it wrote (a module pack's sets).
+ */
+async function byIds(idList, select = undefined, client = prisma) {
     if (!idList?.length) return [];
-    const questions = await prisma.question.findMany({ where: { id: { in: idList } }, ...(select ? { select } : {}) });
+    const questions = await client.question.findMany({ where: { id: { in: idList } }, ...(select ? { select } : {}) });
     const orderMap = new Map(idList.map((id, i) => [id, i]));
     questions.sort((a, b) => orderMap.get(a.id) - orderMap.get(b.id));
     return questions;

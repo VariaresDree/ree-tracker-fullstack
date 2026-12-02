@@ -35,8 +35,10 @@ import { changeWords, halvesLine, sittingChange } from '../exams/sittingDelta';
 import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { classLine } from '../assigned-exams/examMath';
 import { scoreTone } from '../../utils/scoreTone';
+import { bySubtopic } from './bySubtopic';
 
 const VERDICT_TONE = { [VERDICT.PASSED]: 'success', [VERDICT.CONDITIONAL]: 'amber', [VERDICT.FAILED]: 'danger' };
+
 const SUBJECTS = [
   { key: 'Math', label: 'Mathematics' },
   { key: 'ESAS', label: 'ESAS' },
@@ -115,6 +117,11 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   const hasGwa = typeof diagnostics.generalAverage === 'number';
   const tone = VERDICT_TONE[diagnostics.verdict] || 'neutral';
   const title = headingLevel === 1 ? (isBattle ? 'Battle results' : assigned?.title || 'Mock board results') : 'Last section';
+  // An assigned set on one subject (a module's test or practice) reads as a
+  // score against the pass mark, by subtopic: the board's weighted average,
+  // its subject floor and "Not asked" rows mean nothing for it.
+  const oneSubjectSet = !!assigned && !isBattle && new Set((session.questions || []).map((q) => q.subject)).size === 1;
+  const passedSet = oneSubjectSet && diagnostics.score >= GENERAL_AVERAGE;
 
   // A retake or another mock, from the results of an ordinary one. A battle has its
   // room for what comes next, and the full board's result has its own way out.
@@ -124,18 +131,25 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   const leave = () => {
     onExit?.();
     engine?.resetToSetup?.();
-    navigate('/exams?tab=history');
+    navigate(assigned ? '/exams?tab=assigned' : '/exams?tab=history');
   };
+  const takeAgain = () => engine.startSimulation(retakeConfig(engine.config, {
+    questions: session.questions, kind: 'assigned', assigned: { id: assigned.assignedExamId, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs },
+  }));
 
   return (
     <>
       {headingLevel === 1 && <PageHeader title={title} />}
       <ResultsCard
-        score={pending ? null : `${hasGwa ? diagnostics.generalAverage.toFixed(1) : diagnostics.score}%`}
-        tone={tone}
-        caption={`${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
-        verdict={!pending ? diagnostics.verdict : null}
-        notes={[diagnostics.timedOut && 'Time ran out, so your answers were submitted.', !pending && halvesLine(session.questions)]}
+        score={pending ? null : oneSubjectSet ? `${diagnostics.score}%` : `${hasGwa ? diagnostics.generalAverage.toFixed(1) : diagnostics.score}%`}
+        tone={oneSubjectSet ? (passedSet ? 'success' : 'danger') : tone}
+        caption={oneSubjectSet ? `Score · pass mark ${GENERAL_AVERAGE}%` : `${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
+        verdict={!pending && !oneSubjectSet ? diagnostics.verdict : null}
+        notes={[
+          oneSubjectSet && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
+          diagnostics.timedOut && 'Time ran out, so your answers were submitted.',
+          !pending && halvesLine(session.questions),
+        ]}
         tiles={[
           { label: 'Correct', value: pending ? '—' : `${diagnostics.correctItems} / ${diagnostics.totalItems}` },
           { label: 'Raw score', value: pending || diagnostics.score == null ? '—' : `${diagnostics.score}%` },
@@ -154,13 +168,14 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
                 <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /> Retake missed ({missed.length})
               </Button>
             )}
-            {canGoAgain && <Button variant="secondary" onClick={() => engine.resetToSetup()}>Take another</Button>}
+            {canGoAgain && assigned && <Button variant="secondary" onClick={takeAgain}>Take it again</Button>}
+            {canGoAgain && !assigned && <Button variant="secondary" onClick={() => engine.resetToSetup()}>Take another</Button>}
             {isBattle && !pending && engine?.config?.battleId && (
               <Button variant="secondary" as={Link} to={`/battle/${engine.config.battleId}`}>
                 <Swords size={16} strokeWidth={1.75} aria-hidden="true" /> Places and rematch
               </Button>
             )}
-            <Button variant="ghost" onClick={leave}>Back to Exams</Button>
+            <Button variant="ghost" onClick={leave}>{assigned ? 'Back to Assigned' : 'Back to Exams'}</Button>
           </>
         )}
       >
@@ -187,6 +202,23 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
 
       {!pending && (
         <>
+          {oneSubjectSet ? (
+            <Card padding="md" className="flex flex-col gap-4">
+              <Section className="text-base font-semibold text-textMain">By subtopic</Section>
+              {classAverage && <p className="text-sm text-muted2">{classAverage}.</p>}
+              <ul className="flex flex-col gap-3">
+                {bySubtopic(session.questions).map((g) => (
+                  <li key={g.name} className="flex flex-col gap-1.5 min-w-0">
+                    <div className="flex flex-wrap justify-between gap-x-2 text-sm">
+                      <span className="text-textMain font-medium min-w-0 break-words">{g.name}</span>
+                      <span className="tabular-nums text-textMain">{g.right} of {g.total}</span>
+                    </div>
+                    <ProgressIndicator value={g.pct} tone={scoreTone(g.pct)} size="sm" ariaLabel={`${g.name}: ${g.right} of ${g.total} right`} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
           <Card padding="md" className="flex flex-col gap-4">
             <Section className="text-base font-semibold text-textMain">By subject</Section>
             {classAverage && <p className="text-sm text-muted2">{classAverage}.</p>}
@@ -213,6 +245,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
               })}
             </Grid>
           </Card>
+          )}
 
           {diagnostics.pacingItems?.length > 0 && <PacingPanel items={diagnostics.pacingItems} headingLevel={headingLevel + 1} />}
 

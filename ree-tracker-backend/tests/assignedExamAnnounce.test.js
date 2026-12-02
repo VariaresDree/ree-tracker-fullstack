@@ -77,3 +77,50 @@ describe('a push names the kind of set', () => {
         expect(send.mock.calls[0][1].title).toBe('New problem set from your reviewer');
     });
 });
+
+describe('announcing several sets at once (a module pack)', () => {
+    const exam = (title, over = {}) => ({ id: title, title, kind: 'exam', questionIds: ids, locked: false, opensAt: null, closesAt: null, ...over });
+
+    it('sends each learner one push naming the sets', async () => {
+        await assignedExams.announceMany([exam('Calculus 1 - Test'), exam('Calculus 1 - Practice Problems', { kind: 'practice-set' })]);
+        expect(send.mock.calls.map((c) => c[0])).toEqual(['ana', 'ben']);
+        expect(send.mock.calls[0][1]).toEqual({
+            title: 'New sets from your reviewer',
+            body: '2 sets: Calculus 1 - Test · Calculus 1 - Practice Problems. Take them on Exams › Assigned.',
+            data: { route: '/exams?tab=assigned' },
+        });
+    });
+
+    it('names three and counts the rest', async () => {
+        await assignedExams.announceMany(['A', 'B', 'C', 'D', 'E'].map((t) => exam(t)));
+        expect(send.mock.calls[0][1].body).toBe('5 sets: A · B · C and 2 more. Take them on Exams › Assigned.');
+    });
+
+    it('one set reads as a single announcement; locked and closed ones are left out', async () => {
+        await assignedExams.announceMany([exam('Only'), exam('Shut', { locked: true }), exam('Gone', { closesAt: new Date('2000-01-01T00:00:00Z') })]);
+        expect(send.mock.calls[0][1]).toMatchObject({ title: 'New exam from your reviewer', body: 'Only · 5 items. Take it on Exams › Assigned.' });
+    });
+
+    it('nothing to start, nothing sent', async () => {
+        await assignedExams.announceMany([exam('Shut', { locked: true })]);
+        await assignedExams.announceMany([]);
+        expect(prisma.deviceToken.findMany).not.toHaveBeenCalled();
+    });
+});
+
+describe('publishing a module’s sets together', () => {
+    it('saves each quietly and tells each learner once, naming only the sets published for the first time', async () => {
+        const rows = {
+            a: { id: 'a', title: 'Calc - Test', kind: 'exam', questionIds: ids, status: 'draft', publishedAt: null, locked: false, timeLimitSecs: 60 },
+            b: { id: 'b', title: 'Calc - Practice', kind: 'practice-set', questionIds: ids, status: 'draft', publishedAt: null, locked: false, timeLimitSecs: 60 },
+            c: { id: 'c', title: 'Calc - Quiz', kind: 'quiz', questionIds: ids, status: 'draft', publishedAt: new Date('2026-11-01T00:00:00Z'), locked: false, timeLimitSecs: 60 },
+        };
+        vi.spyOn(prisma.assignedExam, 'findUnique').mockImplementation(async ({ where }) => rows[where.id]);
+        vi.mocked(prisma.assignedExam.update).mockImplementation(async ({ where, data }) => ({ ...rows[where.id], ...data }));
+        const saved = await assignedExams.setStatusMany(['a', 'b', 'c'], 'published');
+        await flush();
+        expect(saved.map((e) => [e.id, e.status])).toEqual([['a', 'published'], ['b', 'published'], ['c', 'published']]);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.calls[0][1].body).toBe('2 sets: Calc - Test · Calc - Practice. Take them on Exams › Assigned.');
+    });
+});

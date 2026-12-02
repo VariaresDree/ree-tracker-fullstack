@@ -4,19 +4,21 @@
 // The server's own checks that need no database: the format, every key a
 // choice, an explanation in the app's layout whose Answer line gives the key,
 // no two choices the same, no unmatched $, unique refs, every set's
-// items in the pack and no repeats inside a set. Topic names and "already in
+// items in the pack and no two sets with one title. A repeat inside a set is
+// a warning, as on the server (it is left out once). Topic names and "already in
 // the bank" are checked by the app's dry run at import.
 'use strict';
 
 const fs = require('fs');
 const { hasUnbalancedMath } = require('@ree/shared');
-const { modulePackSchema, answerOf, explanationProblems } = require('../src/schemas/modulePackSchemas');
+const { modulePackSchema, answerOf, explanationProblems, duplicateTitles, repeatInSet } = require('../src/schemas/modulePackSchemas');
 
 function checkPack(raw) {
     const problems = [];
+    const warnings = [];
     const parsed = modulePackSchema.safeParse(raw);
     if (!parsed.success) {
-        return { problems: parsed.error.issues.map((i) => `${i.path.join('.') || 'pack'}: ${i.message}`), summary: null };
+        return { problems: parsed.error.issues.map((i) => `${i.path.join('.') || 'pack'}: ${i.message}`), warnings, summary: null };
     }
     const pack = parsed.data;
     const refs = new Set();
@@ -34,12 +36,13 @@ function checkPack(raw) {
         const seen = new Set();
         for (const r of s.items) {
             if (!refs.has(String(r))) problems.push(`"${s.title}" lists item ${r}, which isn't in the pack.`);
-            if (seen.has(String(r))) problems.push(`"${s.title}" lists item ${r} twice.`);
+            if (seen.has(String(r))) warnings.push(repeatInSet(s.title, r));
             seen.add(String(r));
         }
     }
+    problems.push(...duplicateTitles(pack.sets));
     const summary = `${pack.subject} · ${pack.topic}: ${pack.questions.length} questions; ${pack.sets.map((s) => `${s.title} (${s.items.length} items, ${s.timeLimitMins} min)`).join('; ') || 'no sets'}`;
-    return { problems, summary };
+    return { problems, warnings, summary };
 }
 
 if (require.main === module) {
@@ -55,8 +58,9 @@ if (require.main === module) {
         console.error(`Not valid JSON: ${err.message}`);
         process.exit(1);
     }
-    const { problems, summary } = checkPack(raw);
+    const { problems, warnings, summary } = checkPack(raw);
     if (summary) console.log(summary);
+    if (warnings.length) console.log(`\n${warnings.length} warning(s), fine to import:\n- ${warnings.join('\n- ')}`);
     if (problems.length) {
         console.error(`\n${problems.length} problem(s):\n- ${problems.join('\n- ')}`);
         process.exit(1);

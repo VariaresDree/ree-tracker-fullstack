@@ -31,7 +31,7 @@ import SubmitDialog from '../../components/exam/SubmitDialog';
 
 const NO_MARKS = new Set();
 
-export default function SimulatorActive({ engine, onExitReview, isOnline }) {
+export default function SimulatorActive({ engine, onExitReview, onLeave, isOnline }) {
   const {
     session, currentIndex, handleIndexChange, examEndTime, showTime, setShowTime,
     handleSelectConfidence, handleSelectOption, bookmarks, toggleBookmark,
@@ -115,13 +115,16 @@ export default function SimulatorActive({ engine, onExitReview, isOnline }) {
     </ItemActions>
   );
   const isLast = currentIndex === totalQuestions - 1;
+  // An assigned set (Exams › Assigned) is named while it is taken, and can be
+  // left: its deadline is absolute, and its card offers Resume.
+  const assignedTitle = engine.config?.retake?.kind === 'assigned' ? engine.config.retake.title : null;
 
   return (
     <>
       {/* While reviewing, the results above carry the page's h1. */}
       {isReview
         ? <h2 className="sr-only">Mock board review</h2>
-        : <h1 className="sr-only">Mock board in progress</h1>}
+        : <h1 className="sr-only">{assignedTitle ? `${assignedTitle} in progress` : 'Mock board in progress'}</h1>}
 
       <SubmitDialog
         open={showSubmit}
@@ -140,6 +143,17 @@ export default function SimulatorActive({ engine, onExitReview, isOnline }) {
           Scratchpad sheet (layer 70 in index.css) under the phone bottom bar
           and header (45, 50) in the review. */}
       <div className="flex flex-col gap-6 min-w-0">
+
+        {assignedTitle && !isReview && (
+          <div className="flex flex-wrap items-center justify-between gap-2 -mb-3">
+            <p className="text-sm font-semibold text-textMain min-w-0 break-words" aria-hidden="true">{assignedTitle}</p>
+            {onLeave && (
+              <Button size="sm" variant="ghost" onClick={onLeave} aria-label="Leave for now. The clock keeps running; resume from Exams › Assigned.">
+                Leave for now
+              </Button>
+            )}
+          </div>
+        )}
 
         <SessionBar
           index={currentIndex}

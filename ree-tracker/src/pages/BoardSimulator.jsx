@@ -124,6 +124,15 @@ export default function BoardSimulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
+  // Resume from Exams › Assigned (a set's card, or "Resume that one"): the
+  // saved timed sitting on this device, then the state is cleared.
+  useEffect(() => {
+    if (!location.state?.resumeDraft) return;
+    navigate(location.pathname, { replace: true, state: null });
+    if (engine.hasSavedSession) engine.resumeSimulation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
+
   const activeBattleId = engine.config.battleId || searchParams.get('battleId');
   const { connected: battleConnected, opponentProgress, graded, answerKey, explanationKey, sendAnswer, submitResult, submitPending: battleSubmitPending, rejoin: rejoinBattle } = useBattleSocket(activeBattleId);
 
@@ -336,6 +345,7 @@ export default function BoardSimulator() {
           engine={engine}
           formatTime={formatTimerMinutes}
           onExitReview={exitReview}
+          onLeave={() => navigate('/exams?tab=assigned')}
           isOnline={isOnline}
         />
       )}

@@ -58,3 +58,7 @@ export const getAssignedExamRun = async (id) => {
 
 export const getAdminExamResults = (id) => apiRequest(`${one(id)}/results`, 'GET', null, { timeoutMs: SLOW });
 export const setAdminExamKind = async (id, kind) => (await apiRequest(one(id), 'PATCH', { kind }, { timeoutMs: SLOW })).item;
+/** Proofread: every item in the set's order, its problems, and first-try numbers. */
+export const getAdminExamProof = (id) => apiRequest(`${one(id)}/proof`, 'GET', null, { timeoutMs: SLOW });
+/** A module's sets published or taken back together; learners hear once. Returns the saved sets. */
+export const setAdminExamsStatus = async (ids, status) => (await apiRequest(ADMIN, 'PATCH', { ids, status }, { timeoutMs: SLOW })).items;

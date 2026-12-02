@@ -20,10 +20,11 @@ const results = {
     { userId: 'a', displayName: 'Ana', first: 40, best: 100, attempts: 3, last: '2026-11-22T00:00:00Z', firstMode: 'BOARD_SIM' },
   ],
   items: [
-    { questionId: 'q5', answered: 3, correct: 0, pct: 0, question: { id: 'q5', subject: 'EE', subtopic: 'Machinery 1', text: 'Slip of an induction motor' } },
-    { questionId: 'q1', answered: 3, correct: 3, pct: 100, question: { id: 'q1', subject: 'Math', subtopic: 'Calculus 1', text: 'Derivative of x²' } },
-    { questionId: 'q9', answered: 1, correct: 1, pct: 100, question: null },
+    { questionId: 'q5', n: 5, answered: 3, correct: 0, pct: 0, topWrong: { text: '4%', count: 2 }, question: { id: 'q5', subject: 'EE', subtopic: 'Machinery 1', text: 'Slip of an induction motor' } },
+    { questionId: 'q1', n: 1, answered: 3, correct: 3, pct: 100, topWrong: null, question: { id: 'q1', subject: 'Math', subtopic: 'Calculus 1', text: 'Derivative of x²' } },
+    { questionId: 'q9', n: null, answered: 1, correct: 1, pct: 100, topWrong: null, question: null },
   ],
+  notTaken: [{ userId: 'c', displayName: 'Cy' }],
 };
 
 beforeEach(() => {
@@ -68,6 +69,26 @@ describe('ExamResults', () => {
     expect(toast.success).toHaveBeenCalledWith('Question saved. New sittings get the change.');
   });
 
+  it('switches the questions to the exam’s own order, numbered', async () => {
+    render(<ExamResults examId="x1" onBack={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Questions, hardest first' });
+    fireEvent.click(screen.getByRole('radio', { name: 'In exam order' }));
+    const list = screen.getByRole('heading', { name: 'Questions, in exam order' }).closest('section');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((r) => within(r).queryByText(/^Item \d+$/)?.textContent ?? '-')).toEqual(['Item 1', 'Item 5', '-']);
+  });
+
+  it('names the wrong choice picked most on first tries', async () => {
+    render(<ExamResults examId="x1" onBack={vi.fn()} />);
+    const list = (await screen.findByRole('heading', { name: 'Questions, hardest first' })).closest('section');
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Most picked wrong: 4% (2 of 3)');
+  });
+
+  it('lists the learners who haven’t taken it yet, even before anyone has', async () => {
+    render(<ExamResults examId="x1" onBack={vi.fn()} />);
+    expect((await screen.findByRole('heading', { name: 'Not taken yet · 1' })).closest('section')).toHaveTextContent('Cy');
+  });
+
   it('downloads the results as CSV', async () => {
     const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -81,5 +102,6 @@ describe('ExamResults', () => {
     apiRequest.mockResolvedValue({ ...results, takers: 0, average: null, passed: 0, learners: [], items: [] });
     render(<ExamResults examId="x1" onBack={vi.fn()} />);
     expect(await screen.findByText('No one has taken it yet')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Not taken yet · 1' })).toBeInTheDocument();
   });
 });

@@ -242,6 +242,30 @@ describe('PUT /api/questions/:id — the key stays one of the options', () => {
     });
 });
 
+describe('PUT /api/questions/:id — the editor’s type and explanation', () => {
+    const PREVIOUS = { id: 'q1', subject: 'EE', options: ['A', 'B'], answer: 'A', type: 'calculation', fixedExplanation: 'old' };
+    beforeEach(() => {
+        vi.spyOn(prisma.question, 'findUnique').mockResolvedValue(PREVIOUS);
+        vi.spyOn(prisma.question, 'update').mockImplementation(async (args) => args);
+        vi.spyOn(prisma.questionVersion, 'create').mockImplementation(async (args) => args);
+        vi.spyOn(prisma, '$transaction').mockImplementation(async (ops) => Promise.all(ops));
+    });
+    const put = (body) => request(app).put('/api/questions/q1').set(as(ADMIN_UID)).send(body);
+
+    it('saves the question type', async () => {
+        const res = await put({ type: 'conceptual' });
+        expect(res.status).toBe(200);
+        expect(prisma.question.update.mock.calls[0][0].data.type).toBe('conceptual');
+    });
+
+    it('sends a changed explanation back for review, and leaves an unchanged one alone', async () => {
+        await put({ fixedExplanation: 'new' });
+        expect(prisma.question.update.mock.calls[0][0].data.explanationStatus).toBe('PENDING');
+        await put({ fixedExplanation: 'old', text: 'Same explanation' });
+        expect(prisma.question.update.mock.calls[1][0].data.explanationStatus).toBeUndefined();
+    });
+});
+
 describe('GET /api/questions/:id — one question, for admins', () => {
     beforeEach(() => {
         vi.spyOn(prisma.question, 'findUnique').mockImplementation(async ({ where }) => (where.id === 'q1' ? { id: 'q1', text: 'T' } : null));
