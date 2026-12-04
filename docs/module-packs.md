@@ -54,7 +54,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
 A pack holds up to 600 questions and 12 sets.
 
 **What the server does:**
-- **Reuses questions:** an item with an `id` is that question. Otherwise a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied (the oldest such question), so importing a pack twice adds nothing twice.
+- **Reuses questions:** an item with an `id` is that question. Otherwise a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied (the oldest such question), so importing a pack twice adds nothing twice. In a pack of new questions, that live question is reused only if its choices and key match the pack's too (ignoring spaces, case, `$` and `\(`/`\)`); otherwise the pack's version is added as a new question and the preview warns about the item. Explanation packs (`updateExplanations`) always reuse it, and are refused where its key differs.
 - **Handles repeats:** a repeat inside the pack points at its first copy. A repeat inside one set is left out once, and the preview says so.
 - **All or nothing:** any problem refuses the whole pack, and every problem is listed. Problems are a key that is no choice, an explanation out of the app's layout or whose `**Answer:**` line doesn't give the key, two identical choices, an unmatched `$`, an unknown topic, a set naming a missing item, a set title that already exists, or (with `updateExplanations`) a bank key that differs from the pack's.
 
@@ -116,6 +116,8 @@ One pack can hold a subject's Topic Checks (up to 12 sets); each question names 
 ## What's done, and what's waiting
 
 **Duplicate stems (2026-12-02):** the bank holds some questions twice with the same stem. The import matched the oldest copy, while 22 set items use a newer one, so two explanation packs were refused. Those 22 rows got their explanations directly (`QuestionVersion` via `dup-fix-2026-12-02`), and packs now carry the bank `id` (see Question fields) so it can't recur.
+
+**Older copies standing in for the handout (2026-12-04):** 15 Calculus 1 items and 3 Geometry & Complex items matched the text of older bank questions (`external_ai`, 2026-11-15), so the import reused those rows with their own choices and short explanations. The 18 rows now hold the handout version (`QuestionVersion` via `reuse-fix-2026-12-04`, explanations PENDING; keys unchanged, no attempts), and the import no longer reuses a question whose choices differ.
 
 **Topic Checks (2026-12-01):** packs built from the bank and handed to the owner as files, not yet imported. Mathematics: Advanced Engineering Mathematics, Vector Analysis, Math in the Modern World (50 each). ESAS: nine topics at 50 plus Quantities (20). EE: Distribution, Apparatus, Electronics, Feedback Control, Industrial Electronics, Instrumentation (50 each), Communications (43), Power System Protection (24), Quantities (30). Every key was re-solved; items with doubtful keys were left out and listed for the owner (EE Laws had 26 such items: its bank needs verified questions).
 

@@ -26,6 +26,9 @@ const { stemKey, TX_OPTS } = require('./questionImport');
 
 const CREATE_CHUNK = 100;
 
+/** A choice compared loosely: no spaces, no `$` or `\(`/`\)` math markers, any case. */
+const choiceKey = (s) => String(s ?? '').replace(/\\\(|\\\)/g, '').replace(/[\s$]/g, '').toLowerCase();
+
 /** The live questions whose stems are among `keys`: Map stem → id. */
 async function liveStems(keys) {
     if (keys.length === 0) return new Map();
@@ -90,12 +93,32 @@ async function importPack(pack, userId) {
     }
 
     const live = await liveStems([...new Set([...byRef.values()].filter((x) => !x.named).map((x) => x.key))]);
+
+    // A new-question pack reuses a live question only when it is the same
+    // question: same choices and key, not just the same stem. An older bank
+    // copy with other choices would otherwise stand in for the handout's.
+    // (An explanation pack keeps reusing it; its key check below decides.)
+    const sameAsLive = new Map();
+    if (!pack.updateExplanations && live.size) {
+        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set(live.values())] } }, select: { id: true, options: true, answer: true } });
+        for (const r of rows) sameAsLive.set(r.id, r);
+    }
+    const differsFromLive = (x, id) => {
+        if (pack.updateExplanations) return false;
+        const row = sameAsLive.get(id);
+        if (!row) return false;
+        const choices = (opts) => (opts || []).map(choiceKey).sort().join('|');
+        return choices(row.options) !== choices(x.q.options) || choiceKey(row.answer) !== choiceKey(x.answer);
+    };
+
     const firstOfStem = new Map();
     let reused = 0;
     let repeats = 0;
     for (const [ref, x] of byRef) {
         if (x.named) { x.id = x.named; reused += 1; continue; }
-        if (live.has(x.key)) { x.id = live.get(x.key); reused += 1; continue; }
+        if (live.has(x.key) && differsFromLive(x, live.get(x.key))) {
+            warnings.push(`Item ${ref}: an older bank question has this text with different choices, so the pack's version is added as a new question.`);
+        } else if (live.has(x.key)) { x.id = live.get(x.key); reused += 1; continue; }
         if (firstOfStem.has(x.key)) { x.id = firstOfStem.get(x.key).id; x.repeatOf = firstOfStem.get(x.key).ref; repeats += 1; continue; }
         x.id = randomUUID();
         x.isNew = true;
