@@ -123,6 +123,8 @@ One pack can hold a subject's Topic Checks (up to 12 sets); each question names 
 
 **Topic Checks (2026-12-01):** packs built from the bank and handed to the owner as files, not yet imported. Mathematics: Advanced Engineering Mathematics, Vector Analysis, Math in the Modern World (50 each). ESAS: nine topics at 50 plus Quantities (20). EE: Distribution, Apparatus, Electronics, Feedback Control, Industrial Electronics, Instrumentation (50 each), Communications (43), Power System Protection (24), Quantities (30). Every key was re-solved; items with doubtful keys were left out and listed for the owner (EE Laws had 26 such items: its bank needs verified questions).
 
+**Topic Checks (2026-12-08):** rebuilt for all 50 topics (Math 15, ESAS 17, EE 18), 50 items each, every subtopic at least twice, as six packs: three `-new` (28 sets) and three `-update` (the 22 sets above, replaced in place; needs the `replace` support from commit 076aabd). Handed over as files, not yet imported.
+
 The owner's handouts are in `Downloads/COACH G PRACTICE SOLVE (MATH ESAS EE)` on the owner's computer, with an ANSWER KEY and a SOLUTION file for most modules. A cloud session needs them uploaded.
 
 | Subject | Live as test + practice | Waiting (handout files) |
