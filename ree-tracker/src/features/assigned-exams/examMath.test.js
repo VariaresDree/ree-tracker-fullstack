@@ -39,6 +39,23 @@ describe('subjects and modules', () => {
     ]);
   });
 
+  it('keeps a handout that spans topics on its own card, named by its title', () => {
+    const gc = [t('Mathematics', 'Complex Numbers', 17, 6), t('Mathematics', 'Plane Geometry', 15, 4), t('Mathematics', 'Solid Geometry', 10, 5)];
+    expect(moduleOf({ title: 'Geometry & Complex - Test (MATH) CG2026A', topics: gc })).toEqual({ key: 'set|Mathematics|geometry & complex', name: 'Geometry & Complex', order: 6 });
+    // No "<Name> - " at the start: still mixed.
+    expect(moduleOf({ title: 'D2026F Quiz No.1', topics: gc }).name).toBe('Mixed topics');
+    // The title names the top topic itself: that topic's card.
+    expect(moduleOf({ title: 'Complex Numbers - Drill', topics: gc }).key).toBe('Mathematics|Complex Numbers');
+    const groups = groupByModule([
+      set({ title: 'Geometry & Complex - Practice Problems (MATH) CG2026A', kind: 'practice-set', topics: [t('Mathematics', 'Solid Geometry', 49, 5), t('Mathematics', 'Plane Geometry', 46, 4), t('Mathematics', 'Complex Numbers', 16, 6)] }),
+      set({ title: 'Geometry & Complex - Test (MATH) CG2026A', topics: gc }),
+      set({ title: 'Complex Numbers - Topic Check (MATH)', topics: [t('Mathematics', 'Complex Numbers', 50, 6)] }),
+      set({ title: 'Algebra - Test', topics: [t('Mathematics', 'Algebra', 50, 1)] }),
+    ]);
+    expect(groups.map((g) => [g.name, g.exams.length])).toEqual([['Algebra', 1], ['Geometry & Complex', 2], ['Complex Numbers', 1]]);
+    expect(groups[1].order).toBe(5);
+  });
+
   it('names the topics in a line, biggest share first', () => {
     expect(topicsLine([t('M', 'Trigonometry')])).toBe('Trigonometry');
     expect(topicsLine([t('EE', 'Circuits'), t('M', 'Algebra'), t('M', 'Trigonometry')])).toBe('Circuits, Algebra and Trigonometry');

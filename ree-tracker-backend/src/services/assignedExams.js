@@ -274,6 +274,24 @@ async function create(input, userId, { tx = prisma, quiet = false } = {}) {
     return exam;
 }
 
+/**
+ * A set's items replaced (a module pack's `replace` set): its time and, when
+ * given, its description and kind change with them; its title, status, dates
+ * and sittings stay. Inside the pack's transaction, so it is never announced.
+ */
+async function replaceItems(id, { questionIds, timeLimitSecs, description, kind }, { tx = prisma } = {}) {
+    const prior = await tx.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
+    if (!prior) throw new AssignedExamError(404, 'That exam isn’t there any more.');
+    const data = await prepare({
+        ...prior,
+        description: description ?? prior.description,
+        kind: kind ?? prior.kind,
+        questionIds,
+        timeLimitSecs,
+    }, prior, tx);
+    return tx.assignedExam.update({ where: { id }, data, select: LIST_SELECT });
+}
+
 async function update(id, input, { quiet = false } = {}) {
     const prior = await prisma.assignedExam.findUnique({ where: { id }, select: { publishedAt: true } });
     if (!prior) throw new AssignedExamError(404, 'That exam isn’t there any more.');
@@ -514,5 +532,5 @@ async function proof(id) {
 
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
-    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany,
+    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
 };

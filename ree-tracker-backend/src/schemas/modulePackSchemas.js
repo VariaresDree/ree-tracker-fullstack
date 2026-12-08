@@ -24,6 +24,9 @@ const packQuestionSchema = z.object({
     // The bank question this item is (a pack built from the bank): used instead
     // of matching its text, which picks the oldest of two copies.
     id: z.string().trim().min(1).max(100).optional(),
+    // A subtopic of the item's topic (Admin › Syllabus), by name: the import
+    // tags the question with it, so results can be read by subtopic.
+    subtopic: z.string().trim().min(1).max(160).optional(),
 });
 
 const packSetSchema = z.object({
@@ -32,6 +35,10 @@ const packSetSchema = z.object({
     kind: z.enum(EXAM_KINDS).default('exam'),
     timeLimitMins: z.number().int().min(1).max(24 * 60),
     items: z.array(ref).min(1).max(MAX_ITEMS),
+    // The set with this title already exists: its items, time and description
+    // become the pack's (a Topic Check brought up to date). It keeps its id,
+    // its status and its learners' sittings.
+    replace: z.boolean().default(false),
 });
 
 const modulePackSchema = z.object({

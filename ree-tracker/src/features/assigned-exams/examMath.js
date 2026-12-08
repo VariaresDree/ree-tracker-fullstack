@@ -135,26 +135,41 @@ const MODULE_SHARE = 0.7;
 const LAST = Number.MAX_SAFE_INTEGER;
 const MIXED = { key: 'mixed', name: 'Mixed topics', order: LAST };
 
-/** The module an exam belongs to: { key, name, order }. */
+// "Geometry & Complex - Test (MATH) CG2026A": the handout's name before the dash.
+const TITLE_MODULE = /^(.+?)\s+[-–—]\s+\S/;
+
+/**
+ * The module an exam belongs to: { key, name, order }. Its topic when most
+ * items share one; otherwise the handout named at the start of its title
+ * ("Geometry & Complex - …" spans three topics but is one module), placed at
+ * its biggest topic; otherwise Mixed topics.
+ */
 export function moduleOf(exam) {
   const topics = exam.topics || [];
   const total = topics.reduce((sum, t) => sum + t.count, 0);
   const top = topics[0];
-  if (!top || !total || top.count / total < MODULE_SHARE) return MIXED;
-  return { key: `${top.subject}|${top.topic}`, name: top.topic, order: top.order ?? LAST - 1 };
+  if (!top || !total) return MIXED;
+  const own = { key: `${top.subject}|${top.topic}`, name: top.topic, order: top.order ?? LAST - 1 };
+  if (top.count / total >= MODULE_SHARE) return own;
+  const name = TITLE_MODULE.exec(String(exam.title ?? '').trim())?.[1].trim();
+  if (!name) return MIXED;
+  if (name.toLowerCase() === top.topic.toLowerCase()) return own;
+  return { key: `set|${top.subject}|${name.toLowerCase()}`, name, order: own.order };
 }
 
 const kindRank = (e) => EXAM_KINDS.findIndex((k) => k.value === kindOf(e.kind).value);
 // "Analytic Geometry 2 - Test (MATH)" and "… 2 - Practice Problems (MATH)" are one series.
 const seriesOf = (title) => title.replace(/\b(test|exam|quiz|practice problems?|practice set|problem set)\b/gi, '').replace(/\s+/g, ' ').trim();
 
-/** Exams grouped by module, in syllabus order; inside, by series (1, 2, …), its test before its practice. */
+/** Exams grouped by module, in syllabus order (a module sits at its earliest set's place); inside, by series (1, 2, …), its test before its practice. */
 export function groupByModule(exams) {
   const map = new Map();
   for (const e of exams || []) {
     const m = moduleOf(e);
     if (!map.has(m.key)) map.set(m.key, { ...m, exams: [] });
-    map.get(m.key).exams.push(e);
+    const g = map.get(m.key);
+    g.order = Math.min(g.order, m.order);
+    g.exams.push(e);
   }
   const groups = [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   for (const g of groups) {

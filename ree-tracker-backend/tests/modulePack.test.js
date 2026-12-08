@@ -307,6 +307,75 @@ describe('POST /import-pack', () => {
         });
     });
 
+    describe('subtopics', () => {
+        beforeEach(() => {
+            vi.spyOn(prisma.syllabusSubtopic, 'findMany').mockResolvedValue([
+                { id: 's-lin', topicId: 't-alg', name: 'Linear Equations' },
+                { id: 's-quad', topicId: 't-alg', name: 'Quadratic Equations' },
+            ]);
+        });
+
+        it('tags a new question with the subtopic it names, matched loosely', async () => {
+            const res = await send(pack({ questions: [q(1, { subtopic: 'linear equations ' }), q(2)], sets: [] }));
+            expect(res.body).toMatchObject({ ok: true, created: 2 });
+            expect(created.map((r) => r.subtopicId)).toEqual(['s-lin', undefined]);
+        });
+
+        it(`refuses a subtopic the topic doesn't have`, async () => {
+            const res = await send(pack({ questions: [q(1, { subtopic: 'Matrices' })], sets: [], dryRun: true }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toEqual(['Item 1: Algebra has no subtopic "Matrices" (see Admin › Syllabus).']);
+        });
+
+        it('fills an empty tag on a reused question and keeps a different one, with a warning', async () => {
+            live.set(stemKey(q(1).text), 'bare');
+            live.set(stemKey(q(2).text), 'tagged');
+            vi.mocked(prisma.question.findMany).mockImplementation(async ({ where, select }) => where.id.in.map((id) => (select?.subtopicId
+                ? { id, topicId: 't-alg', subtopicId: id === 'tagged' ? 's-quad' : null }
+                : { id, subject: 'Mathematics', options: ['1', '2', '3', '4'], answer: '3' })));
+            const tag = vi.spyOn(prisma.question, 'updateMany').mockResolvedValue({ count: 1 });
+            const res = await send(pack({ questions: [q(1, { subtopic: 'Linear Equations' }), q(2, { subtopic: 'Linear Equations' })], sets: [] }));
+            expect(res.body).toMatchObject({ ok: true, tagged: 1, preview: { questions: { tagged: 1 } } });
+            expect(res.body.warnings).toEqual(['Item 2: the bank question is already tagged with another subtopic; that tag stays.']);
+            expect(tag.mock.calls).toEqual([[{ where: { id: { in: ['bare'] }, subtopicId: null }, data: { subtopicId: 's-lin' } }]]);
+        });
+    });
+
+    describe('a set marked to replace one', () => {
+        const existing = { id: 'tc-1', title: 'Algebra - Topic Check (MATH)', description: 'Old', status: 'published', publishedAt: new Date('2026-12-01'), kind: 'exam', questionIds: ['a'], timeLimitSecs: 60, opensAt: null, closesAt: null };
+        beforeEach(() => {
+            vi.mocked(prisma.assignedExam.findMany).mockResolvedValue([{ id: 'tc-1', title: existing.title }]);
+            vi.spyOn(prisma.assignedExam, 'findUnique').mockResolvedValue(existing);
+        });
+
+        it('gives the existing set the pack’s items and time, keeping its status, and announces nothing', async () => {
+            const save = vi.spyOn(prisma.assignedExam, 'update').mockImplementation(async ({ where, data }) => ({ ...existing, id: where.id, ...data }));
+            const res = await send(pack({ sets: [{ title: 'Algebra - Topic Check (MATH)', timeLimitMins: 150, items: [1, 2, 3, 4], replace: true }] }));
+            expect(res.body.ok).toBe(true);
+            expect(res.body.preview.sets).toEqual([{ title: 'Algebra - Topic Check (MATH)', kind: 'exam', items: 4, minutes: 150, replaces: true }]);
+            expect(examCreate).not.toHaveBeenCalled();
+            const { where, data } = save.mock.calls[0][0];
+            expect(where).toEqual({ id: 'tc-1' });
+            expect(data).toMatchObject({ title: existing.title, description: 'Old', status: 'published', publishedAt: existing.publishedAt, timeLimitSecs: 9000 });
+            expect(data.questionIds).toEqual(created.map((r) => r.id));
+            expect(res.body.sets).toEqual([expect.objectContaining({ id: 'tc-1', items: 4, replaced: true })]);
+            await new Promise((r) => setTimeout(r, 0));
+            expect(prisma.deviceToken.findMany).not.toHaveBeenCalled();
+        });
+
+        it('refuses a replace with no set of that title, and a plain set whose title exists', async () => {
+            const res = await send(pack({ dryRun: true, sets: [
+                { title: 'Algebra - Topic Check (MATH)', timeLimitMins: 5, items: [1] },
+                { title: 'Nowhere', timeLimitMins: 5, items: [2], replace: true },
+            ] }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toEqual([
+                'A set named "Algebra - Topic Check (MATH)" already exists. Rename it in the pack, delete the old one, or mark the pack\'s set "replace": true to update it.',
+                '"Nowhere" is marked to replace a set, but no set has that title.',
+            ]);
+        });
+    });
+
     it('turns away a malformed pack and a learner', async () => {
         expect((await send({ ...pack(), format: 'something-else' })).status).toBe(400);
         expect((await send(pack({ questions: [] }))).status).toBe(400);

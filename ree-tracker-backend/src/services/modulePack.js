@@ -7,7 +7,8 @@
 //
 // All or nothing: any problem (an answer that is no option, unbalanced math,
 // a topic outside the subject, a set naming a missing item or an existing
-// title) refuses the whole pack, with every problem listed. A question whose
+// title, unless the pack marks that set to replace it) refuses the whole pack,
+// with every problem listed. A question whose
 // stem is already live is reused, not copied, so importing the same pack
 // twice adds nothing twice; a repeat inside the pack points at its first.
 
@@ -53,6 +54,15 @@ async function resolveTopics(subject, names, problems) {
     return topics;
 }
 
+/** The active subtopics of `topicIds`: Map topicId → Map(lower-case name → id). */
+async function subtopicsOf(topicIds) {
+    const out = new Map(topicIds.map((id) => [id, new Map()]));
+    if (!topicIds.length) return out;
+    const rows = await prisma.syllabusSubtopic.findMany({ where: { topicId: { in: topicIds }, active: true }, select: { id: true, topicId: true, name: true } });
+    for (const r of rows) out.get(r.topicId).set(r.name.trim().toLowerCase(), r.id);
+    return out;
+}
+
 /**
  * Check a pack (already schema-valid) and, unless it is a dry run or has
  * problems, write it. Returns { ok, problems, warnings, preview, created?, sets? }.
@@ -77,6 +87,16 @@ async function importPack(pack, userId) {
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
         for (const p of explanationProblems(q.explanation, answer)) problems.push(`${label}: ${p}.`);
         byRef.set(String(q.ref), { q, answer, key: stemKey(q.text) });
+    }
+
+    // An item may name a subtopic of its topic; the import tags its question with it.
+    const subs = pack.questions.some((q) => q.subtopic) ? await subtopicsOf([...new Set([...topics.values()].map((t) => t?.id).filter(Boolean))]) : new Map();
+    for (const [ref, x] of byRef) {
+        if (!x.q.subtopic) continue;
+        const topic = topics.get(x.q.topic || pack.topic);
+        if (!topic) continue;
+        const id = subs.get(topic.id)?.get(x.q.subtopic.trim().toLowerCase());
+        if (id) { x.subtopicId = id; x.topicId = topic.id; } else problems.push(`Item ${ref}: ${topic.name} has no subtopic "${x.q.subtopic}" (see Admin › Syllabus).`);
     }
 
     // An item that names its bank question (a pack built from the bank) is that
@@ -125,6 +145,24 @@ async function importPack(pack, userId) {
         firstOfStem.set(x.key, { id: x.id, ref });
     }
 
+    // A reused question takes the item's subtopic only when it has none yet, and
+    // only in its own topic; a different tag already on it stays.
+    const tags = [];
+    const toTag = [...byRef].filter(([, x]) => x.subtopicId && !x.isNew && !x.repeatOf);
+    if (toTag.length) {
+        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set(toTag.map(([, x]) => x.id))] } }, select: { id: true, topicId: true, subtopicId: true } });
+        const rowOf = new Map(rows.map((r) => [r.id, r]));
+        const seen = new Set();
+        for (const [ref, x] of toTag) {
+            const row = rowOf.get(x.id);
+            if (!row || seen.has(x.id)) continue;
+            seen.add(x.id);
+            if (row.topicId !== x.topicId) warnings.push(`Item ${ref}: the bank question is filed under another topic, so its subtopic isn't set.`);
+            else if (!row.subtopicId) tags.push({ id: x.id, subtopicId: x.subtopicId });
+            else if (row.subtopicId !== x.subtopicId) warnings.push(`Item ${ref}: the bank question is already tagged with another subtopic; that tag stays.`);
+        }
+    }
+
     // A question already live keeps its row; with updateExplanations its
     // explanation becomes the pack's, but only where the bank's key is the pack's.
     const updates = [];
@@ -146,9 +184,12 @@ async function importPack(pack, userId) {
     }
 
     // Each set: its items as ids, a repeat left out once.
-    const existingTitles = new Set((await prisma.assignedExam.findMany({ select: { title: true } })).map((e) => e.title.trim().toLowerCase()));
+    const existing = new Map((await prisma.assignedExam.findMany({ select: { id: true, title: true } })).map((e) => [e.title.trim().toLowerCase(), e.id]));
     const sets = pack.sets.map((s) => {
-        if (existingTitles.has(s.title.toLowerCase())) problems.push(`A set named "${s.title}" already exists. Rename it in the pack, or delete the old one.`);
+        const taken = existing.has(s.title.toLowerCase());
+        const replaces = taken ? existing.get(s.title.toLowerCase()) : null;
+        if (s.replace && !taken) problems.push(`"${s.title}" is marked to replace a set, but no set has that title.`);
+        if (!s.replace && taken) problems.push(`A set named "${s.title}" already exists. Rename it in the pack, delete the old one, or mark the pack's set "replace": true to update it.`);
         const ids = [];
         for (const r of s.items) {
             const x = byRef.get(String(r));
@@ -156,7 +197,7 @@ async function importPack(pack, userId) {
             if (ids.includes(x.id)) { warnings.push(repeatInSet(s.title, r)); continue; }
             ids.push(x.id);
         }
-        return { ...s, ids };
+        return { ...s, ids, replaces: s.replace ? replaces : null };
     });
 
     problems.push(...duplicateTitles(pack.sets));
@@ -164,15 +205,15 @@ async function importPack(pack, userId) {
     const preview = {
         subject,
         topic: topics.get(pack.topic)?.name || pack.topic,
-        questions: { total: pack.questions.length, new: firstOfStem.size, reused, repeats, updated: updates.length },
-        sets: sets.map((s) => ({ title: s.title, kind: s.kind, items: s.ids.length, minutes: s.timeLimitMins })),
+        questions: { total: pack.questions.length, new: firstOfStem.size, reused, repeats, updated: updates.length, tagged: tags.length },
+        sets: sets.map((s) => ({ title: s.title, kind: s.kind, items: s.ids.length, minutes: s.timeLimitMins, ...(s.replaces ? { replaces: true } : {}) })),
         publish: pack.publish,
     };
     if (problems.length || pack.dryRun) return { ok: problems.length === 0, problems, warnings, preview };
 
-    const rows = [...byRef.values()].filter((x) => x.isNew).map(({ q, answer, id }) => {
+    const rows = [...byRef.values()].filter((x) => x.isNew).map(({ q, answer, id, subtopicId }) => {
         const topic = topics.get(q.topic || pack.topic);
-        return buildQuestionCreateData({
+        const data = buildQuestionCreateData({
             subject,
             subtopic: topic?.name || q.topic || pack.topic,
             text: q.text,
@@ -185,6 +226,7 @@ async function importPack(pack, userId) {
             bloomLevel: q.type === 'conceptual' ? 'UNDERSTAND' : 'APPLY',
             source: pack.source || 'module-pack',
         }, topic, id);
+        return subtopicId ? { ...data, subtopicId } : data;
     });
     // One transaction for the questions, the explanations and the sets: a set
     // that can't be made (a title another import just took) leaves nothing behind.
@@ -201,8 +243,15 @@ async function importPack(pack, userId) {
                 data: updates.map((u) => ({ questionId: u.id, action: 'LIVE_EDIT', editor: userId || null, snapshot: { fixedExplanation: u.before, via: 'module-pack' } })),
             });
         }
+        const bySub = new Map();
+        for (const t of tags) bySub.set(t.subtopicId, [...(bySub.get(t.subtopicId) || []), t.id]);
+        for (const [subtopicId, ids] of bySub) await tx.question.updateMany({ where: { id: { in: ids }, subtopicId: null }, data: { subtopicId } });
         const out = [];
         for (const s of sets) {
+            if (s.replaces) {
+                out.push({ ...(await assignedExams.replaceItems(s.replaces, { questionIds: s.ids, timeLimitSecs: s.timeLimitMins * 60, description: s.description, kind: s.kind }, { tx })), replaced: true });
+                continue;
+            }
             out.push(await assignedExams.create({
                 title: s.title,
                 description: s.description,
@@ -216,9 +265,12 @@ async function importPack(pack, userId) {
     }, TX_OPTS);
     questionBankCache.invalidateAll();
     // Learners hear once of every set this pack published, after it is saved.
-    assignedExams.announceMany(made.filter((e) => e.status === 'published'));
+    assignedExams.announceMany(made.filter((e) => e.status === 'published' && !e.replaced));
 
-    return { ok: true, problems, warnings, preview, created: rows.length, updated: updates.length, sets: made.map((e) => ({ id: e.id, title: e.title, items: e.questionIds.length, status: e.status })) };
+    return {
+        ok: true, problems, warnings, preview, created: rows.length, updated: updates.length, tagged: tags.length,
+        sets: made.map((e) => ({ id: e.id, title: e.title, items: e.questionIds.length, status: e.status, ...(e.replaced ? { replaced: true } : {}) })),
+    };
 }
 
 module.exports = { importPack, answerOf };

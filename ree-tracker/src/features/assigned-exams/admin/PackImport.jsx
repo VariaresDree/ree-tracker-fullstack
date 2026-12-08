@@ -171,7 +171,8 @@ export default function PackImport({ onDone, onProof }) {
       } else {
         setDone(res);
         // Drafts or published is about sets; a pack with none only adds questions or replaces explanations.
-        toast.success(res.sets?.length
+        // A set the pack replaces keeps its own status, so only new sets are drafts or published.
+        toast.success(res.sets?.some((s) => !s.replaced)
           ? (publish ? 'Imported and published.' : 'Imported as drafts.')
           : (res.updated && !res.created ? 'Explanations replaced.' : 'Imported.'));
       }
@@ -233,6 +234,7 @@ export default function PackImport({ onDone, onProof }) {
               {p.questions.reused > 0 && `, ${p.questions.reused} already in the bank (reused, not copied)`}
               {p.questions.repeats > 0 && `, ${p.questions.repeats} repeating another in the pack`}
               {p.questions.updated > 0 && `. ${p.questions.updated} of those get the pack's explanation`}
+              {p.questions.tagged > 0 && `. ${p.questions.tagged} bank questions get their subtopic`}
             </p>
           </div>
           {p.sets.length > 0 && (
@@ -242,6 +244,7 @@ export default function PackImport({ onDone, onProof }) {
                   <Badge tone="neutral">{kindOf(s.kind).label}</Badge>
                   <span className="font-medium text-textMain break-words min-w-0">{s.title}</span>
                   <span className="text-sm text-muted2">{s.items} items · {examLength(s.minutes * 60)}</span>
+                  {s.replaces && <Badge tone="amber">Replaces the set's items</Badge>}
                 </li>
               ))}
             </ul>
@@ -254,7 +257,7 @@ export default function PackImport({ onDone, onProof }) {
           )}
           {check.problems.length === 0 && (
             <>
-              {p.sets.length > 0 && (
+              {p.sets.some((s) => !s.replaces) && (
                 <label className="flex items-start gap-2 text-sm text-textMain">
                   <input type="checkbox" className="mt-1" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
                   <span>Publish the sets for every learner now (those with notifications on hear of them once). Leave it off to save them as drafts.</span>
@@ -280,7 +283,7 @@ export default function PackImport({ onDone, onProof }) {
             <ul className="flex flex-col divide-y divide-border">
               {done.sets.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                  <span className="text-sm text-textMain min-w-0 break-words">{s.title}: {s.items} items, {s.status === 'published' ? 'published' : 'saved as a draft'}</span>
+                  <span className="text-sm text-textMain min-w-0 break-words">{s.title}: {s.items} items, {s.replaced ? 'its items replaced' : (s.status === 'published' ? 'published' : 'saved as a draft')}</span>
                   {onProof && (
                     <Button size="sm" variant="secondary" onClick={() => onProof(s.id)} aria-label={`Proofread ${s.title}`}>
                       <ListChecks size={14} strokeWidth={1.75} aria-hidden="true" /> Proofread

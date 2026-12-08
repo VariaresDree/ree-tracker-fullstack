@@ -5,8 +5,9 @@
 // choice, an explanation in the app's layout whose Answer line gives the key,
 // no two choices the same, no unmatched $, unique refs, every set's
 // items in the pack and no two sets with one title. A repeat inside a set is
-// a warning, as on the server (it is left out once). Topic names and "already in
-// the bank" are checked by the app's dry run at import.
+// a warning, as on the server (it is left out once). Topic and subtopic names,
+// "already in the bank" and the sets a pack replaces are checked by the app's
+// dry run at import.
 'use strict';
 
 const fs = require('fs');
