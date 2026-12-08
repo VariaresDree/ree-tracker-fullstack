@@ -59,6 +59,22 @@ describe('PackImport', () => {
     expect(toast.success).toHaveBeenCalledWith('Explanations replaced.');
   });
 
+  it('marks a set the pack replaces, and says its items were replaced', async () => {
+    const tc = { ...preview, questions: { total: 50, new: 4, reused: 46, repeats: 0, updated: 0, tagged: 30 }, sets: [{ title: 'Algebra - Topic Check (MATH)', kind: 'exam', items: 50, minutes: 150, replaces: true }] };
+    apiRequest.mockImplementation(async (url, method, body) => (body.dryRun
+      ? { ok: true, problems: [], warnings: [], preview: tc }
+      : { ok: true, problems: [], warnings: [], preview: tc, created: 4, tagged: 30, sets: [{ id: 'tc1', title: 'Algebra - Topic Check (MATH)', items: 50, status: 'published', replaced: true }] }));
+    render(<PackImport onDone={vi.fn()} />);
+    paste(JSON.stringify(pack));
+    expect(await screen.findByText("Replaces the set's items")).toBeInTheDocument();
+    expect(screen.getByText(/30 bank questions get their subtopic/)).toBeInTheDocument();
+    // Its status is its own: no publish choice for a pack that only replaces.
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Import 4 questions and 1 set' }));
+    expect(await screen.findByText('Algebra - Topic Check (MATH): 50 items, its items replaced')).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Imported.');
+  });
+
   it('lists the problems and offers no import while there are any', async () => {
     apiRequest.mockResolvedValue({ ok: false, problems: ['Item 1: the answer "E" is none of its choices.'], warnings: [], preview });
     render(<PackImport onDone={vi.fn()} />);
