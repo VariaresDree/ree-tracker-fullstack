@@ -13,13 +13,20 @@
 // (and Publish, for a draft) are on it, and More holds the rest: the kind,
 // Lock, Unpublish and Delete. A card's own More publishes all its drafts at
 // once, or takes all its sets back to draft (a module pack's sets go together).
+//
+// Since 2026-12-10 (about 40 sets a subject) a Topic picker shows one module,
+// Search finds a set by title or topic in every subject, cards fold to one
+// line when there are more than FOLD_ABOVE, and the subject and topic stay in
+// the address, so Back from Proofread or Results lands on the same topic.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toDisplaySubject } from '@ree/shared';
 import { Badge, Button, Card, EmptyState, FormField, Input, SectionHeader, SegmentedControl, Select, Skeleton, StatusPill } from '../../../components/ui';
 import { BarChart3, ClipboardList, FileUp, ListChecks, Lock, LockOpen, Ellipsis, Pencil, Plus, Trash2 } from '../../../components/ui/icons';
-import { EXAM_KINDS, examLength, groupByModule, kindCounts, kindOf, shortTitle, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
+import { EXAM_KINDS, examLength, FOLD_ABOVE, groupByModule, kindCounts, kindOf, matchesSearch, shortTitle, subjectName, subjectOf, subjectTabs, topicsLine, whenLabel } from '../examMath';
+import { useListPlace, useModuleFolds } from '../listPlace';
+import ModuleHeading from '../ModuleHeading';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { deleteAdminExam, listAdminExams, setAdminExamKind, setAdminExamLocked, setAdminExamStatus, setAdminExamsStatus } from '../assignedExamsApi';
 import ExamBuilder from './ExamBuilder';
@@ -117,18 +124,23 @@ function ExamRow({ exam, moduleName, busy, onEdit, onProof, onResults, onStatus,
   );
 }
 
-/** One module's card: its sets, and a More that publishes its drafts or takes them all back. */
-function ModuleCard({ group, busy, onAll, children }) {
+/**
+ * One module's card: its sets, and a More that publishes its drafts or takes
+ * them all back. Folded (a long list), one line names its sets and drafts.
+ */
+function ModuleCard({ group, busy, onAll, foldable, open, onToggle, subject, children }) {
   const [more, setMore] = useState(false);
   const drafts = group.exams.filter((e) => e.status !== 'published');
   const live = group.exams.filter((e) => e.status === 'published');
   const headingId = `module-${group.key.replace(/[^a-z0-9]+/gi, '-')}`;
+  const bodyId = `${headingId}-sets`;
+  const names = group.exams.map((e) => shortTitle(e.title, group.key === 'mixed' ? null : group.name));
   return (
     <section aria-labelledby={headingId}>
       <Card padding="sm" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h3 id={headingId} className="text-base font-semibold text-textMain">{group.name}</h3>
+        <ModuleHeading id={headingId} name={group.name} subject={subject} foldable={foldable} open={open} onToggle={onToggle} controls={bodyId}>
           <div className="flex items-center gap-1">
+            {drafts.length > 0 && <StatusPill tone="neutral">{drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'}</StatusPill>}
             <p className="text-sm text-muted2">{group.exams.length} {group.exams.length === 1 ? 'set' : 'sets'}</p>
             {group.exams.length > 1 && (
               <Button size="sm" variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-label={`More for ${group.name}`}>
@@ -136,7 +148,7 @@ function ModuleCard({ group, busy, onAll, children }) {
               </Button>
             )}
           </div>
-        </div>
+        </ModuleHeading>
         {more && (
           <div className="flex flex-wrap gap-2 border-b border-border pb-3">
             {drafts.length > 0 && (
@@ -147,7 +159,7 @@ function ModuleCard({ group, busy, onAll, children }) {
             )}
           </div>
         )}
-        {children}
+        {open ? <div id={bodyId}>{children}</div> : <p className="text-sm text-muted2 break-words line-clamp-2">{names.join(' · ')}</p>}
       </Card>
     </section>
   );
@@ -164,7 +176,7 @@ export default function AssignedExamsAdmin() {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState('all');
   const [status, setStatus] = useState('all');
-  const [subject, setSubject] = useState(null);
+  const place = useListPlace();
 
   const load = useCallback(() => listAdminExams().then(
     (items) => setState({ items, error: '' }),
@@ -230,16 +242,21 @@ export default function AssignedExamsAdmin() {
 
   const items = state.items;
   const tabs = useMemo(() => subjectTabs(items), [items]);
-  const active = tabs.some((t) => t.value === subject) ? subject : tabs[0]?.value;
+  const active = tabs.some((t) => t.value === place.subject) ? place.subject : tabs[0]?.value;
   const inSubject = useMemo(() => (items || []).filter((e) => subjectOf(e) === active), [items, active]);
-  const shown = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    return inSubject.filter((e) => (kind === 'all' || kindOf(e.kind).value === kind)
-      && (status === 'all' || e.status === status)
-      && (!words || e.title.toLowerCase().includes(words)));
-  }, [inSubject, search, kind, status]);
+  const topics = useMemo(() => groupByModule(inSubject), [inSubject]);
+  const topic = topics.some((g) => g.key === place.topic) ? place.topic : 'all';
+  // A search looks in every subject and topic, so a set is found wherever it sits.
+  const searching = search.trim() !== '';
+  const base = useMemo(() => (searching
+    ? (items || []).filter((e) => matchesSearch(e, search))
+    : topic === 'all' ? inSubject : topics.find((g) => g.key === topic).exams), [searching, items, search, topic, inSubject, topics]);
+  const shown = useMemo(() => base.filter((e) => (kind === 'all' || kindOf(e.kind).value === kind)
+    && (status === 'all' || e.status === status)), [base, kind, status]);
   const groups = groupByModule(shown);
-  const counts = kindCounts(inSubject);
+  const counts = kindCounts(base);
+  const foldable = !searching && topic === 'all' && groups.length > FOLD_ABOVE;
+  const folds = useModuleFolds(groups.map((g) => g.key), foldable);
 
   if (importing) return <PackImport onDone={() => show('import', null)} onProof={(id) => show('proof', id)} />;
   if (proofing) return <ProofreadSet key={proofing} examId={proofing} onBack={() => show('proof', null)} onResults={(id) => show('results', id)} />;
@@ -256,8 +273,8 @@ export default function AssignedExamsAdmin() {
       </Button>
     </div>
   );
-  const filtering = search.trim() || kind !== 'all' || status !== 'all';
-  const clear = () => { setSearch(''); setKind('all'); setStatus('all'); };
+  const filtering = searching || kind !== 'all' || status !== 'all' || topic !== 'all';
+  const clear = () => { setSearch(''); setKind('all'); setStatus('all'); place.setTopic('all'); };
 
   return (
     <div className="flex flex-col gap-5">
@@ -278,23 +295,41 @@ export default function AssignedExamsAdmin() {
             <SegmentedControl
               label="Subject"
               value={active}
-              onChange={(v) => { setSubject(v); setKind('all'); }}
+              onChange={(v) => { place.setSubject(v); setKind('all'); setSearch(''); }}
               options={tabs.map((t) => ({ value: t.value, label: `${t.label} · ${t.count}` }))}
               className="sm:max-w-md"
             />
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto] sm:items-end" role="search" aria-label="Find an exam">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_minmax(0,11rem)_auto] lg:items-end" role="search" aria-label="Find an exam">
             <FormField label="Search">
-              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title" />
+              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title or topic, any subject" />
+            </FormField>
+            <FormField label="Topic" hint={searching ? 'A search looks in every topic.' : undefined}>
+              <Select value={topic} onChange={(e) => place.setTopic(e.target.value)} disabled={searching}>
+                <option value="all">All topics · {topics.length}</option>
+                {topics.map((g) => <option key={g.key} value={g.key}>{g.name} · {g.exams.length} {g.exams.length === 1 ? 'set' : 'sets'}</option>)}
+              </Select>
             </FormField>
             <FormField label="Type">
               <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="all">All types · {inSubject.length}</option>
+                <option value="all">All types · {base.length}</option>
                 {counts.map((k) => <option key={k.value} value={k.value}>{k.plural} · {k.count}</option>)}
               </Select>
             </FormField>
             <SegmentedControl label="Show" size="sm" value={status} onChange={setStatus} options={STATUS_FILTERS} />
           </div>
+          {(searching || foldable) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted2" aria-live="polite">
+                {searching ? `${shown.length} ${shown.length === 1 ? 'set matches' : 'sets match'} “${search.trim()}” in every subject.` : `${groups.length} topics · ${shown.length} sets`}
+              </p>
+              {foldable && (
+                <Button size="sm" variant="ghost" onClick={() => folds.setAll(!folds.allOpen)}>
+                  {folds.allOpen ? 'Fold all' : 'Open all'}
+                </Button>
+              )}
+            </div>
+          )}
 
           {groups.length === 0 ? (
             <EmptyState
@@ -304,7 +339,16 @@ export default function AssignedExamsAdmin() {
               action={filtering && <Button variant="secondary" size="sm" onClick={clear}>Clear filters</Button>}
             />
           ) : groups.map((g) => (
-            <ModuleCard key={g.key} group={g} busy={bulkKey === g.key} onAll={(exams, next) => onAll(g, exams, next)}>
+            <ModuleCard
+              key={g.key}
+              group={g}
+              busy={bulkKey === g.key}
+              onAll={(exams, next) => onAll(g, exams, next)}
+              foldable={foldable}
+              open={folds.isOpen(g.key)}
+              onToggle={() => folds.toggle(g.key)}
+              subject={searching && tabs.length > 1 ? subjectName(g.exams[0]) : null}
+            >
               <ul className="flex flex-col divide-y divide-border">
                 {g.exams.map((exam) => (
                   <ExamRow
