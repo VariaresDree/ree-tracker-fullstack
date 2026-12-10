@@ -1,6 +1,6 @@
 // src/features/assigned-exams/examMath.test.js: subjects, modules and topics.
 import { describe, it, expect } from 'vitest';
-import { groupByModule, moduleOf, subjectOf, subjectTabs, topicsLine } from './examMath';
+import { groupByModule, matchesSearch, moduleOf, subjectOf, subjectTabs, topicsLine } from './examMath';
 
 const t = (subject, topic, count = 1, order = null) => ({ subject, topic, count, order });
 const set = (over) => ({ id: over.title, kind: 'exam', subject: 'Mathematics', ...over });
@@ -39,6 +39,19 @@ describe('subjects and modules', () => {
     ]);
   });
 
+  it('puts a topic’s Topic Check after its handout sets', () => {
+    const em2 = [t('EE', 'Electrical Machinery 2', 50, 25)];
+    const [g] = groupByModule([
+      set({ title: 'Electrical Machinery 2 - Topic Check (EE)', topics: em2 }),
+      set({ title: 'Synchronous Machine - Test (EE) CG2026A', topics: em2 }),
+      set({ title: 'Induction Motor - Practice Problems (EE) CG2026A', kind: 'practice-set', topics: em2 }),
+      set({ title: 'Induction Motor - Test (EE) CG2026A', topics: em2 }),
+    ]);
+    expect(g.exams.map((e) => e.title)).toEqual([
+      'Induction Motor - Test (EE) CG2026A', 'Induction Motor - Practice Problems (EE) CG2026A', 'Synchronous Machine - Test (EE) CG2026A', 'Electrical Machinery 2 - Topic Check (EE)',
+    ]);
+  });
+
   it('keeps a handout that spans topics on its own card, named by its title', () => {
     const gc = [t('Mathematics', 'Complex Numbers', 17, 6), t('Mathematics', 'Plane Geometry', 15, 4), t('Mathematics', 'Solid Geometry', 10, 5)];
     expect(moduleOf({ title: 'Geometry & Complex - Test (MATH) CG2026A', topics: gc })).toEqual({ key: 'set|Mathematics|geometry & complex', name: 'Geometry & Complex', order: 6 });
@@ -61,6 +74,21 @@ describe('subjects and modules', () => {
     expect(topicsLine([t('EE', 'Circuits'), t('M', 'Algebra'), t('M', 'Trigonometry')])).toBe('Circuits, Algebra and Trigonometry');
     expect(topicsLine([t('EE', 'Circuits'), t('M', 'Algebra'), t('M', 'Trig'), t('EE', 'Machines'), t('EE', 'Protection')])).toBe('Circuits, Algebra and 3 more');
     expect(topicsLine([])).toBe('');
+  });
+});
+
+describe('matchesSearch', () => {
+  const transformer = set({ title: 'Transformer 1 - Test (EE) CG2026A', subject: 'EE', topics: [t('EE', 'Electrical Apparatus & Devices', 50, 30)] });
+  it('finds a set by every word, in its title, its module or a topic it covers', () => {
+    expect(matchesSearch(transformer, 'transformer')).toBe(true);
+    expect(matchesSearch(transformer, '  TRANSFORMER   test ')).toBe(true);
+    expect(matchesSearch(transformer, 'apparatus')).toBe(true);
+    expect(matchesSearch(transformer, 'transformer practice')).toBe(false);
+    expect(matchesSearch(set({ title: 'Quiz', topics: [t('Mathematics', 'Algebra', 25), t('Mathematics', 'Trigonometry', 21)] }), 'trig')).toBe(true);
+  });
+  it('lets everything through an empty search', () => {
+    expect(matchesSearch(transformer, '')).toBe(true);
+    expect(matchesSearch(transformer, undefined)).toBe(true);
   });
 });
 

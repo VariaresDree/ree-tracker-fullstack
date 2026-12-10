@@ -240,6 +240,99 @@ describe('Exams › Assigned', () => {
   });
 });
 
+describe('Exams › Assigned, a long list', () => {
+  // EE: five modules of two sets each; Math: one.
+  const MODS = ['Electric Circuits 1', 'Electric Circuits 2', 'Electrical Machinery 1', 'Electrical Machinery 2', 'Electrical Apparatus & Devices'];
+  const big = () => [
+    ...MODS.flatMap((m, i) => [
+      exam({ id: `t${i}`, title: `${m} - Test (EE) CG2026A`, topics: [T('EE', m, 50, 20 + i)] }),
+      exam({ id: `p${i}`, title: `${m} - Practice Problems (EE) CG2026A`, kind: 'practice-set', topics: [T('EE', m, 120, 20 + i)] }),
+    ]),
+    // Taken, so the list opens on EE, the first subject with something to take.
+    exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topics: [T('Mathematics', 'Algebra', 50, 1)], mine: { attempts: 1, best: 90, first: 90 } }),
+  ];
+  function Where() {
+    return <p data-testid="where">{useLocation().search}</p>;
+  }
+  const renderAt = (url = '/exams?tab=assigned') => render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/exams" element={<><AssignedExamsTab /><Where /></>} />
+        <Route path="/simulator" element={<Simulator />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  it('folds each module to one line: how far along, and the next set with its Start', async () => {
+    items = big();
+    items[0] = { ...items[0], mine: { attempts: 1, best: 80, first: 80 } };
+    renderAt();
+    const circuits = (await screen.findByRole('button', { name: 'Electric Circuits 1' })).closest('section');
+    expect(screen.getByRole('button', { name: 'Electric Circuits 1' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(circuits).queryByRole('article')).toBeNull();
+    expect(circuits).toHaveTextContent('1 of 2 sets done');
+    expect(circuits).toHaveTextContent('Up next: Practice Problems CG2026A');
+    fireEvent.click(within(circuits).getByRole('button', { name: 'Start: Electric Circuits 1 - Practice Problems (EE) CG2026A' }));
+    expect(screen.getByRole('dialog', { name: 'Before you start' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    // Opening a card shows its sets; Open all opens every one.
+    fireEvent.click(screen.getByRole('button', { name: 'Electric Circuits 1' }));
+    expect(within(circuits).getAllByRole('article')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Open all' }));
+    expect(screen.getAllByRole('article')).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Fold all' }));
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+  });
+
+  it('shows one topic from the picker, and keeps the subject and topic in the address', async () => {
+    items = big();
+    renderAt();
+    const picker = await screen.findByRole('combobox', { name: 'Topic' });
+    expect([...picker.options].map((o) => o.textContent)).toEqual([
+      'All topics · 5', ...MODS.map((m) => `${m} · 0 of 2 done`),
+    ]);
+    fireEvent.change(picker, { target: { value: 'EE|Electrical Machinery 2' } });
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Electrical Machinery 2']);
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getByTestId('where').textContent).toContain('topic=EE%7CElectrical+Machinery+2');
+    // Another subject starts on All topics.
+    fireEvent.click(screen.getByRole('radio', { name: 'Math · 1' }));
+    expect(screen.getByTestId('where').textContent).toContain('subject=Mathematics');
+    expect(screen.getByTestId('where').textContent).not.toContain('topic=');
+  });
+
+  it('opens on the subject and topic in the address', async () => {
+    items = big();
+    renderAt('/exams?tab=assigned&subject=EE&topic=EE%7CElectrical%20Apparatus%20%26%20Devices');
+    expect(await screen.findByRole('heading', { level: 3, name: 'Electrical Apparatus & Devices' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+  });
+
+  it('searches every subject by title or topic, naming each card’s subject', async () => {
+    items = big();
+    renderAt();
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search' }), { target: { value: 'algebra' } });
+    expect(screen.getByText('1 set matches “algebra” in every subject.')).toBeInTheDocument();
+    const card = screen.getByRole('heading', { level: 3, name: /Algebra/ }).closest('section');
+    expect(within(card).getByText('Math')).toBeInTheDocument();
+    expect(within(card).getByRole('article')).toHaveTextContent('Algebra - Test (MATH) CG2026A');
+    expect(screen.getByRole('combobox', { name: 'Topic' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'nothing like it' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(5);
+  });
+
+  it('offers an unfinished timed set at the top, wherever it sits', async () => {
+    items = big();
+    localStorage.setItem('ree_sim_cache', JSON.stringify({
+      config: { retake: { kind: 'assigned', assignedExamId: 'a1' } }, questions: [{ id: 'q1' }, { id: 'q2' }], answers: { q1: 'A' }, endTime: Date.now() + 30 * 60 * 1000,
+    }));
+    renderAt();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2026A' }));
+    expect(simulatorState()).toEqual({ resumeDraft: true });
+  });
+});
+
 describe('retakeConfig for an assigned exam', () => {
   const questions = [{ id: 'q1', subject: 'EE' }];
   it('carries the exam and its time, and names the sitting Assigned', () => {

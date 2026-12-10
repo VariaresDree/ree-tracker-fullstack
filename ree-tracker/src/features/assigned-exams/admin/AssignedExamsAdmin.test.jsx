@@ -11,7 +11,7 @@ vi.mock('../../../services/dbQueries', () => ({ apiRequest: vi.fn() }));
 vi.mock('./ExamBuilder', () => ({ default: ({ examId }) => <p>builder {String(examId)}</p> }));
 vi.mock('./ExamResults', () => ({ default: ({ examId }) => <p>results {examId}</p> }));
 vi.mock('./PackImport', () => ({ default: () => <p>pack import</p> }));
-vi.mock('./ProofreadSet', () => ({ default: ({ examId }) => <p>proof {examId}</p> }));
+vi.mock('./ProofreadSet', () => ({ default: ({ examId, onBack }) => <><p>proof {examId}</p><button type="button" onClick={onBack}>Back to the list</button></> }));
 
 const exam = (over = {}) => ({
   id: 'x1', title: 'EE prelim', subject: 'EE', itemCount: 40, timeLimitSecs: 8640, status: 'draft',
@@ -176,6 +176,48 @@ describe('AssignedExamsAdmin', () => {
     expect(toast.success).toHaveBeenCalledWith('Published 2 sets for every learner.');
     fireEvent.click(screen.getByRole('button', { name: 'Unpublish all 3' }));
     await waitFor(() => expect(apiRequest.mock.calls.filter((c) => c[1] === 'PATCH')).toHaveLength(2));
+  });
+
+  it('folds a long subject to one line a module, finds a topic, and keeps it through Proofread', async () => {
+    const mods = ['Circuits 1', 'Circuits 2', 'Machinery 1', 'Machinery 2', 'Apparatus'];
+    items = [
+      ...mods.flatMap((m, i) => [
+        exam({ id: `t${i}`, title: `${m} - Test (EE) CG2026A`, topics: [{ subject: 'EE', topic: m, count: 50, order: 20 + i }] }),
+        exam({ id: `p${i}`, title: `${m} - Practice Problems (EE) CG2026A`, topics: [{ subject: 'EE', topic: m, count: 99, order: 20 + i }], status: 'published', publishedAt: '2026-11-18T03:00:00Z' }),
+      ]),
+      exam({ id: 'm1', title: 'Transformer basics', subject: 'Mathematics', topics: [{ subject: 'Mathematics', topic: 'Algebra', count: 9, order: 1 }] }),
+    ];
+    renderAt('/admin?tab=exams&subject=EE');
+    const card = (await screen.findByRole('button', { name: 'Machinery 1' })).closest('section');
+    expect(card).toHaveTextContent('Test CG2026A · Practice Problems CG2026A');
+    expect(within(card).getByText('1 draft')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Proofread' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open all' }));
+    expect(screen.getAllByRole('button', { name: 'Proofread' })).toHaveLength(10);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Topic' }), { target: { value: 'EE|Machinery 1' } });
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Machinery 1']);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Proofread' })[0]);
+    expect(await screen.findByText('proof t2')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('topic=EE%7CMachinery+1');
+
+    // Back from Proofread: the same topic.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Machinery 1' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+  });
+
+  it('searches every subject by title or topic', async () => {
+    items = [
+      exam({ id: 'e1', title: 'Machinery 1 - Test', topics: [{ subject: 'EE', topic: 'Machinery 1', count: 50, order: 22 }] }),
+      exam({ id: 'm1', title: 'Transformer basics', subject: 'Mathematics', topics: [{ subject: 'Mathematics', topic: 'Algebra', count: 9, order: 1 }] }),
+    ];
+    renderAt('/admin?tab=exams&subject=EE');
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search' }), { target: { value: 'transformer' } });
+    expect(screen.getByText('1 set matches “transformer” in every subject.')).toBeInTheDocument();
+    const card = screen.getByText('Transformer basics').closest('section');
+    expect(within(card).getByText('Math')).toBeInTheDocument();
+    expect(screen.queryByText('Machinery 1 - Test')).toBeNull();
   });
 
   it('opens a saved exam for editing', () => {

@@ -161,7 +161,14 @@ const kindRank = (e) => EXAM_KINDS.findIndex((k) => k.value === kindOf(e.kind).v
 // "Analytic Geometry 2 - Test (MATH)" and "… 2 - Practice Problems (MATH)" are one series.
 const seriesOf = (title) => title.replace(/\b(test|exam|quiz|practice problems?|practice set|problem set)\b/gi, '').replace(/\s+/g, ' ').trim();
 
-/** Exams grouped by module, in syllabus order (a module sits at its earliest set's place); inside, by series (1, 2, …), its test before its practice. */
+// A Topic Check covers the whole topic, so it comes after the handout's sets.
+const checkLast = (e) => (/\btopic check\b/i.test(e.title) ? 1 : 0);
+
+/**
+ * Exams grouped by module, in syllabus order (a module sits at its earliest
+ * set's place); inside, by series (1, 2, …), its test before its practice, and
+ * the Topic Check last.
+ */
 export function groupByModule(exams) {
   const map = new Map();
   for (const e of exams || []) {
@@ -173,10 +180,28 @@ export function groupByModule(exams) {
   }
   const groups = [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   for (const g of groups) {
-    g.exams.sort((a, b) => seriesOf(a.title).localeCompare(seriesOf(b.title), undefined, { numeric: true }) || kindRank(a) - kindRank(b));
+    g.exams.sort((a, b) => checkLast(a) - checkLast(b) || seriesOf(a.title).localeCompare(seriesOf(b.title), undefined, { numeric: true }) || kindRank(a) - kindRank(b));
   }
   return groups;
 }
+
+/**
+ * Does an exam match a search? Every word must be in its title, its module's
+ * name or a topic it covers, so "transformer" finds the Transformer sets under
+ * whatever topic they sit, and "machinery test" a Machinery test.
+ */
+export function matchesSearch(exam, words) {
+  const parts = String(words ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!parts.length) return true;
+  const hay = [exam.title, moduleOf(exam).name, ...(exam.topics || []).map((t) => t.topic)].join('\n').toLowerCase();
+  return parts.every((p) => hay.includes(p));
+}
+
+/** A list with more module cards than this opens with them folded to one line each. */
+export const FOLD_ABOVE = 3;
+
+/** "EE", "Math": the subject a module card's sets sit under, for a search across subjects. */
+export const subjectName = (exam) => subjectLabel(subjectOf(exam));
 
 /** "Trigonometry, Algebra and 2 more": what an exam covers, biggest share first. */
 export function topicsLine(topics, max = 2) {

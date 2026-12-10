@@ -1,0 +1,46 @@
+// Where a reader is in a long list of assigned sets, shared by Exams › Assigned
+// and Admin › Assigned exams (2026-12-10: about 40 sets in 15-18 module cards a
+// subject, a long scroll on a phone).
+//
+// useListPlace: the subject tab and the topic picked, kept in the address
+// (?subject=EE&topic=…), so coming back from a set's review, Proofread or
+// Results lands on the same topic. Changes replace the history entry, as tabs do.
+//
+// useModuleFolds: which module cards are open when a list is long enough to
+// fold them (examMath FOLD_ABOVE). Folded cards show one line; Open all
+// opens every one.
+import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+export function useListPlace() {
+  const [params, setParams] = useSearchParams();
+  const put = useCallback((changes) => setParams((prev) => {
+    const p = new URLSearchParams(prev);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) p.set(key, value);
+      else p.delete(key);
+    }
+    return p;
+  }, { replace: true }), [setParams]);
+  return {
+    subject: params.get('subject'),
+    topic: params.get('topic'),
+    // Another subject has other topics: its picker starts on All topics.
+    setSubject: useCallback((subject) => put({ subject, topic: null }), [put]),
+    setTopic: useCallback((topic) => put({ topic: topic === 'all' ? null : topic }), [put]),
+  };
+}
+
+export function useModuleFolds(keys, foldable) {
+  const [open, setOpen] = useState(() => new Set());
+  const allOpen = keys.length > 0 && keys.every((k) => open.has(k));
+  const toggle = useCallback((key) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  }), []);
+  const setAll = useCallback((value) => setOpen(value ? new Set(keys) : new Set()), [keys]);
+  const isOpen = useCallback((key) => !foldable || open.has(key), [foldable, open]);
+  return useMemo(() => ({ isOpen, toggle, allOpen, setAll }), [isOpen, toggle, allOpen, setAll]);
+}
