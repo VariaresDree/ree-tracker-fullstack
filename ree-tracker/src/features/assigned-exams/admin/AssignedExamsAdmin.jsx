@@ -244,7 +244,7 @@ export default function AssignedExamsAdmin() {
   const tabs = useMemo(() => subjectTabs(items), [items]);
   const active = tabs.some((t) => t.value === place.subject) ? place.subject : tabs[0]?.value;
   const inSubject = useMemo(() => (items || []).filter((e) => subjectOf(e) === active), [items, active]);
-  const topics = useMemo(() => groupByModule(inSubject), [inSubject]);
+  const topics = useMemo(() => groupByModule(inSubject, items || []), [inSubject, items]);
   const topic = topics.some((g) => g.key === place.topic) ? place.topic : 'all';
   // A search looks in every subject and topic, so a set is found wherever it sits.
   const searching = search.trim() !== '';
@@ -253,7 +253,7 @@ export default function AssignedExamsAdmin() {
     : topic === 'all' ? inSubject : topics.find((g) => g.key === topic).exams), [searching, items, search, topic, inSubject, topics]);
   const shown = useMemo(() => base.filter((e) => (kind === 'all' || kindOf(e.kind).value === kind)
     && (status === 'all' || e.status === status)), [base, kind, status]);
-  const groups = groupByModule(shown);
+  const groups = groupByModule(shown, items || []);
   const counts = kindCounts(base);
   const foldable = !searching && topic === 'all' && groups.length > FOLD_ABOVE;
   const folds = useModuleFolds(groups.map((g) => g.key), foldable);

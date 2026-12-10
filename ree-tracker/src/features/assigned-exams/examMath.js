@@ -165,14 +165,50 @@ const seriesOf = (title) => title.replace(/\b(test|exam|quiz|practice problems?|
 const checkLast = (e) => (/\btopic check\b/i.test(e.title) ? 1 : 0);
 
 /**
+ * The module of every exam, with a handout's sets kept together: sets whose
+ * titles start with the same "<Name> - " are placed as one, by the topics of
+ * all their items. Power Plant & Illumination's Practice Problems (61% Power
+ * Plant on its own) then sits with its Test and Terms on Power Plant
+ * Engineering instead of on a card of its own.
+ */
+export function modulesOf(exams) {
+  const families = new Map();
+  for (const e of exams || []) {
+    const name = TITLE_MODULE.exec(String(e.title ?? '').trim())?.[1].trim().toLowerCase();
+    if (!name) continue;
+    const k = `${subjectOf(e)}|${name}`;
+    if (!families.has(k)) families.set(k, []);
+    families.get(k).push(e);
+  }
+  const placed = new Map();
+  for (const sets of families.values()) {
+    if (sets.length < 2) continue;
+    const pooled = new Map();
+    for (const e of sets) {
+      for (const tp of e.topics || []) {
+        const k = `${tp.subject}|${tp.topic}`;
+        const was = pooled.get(k);
+        pooled.set(k, was ? { ...was, count: was.count + tp.count } : { ...tp });
+      }
+    }
+    const topics = [...pooled.values()].sort((x, y) => y.count - x.count);
+    const m = moduleOf({ title: sets[0].title, topics });
+    for (const e of sets) placed.set(e, m);
+  }
+  return (e) => placed.get(e) ?? moduleOf(e);
+}
+
+/**
  * Exams grouped by module, in syllabus order (a module sits at its earliest
  * set's place); inside, by series (1, 2, …), its test before its practice, and
- * the Topic Check last.
+ * the Topic Check last. `pool` is the whole list a filtered `exams` came from,
+ * so a set keeps the card it has there.
  */
-export function groupByModule(exams) {
+export function groupByModule(exams, pool = exams) {
   const map = new Map();
+  const place = modulesOf(pool);
   for (const e of exams || []) {
-    const m = moduleOf(e);
+    const m = place(e);
     if (!map.has(m.key)) map.set(m.key, { ...m, exams: [] });
     const g = map.get(m.key);
     g.order = Math.min(g.order, m.order);

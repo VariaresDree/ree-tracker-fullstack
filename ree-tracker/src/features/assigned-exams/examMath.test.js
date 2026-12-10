@@ -66,7 +66,26 @@ describe('subjects and modules', () => {
       set({ title: 'Algebra - Test', topics: [t('Mathematics', 'Algebra', 50, 1)] }),
     ]);
     expect(groups.map((g) => [g.name, g.exams.length])).toEqual([['Algebra', 1], ['Geometry & Complex', 2], ['Complex Numbers', 1]]);
-    expect(groups[1].order).toBe(5);
+    // Placed at the biggest topic of all its items: Plane Geometry (15 + 46).
+    expect(groups[1].order).toBe(4);
+  });
+
+  it('keeps a handout’s sets on one card, placed by the topic most of all their items share', () => {
+    const pp = (n, o = 30) => t('EE', 'Power Plant Engineering', n, o);
+    const il = (n) => t('EE', 'Electrical System & Illumination Design', n, 31);
+    const items = [
+      set({ title: 'Power Plant & Illumination - Test (EE) CG2026A', topics: [pp(45), il(5)] }),
+      // 54 of 88 on its own (61%): alone it would get a card of its own.
+      set({ title: 'Power Plant & Illumination - Practice Problems (EE) CG2026A', kind: 'practice-set', topics: [pp(54), il(34)] }),
+      set({ title: 'Power Plant & Illumination - Terms (EE) CG2026A', kind: 'practice-set', topics: [pp(81)] }),
+      set({ title: 'Power Plant Engineering - Topic Check (EE)', topics: [pp(50)] }),
+      set({ title: 'Electrical System & Illumination Design - Topic Check (EE)', topics: [il(50)] }),
+    ];
+    const groups = groupByModule(items);
+    expect(groups.map((g) => [g.name, g.exams.length])).toEqual([['Power Plant Engineering', 4], ['Electrical System & Illumination Design', 1]]);
+    // A filtered list keeps each set on the card it has in the whole list.
+    expect(groupByModule([items[1]], items).map((g) => g.key)).toEqual(['EE|Power Plant Engineering']);
+    expect(groupByModule([items[1]]).map((g) => g.name)).toEqual(['Power Plant & Illumination']);
   });
 
   it('names the topics in a line, biggest share first', () => {
