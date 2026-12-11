@@ -5,7 +5,7 @@ const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const adminMiddleware = require('../middlewares/adminMiddleware');
 const { validate } = require('../middlewares/validate');
-const { assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema } = require('../schemas/assignedExamSchemas');
+const { assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema, assignedExamArrangeSchema } = require('../schemas/assignedExamSchemas');
 const assignedExams = require('../services/assignedExams');
 const { modulePackSchema } = require('../schemas/modulePackSchemas');
 const { importPack } = require('../services/modulePack');
@@ -24,7 +24,11 @@ const handle = (what, fn) => async (req, res) => {
     }
 };
 
-router.get('/', handle('list', async (req, res) => res.status(200).json({ items: await assignedExams.listForAdmin() })));
+// The sets, with the sections and the syllabus topics the list places them by.
+router.get('/', handle('list', async (req, res) => {
+    const [items, context] = await Promise.all([assignedExams.listForAdmin(), assignedExams.listContext()]);
+    return res.status(200).json({ items, ...context });
+}));
 
 router.get('/:id', handle('load', async (req, res) => res.status(200).json({ item: await assignedExams.getForAdmin(req.params.id) })));
 
@@ -45,6 +49,11 @@ router.post('/import-pack', validate(modulePackSchema), handle('import', async (
 // Several sets at once: learners hear once of the ones published for the first time.
 router.patch('/', validate(assignedExamBulkStatusSchema), handle('update', async (req, res) => (
     res.status(200).json({ items: await assignedExams.setStatusMany(req.body.ids, req.body.status) })
+)));
+
+// Sets re-ordered, or moved to another section or topic (the list's Arrange).
+router.patch('/arrange', validate(assignedExamArrangeSchema), handle('arrange', async (req, res) => (
+    res.status(200).json({ items: await assignedExams.arrange(req.body) })
 )));
 
 router.put('/:id', validate(assignedExamSchema), handle('save', async (req, res) => (

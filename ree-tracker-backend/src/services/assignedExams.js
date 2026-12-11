@@ -19,6 +19,7 @@ const { lockedQuestionIds } = require('./answerGate');
 const pushService = require('./pushService');
 const logger = require('../utils/logger');
 const { MIN_ITEMS } = require('../schemas/assignedExamSchemas');
+const { sectionForTitle, kindForSection, homeTopic } = require('./examPlacement');
 
 class AssignedExamError extends Error {
     constructor(status, message) {
@@ -30,7 +31,11 @@ class AssignedExamError extends Error {
 const LIST_SELECT = {
     id: true, title: true, description: true, subject: true, questionIds: true, timeLimitSecs: true,
     status: true, publishedAt: true, createdAt: true, updatedAt: true, opensAt: true, closesAt: true, locked: true, kind: true,
+    // Where it sits in the lists: its section, its syllabus topic (null: the whole subject), its place.
+    sectionId: true, topicId: true, sortOrder: true, section: { select: { name: true } },
 };
+
+const SECTION_SELECT = { id: true, name: true, mode: true, sortOrder: true };
 
 // What a push calls each kind of set.
 const KIND_NAME = { exam: 'exam', quiz: 'quiz', 'problem-set': 'problem set', 'practice-set': 'practice set' };
@@ -197,25 +202,72 @@ async function getForAdmin(id) {
  * that would be left too short.
  */
 async function prepare(input, prior = null, client = prisma) {
-    const { questions } = await liveQuestions(input.questionIds, { id: true, subject: true }, client);
+    const { questions } = await liveQuestions(input.questionIds, { id: true, subject: true, topicId: true }, client);
     if (questions.length < MIN_ITEMS) {
         throw new AssignedExamError(422, questions.length === 0
             ? 'None of those questions are still in the bank. Pick others.'
             : `Only ${questions.length} of those questions are still in the bank. Pick at least ${MIN_ITEMS}.`);
     }
     const publishing = input.status === 'published';
+    const subject = subjectOf(questions);
+    const place = await placement(input, prior, questions, subject, client);
     return {
         title: input.title,
         description: input.description,
         questionIds: questions.map((q) => q.id),
-        subject: subjectOf(questions),
+        subject,
         timeLimitSecs: input.timeLimitSecs,
         status: input.status,
-        kind: input.kind ?? 'exam',
+        ...place,
         opensAt: input.opensAt ?? null,
         closesAt: input.closesAt ?? null,
         // Posted once: re-saving a published exam keeps its date in learners' lists.
         publishedAt: publishing ? (prior?.publishedAt || new Date()) : null,
+    };
+}
+
+// `undefined` (left out) keeps what the set had, or for a new set takes the suggestion; null clears.
+const given = (value, prior, key) => (value !== undefined ? value : prior && prior[key] !== undefined ? prior[key] : undefined);
+
+/** A syllabus topic for a set of `subject`, or a refusal the admin can act on. */
+async function checkedTopic(topicId, subject, client = prisma) {
+    const topic = await client.topic.findUnique({ where: { id: topicId }, select: { id: true, subject: true, name: true, active: true } });
+    if (!topic || !topic.active) throw new AssignedExamError(422, 'That topic isn’t in the syllabus any more. Pick another.');
+    if (subject !== 'Mixed' && normalizeSubject(topic.subject) !== subject) {
+        throw new AssignedExamError(422, `${topic.name} is under ${normalizeSubject(topic.subject)}; this set's questions are ${subject}.`);
+    }
+    return topic;
+}
+
+/**
+ * Where a set sits: its section (as given or as it was; a new set's from its
+ * title, examPlacement.sectionForTitle), its topic (likewise; a new set's the
+ * one 70% of its items share, else the whole subject), its place, and the
+ * stored kind its section implies.
+ */
+async function placement(input, prior, questions, subject, client = prisma) {
+    let sectionId = given(input.sectionId, prior, 'sectionId');
+    let section = null;
+    if (sectionId === undefined) {
+        section = await client.examSection.findUnique({ where: { id: sectionForTitle(input.title, input.kind) }, select: SECTION_SELECT });
+        sectionId = section?.id ?? null;
+    } else if (sectionId) {
+        section = await client.examSection.findUnique({ where: { id: sectionId }, select: SECTION_SELECT });
+        if (!section) throw new AssignedExamError(422, 'That section isn’t there any more. Pick another.');
+    }
+    let topicId = given(input.topicId, prior, 'topicId');
+    if (topicId === undefined) {
+        const counts = new Map();
+        for (const q of questions) if (q.topicId) counts.set(q.topicId, (counts.get(q.topicId) || 0) + 1);
+        topicId = homeTopic(counts);
+    } else if (topicId) {
+        await checkedTopic(topicId, subject, client);
+    }
+    return {
+        sectionId,
+        topicId,
+        sortOrder: given(input.sortOrder, prior, 'sortOrder') ?? 0,
+        kind: kindForSection(section) ?? input.kind ?? prior?.kind ?? 'exam',
     };
 }
 
@@ -237,7 +289,7 @@ function noticeFor(exams) {
         const [exam] = live;
         const items = `${exam.questionIds.length} items`;
         return {
-            title: `New ${KIND_NAME[exam.kind] || 'exam'} from your reviewer`,
+            title: exam.section?.name ? `${exam.section.name}: a new set from your reviewer` : `New ${KIND_NAME[exam.kind] || 'exam'} from your reviewer`,
             body: availabilityOf(exam) === 'upcoming'
                 ? `${exam.title} · ${items}. Opens ${manilaWhen(exam.opensAt)}.`
                 : `${exam.title} · ${items}. Take it on Exams › Assigned.`,
@@ -276,16 +328,21 @@ async function create(input, userId, { tx = prisma, quiet = false } = {}) {
 
 /**
  * A set's items replaced (a module pack's `replace` set): its time and, when
- * given, its description and kind change with them; its title, status, dates
- * and sittings stay. Inside the pack's transaction, so it is never announced.
+ * given, its description, kind, section, topic and place change with them;
+ * its title, status, dates and sittings stay. Inside the pack's transaction, so it is never announced.
  */
-async function replaceItems(id, { questionIds, timeLimitSecs, description, kind }, { tx = prisma } = {}) {
+async function replaceItems(id, { questionIds, timeLimitSecs, description, kind, sectionId, topicId, sortOrder }, { tx = prisma } = {}) {
     const prior = await tx.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
     if (!prior) throw new AssignedExamError(404, 'That exam isn’t there any more.');
+    const { section: _section, ...was } = prior;
     const data = await prepare({
-        ...prior,
+        ...was,
         description: description ?? prior.description,
         kind: kind ?? prior.kind,
+        // A pack that names where the set sits moves it; otherwise it stays.
+        ...(sectionId !== undefined ? { sectionId } : {}),
+        ...(topicId !== undefined ? { topicId } : {}),
+        ...(sortOrder !== undefined ? { sortOrder } : {}),
         questionIds,
         timeLimitSecs,
     }, prior, tx);
@@ -293,7 +350,7 @@ async function replaceItems(id, { questionIds, timeLimitSecs, description, kind 
 }
 
 async function update(id, input, { quiet = false } = {}) {
-    const prior = await prisma.assignedExam.findUnique({ where: { id }, select: { publishedAt: true } });
+    const prior = await prisma.assignedExam.findUnique({ where: { id }, select: { publishedAt: true, sectionId: true, topicId: true, sortOrder: true, kind: true } });
     if (!prior) throw new AssignedExamError(404, 'That exam isn’t there any more.');
     const exam = await prisma.assignedExam.update({ where: { id }, data: await prepare(input, prior), select: LIST_SELECT });
     // Published for the first time: a re-save or a republish after a draft spell keeps its date and stays quiet.
@@ -331,6 +388,50 @@ async function setStatus(id, { status, locked, kind }) {
     return locked === undefined ? saved : prisma.assignedExam.update({ where: { id }, data: { locked }, select: LIST_SELECT });
 }
 
+/**
+ * Sets arranged (Admin › Assigned exams › Arrange): `ids` in their new order
+ * (each set's sortOrder is its place), and, when given, moved to a section
+ * and/or a topic (null: Unsorted, or the whole subject). One transaction.
+ */
+async function arrange({ ids, sectionId, topicId }) {
+    return prisma.$transaction(async (tx) => {
+        const exams = await tx.assignedExam.findMany({ where: { id: { in: ids } }, select: { id: true, subject: true } });
+        if (exams.length !== ids.length) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
+        let section = null;
+        if (sectionId) {
+            section = await tx.examSection.findUnique({ where: { id: sectionId }, select: SECTION_SELECT });
+            if (!section) throw new AssignedExamError(422, 'That section isn’t there any more. Pick another.');
+        }
+        if (topicId) for (const subject of new Set(exams.map((e) => e.subject))) await checkedTopic(topicId, subject, tx);
+        for (const [i, id] of ids.entries()) {
+            await tx.assignedExam.update({
+                where: { id },
+                data: {
+                    sortOrder: i,
+                    ...(sectionId !== undefined ? { sectionId, ...(section ? { kind: kindForSection(section) } : {}) } : {}),
+                    ...(topicId !== undefined ? { topicId } : {}),
+                },
+            });
+        }
+        const saved = await tx.assignedExam.findMany({ where: { id: { in: ids } }, select: LIST_SELECT });
+        const byId = new Map(saved.map((e) => [e.id, e]));
+        return ids.map((id) => byId.get(id));
+    }, { timeout: 30000 });
+}
+
+/**
+ * What both lists place sets by: the sections in order and the syllabus's
+ * active topics (each subject's in its order), so a topic with no sets yet
+ * still shows for the admin.
+ */
+async function listContext() {
+    const [sections, topics] = await Promise.all([
+        prisma.examSection.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: SECTION_SELECT }),
+        prisma.topic.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, subject: true, name: true, sortOrder: true } }),
+    ]);
+    return { sections, syllabus: topics.map((t) => ({ ...t, subject: normalizeSubject(t.subject) })) };
+}
+
 async function remove(id) {
     const { count } = await prisma.assignedExam.deleteMany({ where: { id } });
     if (count === 0) throw new AssignedExamError(404, 'That exam isn’t there any more.');
@@ -354,7 +455,10 @@ async function listForLearner(userId) {
     const exams = await prisma.assignedExam.findMany({
         where: { status: 'published' },
         orderBy: { publishedAt: 'desc' },
-        select: { id: true, title: true, description: true, subject: true, questionIds: true, timeLimitSecs: true, publishedAt: true, opensAt: true, closesAt: true, locked: true, kind: true },
+        select: {
+            id: true, title: true, description: true, subject: true, questionIds: true, timeLimitSecs: true, publishedAt: true, opensAt: true, closesAt: true, locked: true, kind: true,
+            sectionId: true, topicId: true, sortOrder: true,
+        },
     });
     const [rows, topics, latest] = await Promise.all([sittingsFor(exams.map((e) => e.id)), topicsByExam(exams), latestAnswers(userId, exams)]);
     const stats = summarize(rows);
@@ -533,4 +637,5 @@ async function proof(id) {
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
     listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
+    arrange, listContext, checkedTopic,
 };

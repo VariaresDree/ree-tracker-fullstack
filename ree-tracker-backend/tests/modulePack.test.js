@@ -10,6 +10,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
+const { mockPlacement } = require('./helpers/placementMocks');
 const { invalidateRole } = require('../src/middlewares/roleMiddleware');
 const { invalidateTopicCache } = require('../src/services/topicResolver');
 const { stemKey } = require('../src/services/questionImport');
@@ -37,6 +38,7 @@ const pack = (over = {}) => ({
 
 let created; let live; let examCreate;
 beforeEach(() => {
+    mockPlacement(prisma, vi);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     vi.spyOn(prisma.user, 'upsert').mockResolvedValue({ id: ADMIN });
     vi.spyOn(prisma.user, 'findUnique').mockImplementation(async ({ where }) => ({ id: where.id, role: where.id === ADMIN ? 'ADMIN' : 'USER' }));
@@ -94,8 +96,8 @@ describe('POST /import-pack', () => {
             preview: { subject: 'Mathematics', topic: 'Algebra', questions: { total: 4, new: 4, reused: 0, repeats: 0 }, publish: true },
         });
         expect(res.body.preview.sets).toEqual([
-            { title: 'Algebra - Test', kind: 'exam', items: 2, minutes: 90 },
-            { title: 'Algebra - Practice Problems', kind: 'practice-set', items: 2, minutes: 10 },
+            { title: 'Algebra - Test', kind: 'exam', items: 2, minutes: 90, section: 'Test or Evaluation', topic: 'Algebra' },
+            { title: 'Algebra - Practice Problems', kind: 'practice-set', items: 2, minutes: 10, section: 'Practice Problems', topic: 'Algebra' },
         ]);
         expect(created).toHaveLength(0);
         expect(examCreate).not.toHaveBeenCalled();
@@ -221,6 +223,8 @@ describe('POST /import-pack', () => {
         const tx = {
             question: { createMany: vi.fn(async ({ data }) => { created.push(...data); return { count: data.length }; }), findMany: prisma.question.findMany },
             assignedExam: { create: vi.fn(async ({ data }) => ({ id: `tx-${data.title}`, ...data })) },
+            examSection: prisma.examSection,
+            topic: prisma.topic,
         };
         vi.mocked(prisma.$transaction).mockImplementation(async (arg) => arg(tx));
         const res = await send(pack());
@@ -342,7 +346,7 @@ describe('POST /import-pack', () => {
     });
 
     describe('a set marked to replace one', () => {
-        const existing = { id: 'tc-1', title: 'Algebra - Topic Check (MATH)', description: 'Old', status: 'published', publishedAt: new Date('2026-12-01'), kind: 'exam', questionIds: ['a'], timeLimitSecs: 60, opensAt: null, closesAt: null };
+        const existing = { id: 'tc-1', title: 'Algebra - Topic Check (MATH)', description: 'Old', status: 'published', publishedAt: new Date('2026-12-01'), kind: 'exam', questionIds: ['a'], timeLimitSecs: 60, opensAt: null, closesAt: null, sectionId: 'refresher', topicId: null, sortOrder: 3 };
         beforeEach(() => {
             vi.mocked(prisma.assignedExam.findMany).mockResolvedValue([{ id: 'tc-1', title: existing.title }]);
             vi.spyOn(prisma.assignedExam, 'findUnique').mockResolvedValue(existing);
@@ -352,11 +356,12 @@ describe('POST /import-pack', () => {
             const save = vi.spyOn(prisma.assignedExam, 'update').mockImplementation(async ({ where, data }) => ({ ...existing, id: where.id, ...data }));
             const res = await send(pack({ sets: [{ title: 'Algebra - Topic Check (MATH)', timeLimitMins: 150, items: [1, 2, 3, 4], replace: true }] }));
             expect(res.body.ok).toBe(true);
-            expect(res.body.preview.sets).toEqual([{ title: 'Algebra - Topic Check (MATH)', kind: 'exam', items: 4, minutes: 150, replaces: true }]);
+            expect(res.body.preview.sets).toEqual([{ title: 'Algebra - Topic Check (MATH)', kind: 'exam', items: 4, minutes: 150, replaces: true, section: null, topic: null }]);
             expect(examCreate).not.toHaveBeenCalled();
             const { where, data } = save.mock.calls[0][0];
             expect(where).toEqual({ id: 'tc-1' });
             expect(data).toMatchObject({ title: existing.title, description: 'Old', status: 'published', publishedAt: existing.publishedAt, timeLimitSecs: 9000 });
+            expect(data).toMatchObject({ sectionId: 'refresher', topicId: null, sortOrder: 3 }); // its place is kept
             expect(data.questionIds).toEqual(created.map((r) => r.id));
             expect(res.body.sets).toEqual([expect.objectContaining({ id: 'tc-1', items: 4, replaced: true })]);
             await new Promise((r) => setTimeout(r, 0));
@@ -373,6 +378,41 @@ describe('POST /import-pack', () => {
                 'A set named "Algebra - Topic Check (MATH)" already exists. Rename it in the pack, delete the old one, or mark the pack\'s set "replace": true to update it.',
                 '"Nowhere" is marked to replace a set, but no set has that title.',
             ]);
+        });
+    });
+
+    describe('where its sets go', () => {
+        it('in the section and topic each names ("Whole subject": none), at its place', async () => {
+            const res = await send(pack({ sets: [
+                { title: 'Algebra - Test', timeLimitMins: 90, items: [1, 2], section: 'preboard', topic: 'Whole subject', order: 2 },
+                { title: 'Algebra - Practice Problems', timeLimitMins: 10, items: [3, 4], section: 'Quizzes', topic: 'Trigonometry' },
+            ] }));
+            expect(res.body.ok).toBe(true);
+            expect(res.body.preview.sets.map((x) => [x.section, x.topic])).toEqual([['Preboard', 'Whole subject'], ['Quizzes', 'Trigonometry']]);
+            expect(examCreate.mock.calls.map((c) => c[0].data).map((d) => [d.sectionId, d.kind, d.topicId, d.sortOrder])).toEqual([
+                ['preboard', 'exam', null, 2], ['quizzes', 'quiz', 't-trig', 0],
+            ]);
+        });
+
+        it('a handout’s sets share the topic most of their items are in', async () => {
+            const res = await send(pack({
+                questions: [q(1), q(2), q(3, { topic: 'Trigonometry' }), q(4, { topic: 'Trigonometry' }), q(5)],
+                sets: [
+                    { title: 'Algebra - Test', timeLimitMins: 90, items: [1, 2] },
+                    // Alone it is 67% Trigonometry, short of 70%; pooled with its Test, Algebra leads.
+                    { title: 'Algebra - Practice Problems', timeLimitMins: 10, items: [3, 4, 5] },
+                ],
+            }));
+            expect(res.body.preview.sets.map((x) => x.topic)).toEqual(['Algebra', 'Algebra']);
+            expect(examCreate.mock.calls.map((c) => c[0].data.topicId)).toEqual(['t-alg', 't-alg']);
+        });
+
+        it('refuses a section or a topic that isn’t there, naming the sections', async () => {
+            const res = await send(pack({ dryRun: true, sets: [{ title: 'Algebra - Test', timeLimitMins: 90, items: [1, 2], section: 'Mock Board', topic: 'Geodesy' }] }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toContain('"Algebra - Test": no section is named "Mock Board". Sections: Preboard, Weekly Exam, Refresher, Test or Evaluation, Practice Problems, Quizzes, Topic Check.');
+            expect(res.body.problems.some((p) => p.includes('Geodesy'))).toBe(true);
+            expect(examCreate).not.toHaveBeenCalled();
         });
     });
 
@@ -407,5 +447,14 @@ describe('scripts/check-module-pack', () => {
         ] }));
         expect(out.warnings).toEqual([`"T": item 1 repeats an earlier item, so it's left out once.`]);
         expect(out.problems).toEqual(['Two sets are named "t".']);
+    });
+
+    it('knows the default sections, and only warns on another (an admin may have added it)', () => {
+        const ok = checkPack(pack({ sets: [{ title: 'T', timeLimitMins: 5, items: [1], section: 'practice  problems', topic: 'Whole subject', order: 1 }] }));
+        expect(ok.problems).toEqual([]);
+        expect(ok.warnings).toEqual([]);
+        const other = checkPack(pack({ sets: [{ title: 'T', timeLimitMins: 5, items: [1], section: 'Mock Board' }] }));
+        expect(other.problems).toEqual([]);
+        expect(other.warnings[0]).toMatch(/^"T": "Mock Board" isn't one of the default sections/);
     });
 });

@@ -105,3 +105,22 @@ describe('assigned exam sittings', () => {
         expect(row).toMatchObject({ takers: 3, average: 60 });
     });
 });
+
+describe('sections and arranging, against the migrated tables', () => {
+    const sections = require('../../src/services/examSections');
+
+    it('a new set lands in the seeded section its title suggests', async () => {
+        const row = await prisma.assignedExam.findUnique({ where: { id: examId }, select: { sectionId: true, kind: true, topicId: true } });
+        expect(row).toEqual({ sectionId: 'test-or-evaluation', kind: 'exam', topicId: null });
+    });
+
+    it('arranges, then a section’s delete moves its sets first', async () => {
+        const added = await sections.create({ name: `${RUN} drills`, mode: 'practice' });
+        const [moved] = await assignedExams.arrange({ ids: [examId], sectionId: added.id });
+        expect(moved).toMatchObject({ id: examId, sectionId: added.id, kind: 'practice-set', sortOrder: 0 });
+        await expect(sections.remove(added.id)).rejects.toMatchObject({ status: 409 });
+        expect(await sections.remove(added.id, 'quizzes')).toEqual({ moved: 1 });
+        const back = await prisma.assignedExam.findUnique({ where: { id: examId }, select: { sectionId: true, kind: true } });
+        expect(back).toEqual({ sectionId: 'quizzes', kind: 'quiz' });
+    });
+});

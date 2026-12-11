@@ -39,6 +39,14 @@ const packSetSchema = z.object({
     // become the pack's (a Topic Check brought up to date). It keeps its id,
     // its status and its learners' sittings.
     replace: z.boolean().default(false),
+    // Where it sits in the lists (docs/module-packs.md): a section by name
+    // (Preboard, Test or Evaluation, Practice Problems, …), a syllabus topic of
+    // the pack's subject or "Whole subject", and its place among its
+    // neighbours. Left out: the section its title suggests, and the topic most
+    // items of the pack's sets with the same "<Name> - " share.
+    section: z.string().trim().min(1).max(60).optional(),
+    topic: z.string().trim().min(1).max(120).optional(),
+    order: z.number().int().min(0).max(100000).optional(),
 });
 
 const modulePackSchema = z.object({

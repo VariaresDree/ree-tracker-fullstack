@@ -162,6 +162,7 @@ model Topic {
   syllabusProgress  SyllabusProgress[]
   subtopics         SyllabusSubtopic[]
   userSubtopics     UserSubtopic[]
+  assignedExams     AssignedExam[]
 
   @@unique([subject, normKey])
   @@index([subject, active, sortOrder])
@@ -542,14 +543,38 @@ model AssignedExam {
   closesAt      DateTime?
   // The admin's lock: learners still see it, but can't start it.
   locked        Boolean   @default(false)
+  // Where it sits in the lists (2026-12-11): a section (Preboard, Test or
+  // Evaluation, Practice Problems, …; null: Unsorted), a syllabus topic (null:
+  // the whole subject, e.g. a preboard) and its place among its neighbours.
+  sectionId     String?
+  topicId       String?
+  sortOrder     Int       @default(0)
   createdBy     String?
   publishedAt   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   creator       User?     @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  section       ExamSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  topic         Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
 
   @@index([status, publishedAt])
   @@index([createdBy])
+  @@index([sectionId])
+  @@index([topicId])
+}
+
+// The sections of Admin › Assigned exams and Exams › Assigned (2026-12-11):
+// shared by every subject, in the admin's order. `mode` is how a set in it
+// starts: 'timed' or 'practice' (untimed, each answer shown).
+model ExamSection {
+  id        String   @id @default(uuid())
+  name      String
+  normKey   String   @unique
+  mode      String   @default("timed")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  exams     AssignedExam[]
 }
 
 // 9. 'battles' collection

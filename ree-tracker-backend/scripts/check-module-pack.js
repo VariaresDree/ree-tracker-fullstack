@@ -7,12 +7,17 @@
 // items in the pack and no two sets with one title. A repeat inside a set is
 // a warning, as on the server (it is left out once). Topic and subtopic names,
 // "already in the bank" and the sets a pack replaces are checked by the app's
-// dry run at import.
+// dry run at import. A set's section is checked against the seeded sections
+// only as a warning (the admin may have added others).
 'use strict';
 
 const fs = require('fs');
 const { hasUnbalancedMath } = require('@ree/shared');
 const { modulePackSchema, answerOf, explanationProblems, duplicateTitles, repeatInSet } = require('../src/schemas/modulePackSchemas');
+const { sectionKey } = require('../src/services/examPlacement');
+
+// The sections every database starts with (migration 20270115000000_assigned_exam_sections).
+const SEEDED_SECTIONS = ['Preboard', 'Weekly Exam', 'Refresher', 'Test or Evaluation', 'Practice Problems', 'Quizzes', 'Topic Check'];
 
 function checkPack(raw) {
     const problems = [];
@@ -34,6 +39,9 @@ function checkPack(raw) {
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
     }
     for (const s of pack.sets) {
+        if (s.section && !SEEDED_SECTIONS.some((n) => sectionKey(n) === sectionKey(s.section))) {
+            warnings.push(`"${s.title}": "${s.section}" isn't one of the default sections (${SEEDED_SECTIONS.join(', ')}); the import refuses it unless the admin added it.`);
+        }
         const seen = new Set();
         for (const r of s.items) {
             if (!refs.has(String(r))) problems.push(`"${s.title}" lists item ${r}, which isn't in the pack.`);
@@ -42,7 +50,7 @@ function checkPack(raw) {
         }
     }
     problems.push(...duplicateTitles(pack.sets));
-    const summary = `${pack.subject} · ${pack.topic}: ${pack.questions.length} questions; ${pack.sets.map((s) => `${s.title} (${s.items.length} items, ${s.timeLimitMins} min)`).join('; ') || 'no sets'}`;
+    const summary = `${pack.subject} · ${pack.topic}: ${pack.questions.length} questions; ${pack.sets.map((s) => `${s.title} (${s.items.length} items, ${s.timeLimitMins} min${s.section ? `, ${s.section}` : ''}${s.topic ? `, ${s.topic}` : ''})`).join('; ') || 'no sets'}`;
     return { problems, warnings, summary };
 }
 
