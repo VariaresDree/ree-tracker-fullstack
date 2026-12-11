@@ -270,7 +270,7 @@ export default function AssignedExamsTab() {
   const active = tabs.some((t) => t.value === place.subject) ? place.subject : (firstTodo || tabs[0])?.value;
   const inSubject = useMemo(() => (items || []).filter((e) => subjectOf(e) === active), [items, active]);
   // The topic picker: every module of the subject, whatever Show says.
-  const topics = useMemo(() => groupByModule(inSubject), [inSubject]);
+  const topics = useMemo(() => groupByModule(inSubject, items || []), [inSubject, items]);
   const topic = topics.some((g) => g.key === place.topic) ? place.topic : 'all';
   // A search looks in every subject, so a set is found wherever it sits.
   const searching = search.trim() !== '';
@@ -280,7 +280,7 @@ export default function AssignedExamsTab() {
   const counts = { all: base.length, todo: base.filter((e) => learnerSection(e) === 'todo').length, taken: base.filter(isDone).length };
   const shown = base.filter((e) => show === 'all' || (show === 'todo' ? learnerSection(e) === 'todo' : isDone(e)));
   const saved = useMemo(() => savedSitting(), []);
-  const groups = groupByModule(shown);
+  const groups = groupByModule(shown, items || []);
   const keys = groups.map((g) => g.key);
   const foldable = !searching && topic === 'all' && groups.length > FOLD_ABOVE;
   const folds = useModuleFolds(keys, foldable);
