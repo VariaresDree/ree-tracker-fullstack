@@ -134,7 +134,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
     navigate(assigned ? '/exams?tab=assigned' : '/exams?tab=history');
   };
   const takeAgain = () => engine.startSimulation(retakeConfig(engine.config, {
-    questions: session.questions, kind: 'assigned', assigned: { id: assigned.assignedExamId, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs },
+    questions: session.questions, kind: 'assigned', assigned: { id: assigned.assignedExamId, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs, section: assigned.section },
   }));
 
   return (

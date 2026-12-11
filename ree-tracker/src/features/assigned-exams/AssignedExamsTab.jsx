@@ -1,16 +1,18 @@
 // Exams › Assigned: the sets the reviewer (the admin) published from the
 // question bank.
 //
-// Since 2026-12-01 the list is a subject's modules: tabs for Math, ESAS and
-// EE (and Mixed), then one card per module (Algebra, Trigonometry, …, in
-// syllabus order) holding its sets, the test before its practice set. Show
-// narrows it to what's left to take or what's taken.
-//
-// Since 2026-12-10 (about 40 sets a subject) a long list is easier to get
-// around: a Topic picker shows one module; Search finds a set by title or
-// topic in every subject; with more than FOLD_ABOVE cards each folds to one
-// line (how far along, and the next set with its Start); the subject and topic
-// stay in the address; an unfinished timed set is offered at the top.
+// Since 2026-12-11 the list follows the syllabus. Subject tabs (Math, ESAS,
+// EE, Mixed); then, By topic (the default), a Whole subject card first (the
+// preboards) and one card per syllabus topic in syllabus order, each holding
+// its sets under their sections (Test or Evaluation, Practice Problems, Topic
+// Check, …); or, By section, one card per section holding its sets under
+// their topics. The reviewer places and orders every set (Admin › Assigned
+// exams), so both lists read the same. A card shows how far the learner is
+// and the set to take next; with more than FOLD_ABOVE cards each folds to
+// that one line. Search finds a set by title, topic or section in every
+// subject; Show narrows to what's left to take or what's taken; the subject,
+// view and card picked stay in the address; an unfinished timed set is
+// offered at the top.
 //
 // Start opens "Before you start", where the learner picks how:
 //   - Timed: the simulator with the reviewer's time (the retake path,
@@ -18,143 +20,91 @@
 //     exam, and only these count in the reviewer's results.
 //   - Practice: no time limit, each answer shown as you go (Practice with the
 //     exam's items in order, itemsPreset keepOrder). Not in the results.
+//     A set in a practice section (Practice Problems) opens on this.
 //   - Battle: hosts a ranked battle on the exam and opens its lobby.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Badge, Button, Card, EmptyState, FormField, Input, Modal, ProgressIndicator, SegmentedControl, Select, Skeleton, StatusPill } from '../../components/ui';
-import { ClipboardList, Clock, FileText, Play, RotateCcw } from '../../components/ui/icons';
+import { Button, Card, EmptyState, Modal, ProgressIndicator, SegmentedControl, Skeleton } from '../../components/ui';
+import { ClipboardList, Clock, FileText, Layers, Play, RotateCcw } from '../../components/ui/icons';
 import { createMultiplayerBattle } from '../../services/dbQueries';
 import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
-import { getAssignedExamRun, listAssignedExams } from './assignedExamsApi';
+import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
-import {
-  availabilityLine, classLine, examLength, FOLD_ABOVE, groupByModule, isDone, kindOf, learnerSection, matchesSearch, PASS, practisedLine, shortTitle, subjectName, subjectOf, subjectTabs, topicsLine, triesLine,
-} from './examMath';
-import { useListPlace, useModuleFolds } from './listPlace';
-import ModuleHeading from './ModuleHeading';
-
-// The pill for a set a learner can't start now.
-const SHUT = { locked: { tone: 'amber', label: 'Locked' }, upcoming: { tone: 'velocity', label: 'Not open yet' }, closed: { tone: 'neutral', label: 'Closed' } };
+import { examLength, isDone, learnerSection, PASS, RESUME, shortTitle } from './examMath';
+import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
+import { useAssignedList } from './useAssignedList';
+import GroupCard, { SetGroups } from './GroupCard';
+import ListToolbar from './ListToolbar';
+import SetRow from './SetRow';
 
 const SHOW = [{ value: 'all', label: 'All' }, { value: 'todo', label: 'To take' }, { value: 'taken', label: 'Taken' }];
+const SHOWN = { all: () => true, todo: (e) => learnerSection(e) === 'todo', taken: isDone };
 
-// A practice set is meant to be worked through untimed; a test, on the clock.
-const isPractice = (exam) => exam.kind === 'practice-set';
-const lengthLine = (exam) => (isPractice(exam)
-  ? `${exam.itemCount} items · untimed, or ${examLength(exam.timeLimitSecs)} timed`
-  : `${exam.itemCount} items · ${examLength(exam.timeLimitSecs)} timed, or untimed practice`);
+// "Preboard · Power System Analysis": where a set sits, above its title.
+const placeLine = (exam, ctx) => {
+  const topic = ctx.topicOf(exam);
+  return [ctx.sectionOf(exam).name, topic.id == null ? `Whole ${subjectName(exam)}` : topic.name].join(' · ');
+};
 
-// One row per set. Only the module's next set to take gets the filled button,
-// so a card never shows a stack of equal purple bars.
-const RESUME = { resumeDraft: true };
-
-function ExamRow({ exam, moduleName, next, saved, onStart }) {
+// A card (a topic, the whole subject, or a section). Folded (a long list), it
+// shows how far the learner is and the one set to take next, with its
+// button, so most visits need no opening.
+function LearnerCard({ block, ctx, saved, onStart, foldable, open, onToggle, subject }) {
   const navigate = useNavigate();
-  const resuming = saved?.assignedExamId === exam.id;
-  const practised = practisedLine(exam.practised, exam.itemCount);
-  const shut = SHUT[exam.availability];
-  const when = availabilityLine(exam);
-  const kind = kindOf(exam.kind);
-  const titleId = `exam-${exam.id}`;
-  const covers = topicsLine(exam.topics);
-  const title = shortTitle(exam.title, moduleName);
-  return (
-    <li className="min-w-0 py-3 first:pt-0 last:pb-0">
-      <article aria-labelledby={titleId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="min-w-0 flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone="neutral">{kind.label}</Badge>
-            {exam.mine
-              ? <StatusPill tone={exam.mine.best >= PASS ? 'success' : 'amber'}>{triesLine(exam.mine)}</StatusPill>
-              : !shut && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
-            {shut && <StatusPill tone={shut.tone}>{shut.label}</StatusPill>}
-          </div>
-          <p id={titleId} className="font-semibold text-textMain break-words">{title}</p>
-          {title !== exam.title && <p className="text-xs text-muted2 break-words">{exam.title}</p>}
-          <p className="text-sm text-muted2">{lengthLine(exam)}</p>
-          {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">{covers}</p>}
-          {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}
-          {practised && <p className="text-sm text-muted2">{practised}</p>}
-          {exam.class && <p className="text-sm text-muted2">{classLine(exam.class)}</p>}
-          {resuming && <p className="text-sm text-textMain">Unfinished: {saved.summary}</p>}
-          {exam.mine?.lastSessionId && (
-            <Link to={`/exams/sittings/${encodeURIComponent(exam.mine.lastSessionId)}`} className="text-sm font-medium text-[var(--accent-text)] hover:underline self-start" aria-label={`Review last try: ${exam.title}`}>
-              Review last try
-            </Link>
-          )}
-          {when && <p className={shut ? 'text-sm text-textMain' : 'text-sm text-muted2'}>{when}</p>}
-        </div>
-        {!shut && resuming && (
-          <Button size="sm" onClick={() => navigate('/simulator', { state: RESUME })} className="self-start shrink-0 sm:self-center" aria-label={`Resume: ${exam.title}`}>
-            <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> Resume
-          </Button>
-        )}
-        {!shut && !resuming && (
-          <Button
-            size="sm"
-            variant={next ? 'primary' : 'secondary'}
-            onClick={() => onStart(exam)}
-            className="self-start shrink-0 sm:self-center"
-            aria-label={`${exam.mine ? 'Take again' : 'Start'}: ${exam.title}`}
-          >
-            <Play size={14} strokeWidth={1.75} aria-hidden="true" /> {exam.mine ? 'Take again' : 'Start'}
-          </Button>
-        )}
-      </article>
-    </li>
-  );
-}
-
-// A module card. Folded (a long list), it shows how far the learner is and the
-// one set to take next, with its button, so most visits need no opening.
-function ModuleCard({ group, saved, onStart, foldable, open, onToggle, subject }) {
-  const navigate = useNavigate();
-  const headingId = `module-${group.key.replace(/[^a-z0-9]+/gi, '-')}`;
-  const bodyId = `${headingId}-sets`;
-  const taken = group.exams.filter(isDone).length;
-  const total = group.exams.length;
-  const next = group.exams.find((e) => learnerSection(e) === 'todo');
-  const unfinished = saved && group.exams.find((e) => e.id === saved.assignedExamId && learnerSection(e) !== 'shut' && learnerSection(e) !== 'upcoming');
+  const taken = block.exams.filter(isDone).length;
+  const total = block.exams.length;
+  const next = block.exams.find((e) => learnerSection(e) === 'todo');
+  const unfinished = saved && block.exams.find((e) => e.id === saved.assignedExamId && !['shut', 'upcoming'].includes(learnerSection(e)));
   const lead = unfinished || next;
+  // In a topic card a set's title loses the topic's name; in a section card, its group's.
+  const nameFor = (g) => (block.kind === 'section' ? g.name : block.name);
   return (
-    <section aria-labelledby={headingId}>
-      <Card padding="sm" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-2">
-          <ModuleHeading id={headingId} name={group.name} subject={subject} foldable={foldable} open={open} onToggle={onToggle} controls={bodyId}>
-            <p className="text-sm text-muted2 tabular-nums">{taken} of {total} {total === 1 ? 'set' : 'sets'} done</p>
-          </ModuleHeading>
-          <ProgressIndicator size="sm" value={taken} max={total} tone={taken === total ? 'success' : 'velocity'} ariaLabel={`${group.name}: ${taken} of ${total} sets done`} />
+    <GroupCard
+      block={block}
+      subject={subject}
+      foldable={foldable}
+      open={open}
+      onToggle={onToggle}
+      meta={<p className="text-sm text-muted2 tabular-nums">{taken} of {total} {total === 1 ? 'set' : 'sets'} done</p>}
+      above={<ProgressIndicator size="sm" value={taken} max={total} tone={taken === total ? 'success' : 'velocity'} ariaLabel={`${block.name}: ${taken} of ${total} sets done`} />}
+      folded={(
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-sm text-muted2 break-words">
+            {lead ? (
+              <>{unfinished ? 'Unfinished' : 'Up next'}: <span className="font-medium text-textMain">{shortTitle(lead.title, block.kind === 'section' ? ctx.topicOf(lead).name : block.name)}</span></>
+            ) : taken === total ? 'Every set taken. Open to take one again.' : 'Nothing open to take right now.'}
+          </p>
+          {lead && (
+            <Button
+              size="sm"
+              onClick={() => (unfinished ? navigate('/simulator', { state: RESUME }) : onStart(lead))}
+              className="shrink-0"
+              aria-label={`${unfinished ? 'Resume' : 'Start'}: ${lead.title}`}
+            >
+              {unfinished ? <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> : <Play size={14} strokeWidth={1.75} aria-hidden="true" />}
+              {unfinished ? 'Resume' : 'Start'}
+            </Button>
+          )}
         </div>
-        {open ? (
-          <ul id={bodyId} className="flex flex-col divide-y divide-border">
-            {group.exams.map((exam) => (
-              <ExamRow key={exam.id} exam={exam} moduleName={group.name} next={exam === next} saved={saved} onStart={onStart} />
-            ))}
-          </ul>
-        ) : (
-          <div className="flex items-center justify-between gap-3">
-            <p className="min-w-0 text-sm text-muted2 break-words">
-              {lead ? (
-                <>{unfinished ? 'Unfinished' : 'Up next'}: <span className="font-medium text-textMain">{shortTitle(lead.title, group.name)}</span></>
-              ) : taken === total ? 'Every set taken. Open to take one again.' : 'Nothing open to take right now.'}
-            </p>
-            {lead && (
-              <Button
-                size="sm"
-                onClick={() => (unfinished ? navigate('/simulator', { state: RESUME }) : onStart(lead))}
-                className="shrink-0"
-                aria-label={`${unfinished ? 'Resume' : 'Start'}: ${lead.title}`}
-              >
-                {unfinished ? <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> : <Play size={14} strokeWidth={1.75} aria-hidden="true" />}
-                {unfinished ? 'Resume' : 'Start'}
-              </Button>
-            )}
-          </div>
+      )}
+    >
+      <SetGroups
+        block={block}
+        renderRow={(exam, g) => (
+          <SetRow
+            key={exam.id}
+            exam={exam}
+            cardName={nameFor(g)}
+            practice={startsAsPractice(exam, ctx.sectionOf(exam))}
+            next={exam === next}
+            saved={saved}
+            onStart={onStart}
+          />
         )}
-      </Card>
-    </section>
+      />
+    </GroupCard>
   );
 }
 
@@ -164,11 +114,15 @@ const MODES = [
   { value: 'battle', label: 'Battle' },
 ];
 
-/** "Before you start": what the set is, and how to take it (timed, untimed practice or a battle). */
-export function StartSheet({ exam, onClose }) {
+/**
+ * "Before you start": what the set is and where it sits (`place`: "Practice
+ * Problems · Power System Analysis"), and how to take it (timed, untimed
+ * practice or a battle). `practice`: its section starts it untimed.
+ */
+export function StartSheet({ exam, place, practice = exam.kind === 'practice-set', section, onClose }) {
   const navigate = useNavigate();
   const uid = useAuth()?.currentUser?.uid;
-  const [mode, setMode] = useState(isPractice(exam) ? 'practice' : 'timed');
+  const [mode, setMode] = useState(practice ? 'practice' : 'timed');
   const [state, setState] = useState({ loading: false, error: '' });
   const length = examLength(exam.timeLimitSecs);
   // The simulator holds one timed sitting at a time: starting another replaces it.
@@ -195,7 +149,7 @@ export function StartSheet({ exam, onClose }) {
             ownerUid: uid,
             kind: 'assigned',
             sourceSessionId: null,
-            assigned: { id: run.id, title: run.title, timeLimitSecs: run.timeLimitSecs },
+            assigned: { id: run.id, title: run.title, timeLimitSecs: run.timeLimitSecs, ...(section?.id && section.id !== 'unsorted' ? { section: section.name } : {}) },
             questions: run.questions,
           },
         },
@@ -231,6 +185,7 @@ export function StartSheet({ exam, onClose }) {
       )}
     >
       <ul className="flex flex-col gap-2 text-sm text-textMain">
+        {place && <li className="flex gap-2"><Layers size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> {place}</li>}
         <li className="flex gap-2"><ClipboardList size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> {exam.itemCount} items, numbered as your reviewer set them. Pass mark {PASS}%.</li>
         <li className="flex gap-2"><Clock size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> {length} when timed.</li>
       </ul>
@@ -251,53 +206,37 @@ export function StartSheet({ exam, onClose }) {
 
 export default function AssignedExamsTab() {
   const navigate = useNavigate();
-  const [state, setState] = useState({ items: null, error: '' });
+  const [state, setState] = useState({ data: null, error: '' });
   const [taking, setTaking] = useState(null);
-  const place = useListPlace();
   const [show, setShow] = useState('all');
-  const [search, setSearch] = useState('');
 
-  const load = useCallback((fresh = false) => listAssignedExams({ fresh }).then(
-    (items) => setState({ items, error: '' }),
-    (err) => setState({ items: null, error: plainError(err) }),
+  const load = useCallback((fresh = false) => listAssignedBoard({ fresh }).then(
+    (data) => setState({ data, error: '' }),
+    (err) => setState({ data: null, error: plainError(err) }),
   ), []);
   useEffect(() => { load(); }, [load]);
 
-  const items = state.items;
-  const tabs = useMemo(() => subjectTabs(items), [items]);
   // Opens on the first subject with something to take.
-  const firstTodo = tabs.find((t) => (items || []).some((e) => subjectOf(e) === t.value && learnerSection(e) === 'todo'));
-  const active = tabs.some((t) => t.value === place.subject) ? place.subject : (firstTodo || tabs[0])?.value;
-  const inSubject = useMemo(() => (items || []).filter((e) => subjectOf(e) === active), [items, active]);
-  // The topic picker: every module of the subject, whatever Show says.
-  const topics = useMemo(() => groupByModule(inSubject, items || []), [inSubject, items]);
-  const topic = topics.some((g) => g.key === place.topic) ? place.topic : 'all';
-  // A search looks in every subject, so a set is found wherever it sits.
-  const searching = search.trim() !== '';
-  const base = useMemo(() => (searching
-    ? (items || []).filter((e) => matchesSearch(e, search))
-    : topic === 'all' ? inSubject : topics.find((g) => g.key === topic).exams), [searching, items, search, topic, inSubject, topics]);
-  const counts = { all: base.length, todo: base.filter((e) => learnerSection(e) === 'todo').length, taken: base.filter(isDone).length };
-  const shown = base.filter((e) => show === 'all' || (show === 'todo' ? learnerSection(e) === 'todo' : isDone(e)));
+  const firstSubject = useCallback((tabs, items) => (
+    tabs.find((t) => items.some((e) => subjectOf(e) === t.value && learnerSection(e) === 'todo')) || tabs[0]
+  )?.value, []);
+  const list = useAssignedList(state.data, { filter: SHOWN[show], firstSubject });
+  const { items, context: ctx, base, blocks, searching, search, foldable, folds } = list;
+  const counts = { all: base.length, todo: base.filter(SHOWN.todo).length, taken: base.filter(isDone).length };
   const saved = useMemo(() => savedSitting(), []);
-  const groups = groupByModule(shown, items || []);
-  const keys = groups.map((g) => g.key);
-  const foldable = !searching && topic === 'all' && groups.length > FOLD_ABOVE;
-  const folds = useModuleFolds(keys, foldable);
   // A timed set left unfinished on this device, wherever it sits in the list.
-  const unfinished = saved && (items || []).find((e) => e.id === saved.assignedExamId && learnerSection(e) !== 'shut' && learnerSection(e) !== 'upcoming');
+  const unfinished = saved && items.find((e) => e.id === saved.assignedExamId && !['shut', 'upcoming'].includes(learnerSection(e)));
 
   if (state.error) {
     return <EmptyState title="Couldn’t load the assigned exams" description={state.error} action={<Button variant="secondary" onClick={() => load(true)}>Try again</Button>} />;
   }
-  if (!items) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-44" /><Skeleton className="h-44" /></div>;
+  if (!state.data) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-44" /><Skeleton className="h-44" /></div>;
   if (items.length === 0) {
     return <EmptyState icon={FileText} title="No assigned exams yet" description="When your reviewer posts one, it shows here." />;
   }
 
-  const pickSubject = (v) => { place.setSubject(v); setShow('all'); setSearch(''); };
-  const pickTopic = (v) => { place.setTopic(v); setShow('all'); };
   const many = items.length > FOLD_ABOVE * 2;
+  const pickLabel = (b) => `${b.kind === WHOLE ? 'Whole subject' : b.name} · ${b.exams.filter(isDone).length} of ${b.exams.length} done`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -313,30 +252,7 @@ export default function AssignedExamsTab() {
           </Button>
         </Card>
       )}
-      {tabs.length > 1 && (
-        <SegmentedControl
-          label="Subject"
-          value={active}
-          onChange={pickSubject}
-          options={tabs.map((t) => ({ value: t.value, label: `${t.label} · ${t.count}` }))}
-          className="sm:max-w-md"
-        />
-      )}
-      {many && (
-        <div role="search" aria-label="Find a set" className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-end">
-          <FormField label="Search">
-            <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title or topic, any subject" />
-          </FormField>
-          <FormField label="Topic" hint={searching ? 'A search looks in every topic.' : undefined}>
-            <Select value={topic} onChange={(e) => pickTopic(e.target.value)} disabled={searching}>
-              <option value="all">All topics · {topics.length}</option>
-              {topics.map((g) => (
-                <option key={g.key} value={g.key}>{g.name} · {g.exams.filter(isDone).length} of {g.exams.length} done</option>
-              ))}
-            </Select>
-          </FormField>
-        </div>
-      )}
+      <ListToolbar list={{ ...list, setSubject: (v) => { list.setSubject(v); setShow('all'); }, setFocus: (v) => { list.setFocus(v); setShow('all'); } }} pickLabel={pickLabel} compact={!many} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl
           label="Show"
@@ -357,9 +273,9 @@ export default function AssignedExamsTab() {
           {base.length === 0 ? `No set matches “${search.trim()}”.` : `${base.length} ${base.length === 1 ? 'set matches' : 'sets match'} “${search.trim()}” in every subject.`}
         </p>
       )}
-      {groups.length === 0 ? (
+      {blocks.length === 0 ? (
         searching && base.length === 0 ? (
-          <EmptyState compact title="Nothing matches" description="Try a topic name or fewer words." action={<Button variant="secondary" size="sm" onClick={() => setSearch('')}>Clear search</Button>} />
+          <EmptyState compact title="Nothing matches" description="Try a topic or section name, or fewer words." action={<Button variant="secondary" size="sm" onClick={() => list.setSearch('')}>Clear search</Button>} />
         ) : (
           <EmptyState
             compact
@@ -368,19 +284,20 @@ export default function AssignedExamsTab() {
             action={<Button variant="secondary" size="sm" onClick={() => setShow('all')}>Show all</Button>}
           />
         )
-      ) : groups.map((g) => (
-        <ModuleCard
-          key={g.key}
-          group={g}
+      ) : blocks.map((b) => (
+        <LearnerCard
+          key={b.key}
+          block={b}
+          ctx={ctx}
           saved={saved}
           onStart={setTaking}
           foldable={foldable}
-          open={folds.isOpen(g.key)}
-          onToggle={() => folds.toggle(g.key)}
-          subject={searching && tabs.length > 1 ? subjectName(g.exams[0]) : null}
+          open={folds.isOpen(b.key)}
+          onToggle={() => folds.toggle(b.key)}
+          subject={searching && list.tabs.length > 1 && b.kind !== 'section' ? subjectName(b.exams[0]) : null}
         />
       ))}
-      {taking && <StartSheet exam={taking} onClose={() => setTaking(null)} />}
+      {taking && <StartSheet exam={taking} place={placeLine(taking, ctx)} practice={startsAsPractice(taking, ctx.sectionOf(taking))} section={ctx.sectionOf(taking)} onClose={() => setTaking(null)} />}
     </div>
   );
 }

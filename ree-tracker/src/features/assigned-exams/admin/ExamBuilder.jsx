@@ -5,6 +5,11 @@
 // numbered here (move one up or down, or type its number), each with their
 // own order of choices. A save that can't go says why under the field; Back
 // asks first while there are changes not saved.
+//
+// Where it sits (2026-12-11): its Section (Preboard, Test or Evaluation, …;
+// the section's mode says whether learners start it timed) and its syllabus
+// Topic, or the whole subject. A new set can leave both to the server: the
+// section from its title, the topic from the one 70% of its items share.
 import { useEffect, useId, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { normalizeSubject, toDisplaySubject } from '@ree/shared';
@@ -19,13 +24,22 @@ import ExplanationBody from '../../quiz/ExplanationBody';
 import { fetchPaginatedQuestions, fetchVaultQuestions } from '../../../services/dbQueries';
 import { difficultyOf, difficultyTone } from '../../library/difficulty';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
-import { getAdminExam, saveAdminExam } from '../assignedExamsApi';
-import { EXAM_KINDS, fromLocalInput, MAX_ITEMS, MAX_MINUTES, MIN_ITEMS, paceMinutes, subjectMix, toLocalInput } from '../examMath';
+import { getAdminExam, getExamContext, saveAdminExam } from '../assignedExamsApi';
+import { fromLocalInput, MAX_ITEMS, MAX_MINUTES, MIN_ITEMS, paceMinutes, subjectMix, toLocalInput } from '../examMath';
+import { topicChoices } from '../organize';
 
 const PAGE = 30;
 const EMPTY_FORM = { title: '', description: '', minutes: '', opensAt: '', closesAt: '' };
 /** What a save would send, as one string: Back compares it with the last one loaded or saved. */
-const editSignature = (form, picked, kind) => JSON.stringify([form, picked.map((q) => q.id), kind]);
+const editSignature = (form, picked, place) => JSON.stringify([form, picked.map((q) => q.id), place]);
+// Left to the server (a new set): the section from the title, the topic from the items.
+const AUTO = 'auto';
+const NEW_PLACE = { sectionId: AUTO, topicId: AUTO };
+/** The picked questions' one subject, or Mixed (its Topic field then lists every subject's). */
+const subjectOfPicked = (picked) => {
+  const subjects = new Set(picked.map((q) => normalizeSubject(q.subject)));
+  return subjects.size === 1 ? [...subjects][0] : 'Mixed';
+};
 
 const RANDOM_SIZES = [10, 25, 50, 100];
 const letter = (i) => String.fromCharCode(65 + i);
@@ -178,7 +192,8 @@ export default function ExamBuilder({ examId = null, onDone }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [picked, setPicked] = useState([]);
   const [status, setStatus] = useState('draft');
-  const [kind, setKind] = useState('exam');
+  const [place, setPlace] = useState(NEW_PLACE);
+  const [context, setContext] = useState({ sections: [], syllabus: [] });
   const [missing, setMissing] = useState(0);
   const [takers, setTakers] = useState(0);
   const [saving, setSaving] = useState(null);
@@ -186,7 +201,7 @@ export default function ExamBuilder({ examId = null, onDone }) {
   const [tried, setTried] = useState(false);
   const [leaving, setLeaving] = useState(false);
   // What was last loaded or saved, to tell whether Back would lose anything.
-  const [baseline, setBaseline] = useState(() => editSignature(EMPTY_FORM, [], 'exam'));
+  const [baseline, setBaseline] = useState(() => editSignature(EMPTY_FORM, [], NEW_PLACE));
 
   const [subject, setSubject] = useState('All');
   const [topic, setTopic] = useState('All');
@@ -213,9 +228,10 @@ export default function ExamBuilder({ examId = null, onDone }) {
         };
         setForm(loaded);
         setPicked(item.questions || []);
-        setBaseline(editSignature(loaded, item.questions || [], item.kind || 'exam'));
+        const placed = { sectionId: item.sectionId || '', topicId: item.topicId || '' };
+        setBaseline(editSignature(loaded, item.questions || [], placed));
         setStatus(item.status);
-        setKind(item.kind || 'exam');
+        setPlace(placed);
         setMissing(item.missing || 0);
         setTakers(item.takers || 0);
         setLoading(false);
@@ -224,6 +240,13 @@ export default function ExamBuilder({ examId = null, onDone }) {
     );
     return () => { live = false; };
   }, [examId]);
+
+  // The sections and the syllabus, for the Section and Topic fields.
+  useEffect(() => {
+    let live = true;
+    getExamContext().then((ctx) => { if (live) setContext({ sections: ctx.sections || [], syllabus: ctx.syllabus || [] }); }, () => {});
+    return () => { live = false; };
+  }, []);
 
   const pickedIds = useMemo(() => new Set(picked.map((q) => q.id)), [picked]);
   const full = picked.length >= MAX_ITEMS;
@@ -269,7 +292,7 @@ export default function ExamBuilder({ examId = null, onDone }) {
     setAddingRandom(false);
   };
 
-  const dirty = editSignature(form, picked, kind) !== baseline;
+  const dirty = editSignature(form, picked, place) !== baseline;
   useEffect(() => {
     if (!dirty) return undefined;
     const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
@@ -278,6 +301,10 @@ export default function ExamBuilder({ examId = null, onDone }) {
   }, [dirty]);
   const back = () => (dirty && !saving ? setLeaving(true) : onDone(null));
 
+  const pickedSubject = subjectOfPicked(picked);
+  const chosenSection = context.sections.find((x) => x.id === place.sectionId);
+  const sectionHint = place.sectionId === AUTO ? 'Read off the title: Preboard, Topic Check, Practice Problems, …'
+    : chosenSection ? (chosenSection.mode === 'practice' ? 'Learners start it as untimed practice.' : 'Learners start it timed.') : undefined;
   const titleError = !form.title.trim() ? 'Give the exam a title.' : undefined;
   const timeError = !(minutes >= 1 && minutes <= MAX_MINUTES) ? `Set a time between 1 and ${MAX_MINUTES} minutes (24 hours).` : undefined;
   const closeError = form.opensAt && form.closesAt && new Date(form.closesAt) <= new Date(form.opensAt) ? 'It has to close after it opens.' : undefined;
@@ -298,12 +325,13 @@ export default function ExamBuilder({ examId = null, onDone }) {
         questionIds: picked.map((q) => q.id),
         timeLimitSecs: Math.round(minutes * 60),
         status: nextStatus,
-        kind,
+        ...(place.sectionId !== AUTO ? { sectionId: place.sectionId || null } : {}),
+        ...(place.topicId !== AUTO ? { topicId: place.topicId || null } : {}),
         opensAt: fromLocalInput(form.opensAt),
         closesAt: fromLocalInput(form.closesAt),
       });
       toast.success(nextStatus === 'published' ? (status === 'published' ? 'Changes saved.' : 'Published for every learner.') : 'Draft saved.');
-      setBaseline(editSignature(form, picked, kind));
+      setBaseline(editSignature(form, picked, place));
       onDone(saved);
     } catch (err) {
       toast.error(plainError(err));
@@ -439,16 +467,22 @@ export default function ExamBuilder({ examId = null, onDone }) {
         <div className={view === 'exam' ? 'min-w-0' : 'min-w-0 max-lg:hidden'}>
           <section aria-labelledby="exam-own" className="flex flex-col gap-3 min-w-0">
             <h3 id="exam-own" className="text-eyebrow text-muted2">Your exam</h3>
-            <p className="text-label -mb-1" aria-hidden="true">Type</p>
-            <SegmentedControl
-              label="Type"
-              size="sm"
-              fullWidth
-              columns={2}
-              value={kind}
-              onChange={setKind}
-              options={EXAM_KINDS.map((k) => ({ value: k.value, label: k.label }))}
-            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Section" hint={sectionHint}>
+                <Select value={place.sectionId} onChange={(e) => setPlace((p) => ({ ...p, sectionId: e.target.value }))}>
+                  {!examId && <option value={AUTO}>From the title</option>}
+                  {examId && !place.sectionId && <option value="">No section</option>}
+                  {context.sections.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </Select>
+              </FormField>
+              <FormField label="Syllabus topic" hint={place.topicId === AUTO ? 'The one most of its items are in, or the whole subject.' : undefined}>
+                <Select value={place.topicId} onChange={(e) => setPlace((p) => ({ ...p, topicId: e.target.value }))}>
+                  {!examId && <option value={AUTO}>From the questions</option>}
+                  {topicChoices(pickedSubject, context.syllabus).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {place.topicId && place.topicId !== AUTO && !context.syllabus.some((t) => t.id === place.topicId) && <option value={place.topicId}>Its current topic</option>}
+                </Select>
+              </FormField>
+            </div>
             <FormField label="Title" required error={tried ? titleError : undefined}>
               <Input value={form.title} maxLength={120} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
             </FormField>

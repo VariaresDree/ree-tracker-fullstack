@@ -1,14 +1,15 @@
 // Where a reader is in a long list of assigned sets, shared by Exams › Assigned
-// and Admin › Assigned exams (2026-12-10: about 40 sets in 15-18 module cards a
-// subject, a long scroll on a phone).
+// and Admin › Assigned exams.
 //
-// useListPlace: the subject tab and the topic picked, kept in the address
-// (?subject=EE&topic=…), so coming back from a set's review, Proofread or
-// Results lands on the same topic. Changes replace the history entry, as tabs do.
+// useListPlace: the subject tab, the view (by topic, or ?view=section) and the
+// one topic or section picked, kept in the address (?subject=EE&topic=<id>,
+// or ?view=section&section=<id>), so coming back from a set's review,
+// Proofread or Results lands on the same card. Changes replace the history
+// entry, as tabs do.
 //
-// useModuleFolds: which module cards are open when a list is long enough to
-// fold them (examMath FOLD_ABOVE). Folded cards show one line; Open all
-// opens every one.
+// useModuleFolds: which cards are open when a list is long enough to fold
+// them (organize FOLD_ABOVE). Folded cards show one line; Open all opens
+// every one.
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -22,12 +23,16 @@ export function useListPlace() {
     }
     return p;
   }, { replace: true }), [setParams]);
+  const view = params.get('view') === 'section' ? 'section' : 'topic';
   return {
     subject: params.get('subject'),
-    topic: params.get('topic'),
-    // Another subject has other topics: its picker starts on All topics.
-    setSubject: useCallback((subject) => put({ subject, topic: null }), [put]),
-    setTopic: useCallback((topic) => put({ topic: topic === 'all' ? null : topic }), [put]),
+    view,
+    // The topic (a topic id, or "whole") or the section (its id) picked.
+    focus: params.get(view),
+    // Another subject has other topics: its picker starts on All.
+    setSubject: useCallback((subject) => put({ subject, topic: null, section: null }), [put]),
+    setView: useCallback((next) => put({ view: next === 'section' ? 'section' : null, topic: null, section: null }), [put]),
+    setFocus: useCallback((value) => put({ [view]: value === 'all' ? null : value }), [put, view]),
   };
 }
 

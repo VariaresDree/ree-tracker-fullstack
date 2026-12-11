@@ -43,7 +43,8 @@ const RETAKE_KINDS = ['retake', 'mistakes', 'assigned'];
  * setup `base`. Their answers from the last sitting don't come along. `kind`
  * names it in the history: 'retake' (a sitting's misses), 'mistakes' (the
  * Notebook's Mistakes mock) or 'assigned' (an exam the reviewer posted, with
- * `assigned`: its id, title and time, which replaces the board's pace).
+ * `assigned`: its id, title, time (which replaces the board's pace) and
+ * section name, when it has one).
  */
 export function retakeConfig(base, { questions, sourceSessionId = null, kind = 'retake', assigned = null }) {
   const subjects = new Set(questions.map((q) => q.subject));
@@ -58,7 +59,11 @@ export function retakeConfig(base, { questions, sourceSessionId = null, kind = '
     retake: {
       sourceSessionId,
       kind: RETAKE_KINDS.includes(kind) ? kind : 'retake',
-      ...(kind === 'assigned' && assigned?.id ? { assignedExamId: assigned.id, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs } : {}),
+      ...(kind === 'assigned' && assigned?.id ? {
+        assignedExamId: assigned.id, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs,
+        // Its section ("Preboard"), named above the exam while it is taken.
+        ...(assigned.section ? { section: assigned.section } : {}),
+      } : {}),
     },
     // eslint-disable-next-line no-unused-vars
     retakeQuestions: questions.map(({ userAnswer, userConf, ...q }) => q),

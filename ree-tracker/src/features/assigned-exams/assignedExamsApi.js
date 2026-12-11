@@ -8,7 +8,28 @@ const SLOW = 60_000;
 const ADMIN = '/api/admin/assigned-exams';
 const one = (id) => `${ADMIN}/${encodeURIComponent(id)}`;
 
-export const listAdminExams = async () => (await apiRequest(ADMIN, 'GET', null, { timeoutMs: SLOW })).items;
+/** { items, sections, syllabus }: the sets, and the sections and syllabus topics they sit in. */
+export const listAdminExams = () => apiRequest(ADMIN, 'GET', null, { timeoutMs: SLOW });
+/** { sections, syllabus } alone, for the builder's Section and Topic fields. */
+export const getExamContext = () => apiRequest(`${ADMIN}/context`, 'GET', null, { timeoutMs: SLOW });
+/**
+ * Sets put in a new order (each one's place is its index) and, when given,
+ * moved to a section and/or a topic (null: Unsorted, or the whole subject).
+ * `keepOrder`: a move that leaves their places alone. Returns the saved sets.
+ */
+export const arrangeAdminExams = async ({ ids, sectionId, topicId, keepOrder }) => (
+  await apiRequest(`${ADMIN}/arrange`, 'PATCH', { ids, sectionId, topicId, ...(keepOrder ? { keepOrder } : {}) }, { timeoutMs: SLOW })
+).items;
+
+// Sections (Admin › Assigned exams › Sections; backend routes/adminExamSectionRoutes.js).
+const SECTIONS = '/api/admin/exam-sections';
+const section = (id) => `${SECTIONS}/${encodeURIComponent(id)}`;
+export const listExamSections = async () => (await apiRequest(SECTIONS, 'GET', null, { timeoutMs: SLOW })).items;
+export const addExamSection = async ({ name, mode }) => (await apiRequest(SECTIONS, 'POST', { name, mode }, { timeoutMs: SLOW })).item;
+export const saveExamSection = async (id, changes) => (await apiRequest(section(id), 'PATCH', changes, { timeoutMs: SLOW })).item;
+export const orderExamSections = async (ids) => (await apiRequest(`${SECTIONS}/order`, 'PUT', { ids }, { timeoutMs: SLOW })).items;
+/** `moveTo`: the section its sets go to first (needed when it holds any). */
+export const deleteExamSection = (id, moveTo) => apiRequest(`${section(id)}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ''}`, 'DELETE', null, { timeoutMs: SLOW });
 export const getAdminExam = async (id) => (await apiRequest(one(id), 'GET', null, { timeoutMs: SLOW })).item;
 /** `exam`: { title, description, questionIds, timeLimitSecs, status }. */
 export const saveAdminExam = async (id, exam) => (
@@ -30,14 +51,19 @@ export const importModulePack = (pack, { dryRun }) => apiRequest(`${ADMIN}/impor
 const LEARNER = '/api/assigned-exams';
 const KEEP_MS = 30_000;
 let listing = null;
-export const listAssignedExams = ({ fresh = false } = {}) => {
+/** { items, sections, syllabus }: the published sets and where they sit (the Assigned tab). */
+export const listAssignedBoard = ({ fresh = false } = {}) => {
   if (fresh || !listing || Date.now() - listing.at > KEEP_MS) {
-    const promise = apiRequest(LEARNER, 'GET', null, { timeoutMs: SLOW }).then((r) => r.items);
+    const promise = apiRequest(LEARNER, 'GET', null, { timeoutMs: SLOW }).then((r) => ({
+      items: r.items, sections: r.sections || [], syllabus: r.syllabus || [],
+    }));
     listing = { at: Date.now(), promise };
     promise.catch(() => { if (listing?.promise === promise) listing = null; });
   }
   return listing.promise;
 };
+/** The published sets alone (the Exams tab's badge, Today's line, results). */
+export const listAssignedExams = (opts) => listAssignedBoard(opts).then((r) => r.items);
 /** Ask the server again next time: a sitting deleted from Past sittings changes the list. */
 export function forgetAssignedExams() {
   listing = null;
@@ -57,7 +83,6 @@ export const getAssignedExamRun = async (id) => {
 };
 
 export const getAdminExamResults = (id) => apiRequest(`${one(id)}/results`, 'GET', null, { timeoutMs: SLOW });
-export const setAdminExamKind = async (id, kind) => (await apiRequest(one(id), 'PATCH', { kind }, { timeoutMs: SLOW })).item;
 /** Proofread: every item in the set's order, its problems, and first-try numbers. */
 export const getAdminExamProof = (id) => apiRequest(`${one(id)}/proof`, 'GET', null, { timeoutMs: SLOW });
 /** A module's sets published or taken back together; learners hear once. Returns the saved sets. */

@@ -126,6 +126,11 @@ describe('PATCH /arrange', () => {
         expect(exam.update.mock.calls[2][0].data).toEqual({ sortOrder: 0, sectionId: null, topicId: null });
     });
 
+    it('a move can leave each set’s place as it was', async () => {
+        await arrange({ ids: ['a', 'b'], topicId: null, keepOrder: true });
+        expect(exam.update.mock.calls.map((c) => c[0].data)).toEqual([{ topicId: null }, { topicId: null }]);
+    });
+
     it('refuses a set that is gone, a section that isn’t there, or a topic of another subject, writing nothing', async () => {
         expect((await arrange({ ids: ['a', 'gone1'] })).status).toBe(404);
         expect((await arrange({ ids: ['a'], sectionId: 'gone' })).status).toBe(422);
@@ -150,6 +155,13 @@ describe('both lists', () => {
             const res = await request(app).get(url).set(as(url === URL ? 'admin' : 'learner'));
             expect(res.status).toBe(200);
             expect(res.body.sections.map((s) => s.id)).toEqual(['preboard', 'weekly-exam', 'refresher', 'test-or-evaluation', 'practice-problems', 'quizzes', 'topic-check']);
+            expect(res.body.syllabus).toHaveLength(3);
+        }
+        const ctx = await request(app).get(`${URL}/context`).set(as('admin'));
+        expect(Object.keys(ctx.body)).toEqual(['sections', 'syllabus']);
+        expect((await request(app).get(`${URL}/context`).set(as('learner'))).status).toBe(403);
+        for (const url of [URL]) {
+            const res = await request(app).get(url).set(as('admin'));
             expect(res.body.syllabus).toEqual([
                 { id: 't-psa', subject: 'EE', name: 'Power System Analysis', sortOrder: 17, active: true },
                 { id: 't-prot', subject: 'EE', name: 'Power System Protection', sortOrder: 18, active: true },

@@ -58,6 +58,8 @@ const assignedExamArrangeSchema = z.object({
         .refine((ids) => new Set(ids).size === ids.length, 'A set is in the list twice.'),
     sectionId: placeId,
     topicId: placeId,
+    // A move that leaves each set's place as it was (a row's Section or Topic).
+    keepOrder: z.boolean().optional(),
 }).strict();
 
 module.exports = { assignedExamArrangeSchema, assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema, MIN_ITEMS, MAX_ITEMS, MAX_SECS, EXAM_KINDS };

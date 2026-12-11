@@ -15,6 +15,12 @@ vi.mock('../../../services/dbQueries', () => ({
 vi.mock('../../../store/useStore', () => ({
   useStore: (sel) => sel({ dynamicTOS: { EE: ['Electric Circuits 1', 'Power System Analysis'], Mathematics: ['Calculus 1'] } }),
 }));
+// Where a set can sit (GET /api/admin/assigned-exams/context).
+const CONTEXT = vi.hoisted(() => ({
+  sections: [{ id: 'preboard', name: 'Preboard', mode: 'timed' }, { id: 'practice-problems', name: 'Practice Problems', mode: 'practice' }],
+  syllabus: [{ id: 't-c1', subject: 'EE', name: 'Electric Circuits 1', sortOrder: 1 }, { id: 't-calc', subject: 'Mathematics', name: 'Calculus 1', sortOrder: 3 }],
+}));
+vi.mock('../assignedExamsApi', async (actual) => ({ ...(await actual()), getExamContext: vi.fn(async () => CONTEXT) }));
 vi.mock('../../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
 vi.mock('../../quiz/ExplanationBody', () => ({ default: ({ text }) => <p>{text}</p> }));
 
@@ -131,7 +137,7 @@ describe('ExamBuilder', () => {
     fireEvent.click(within(toolbar()).getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(apiRequest).toHaveBeenCalledWith('/api/admin/assigned-exams', 'POST', {
-      title: 'EE prelim', description: null, questionIds: ['b1', 'b2', 'b3', 'b4', 'b5'], timeLimitSecs: 1080, status: 'draft', kind: 'exam', opensAt: null, closesAt: null,
+      title: 'EE prelim', description: null, questionIds: ['b1', 'b2', 'b3', 'b4', 'b5'], timeLimitSecs: 1080, status: 'draft', opensAt: null, closesAt: null,
     }, expect.anything());
     expect(toast.success).toHaveBeenCalledWith('Draft saved.');
   });
@@ -153,15 +159,23 @@ describe('ExamBuilder', () => {
     expect(apiRequest.mock.calls[0][2]).toMatchObject({ opensAt: fromLocalInput('2026-11-28T08:00'), closesAt: fromLocalInput('2026-11-30T17:00') });
   });
 
-  it('saves the kind of set the admin picks', async () => {
+  it('leaves a new set’s section and topic to the server, or places it where the admin picks', async () => {
     render(<ExamBuilder onDone={vi.fn()} />);
     await screen.findByText('Question b1');
-    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Trig problems' } });
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Circuits drill' } });
     pick('b1');
-    fireEvent.click(screen.getByRole('radio', { name: 'Problem set' }));
+    expect(screen.getByLabelText('Section')).toHaveValue('auto');
+    expect(screen.getByText(/Read off the title/)).toBeInTheDocument();
+    // An EE question: the Topic field lists EE's topics only.
+    const topics = within(screen.getByLabelText('Syllabus topic')).getAllByRole('option').map((o) => o.textContent);
+    expect(topics).toEqual(['From the questions', 'Whole subject', 'Electric Circuits 1']);
+    fireEvent.change(await screen.findByLabelText('Section'), { target: { value: 'practice-problems' } });
+    expect(screen.getByText('Learners start it as untimed practice.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Syllabus topic'), { target: { value: '' } });
     fireEvent.click(within(toolbar()).getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(apiRequest).toHaveBeenCalled());
-    expect(apiRequest.mock.calls[0][2]).toMatchObject({ kind: 'problem-set' });
+    expect(apiRequest.mock.calls[0][2]).toMatchObject({ sectionId: 'practice-problems', topicId: null });
+    expect(apiRequest.mock.calls[0][2]).not.toHaveProperty('kind');
   });
 
   it('numbers the questions in the order the admin sets, and saves that order', async () => {

@@ -390,10 +390,11 @@ async function setStatus(id, { status, locked, kind }) {
 
 /**
  * Sets arranged (Admin › Assigned exams › Arrange): `ids` in their new order
- * (each set's sortOrder is its place), and, when given, moved to a section
- * and/or a topic (null: Unsorted, or the whole subject). One transaction.
+ * (each set's sortOrder is its place, unless `keepOrder`), and, when given,
+ * moved to a section and/or a topic (null: Unsorted, or the whole subject).
+ * One transaction.
  */
-async function arrange({ ids, sectionId, topicId }) {
+async function arrange({ ids, sectionId, topicId, keepOrder = false }) {
     return prisma.$transaction(async (tx) => {
         const exams = await tx.assignedExam.findMany({ where: { id: { in: ids } }, select: { id: true, subject: true } });
         if (exams.length !== ids.length) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
@@ -407,7 +408,7 @@ async function arrange({ ids, sectionId, topicId }) {
             await tx.assignedExam.update({
                 where: { id },
                 data: {
-                    sortOrder: i,
+                    ...(keepOrder ? {} : { sortOrder: i }),
                     ...(sectionId !== undefined ? { sectionId, ...(section ? { kind: kindForSection(section) } : {}) } : {}),
                     ...(topicId !== undefined ? { topicId } : {}),
                 },

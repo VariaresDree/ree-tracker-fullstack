@@ -15,7 +15,7 @@ import { Badge, Button, Card, FormField, Input, SectionHeader, SegmentedControl,
 import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, groupProblems, importLabel, keyOf, kindOf, plainProblem } from '../examMath';
+import { examLength, groupProblems, importLabel, keyOf, plainProblem } from '../examMath';
 import ItemProof from './ItemProof';
 
 const SOURCES = [{ value: 'file', label: 'File' }, { value: 'link', label: 'Link' }, { value: 'paste', label: 'Paste' }];
@@ -241,9 +241,12 @@ export default function PackImport({ onDone, onProof }) {
             <ul className="flex flex-col divide-y divide-border">
               {p.sets.map((s) => (
                 <li key={s.title} className="flex flex-wrap items-center gap-2 py-2 first:pt-0 last:pb-0">
-                  <Badge tone="neutral">{kindOf(s.kind).label}</Badge>
+                  {s.section && <Badge tone="neutral">{s.section}</Badge>}
                   <span className="font-medium text-textMain break-words min-w-0">{s.title}</span>
-                  <span className="text-sm text-muted2">{s.items} items · {examLength(s.minutes * 60)}</span>
+                  <span className="text-sm text-muted2">
+                    {s.items} items · {examLength(s.minutes * 60)}
+                    {s.topic ? ` · ${s.topic}` : s.replaces ? ' · keeps its section and topic' : ''}
+                  </span>
                   {s.replaces && <Badge tone="amber">Replaces the set's items</Badge>}
                 </li>
               ))}

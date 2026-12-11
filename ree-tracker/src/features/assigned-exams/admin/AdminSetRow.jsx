@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { toDisplaySubject } from '@ree/shared';
+import { Button, FormField, Select, StatusPill } from '../../../components/ui';
+import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Trash2 } from '../../../components/ui/icons';
+import { examLength, shortTitle, topicsLine, whenLabel } from '../examMath';
+import { subjectOf, topicChoices, UNSORTED } from '../organize';
+
+// One set in an Admin › Assigned exams card: what it is and how it went, with
+// Proofread, Results and Edit (and Publish, for a draft) on it. More holds
+// the rest: where it sits (its section and syllabus topic), Lock, Unpublish
+// and Delete.
+const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+export default function AdminSetRow({ exam, cardName, ctx, busy, onEdit, onProof, onResults, onStatus, onLock, onPlace, onDelete }) {
+  const [more, setMore] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const published = exam.status === 'published';
+  const subject = exam.subject === 'Mixed' ? 'Mixed subjects' : toDisplaySubject(exam.subject);
+  const moreId = `more-${exam.id}`;
+  const title = shortTitle(exam.title, cardName);
+  const section = ctx.sectionOf(exam);
+  return (
+    <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusPill tone={published ? 'success' : 'neutral'}>{published ? 'Published' : 'Draft'}</StatusPill>
+            {section.id === UNSORTED && <StatusPill tone="amber">No section</StatusPill>}
+            {exam.locked && <StatusPill tone="amber">Locked</StatusPill>}
+            {!exam.locked && exam.availability === 'upcoming' && <StatusPill tone="velocity">Scheduled</StatusPill>}
+            {!exam.locked && exam.availability === 'closed' && <StatusPill tone="neutral">Closed</StatusPill>}
+          </div>
+          <p className="font-semibold text-textMain break-words min-w-0">{title}</p>
+          {title !== exam.title && <p className="text-xs text-muted2 break-words min-w-0">{exam.title}</p>}
+          <p className="text-sm text-muted2">
+            {subject} · {exam.itemCount} items · {examLength(exam.timeLimitSecs)}
+            {section.mode === 'practice' && ' · starts untimed'}
+            {' · '}{published ? `posted ${day(exam.publishedAt)}` : `saved ${day(exam.updatedAt)}`}
+          </p>
+          {exam.topics?.length > 1 && <p className="text-sm text-muted2 break-words">Covers {topicsLine(exam.topics)}</p>}
+          {(exam.opensAt || exam.closesAt) && (
+            <p className="text-sm text-muted2">
+              {[exam.opensAt && `Opens ${whenLabel(exam.opensAt)}`, exam.closesAt && `Closes ${whenLabel(exam.closesAt)}`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          {exam.takers > 0 && (
+            <p className="text-sm text-textMain">
+              {exam.takers} {exam.takers === 1 ? 'learner' : 'learners'} took it · average {exam.average}% on the first try
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Button size="sm" variant="secondary" onClick={() => onProof(exam)} disabled={busy}>
+            <ListChecks size={14} strokeWidth={1.75} aria-hidden="true" /> Proofread
+          </Button>
+          {published && (
+            <Button size="sm" variant="secondary" onClick={() => onResults(exam)} disabled={busy}>
+              <BarChart3 size={14} strokeWidth={1.75} aria-hidden="true" /> Results
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" onClick={() => onEdit(exam)} disabled={busy}>
+            <Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Edit
+          </Button>
+          {!published && (
+            <Button size="sm" onClick={() => onStatus(exam, 'published')} loading={busy} disabled={busy}>Publish</Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => { setMore((m) => !m); setConfirmDelete(false); }} aria-expanded={more} aria-controls={moreId} aria-label={`More for ${exam.title}`}>
+            <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+      {more && (
+        <div id={moreId} className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
+          <FormField label="Section" className="w-full sm:w-48">
+            <Select value={exam.sectionId || ''} onChange={(e) => onPlace(exam, { sectionId: e.target.value || null })} disabled={busy}>
+              {!exam.sectionId && <option value="">No section</option>}
+              {ctx.sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Topic" className="w-full sm:w-64">
+            <Select value={exam.topicId && ctx.topicOf(exam).id ? exam.topicId : ''} onChange={(e) => onPlace(exam, { topicId: e.target.value || null })} disabled={busy}>
+              {topicChoices(subjectOf(exam), ctx.syllabus).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>
+          </FormField>
+          {published && (
+            <Button size="sm" variant="secondary" onClick={() => onLock(exam, !exam.locked)} disabled={busy}>
+              {exam.locked ? <LockOpen size={14} strokeWidth={1.75} aria-hidden="true" /> : <Lock size={14} strokeWidth={1.75} aria-hidden="true" />}
+              {exam.locked ? 'Unlock' : 'Lock'}
+            </Button>
+          )}
+          {published && (
+            <Button size="sm" variant="secondary" onClick={() => onStatus(exam, 'draft')} disabled={busy}>Unpublish</Button>
+          )}
+          {confirmDelete ? (
+            <>
+              <Button size="sm" variant="ghost" tone="danger" onClick={() => onDelete(exam)} loading={busy} disabled={busy}>Delete for good</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)} disabled={busy}>Keep it</Button>
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" tone="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Delete
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
