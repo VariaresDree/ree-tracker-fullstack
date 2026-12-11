@@ -8,6 +8,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
+const { mockPlacement } = require('./helpers/placementMocks');
 const adminRoutes = require('../src/routes/adminAssignedExamRoutes');
 const { subjectOf, topicsOf } = require('../src/services/assignedExams');
 const { assignedExamSchema } = require('../src/schemas/assignedExamSchemas');
@@ -72,6 +73,7 @@ describe('admin assigned-exam routes', () => {
     const exam = {};
 
     beforeEach(() => {
+        mockPlacement(prisma, vi);
         app = express();
         app.use(express.json());
         app.use('/api/admin/assigned-exams', adminRoutes);

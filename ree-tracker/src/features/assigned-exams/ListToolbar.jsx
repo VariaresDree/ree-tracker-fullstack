@@ -1,0 +1,43 @@
+import { FormField, Input, SegmentedControl, Select } from '../../components/ui';
+
+// The top of an assigned-exam list, shared by Exams › Assigned and Admin ›
+// Assigned exams: subject tabs, By topic / By section, Search (every
+// subject) and the picker for one topic or section. `pickLabel(block)` words
+// each picker entry (the learner's progress, the admin's set count);
+// `children` are the page's own filters, beside the search.
+const VIEWS = [{ value: 'topic', label: 'By topic' }, { value: 'section', label: 'By section' }];
+
+export default function ListToolbar({ list, pickLabel, compact = false, searchLabel = 'Find a set', children }) {
+  const { tabs, subject, setSubject, view, setView, pickable, focus, setFocus, search, setSearch, searching } = list;
+  const noun = view === 'section' ? 'Section' : 'Topic';
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        {tabs.length > 1 && (
+          <SegmentedControl
+            label="Subject"
+            value={subject}
+            onChange={setSubject}
+            options={tabs.map((t) => ({ value: t.value, label: `${t.label} · ${t.count}` }))}
+            className="sm:max-w-md"
+          />
+        )}
+        <SegmentedControl label="Arrange by" size="sm" value={view} onChange={setView} options={VIEWS} className="sm:max-w-xs" />
+      </div>
+      {!compact && (
+        <div role="search" aria-label={searchLabel} className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)_auto]">
+          <FormField label="Search">
+            <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title, topic or section, any subject" />
+          </FormField>
+          <FormField label={noun} hint={searching ? `A search looks in every ${noun.toLowerCase()}.` : undefined}>
+            <Select value={focus} onChange={(e) => setFocus(e.target.value)} disabled={searching}>
+              <option value="all">All {view === 'section' ? 'sections' : 'topics'} · {pickable.length}</option>
+              {pickable.map((b) => <option key={b.key} value={b.kind === 'section' ? b.section.id : b.topic?.id ?? 'whole'}>{pickLabel(b)}</option>)}
+            </Select>
+          </FormField>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -11,6 +11,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
+const { mockPlacement } = require('./helpers/placementMocks');
 const learnerRoutes = require('../src/routes/assignedExamRoutes');
 const adminRoutes = require('../src/routes/adminAssignedExamRoutes');
 const examRoutes = require('../src/routes/examRoutes');
@@ -31,6 +32,7 @@ function makeApp() {
 }
 
 beforeEach(() => {
+    mockPlacement(prisma, vi);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     const role = (id) => ({ id, role: id === 'admin' ? 'ADMIN' : 'USER' });
     vi.spyOn(prisma.user, 'upsert').mockImplementation(async ({ where }) => role(where.id));

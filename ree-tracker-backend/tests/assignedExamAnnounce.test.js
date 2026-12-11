@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // scheduled one says when it opens.
 
 const prisma = require('../src/config/db');
+const { mockPlacement } = require('./helpers/placementMocks');
 const pushService = require('../src/services/pushService');
 const assignedExams = require('../src/services/assignedExams');
 
@@ -14,6 +15,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 let send;
 beforeEach(() => {
+    mockPlacement(prisma, vi);
     vi.spyOn(prisma.question, 'findMany').mockImplementation(async ({ where }) => where.id.in.map((id) => ({ id, subject: 'EE' })));
     vi.spyOn(prisma.assignedExam, 'create').mockImplementation(async ({ data }) => ({ id: 'x1', locked: false, ...data }));
     vi.spyOn(prisma.assignedExam, 'update').mockImplementation(async ({ data }) => ({ id: 'x1', locked: false, ...data }));
@@ -70,11 +72,27 @@ describe('announcing an assigned exam', () => {
     });
 });
 
-describe('a push names the kind of set', () => {
-    it('says quiz, problem set or practice set', async () => {
-        await assignedExams.create(input({ kind: 'problem-set' }), 'admin');
+describe('a push names the set\'s section', () => {
+    const { SECTIONS } = require('./helpers/placementMocks');
+    beforeEach(() => {
+        // The saved row comes back with its section, as LIST_SELECT reads it.
+        prisma.assignedExam.create.mockImplementation(async ({ data }) => ({
+            id: 'x1', locked: false, ...data, section: SECTIONS.find((x) => x.id === data.sectionId) ?? null,
+        }));
+    });
+
+    it('as the title suggests it, or as the admin picked it', async () => {
+        await assignedExams.create(input({ title: 'EE Preboard 1 (EE) CG2026A' }), 'admin');
+        await assignedExams.create(input({ sectionId: 'weekly-exam' }), 'admin');
         await flush();
-        expect(send.mock.calls[0][1].title).toBe('New problem set from your reviewer');
+        expect(send.mock.calls[0][1].title).toBe('Preboard: a new set from your reviewer');
+        expect(send.mock.calls[2][1].title).toBe('Weekly Exam: a new set from your reviewer');
+    });
+
+    it('with no section, says the kind', async () => {
+        await assignedExams.create(input({ sectionId: null, kind: 'quiz' }), 'admin');
+        await flush();
+        expect(send.mock.calls[0][1].title).toBe('New quiz from your reviewer');
     });
 });
 

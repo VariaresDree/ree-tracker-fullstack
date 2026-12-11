@@ -32,6 +32,9 @@ export function subjectMix(questions) {
 
 export const PASS = 70; // the board's passing general average
 
+/** The simulator's state to pick up the timed sitting left on this device. */
+export const RESUME = { resumeDraft: true };
+
 /** "Best 78% · 2 tries"; null before the first. */
 export function triesLine(mine) {
   if (!mine) return null;
@@ -75,23 +78,6 @@ export function availabilityLine(exam) {
 /** The exams a learner can start now and hasn't taken (Today's line, the tab's badge). */
 export const newExams = (items) => (items || []).filter((e) => !e.mine && (e.availability ?? 'open') === 'open');
 
-// What kind of set an exam is (backend schemas/assignedExamSchemas.EXAM_KINDS),
-// in the order the lists show them.
-export const EXAM_KINDS = [
-  { value: 'exam', label: 'Exam', plural: 'Exams' },
-  { value: 'quiz', label: 'Quiz', plural: 'Quizzes' },
-  { value: 'problem-set', label: 'Problem set', plural: 'Problem sets' },
-  { value: 'practice-set', label: 'Practice set', plural: 'Practice sets' },
-];
-export const kindOf = (value) => EXAM_KINDS.find((k) => k.value === value) || EXAM_KINDS[0];
-
-/** The kinds present in `items`, in list order, each with how many. */
-export function kindCounts(items) {
-  const n = {};
-  for (const e of items || []) { const k = kindOf(e.kind).value; n[k] = (n[k] || 0) + 1; }
-  return EXAM_KINDS.filter((k) => n[k.value]).map((k) => ({ ...k, count: n[k.value] }));
-}
-
 /** Where a set sits for this learner: 'todo', 'taken', 'upcoming' or 'shut'. */
 export function learnerSection(exam) {
   const state = exam.availability ?? 'open';
@@ -110,135 +96,6 @@ export function practisedLine(practised, itemCount) {
 }
 
 
-// Subjects and modules (2026-12-01): the server lists each exam's `topics`,
-// [{ subject, topic, count, order }], biggest first (order: the topic's place
-// in the syllabus). Both lists show subject tabs, then one card per module
-// (the topic an exam is about) holding its sets.
-const SUBJECT_ORDER = ['Mathematics', 'ESAS', 'EE', 'Mixed'];
-const subjectLabel = (s) => (s === 'Mixed' ? 'Mixed' : toDisplaySubject(s));
-
-/** The subject tab an exam sits under: its own subject, or Mixed. */
-export function subjectOf(exam) {
-  const s = exam.subject && exam.subject !== 'Mixed' ? normalizeSubject(exam.subject) : null;
-  return SUBJECT_ORDER.includes(s) ? s : 'Mixed';
-}
-
-/** The subjects in `items`, in board order, each with how many exams. */
-export function subjectTabs(items) {
-  const n = {};
-  for (const e of items || []) { const s = subjectOf(e); n[s] = (n[s] || 0) + 1; }
-  return SUBJECT_ORDER.filter((s) => n[s]).map((value) => ({ value, label: subjectLabel(value), count: n[value] }));
-}
-
-// A module is the topic most of an exam's items share; below this share, Mixed topics.
-const MODULE_SHARE = 0.7;
-const LAST = Number.MAX_SAFE_INTEGER;
-const MIXED = { key: 'mixed', name: 'Mixed topics', order: LAST };
-
-// "Geometry & Complex - Test (MATH) CG2026A": the handout's name before the dash.
-const TITLE_MODULE = /^(.+?)\s+[-–—]\s+\S/;
-
-/**
- * The module an exam belongs to: { key, name, order }. Its topic when most
- * items share one; otherwise the handout named at the start of its title
- * ("Geometry & Complex - …" spans three topics but is one module), placed at
- * its biggest topic; otherwise Mixed topics.
- */
-export function moduleOf(exam) {
-  const topics = exam.topics || [];
-  const total = topics.reduce((sum, t) => sum + t.count, 0);
-  const top = topics[0];
-  if (!top || !total) return MIXED;
-  const own = { key: `${top.subject}|${top.topic}`, name: top.topic, order: top.order ?? LAST - 1 };
-  if (top.count / total >= MODULE_SHARE) return own;
-  const name = TITLE_MODULE.exec(String(exam.title ?? '').trim())?.[1].trim();
-  if (!name) return MIXED;
-  if (name.toLowerCase() === top.topic.toLowerCase()) return own;
-  return { key: `set|${top.subject}|${name.toLowerCase()}`, name, order: own.order };
-}
-
-const kindRank = (e) => EXAM_KINDS.findIndex((k) => k.value === kindOf(e.kind).value);
-// "Analytic Geometry 2 - Test (MATH)" and "… 2 - Practice Problems (MATH)" are one series.
-const seriesOf = (title) => title.replace(/\b(test|exam|quiz|practice problems?|practice set|problem set)\b/gi, '').replace(/\s+/g, ' ').trim();
-
-// A Topic Check covers the whole topic, so it comes after the handout's sets.
-const checkLast = (e) => (/\btopic check\b/i.test(e.title) ? 1 : 0);
-
-/**
- * The module of every exam, with a handout's sets kept together: sets whose
- * titles start with the same "<Name> - " are placed as one, by the topics of
- * all their items. Power Plant & Illumination's Practice Problems (61% Power
- * Plant on its own) then sits with its Test and Terms on Power Plant
- * Engineering instead of on a card of its own.
- */
-export function modulesOf(exams) {
-  const families = new Map();
-  for (const e of exams || []) {
-    const name = TITLE_MODULE.exec(String(e.title ?? '').trim())?.[1].trim().toLowerCase();
-    if (!name) continue;
-    const k = `${subjectOf(e)}|${name}`;
-    if (!families.has(k)) families.set(k, []);
-    families.get(k).push(e);
-  }
-  const placed = new Map();
-  for (const sets of families.values()) {
-    if (sets.length < 2) continue;
-    const pooled = new Map();
-    for (const e of sets) {
-      for (const tp of e.topics || []) {
-        const k = `${tp.subject}|${tp.topic}`;
-        const was = pooled.get(k);
-        pooled.set(k, was ? { ...was, count: was.count + tp.count } : { ...tp });
-      }
-    }
-    const topics = [...pooled.values()].sort((x, y) => y.count - x.count);
-    const m = moduleOf({ title: sets[0].title, topics });
-    for (const e of sets) placed.set(e, m);
-  }
-  return (e) => placed.get(e) ?? moduleOf(e);
-}
-
-/**
- * Exams grouped by module, in syllabus order (a module sits at its earliest
- * set's place); inside, by series (1, 2, …), its test before its practice, and
- * the Topic Check last. `pool` is the whole list a filtered `exams` came from,
- * so a set keeps the card it has there.
- */
-export function groupByModule(exams, pool = exams) {
-  const map = new Map();
-  const place = modulesOf(pool);
-  for (const e of exams || []) {
-    const m = place(e);
-    if (!map.has(m.key)) map.set(m.key, { ...m, exams: [] });
-    const g = map.get(m.key);
-    g.order = Math.min(g.order, m.order);
-    g.exams.push(e);
-  }
-  const groups = [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-  for (const g of groups) {
-    g.exams.sort((a, b) => checkLast(a) - checkLast(b) || seriesOf(a.title).localeCompare(seriesOf(b.title), undefined, { numeric: true }) || kindRank(a) - kindRank(b));
-  }
-  return groups;
-}
-
-/**
- * Does an exam match a search? Every word must be in its title, its module's
- * name or a topic it covers, so "transformer" finds the Transformer sets under
- * whatever topic they sit, and "machinery test" a Machinery test.
- */
-export function matchesSearch(exam, words) {
-  const parts = String(words ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  if (!parts.length) return true;
-  const hay = [exam.title, moduleOf(exam).name, ...(exam.topics || []).map((t) => t.topic)].join('\n').toLowerCase();
-  return parts.every((p) => hay.includes(p));
-}
-
-/** A list with more module cards than this opens with them folded to one line each. */
-export const FOLD_ABOVE = 3;
-
-/** "EE", "Math": the subject a module card's sets sit under, for a search across subjects. */
-export const subjectName = (exam) => subjectLabel(subjectOf(exam));
-
 /** "Trigonometry, Algebra and 2 more": what an exam covers, biggest share first. */
 export function topicsLine(topics, max = 2) {
   const names = (topics || []).map((t) => t.topic);
@@ -249,9 +106,10 @@ export function topicsLine(topics, max = 2) {
 
 const SUBJECT_TAG = /\s*\((?:MATH|ESAS|EE)\)/gi;
 /**
- * A set's title inside its module card: "Algebra - Test (MATH) CG2026A" under
- * Algebra reads "Test CG2026A". The card already names the module and the
- * tab the subject. Anything else stays as the reviewer wrote it.
+ * A set's title inside its topic card: "Algebra - Test (MATH) CG2026A" under
+ * Algebra reads "Test CG2026A"; "Fault Analysis - Test (EE) CG2026A" under
+ * Power System Analysis keeps its handout's name, without the subject tag the
+ * tab already gives. Anything else stays as the reviewer wrote it.
  */
 export function shortTitle(title, moduleName) {
   let t = String(title ?? '').replace(SUBJECT_TAG, '');

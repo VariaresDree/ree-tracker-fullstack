@@ -15,6 +15,8 @@ const questionIds = z.array(z.string().trim().min(1).max(100))
     .max(MAX_ITEMS, `An exam holds up to ${MAX_ITEMS} questions.`)
     .refine((ids) => new Set(ids).size === ids.length, 'A question is in the list twice.');
 
+const placeId = z.string().trim().min(1).max(100).nullish();
+
 // An instant from the admin's browser (ISO, with its offset), or none.
 const when = z.string().datetime({ offset: true }).nullish().transform((v) => (v ? new Date(v) : null));
 
@@ -27,6 +29,11 @@ const assignedExamSchema = z.object({
     kind: z.enum(EXAM_KINDS).default('exam'),
     opensAt: when,
     closesAt: when,
+    // Where it sits (left out: as it was, or for a new set the suggestion; null:
+    // Unsorted, or the whole subject), and its place among its neighbours.
+    sectionId: placeId,
+    topicId: placeId,
+    sortOrder: z.coerce.number().int().min(0).max(100000).optional(),
 }).strict().refine((e) => !e.opensAt || !e.closesAt || e.closesAt > e.opensAt, {
     message: 'It has to close after it opens.', path: ['closesAt'],
 });
@@ -44,4 +51,15 @@ const assignedExamBulkStatusSchema = z.object({
     status: z.enum(['draft', 'published']),
 });
 
-module.exports = { assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema, MIN_ITEMS, MAX_ITEMS, MAX_SECS, EXAM_KINDS };
+// Sets arranged (the list's Arrange): in this order, optionally moved to a
+// section and/or a topic (null: Unsorted, or the whole subject).
+const assignedExamArrangeSchema = z.object({
+    ids: z.array(z.string().trim().min(1).max(100)).min(1).max(MAX_ITEMS)
+        .refine((ids) => new Set(ids).size === ids.length, 'A set is in the list twice.'),
+    sectionId: placeId,
+    topicId: placeId,
+    // A move that leaves each set's place as it was (a row's Section or Topic).
+    keepOrder: z.boolean().optional(),
+}).strict();
+
+module.exports = { assignedExamArrangeSchema, assignedExamSchema, assignedExamStatusSchema, assignedExamBulkStatusSchema, MIN_ITEMS, MAX_ITEMS, MAX_SECS, EXAM_KINDS };

@@ -48,7 +48,10 @@ This page is the recipe a session (usually a cloud session the owner starts from
 - `subtopic`: optional, a subtopic of the item's topic as Admin › Syllabus names it (case and outer spaces don't matter). A new question is tagged with it; a bank question (by `id` or by its text) gets it only if it has no subtopic yet, and a different tag already on it stays, with a warning. A name the topic doesn't have refuses the pack. Give it on every item: results by subtopic read these tags.
 
 **Set fields:**
-- `kind`: `exam`, `quiz`, `problem-set` or `practice-set`.
+- `kind`: `exam`, `quiz`, `problem-set` or `practice-set`. The set's section sets it in the end (a practice section's sets are practice sets, Quizzes' are quizzes, the rest exams).
+- `section`: optional, where the set sits in both lists (2026-12-11): a section of Admin › Assigned exams › Sections, by name (case and spaces don't matter): `Preboard`, `Weekly Exam`, `Refresher`, `Test or Evaluation`, `Practice Problems`, `Quizzes` or `Topic Check`, or one the owner added. A name that isn't there refuses the pack, listing the sections; the offline checker only warns on a name outside the seven defaults. Left out, the title decides: "Topic Check", "Preboard", "Weekly"/"Week n", "Refresher", "Practice Problems"/"Terms" (or `practice-set`), "Quiz" (or `quiz`), else Test or Evaluation.
+- `topic`: optional, the set's syllabus topic: a topic of the pack's subject as Admin › Syllabus names it, or `"Whole subject"` for a set that covers the whole subject (a preboard, a weekly exam). Left out, the topic most items of the pack's sets with the same "`<Name> - `" title prefix share, so a handout's sets stay together (Fault Analysis's Test and Practice Problems both go under Power System Analysis).
+- `order`: optional, the set's place among the sets of its section and topic (0 first). Left out, 0; sets with the same place go by series and title. The owner can rearrange them later in Admin › Assigned exams (a card's More › Arrange).
 - `replace`: optional. `true` means a set with this `title` already exists and its items, time, kind and (when given) description become the pack's. It keeps its id, title, status and learners' sittings. Without it, a title that exists refuses the pack; with it, a title that doesn't exist does.
 - `timeLimitMins`: 1 to 1440.
 - `items`: refs, 1 to 300 per set, in the order learners get them.
@@ -98,6 +101,7 @@ The checker and the server refuse an explanation with no Key idea, no Solution o
    - **Practice set:** the rest, `kind: "practice-set"`, at 2 minutes an item. A set holds at most 300 items, so split a longer remainder into "Practice Problems 1" and "Practice Problems 2".
    - **Titles:** `<Module> - Test (<SUBJ>) CG2026A` and `<Module> - Practice Problems (<SUBJ>) CG2026A`, with SUBJ being MATH, ESAS or EE. A handout in parts names the part, as in `Analytic Geometry 2 - Test (MATH) CG2026A`.
    - **Order:** sets keep this order for every learner, and learners can also take any set untimed as practice.
+   - **Section and topic:** a handout's Test and Practice Problems need neither (the title and the items place them). A **preboard** names both: `"section": "Preboard", "topic": "Whole subject"`, `kind: "exam"`, the paper's time (or the board's pace), titled `<Subject> Preboard <n> (MATH|ESAS|EE) CG2026A`, with each item's own `topic` so results break down by topic. A replaced set (`"replace": true`) keeps its place unless the pack names a section or topic.
 6. **Check the pack** with `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>`. It runs the same checks the server does apart from the database ones, so fix everything it reports.
 7. **Hand it over without making it public.** The repository is public, so never commit a pack or any handout content to it.
    - Create a **secret gist** (`gh gist create --secret pack.json`) and give the owner its **Raw** link. They paste it in Import pack › Pack link.

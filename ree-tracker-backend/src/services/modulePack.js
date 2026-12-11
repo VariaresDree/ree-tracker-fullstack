@@ -24,6 +24,9 @@ const { SUBJECT_VARIANTS } = require('../utils/subject');
 const questionBankCache = require('./questionBankCache');
 const assignedExams = require('./assignedExams');
 const { stemKey, TX_OPTS } = require('./questionImport');
+const { sectionForTitle, sectionKey, homeTopic, titlePrefix } = require('./examPlacement');
+
+const WHOLE_SUBJECT = 'whole subject';
 
 const CREATE_CHUNK = 100;
 
@@ -64,6 +67,58 @@ async function subtopicsOf(topicIds) {
 }
 
 /**
+ * Where each set goes (mutates `sets`): its section, by name or else the one
+ * its title suggests; its topic, by name ("Whole subject": none) or else the
+ * one most items of the pack's sets with the same "<Name> - " share. Unknown
+ * names become problems. Sets `sectionId`/`sectionName` and `topicId`/`topicName`.
+ */
+async function placeSets(sets, pack, byRef, topics, problems) {
+    if (!sets.length) return;
+    const all = await prisma.examSection.findMany({ select: { id: true, name: true, normKey: true } });
+    const byKey = new Map(all.map((x) => [x.normKey, x]));
+    const byId = new Map(all.map((x) => [x.id, x]));
+    // Each item's topic id, to pool a handout's sets.
+    const topicOfRef = (r) => {
+        const x = byRef.get(String(r));
+        return x ? topics.get(x.q.topic || pack.topic)?.id || null : null;
+    };
+    const pools = new Map();
+    for (const st of sets) {
+        const k = titlePrefix(st.title) || `\u0000${st.title}`;
+        if (!pools.has(k)) pools.set(k, new Map());
+        const counts = pools.get(k);
+        for (const r of st.items) { const t = topicOfRef(r); if (t) counts.set(t, (counts.get(t) || 0) + 1); }
+    }
+    for (const st of sets) {
+        if (st.section !== undefined) {
+            const found = byKey.get(sectionKey(st.section));
+            if (!found) problems.push(`"${st.title}": no section is named "${st.section}". Sections: ${all.map((x) => x.name).join(', ')}.`);
+            st.sectionId = found?.id ?? null;
+            st.sectionName = found?.name ?? st.section;
+        } else {
+            const found = byId.get(sectionForTitle(st.title, st.kind));
+            st.sectionId = found?.id ?? null;
+            st.sectionName = found?.name ?? null;
+        }
+        if (st.topic !== undefined) {
+            if (st.topic.trim().toLowerCase() === WHOLE_SUBJECT) {
+                st.topicId = null;
+                st.topicName = 'Whole subject';
+            } else {
+                const t = topics.get(st.topic);
+                st.topicId = t?.id ?? null;
+                st.topicName = t?.name ?? st.topic;
+            }
+        } else {
+            const k = titlePrefix(st.title) || `\u0000${st.title}`;
+            const pooled = !!titlePrefix(st.title);
+            st.topicId = homeTopic(pools.get(k), { pooled });
+            st.topicName = st.topicId ? [...topics.values()].find((t) => t?.id === st.topicId)?.name ?? null : 'Whole subject';
+        }
+    }
+}
+
+/**
  * Check a pack (already schema-valid) and, unless it is a dry run or has
  * problems, write it. Returns { ok, problems, warnings, preview, created?, sets? }.
  */
@@ -73,7 +128,8 @@ async function importPack(pack, userId) {
     const subject = normalizeSubject(pack.subject);
     if (!SUBJECT_VARIANTS[subject]) problems.push(`"${pack.subject}" isn't a subject. Use Mathematics, ESAS or EE.`);
 
-    const topicNames = [...new Set([pack.topic, ...pack.questions.map((q) => q.topic).filter(Boolean)])];
+    const setTopics = pack.sets.map((st) => st.topic).filter((t) => t && t.trim().toLowerCase() !== WHOLE_SUBJECT);
+    const topicNames = [...new Set([pack.topic, ...pack.questions.map((q) => q.topic).filter(Boolean), ...setTopics])];
     const topics = problems.length ? new Map() : await resolveTopics(subject, topicNames, problems);
 
     // Each question: its key, its stem, and whether it is new.
@@ -201,12 +257,19 @@ async function importPack(pack, userId) {
     });
 
     problems.push(...duplicateTitles(pack.sets));
+    await placeSets(sets, pack, byRef, topics, problems);
 
     const preview = {
         subject,
         topic: topics.get(pack.topic)?.name || pack.topic,
         questions: { total: pack.questions.length, new: firstOfStem.size, reused, repeats, updated: updates.length, tagged: tags.length },
-        sets: sets.map((s) => ({ title: s.title, kind: s.kind, items: s.ids.length, minutes: s.timeLimitMins, ...(s.replaces ? { replaces: true } : {}) })),
+        sets: sets.map((s) => ({
+            title: s.title, kind: s.kind, items: s.ids.length, minutes: s.timeLimitMins,
+            // A replaced set keeps its place unless the pack names one (null: kept).
+            section: s.replaces && s.section === undefined ? null : s.sectionName ?? null,
+            topic: s.replaces && s.topic === undefined ? null : s.topicName ?? null,
+            ...(s.replaces ? { replaces: true } : {}),
+        })),
         publish: pack.publish,
     };
     if (problems.length || pack.dryRun) return { ok: problems.length === 0, problems, warnings, preview };
@@ -249,7 +312,16 @@ async function importPack(pack, userId) {
         const out = [];
         for (const s of sets) {
             if (s.replaces) {
-                out.push({ ...(await assignedExams.replaceItems(s.replaces, { questionIds: s.ids, timeLimitSecs: s.timeLimitMins * 60, description: s.description, kind: s.kind }, { tx })), replaced: true });
+                out.push({
+                    ...(await assignedExams.replaceItems(s.replaces, {
+                        questionIds: s.ids, timeLimitSecs: s.timeLimitMins * 60, description: s.description, kind: s.kind,
+                        // A replaced set keeps its place unless the pack names one.
+                        ...(s.section !== undefined ? { sectionId: s.sectionId } : {}),
+                        ...(s.topic !== undefined ? { topicId: s.topicId } : {}),
+                        ...(s.order !== undefined ? { sortOrder: s.order } : {}),
+                    }, { tx })),
+                    replaced: true,
+                });
                 continue;
             }
             out.push(await assignedExams.create({
@@ -259,6 +331,9 @@ async function importPack(pack, userId) {
                 timeLimitSecs: s.timeLimitMins * 60,
                 status: pack.publish ? 'published' : 'draft',
                 kind: s.kind,
+                sectionId: s.sectionId,
+                topicId: s.topicId,
+                sortOrder: s.order ?? 0,
             }, userId, { tx, quiet: true }));
         }
         return out;

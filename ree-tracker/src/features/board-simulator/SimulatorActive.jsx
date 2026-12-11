@@ -118,6 +118,7 @@ export default function SimulatorActive({ engine, onExitReview, onLeave, isOnlin
   // An assigned set (Exams › Assigned) is named while it is taken, and can be
   // left: its deadline is absolute, and its card offers Resume.
   const assignedTitle = engine.config?.retake?.kind === 'assigned' ? engine.config.retake.title : null;
+  const assignedSection = assignedTitle ? engine.config.retake.section : null;
 
   return (
     <>
@@ -146,7 +147,10 @@ export default function SimulatorActive({ engine, onExitReview, onLeave, isOnlin
 
         {assignedTitle && !isReview && (
           <div className="flex flex-wrap items-center justify-between gap-2 -mb-3">
-            <p className="text-sm font-semibold text-textMain min-w-0 break-words" aria-hidden="true">{assignedTitle}</p>
+            <p className="text-sm font-semibold text-textMain min-w-0 break-words" aria-hidden="true">
+              {assignedSection && <span className="font-medium text-muted2">{assignedSection} · </span>}
+              {assignedTitle}
+            </p>
             {onLeave && (
               <Button size="sm" variant="ghost" onClick={onLeave} aria-label="Leave for now. The clock keeps running; resume from Exams › Assigned.">
                 Leave for now

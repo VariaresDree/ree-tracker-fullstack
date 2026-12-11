@@ -19,9 +19,11 @@ const handle = (what, fn) => async (req, res) => {
     }
 };
 
-router.get('/', handle('load the exams', async (req, res) => (
-    res.status(200).json({ items: await assignedExams.listForLearner(req.user.id) })
-)));
+// The published sets, with the sections and syllabus topics the list places them by.
+router.get('/', handle('load the exams', async (req, res) => {
+    const [items, context] = await Promise.all([assignedExams.listForLearner(req.user.id), assignedExams.listContext()]);
+    return res.status(200).json({ items, ...context });
+}));
 
 router.get('/:id/questions', handle('open that exam', async (req, res) => (
     res.status(200).json(await assignedExams.questionsForLearner(req.params.id, req.user.id))

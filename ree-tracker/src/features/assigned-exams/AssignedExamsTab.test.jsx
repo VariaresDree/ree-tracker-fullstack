@@ -14,8 +14,23 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { 
 
 const exam = (over = {}) => ({
   id: 'x1', title: 'EE prelim, week 3', description: 'Circuits 1 and Machinery 1.', subject: 'EE', itemCount: 40,
-  timeLimitSecs: 8640, publishedAt: '2026-11-20T03:00:00Z', mine: null, class: null, ...over,
+  timeLimitSecs: 8640, publishedAt: '2026-11-20T03:00:00Z', mine: null, class: null,
+  sectionId: 'test-or-evaluation', topicId: null, sortOrder: 0, ...over,
 });
+// The sections in the reviewer's order, and the syllabus (backend listForLearner).
+const SECTIONS = [
+  { id: 'preboard', name: 'Preboard', mode: 'timed' },
+  { id: 'test-or-evaluation', name: 'Test or Evaluation', mode: 'timed' },
+  { id: 'practice-problems', name: 'Practice Problems', mode: 'practice' },
+  { id: 'topic-check', name: 'Topic Check', mode: 'timed' },
+];
+const MODS = ['Electric Circuits 1', 'Electric Circuits 2', 'Electrical Machinery 1', 'Electrical Machinery 2', 'Electrical Apparatus & Devices'];
+const SYLLABUS = [
+  { id: 'alg', subject: 'Mathematics', name: 'Algebra', sortOrder: 1 },
+  { id: 'trig', subject: 'Mathematics', name: 'Trigonometry', sortOrder: 2 },
+  ...MODS.map((name, i) => ({ id: `ee${i}`, subject: 'EE', name, sortOrder: i + 1 })),
+  { id: 'psa', subject: 'EE', name: 'Power System Analysis', sortOrder: 16 },
+];
 const run = { id: 'x1', title: 'EE prelim, week 3', timeLimitSecs: 8640, questions: [{ id: 'q1', subject: 'EE', subtopic: null, text: 'Find P', options: ['1', '2'], answer: '2', fixedExplanation: 'P = VI' }] };
 
 // The simulator stub shows the router state it was opened with.
@@ -41,51 +56,89 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'Mixed', mine: { attempts: 2, best: 78, first: 64 }, class: { average: 66, takers: 5 } })];
-  apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? run : { items }));
+  apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? run : { items, sections: SECTIONS, syllabus: SYLLABUS }));
 });
 
-const T = (subject, topic, count = 10, order = null) => ({ subject, topic, count, order });
+const headings = (level) => screen.getAllByRole('heading', { level }).map((h) => h.textContent);
+// A card's groups (sections in a topic, topics in a section): lists named by their label.
+const groups = (scope = document.body) => within(scope).getAllByRole('list').filter((l) => l.hasAttribute('aria-labelledby'))
+  .map((l) => document.getElementById(l.getAttribute('aria-labelledby')).textContent);
 
 describe('Exams › Assigned', () => {
-  it('shows each posted set in its module card: kind, size, time, and whether this learner has sat it', async () => {
+  it('shows each posted set in its card: size, time, and whether this learner has sat it', async () => {
     renderTab();
-    const fresh = (await screen.findByText('EE prelim, week 3')).closest('article');
+    const fresh = await screen.findByRole('article', { name: 'EE prelim, week 3' });
     expect(within(fresh).getByText('Up next')).toBeInTheDocument();
     expect(fresh).toHaveTextContent('40 items · 2 h 24 min timed, or untimed practice');
-    expect(screen.getByRole('progressbar', { name: 'Mixed topics: 0 of 1 sets done' })).toBeInTheDocument();
+    // Not in a syllabus topic: the whole subject's card, under its section.
+    expect(screen.getByRole('progressbar', { name: 'Whole subject: 0 of 1 sets done' })).toBeInTheDocument();
+    expect(groups()).toEqual(['Test or Evaluation · 1']);
     expect(within(fresh).getByText('Circuits 1 and Machinery 1.')).toBeInTheDocument();
     expect(within(fresh).getByRole('button', { name: 'Start: EE prelim, week 3' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: /Mixed/ }));
-    const sat = screen.getByText('Mixed mock').closest('article');
+    const sat = screen.getByRole('article', { name: 'Mixed mock' });
     expect(within(sat).getByText('Best 78% · 2 tries')).toBeInTheDocument();
     expect(within(sat).getByText('Class average 66% · 5 took it')).toBeInTheDocument();
     expect(within(sat).getByRole('button', { name: 'Take again: Mixed mock' })).toBeInTheDocument();
   });
 
-  it('puts subjects in tabs and sets in module cards, in syllabus order, each test before its practice', async () => {
+  it('lays a subject out by the syllabus: the whole subject first, then each topic in order, its sets under their sections', async () => {
     items = [
-      exam({ id: 'p1', title: 'Trigonometry - Practice Problems', kind: 'practice-set', subject: 'Mathematics', topics: [T('Mathematics', 'Trigonometry', 120, 2)] }),
-      exam({ id: 't1', title: 'Trigonometry - Test', subject: 'Mathematics', topics: [T('Mathematics', 'Trigonometry', 50, 2)] }),
-      exam({ id: 'a1', title: 'Algebra - Test', subject: 'Mathematics', topics: [T('Mathematics', 'Algebra', 50, 1)] }),
-      exam({ id: 'e1', title: 'Circuits drill', subject: 'EE', topics: [T('EE', 'Circuits')] }),
+      exam({ id: 'p1', title: 'Trigonometry - Practice Problems', kind: 'practice-set', subject: 'Mathematics', sectionId: 'practice-problems', topicId: 'trig' }),
+      exam({ id: 't1', title: 'Trigonometry - Test', subject: 'Mathematics', topicId: 'trig' }),
+      exam({ id: 'a1', title: 'Algebra - Test 1', subject: 'Mathematics', topicId: 'alg', sortOrder: 1 }),
+      exam({ id: 'a2', title: 'Algebra - Evaluation', subject: 'Mathematics', topicId: 'alg', sortOrder: 0 }),
+      exam({ id: 'pb', title: 'Math Preboard 1 (MATH) CG2026A', subject: 'Mathematics', sectionId: 'preboard' }),
+      exam({ id: 'e1', title: 'Fault Analysis - Test (EE) CG2026A', subject: 'EE', topicId: 'psa' }),
     ];
     renderTab();
-    // Inside its module card a set leads with its short title ("Test"); the full one shows beneath, not only as a tooltip.
-    const algebra = (await screen.findByRole('heading', { name: 'Algebra' })).closest('section');
-    expect(within(algebra).getByText('Test').closest('article')).toHaveTextContent('Algebra - Test');
-    expect(within(screen.getByRole('radiogroup', { name: 'Subject' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Math · 3', 'EE · 1']);
-    expect(screen.queryByText('Circuits drill')).toBeNull();
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Algebra', 'Trigonometry']);
-    const trig = screen.getByRole('heading', { name: 'Trigonometry' }).closest('section');
-    expect(within(trig).getAllByRole('article').map((a) => (a.textContent.includes('Test') ? 'test' : 'practice'))).toEqual(['test', 'practice']);
-    expect(within(trig).getAllByRole('article')[1]).toHaveTextContent('40 items · untimed, or 2 h 24 min timed');
-    // A practice set opens on untimed practice.
+    await screen.findByRole('heading', { level: 3, name: 'Algebra' });
+    expect(within(screen.getByRole('radiogroup', { name: 'Subject' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Math · 5', 'EE · 1']);
+    expect(screen.getByRole('radio', { name: 'By topic' })).toBeChecked();
+    expect(headings(3)).toEqual(['Whole subject', 'Algebra', 'Trigonometry']);
+    expect(screen.queryByText(/Fault Analysis/)).toBeNull();
+    // Inside a card, the reviewer's order; a set leads with its short title, the full one beneath.
+    const algebra = screen.getByRole('heading', { level: 3, name: 'Algebra' }).closest('section');
+    expect(within(algebra).getAllByRole('article').map((a) => a.querySelector('p.font-semibold').textContent)).toEqual(['Evaluation', 'Test 1']);
+    expect(within(algebra).getByRole('article', { name: 'Test 1' })).toHaveTextContent('Algebra - Test 1');
+    const trig = screen.getByRole('heading', { level: 3, name: 'Trigonometry' }).closest('section');
+    expect(groups(trig)).toEqual(['Test or Evaluation · 1', 'Practice Problems · 1']);
+    expect(within(trig).getByRole('article', { name: 'Practice Problems' })).toHaveTextContent('40 items · untimed, or 2 h 24 min timed');
+    // A set in a practice section opens on untimed practice, and says where it sits.
     fireEvent.click(within(trig).getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
-    expect(within(screen.getByRole('dialog', { name: 'Before you start' })).getByRole('radio', { name: 'Practice' })).toBeChecked();
+    const sheet = screen.getByRole('dialog', { name: 'Before you start' });
+    expect(within(sheet).getByRole('radio', { name: 'Practice' })).toBeChecked();
+    expect(sheet).toHaveTextContent('Practice Problems · Trigonometry');
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    // Fault Analysis sits under Power System Analysis, its syllabus topic.
     fireEvent.click(screen.getByRole('radio', { name: 'EE · 1' }));
-    expect(screen.getByText('Circuits drill')).toBeInTheDocument();
+    expect(headings(3)).toEqual(['Power System Analysis']);
+    expect(screen.getByRole('article', { name: 'Fault Analysis - Test CG2026A' })).toBeInTheDocument();
+  });
+
+  it('arranges by section on request: each section in the reviewer’s order, its sets under their topics', async () => {
+    items = [
+      exam({ id: 'p1', title: 'Trigonometry - Practice Problems', subject: 'Mathematics', sectionId: 'practice-problems', topicId: 'trig' }),
+      exam({ id: 't1', title: 'Trigonometry - Test', subject: 'Mathematics', topicId: 'trig' }),
+      exam({ id: 'a1', title: 'Algebra - Test', subject: 'Mathematics', topicId: 'alg' }),
+      exam({ id: 'pb', title: 'Math Preboard 1 (MATH) CG2026A', subject: 'Mathematics', sectionId: 'preboard' }),
+    ];
+    renderTab();
+    await screen.findByRole('heading', { level: 3, name: 'Algebra' });
+    fireEvent.click(screen.getByRole('radio', { name: 'By section' }));
+    expect(headings(3)).toEqual(['Preboard', 'Test or Evaluation', 'Practice Problems']);
+    const tests = screen.getByRole('heading', { level: 3, name: 'Test or Evaluation' }).closest('section');
+    expect(groups(tests)).toEqual(['Algebra · 1', 'Trigonometry · 1']);
+    // Each row drops its group's topic from its title: "Test", with "Algebra - Test" beneath.
+    expect(within(tests).getAllByRole('article', { name: 'Test' }).map((a) => a.textContent)).toEqual([
+      expect.stringContaining('Algebra - Test'), expect.stringContaining('Trigonometry - Test'),
+    ]);
+    const preboard = screen.getByRole('heading', { level: 3, name: 'Preboard' }).closest('section');
+    expect(groups(preboard)).toEqual(['Whole subject · 1']);
+    // The section, not the old set type, says how a set starts.
+    fireEvent.click(screen.getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
+    expect(within(screen.getByRole('dialog', { name: 'Before you start' })).getByRole('radio', { name: 'Practice' })).toBeChecked();
   });
 
   it('shows what is left to take, or what is taken', async () => {
@@ -101,14 +154,13 @@ describe('Exams › Assigned', () => {
 
   it('shows how much of a set the learner has practised, and counts a set practised in full as done', async () => {
     items = [
-      exam({ id: 'p1', title: 'Algebra - Practice Problems', kind: 'practice-set', itemCount: 4, practised: { answered: 4, right: 3 }, topics: [T('Mathematics', 'Algebra', 4, 1)], subject: 'Mathematics' }),
-      exam({ id: 'p2', title: 'Algebra - Test', kind: 'exam', itemCount: 50, practised: { answered: 20, right: 15 }, topics: [T('Mathematics', 'Algebra', 50, 1)], subject: 'Mathematics' }),
+      exam({ id: 'p1', title: 'Algebra - Practice Problems', itemCount: 4, practised: { answered: 4, right: 3 }, subject: 'Mathematics', sectionId: 'practice-problems', topicId: 'alg' }),
+      exam({ id: 'p2', title: 'Algebra - Test', itemCount: 50, practised: { answered: 20, right: 15 }, subject: 'Mathematics', topicId: 'alg' }),
     ];
     renderTab();
-    const practice = (await screen.findByText('Practice Problems')).closest('article');
-    expect(practice).toHaveTextContent('Practised 4 of 4 · 75% right');
+    expect(await screen.findByRole('article', { name: 'Practice Problems' })).toHaveTextContent('Practised 4 of 4 · 75% right');
     expect(screen.getByRole('progressbar', { name: 'Algebra: 1 of 2 sets done' })).toBeInTheDocument();
-    expect(within(screen.getByText('Test').closest('article')).getByText('Up next')).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Test' })).getByText('Up next')).toBeInTheDocument();
   });
 
   it('opens the review of the learner’s last try', async () => {
@@ -150,7 +202,7 @@ describe('Exams › Assigned', () => {
     expect(await screen.findByTestId('simulator-state')).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/api/assigned-exams/x1/questions', 'GET', null, expect.anything());
     expect(simulatorState().retake).toMatchObject({
-      ownerUid: 'u1', kind: 'assigned', assigned: { id: 'x1', title: 'EE prelim, week 3', timeLimitSecs: 8640 },
+      ownerUid: 'u1', kind: 'assigned', assigned: { id: 'x1', title: 'EE prelim, week 3', timeLimitSecs: 8640, section: 'Test or Evaluation' },
     });
     expect(simulatorState().retake.questions[0]).toMatchObject({ id: 'q1', question: 'Find P', explanation: 'P = VI', subtopic: 'General' });
   });
@@ -170,7 +222,7 @@ describe('Exams › Assigned', () => {
   it('keeps the sheet open with the reason when the exam can’t be opened', async () => {
     apiRequest.mockImplementation(async (url) => {
       if (url.endsWith('/questions')) throw Object.assign(new Error('You’re in a battle with some of these questions. Finish it first.'), { status: 409 });
-      return { items };
+      return { items, sections: SECTIONS, syllabus: SYLLABUS };
     });
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
@@ -241,15 +293,14 @@ describe('Exams › Assigned', () => {
 });
 
 describe('Exams › Assigned, a long list', () => {
-  // EE: five modules of two sets each; Math: one.
-  const MODS = ['Electric Circuits 1', 'Electric Circuits 2', 'Electrical Machinery 1', 'Electrical Machinery 2', 'Electrical Apparatus & Devices'];
+  // EE: five syllabus topics of two sets each; Math: one.
   const big = () => [
     ...MODS.flatMap((m, i) => [
-      exam({ id: `t${i}`, title: `${m} - Test (EE) CG2026A`, topics: [T('EE', m, 50, 20 + i)] }),
-      exam({ id: `p${i}`, title: `${m} - Practice Problems (EE) CG2026A`, kind: 'practice-set', topics: [T('EE', m, 120, 20 + i)] }),
+      exam({ id: `t${i}`, title: `${m} - Test (EE) CG2026A`, topicId: `ee${i}` }),
+      exam({ id: `p${i}`, title: `${m} - Practice Problems (EE) CG2026A`, sectionId: 'practice-problems', topicId: `ee${i}` }),
     ]),
     // Taken, so the list opens on EE, the first subject with something to take.
-    exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topics: [T('Mathematics', 'Algebra', 50, 1)], mine: { attempts: 1, best: 90, first: 90 } }),
+    exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 1, best: 90, first: 90 } }),
   ];
   function Where() {
     return <p data-testid="where">{useLocation().search}</p>;
@@ -263,7 +314,7 @@ describe('Exams › Assigned, a long list', () => {
     </MemoryRouter>,
   );
 
-  it('folds each module to one line: how far along, and the next set with its Start', async () => {
+  it('folds each topic to one line: how far along, and the next set with its Start', async () => {
     items = big();
     items[0] = { ...items[0], mine: { attempts: 1, best: 80, first: 80 } };
     renderAt();
@@ -291,25 +342,37 @@ describe('Exams › Assigned, a long list', () => {
     expect([...picker.options].map((o) => o.textContent)).toEqual([
       'All topics · 5', ...MODS.map((m) => `${m} · 0 of 2 done`),
     ]);
-    fireEvent.change(picker, { target: { value: 'EE|Electrical Machinery 2' } });
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Electrical Machinery 2']);
+    fireEvent.change(picker, { target: { value: 'ee3' } });
+    expect(headings(3)).toEqual(['Electrical Machinery 2']);
     expect(screen.getAllByRole('article')).toHaveLength(2);
-    expect(screen.getByTestId('where').textContent).toContain('topic=EE%7CElectrical+Machinery+2');
+    expect(screen.getByTestId('where').textContent).toContain('topic=ee3');
     // Another subject starts on All topics.
     fireEvent.click(screen.getByRole('radio', { name: 'Math · 1' }));
     expect(screen.getByTestId('where').textContent).toContain('subject=Mathematics');
     expect(screen.getByTestId('where').textContent).not.toContain('topic=');
   });
 
+  it('picks a section the same way, By section', async () => {
+    items = big();
+    renderAt();
+    fireEvent.click(await screen.findByRole('radio', { name: 'By section' }));
+    const picker = screen.getByRole('combobox', { name: 'Section' });
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['All sections · 2', 'Test or Evaluation · 0 of 5 done', 'Practice Problems · 0 of 5 done']);
+    fireEvent.change(picker, { target: { value: 'practice-problems' } });
+    expect(headings(3)).toEqual(['Practice Problems']);
+    expect(groups()).toEqual(MODS.map((m) => `${m} · 1`));
+    expect(screen.getByTestId('where').textContent).toContain('view=section&section=practice-problems');
+  });
+
   it('opens on the subject and topic in the address', async () => {
     items = big();
-    renderAt('/exams?tab=assigned&subject=EE&topic=EE%7CElectrical%20Apparatus%20%26%20Devices');
+    renderAt('/exams?tab=assigned&subject=EE&topic=ee4');
     expect(await screen.findByRole('heading', { level: 3, name: 'Electrical Apparatus & Devices' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
   });
 
-  it('searches every subject by title or topic, naming each card’s subject', async () => {
-    items = big();
+  it('searches every subject by title, topic or section, naming each card’s subject', async () => {
+    items = [...big(), exam({ id: 'fa', title: 'Fault Analysis - Test (EE) CG2026A', topicId: 'psa' })];
     renderAt();
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Search' }), { target: { value: 'algebra' } });
     expect(screen.getByText('1 set matches “algebra” in every subject.')).toBeInTheDocument();
@@ -317,9 +380,13 @@ describe('Exams › Assigned, a long list', () => {
     expect(within(card).getByText('Math')).toBeInTheDocument();
     expect(within(card).getByRole('article')).toHaveTextContent('Algebra - Test (MATH) CG2026A');
     expect(screen.getByRole('combobox', { name: 'Topic' })).toBeDisabled();
+    // A topic the title doesn't name finds its sets.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'power system' } });
+    expect(headings(3)).toEqual(['Power System AnalysisEE']);
+    expect(screen.getByRole('article', { name: 'Fault Analysis - Test CG2026A' })).toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'nothing like it' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(5);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(6);
   });
 
   it('offers an unfinished timed set at the top, wherever it sits', async () => {
