@@ -36,7 +36,8 @@ export default function SetRow({ exam, tag, cardName, practice, next, saved, onS
             {shut && <StatusPill tone={shut.tone}>{shut.label}</StatusPill>}
           </div>
           <p id={titleId} className="font-semibold text-textMain break-words">{title}</p>
-          {title !== exam.title && <p className="text-xs text-muted2 break-words">{exam.title}</p>}
+          {/* The full title, when the short one dropped the card's name (not only the subject tag). */}
+          {title !== shortTitle(exam.title) && <p className="text-xs text-muted2 break-words">{exam.title}</p>}
           <p className="text-sm text-muted2">{lengthLine(exam, practice)}</p>
           {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">Covers {covers}</p>}
           {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}

@@ -21,10 +21,11 @@ function SectionRow({ section, index, count, others, busy, onSave, onMode, onShi
   const label = section.name;
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      {/* Phone: the name with its buttons, then "Sets start" beneath; wider: one line. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
         {renaming ? (
           <form
-            className="flex flex-1 flex-wrap items-end gap-2"
+            className="col-span-2 flex flex-wrap items-end gap-2 sm:col-span-1"
             onSubmit={async (e) => { e.preventDefault(); if (await onSave(section, name)) setRenaming(false); }}
           >
             <FormField label="Name" className="min-w-0 flex-1">
@@ -34,17 +35,17 @@ function SectionRow({ section, index, count, others, busy, onSave, onMode, onShi
             <Button type="button" size="sm" variant="ghost" onClick={() => { setRenaming(false); setName(section.name); }} disabled={busy}>Cancel</Button>
           </form>
         ) : (
-          <div className="min-w-0">
+          <div className="min-w-0 self-center">
             <p className="font-semibold text-textMain break-words">{label}</p>
             <p className="text-sm text-muted2">{count} {count === 1 ? 'set' : 'sets'}</p>
           </div>
         )}
-        <div className="flex flex-wrap items-end gap-2">
-          <FormField label="Sets start" className="w-44">
-            <Select value={section.mode} onChange={(e) => onMode(section, e.target.value)} disabled={busy}>
-              {MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </Select>
-          </FormField>
+        <FormField label="Sets start" className="order-last col-span-2 sm:order-none sm:col-span-1">
+          <Select value={section.mode} onChange={(e) => onMode(section, e.target.value)} disabled={busy}>
+            {MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </Select>
+        </FormField>
+        <div className="flex items-center justify-end gap-0.5 self-center sm:self-end">
           <Button size="sm" variant="ghost" onClick={() => onShift(index, -1)} disabled={busy || index === 0} aria-label={`Move up: ${label}`}>
             <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
           </Button>

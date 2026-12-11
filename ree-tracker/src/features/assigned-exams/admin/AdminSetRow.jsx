@@ -31,7 +31,8 @@ export default function AdminSetRow({ exam, cardName, ctx, busy, onEdit, onProof
             {!exam.locked && exam.availability === 'closed' && <StatusPill tone="neutral">Closed</StatusPill>}
           </div>
           <p className="font-semibold text-textMain break-words min-w-0">{title}</p>
-          {title !== exam.title && <p className="text-xs text-muted2 break-words min-w-0">{exam.title}</p>}
+          {/* The full title, when the short one dropped the card's name (not only the subject tag). */}
+          {title !== shortTitle(exam.title) && <p className="text-xs text-muted2 break-words min-w-0">{exam.title}</p>}
           <p className="text-sm text-muted2">
             {subject} · {exam.itemCount} items · {examLength(exam.timeLimitSecs)}
             {section.mode === 'practice' && ' · starts untimed'}
