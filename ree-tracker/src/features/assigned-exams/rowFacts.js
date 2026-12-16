@@ -15,7 +15,7 @@ export function rowPills(exam, { resuming, next, fresh }) {
   const shut = SHUT[exam.availability];
   const pills = [];
   if (exam.mine) pills.push({ tone: exam.mine.best >= PASS ? 'success' : 'amber', label: triesLine(exam.mine) });
-  else if (resuming) pills.push({ tone: 'velocity', label: 'In progress' });
+  else if (resuming && !shut) pills.push({ tone: 'velocity', label: 'In progress' });
   else if (!shut && (next || fresh)) pills.push({ tone: 'velocity', label: next ? 'Up next' : 'New' });
   if (shut) pills.push(shut);
   return pills;

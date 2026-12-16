@@ -463,7 +463,7 @@ describe('Exams › Assigned, set names', () => {
     expect(row).not.toHaveTextContent('or untimed practice');
   });
 
-  it('the whole row starts the set: its start button stretches over the row', async () => {
+  it('the start button stretches over the whole row', async () => {
     items = ALG();
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
@@ -472,7 +472,9 @@ describe('Exams › Assigned, set names', () => {
     expect(start.className).toContain("after:absolute");
     expect(start.className).toContain('after:inset-0');
     // No positioned element between the row and its button would clip the overlay.
-    for (let el = start.parentElement; el && el !== row; el = el.parentElement) expect(el.className).not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/);
+    expect(start.className).toContain('active:!transform-none');
+    expect(start.className).toContain('hover:!filter-none');
+    for (let el = start; el && el !== row; el = el.parentElement) expect(el.className).not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/);
     fireEvent.click(start);
     expect(screen.getByRole('dialog', { name: 'Algebra · Test' })).toBeVisible();
   });
@@ -496,9 +498,8 @@ describe('Exams › Assigned, set names', () => {
     items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
-    const line = within(row).getByText('Algebra · Test').parentElement.parentElement;
-    expect(line).toHaveClass('flex');
-    expect(line).toContainElement(within(row).getByText('Up next'));
+    const line = within(row).getByText('Up next').closest('[data-row-line]');
+    expect(line).toContainElement(within(row).getByText('Algebra · Test'));
   });
 
   it('Continue names the set by its label', async () => {

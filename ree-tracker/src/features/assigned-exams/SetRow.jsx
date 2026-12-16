@@ -14,7 +14,10 @@ import { rowChips, rowPills } from './rowFacts';
 // set has no button, so nothing on its row is tappable.
 
 // Stretches the button's hit area over the row (the article is `relative`).
-const STRETCH = "after:absolute after:inset-0 after:content-['']";
+// A transform or filter on the button would make it the containing block of
+// its ::after and shrink the overlay to the button, so the press scale
+// (.btn-press:active) and the primary hover brightness are switched off here.
+const STRETCH = "after:absolute after:inset-0 after:content-[''] active:!transform-none hover:!filter-none";
 
 export default function SetRow({ exam, practice, next, fresh, saved, place = null, onStart }) {
   const navigate = useNavigate();
@@ -28,7 +31,7 @@ export default function SetRow({ exam, practice, next, fresh, saved, place = nul
   return (
     <li className="min-w-0 py-3 first:pt-0 last:pb-0">
       <article aria-labelledby={titleId} className="relative flex min-h-11 flex-col gap-1">
-        <div className="flex items-start justify-between gap-3">
+        <div data-row-line className="flex items-start justify-between gap-3">
           <SetTitle id={titleId} title={exam.title} className="font-semibold text-textMain" />
           {pills.length > 0 && (
             <div className="flex shrink-0 flex-col items-end gap-1">

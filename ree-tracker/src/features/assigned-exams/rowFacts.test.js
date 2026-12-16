@@ -14,6 +14,9 @@ describe('rowPills', () => {
   it('says In progress while resuming', () => {
     expect(rowPills(base, { ...none, resuming: true })).toEqual([{ tone: 'velocity', label: 'In progress' }]);
   });
+  it('a shut set that is resuming shows its shut pill only', () => {
+    expect(rowPills({ ...base, availability: 'closed' }, { ...none, resuming: true }).map((p) => p.label)).toEqual(['Closed']);
+  });
   it('a score wins over resuming', () => {
     expect(rowPills({ ...base, mine: { best: 80, attempts: 1 } }, { ...none, resuming: true })).toHaveLength(1);
   });
