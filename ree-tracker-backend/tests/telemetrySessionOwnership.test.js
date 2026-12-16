@@ -229,3 +229,23 @@ describe('spaced review is scheduled inside the same transaction', () => {
         expect(sqlOf(rollup)).toContain('GREATEST');
     });
 });
+
+describe('recordAttempts writes serverGraded', () => {
+    it('marks an attempt with a userAnswer as server-graded, and a self-graded one as not', async () => {
+        await recordAttempts({
+            ...oneAttempt('sess-1'),
+            attempts: [
+                { questionId: 'q1', userAnswer: 'A', clientAttemptId: 'cid-sg-1' },
+                { questionId: 'q1', isCorrect: true, clientAttemptId: 'cid-sg-2' },
+            ],
+        });
+
+        const create = calls.find((c) => c.name === 'questionAttempt.createMany');
+        const byCid = Object.fromEntries(create.args.data.map((r) => [r.clientAttemptId, r]));
+        expect(byCid['cid-sg-1'].serverGraded).toBe(true);
+        expect(byCid['cid-sg-2'].serverGraded).toBe(false);
+        // The other transient fields are still stripped before the insert.
+        expect(byCid['cid-sg-1']).not.toHaveProperty('_serverGraded');
+        expect(byCid['cid-sg-1']).not.toHaveProperty('_difficulty');
+    });
+});
