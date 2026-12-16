@@ -12,7 +12,68 @@ section 1).
 
 Thermodynamics tools, fluids and mechanics tools, a complex-number calculator mode, engineering economics and more are listed, with how to add them, in [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md).
 
-## 0l. Assigned exams round of 2026-12-01 (read this first)
+## 0m. Handoff, 2026-12-16 (read this first)
+
+This closes the session that ran from 2026-12-01 to 2026-12-16 (Assigned exams, the Coach G packs, then the
+rankings-and-assigned spec). Everything below is merged into `main` and live.
+
+### Where things stand
+
+- **Merged and deployed:**
+  - [#426](https://github.com/VariaresDree/ree-tracker-fullstack/pull/426) rankings paging, the NEW badge, full set names;
+  - [#427](https://github.com/VariaresDree/ree-tracker-fullstack/pull/427) Assigned rows on two lines, tap anywhere to start;
+  - [#428](https://github.com/VariaresDree/ree-tracker-fullstack/pull/428) the Rankings page.
+- **Rankings page:** migration `20270117000000_rankings_page` applied 2026-12-16 19:33 UTC, with row-level security on `RankScore` and `RankSnapshot`. `RankScore` fills 25 learners per rebuild (24 of 36 an hour after deploy). The first weekly snapshot, and with it the change arrows, comes on the first Monday rebuild with every learner scored.
+- **Owner checks done:** Rankings checked on a phone, and the EE Final and EE Preboard 1 explanations approved. Explanation review is empty (0 PENDING).
+- **Live content (read-only, 2026-12-16):** 134 assigned sets, all published except `P2026L Math 01 Evaluation Exam`, which the owner holds back.
+
+  | Section | Sets |
+  |---|---|
+  | Preboard (Math 3, ESAS 2, EE 3) | 8 |
+  | Weekly Exam (Math 1 and 2) | 2 |
+  | Test or Evaluation | 35 |
+  | Practice Problems | 38 |
+  | Quizzes | 1 |
+  | Topic Check (one per syllabus topic) | 50 |
+
+  The bank holds 29,689 questions and the database is 192 MB (free limit 500 MB; see `docs/app-review-2026-12.md`, Free-tier headroom).
+- **Spec `docs/superpowers/specs/2026-12-16-rankings-and-assigned-design.md`:** Parts A, B and C are shipped. Part D (the ESAS and EE weekly exam packs) moves to the owner's content session on their own computer.
+
+### Starting the next sessions
+
+- **Content (modules, question sets, weekly exams):** follow `docs/agents/cloud-module-session.md` and the recipe in `docs/module-packs.md`.
+  - Each set names its `section` (Preboard, Weekly Exam, Refresher, Test or Evaluation, Practice Problems, Quizzes, Topic Check) and its `topic` (a syllabus topic, or `Whole subject`).
+  - Weekly exams use `section: "Weekly Exam"`, `topic: "Whole subject"`, and the board's time for the subject: Math 300 min, ESAS 240, EE 360. They are titled like `Math Weekly Exam 1 (MATH) CG2026A`.
+  - Packs never go in the repo (`packs/` and `*.pack.json` are ignored). The repo is public.
+- **Code (bugs, features, improvements):** start from the list below, then `docs/app-review-2026-12.md` › Ranked improvements. Rules that held all round:
+  - one PR per coherent change, with What / Why / How / Checks / After deploy;
+  - `FEATURES.md` in the same commit (CLAUDE.md);
+  - the boot bundle under budget (`npm run check:bundle`), with new screens lazy;
+  - free tiers only;
+  - production writes guarded, and checks read-only.
+
+### Suggested first code round
+
+1. **A podium for the top three on Rankings** (owner's reference image, 2026-12-16, a mobile "Top Players" panel). The image is a style reference only; build it with the app's own tokens and components.
+   - **Podium:** three columns above the list, 2nd left, 1st centre (tallest, gold, star or crown), 3rd right (bronze). Each column shows its rank number, the learner's avatar or initial in a ring, and the name under it.
+   - **Rows from 4 down:** rounded pills, each with a rank badge, avatar, name, and the score right-aligned.
+   - **Period switch** under the list: Weekly / Monthly / All time. Today's tabs are Overall (all time, the ability score) and This week. "Monthly" would be new: first-try correct answers this Manila month, like `/api/rankings/week`.
+   - **Global / Friends** at the top of the reference: maps to classes or cohorts (app review #3). Leave it out until cohorts exist.
+   - **Keep from today's page:** the Your standing card, the pinned own row, online dots, provisional learners, the Exams tab, and dark and light themes at 375 px.
+   - **Files:** `ree-tracker/src/features/rankings/` (`OverallTab.jsx`, `WeekTab.jsx`, `RankRow.jsx`, `StandingCard.jsx`) and `ree-tracker-backend/src/routes/rankingsRoutes.js`.
+2. **Push when a scheduled or weekly exam opens** (app review #2). It pairs with the weekly sets now going live.
+3. **Deferred minors from the Rankings review** (none blocks learners):
+   - The legacy `/api/leaderboard/paginated` still sends `studiedToday` for learners who turned online status off. No current screen calls it, only stale clients. Drop the field for them, or retire the route.
+   - The legacy `/api/leaderboard/me` counts every answer, not first tries, in `needed`.
+   - Live-path tie ranks: `me.rank` counts the scores above, while rows break ties by `userId`, so tied learners can disagree by one.
+   - `respondStale` leaves out `provisional` and `presence` (the client copes).
+   - `/api/rankings/exams` has no cache, and `/week` is uncapped.
+   - Missing tests: an exam with fewer than 3 takers returns 404; `/week` with a learner who has no rank.
+   - Blank answers don't count as a first try (owner's call; deferred).
+   - Opted-out learners' activity can still be inferred from a rising streak or answer count (a policy question, not a bug).
+4. **Earlier deferred minors** are listed under 0l ("Deferred minors from the final review").
+
+## 0l. Assigned exams round of 2026-12-01
 
 Spec `docs/superpowers/specs/2026-12-01-assigned-exams-round-design.md`, plan `docs/superpowers/plans/2026-12-01-assigned-exams-round.md` (Tasks 1–9 are PR 1; Tasks 10–13, the learner side, are PR 2).
 
@@ -90,7 +151,7 @@ Plan: `pasted-content-id-8a6f-help-me-functional-book.md` (owner's machine): ran
 
 - **Rankings (PR 1):** ranked = 20+ server-graded answers, by ability; a negative θ is ranked. `/me` sends `answered` and `needed`. The "you are here" row carries its rank. Not verified live: open Exams › Rankings signed in as the owner after deploy, and check the card and the row agree.
 - **Deleted sittings (PR 2):** a try at an assigned exam deleted from Past sittings leaves its tries, best, first score, Taken and the reviewer's results (`sittingsFor` filters `hiddenFromHistory`); Undo (`/sessions/:id/unhide`) restores it. Answers still count. Proven against Postgres only in CI (`assignedExams.dbtest.js`). Not verified live: delete the owner's own test try, check Exams › Assigned and Results, then Undo.
-- **Rankings page (PR 3):** `/rankings` with Exams, Overall and This week tabs, a Your standing card, online dots with an Account › Privacy switch, and an Overall score on first tries only. Not verified live: open `/rankings` after deploy, switch the dot off in Account › Privacy and check it disappears for others.
+- **Rankings page (PR 3):** `/rankings` with Exams, Overall and This week tabs, a Your standing card, online dots with an Account › Privacy switch, and an Overall score on first tries only. Merged as #428 and checked live by the owner on 2026-12-16 (see 0m).
 
 ## 0j. Handover, Assigned exams round of 2026-11-24
 
