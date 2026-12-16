@@ -18,10 +18,13 @@ import PhoneHeader from './PhoneHeader';
 import BottomBar from './BottomBar';
 import { RAIL_QUERY } from './navModel';
 import { applyUpdateIfSafe } from '../services/appUpdate';
+import usePresenceHeartbeat from '../features/rankings/usePresenceHeartbeat';
 
 export default function MainLayout({ children }) {
   // The theme and background (hooks/useAppearance; /focus uses it too).
   useAppearance();
+  // Tells the server this learner is here (the Rankings page's online dots).
+  usePresenceHeartbeat();
   const location = useLocation();
   // A move to a calm screen is a safe moment to load a new version of the
   // app that has arrived (services/appUpdate); a no-op when there is none.

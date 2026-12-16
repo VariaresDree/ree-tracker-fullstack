@@ -26,6 +26,7 @@ const Today = lazy(() => import('./pages/Today'));
 const Practice = lazy(() => import('./pages/Practice'));
 const Exams = lazy(() => import('./pages/Exams'));
 const Progress = lazy(() => import('./pages/Progress'));
+const RankingsPage = lazy(() => import('./features/rankings/RankingsPage'));
 const BoardSimulator = lazy(() => import('./pages/BoardSimulator'));
 const Library = lazy(() => import('./pages/Library'));
 const Account = lazy(() => import('./pages/Account'));
@@ -106,6 +107,7 @@ const SecureAppTerminal = () => {
             {/* A printed set's scanned sheets: scores, item analysis, CSV. */}
             <Route path="exams/paper-sets/:setId" element={page('Paper set results', <PaperSetResults />)} />
             <Route path="progress" element={page('Progress', <Progress />)} />
+            <Route path="rankings" element={page('Rankings', <RankingsPage />)} />
             <Route path="library" element={page('Library', <Library />)} />
             <Route path="account" element={page('Account', <Account />)} />
             <Route path="admin" element={page('Admin', <AdminRoute><Admin /></AdminRoute>)} />

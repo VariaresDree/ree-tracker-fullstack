@@ -2,12 +2,13 @@
 //
 // Every timed test in one place: mock boards (one subject, a mixed paper, the
 // full three-section board, or a custom set), the Gauntlet ladder, battles
-// with friends, the rankings, and your past sittings. These were split between a "Board Simulator"
+// with friends, a Rankings tab that opens the Rankings page (/rankings), and your past sittings. These were split between a "Board Simulator"
 // nav item behind a confirm modal and an "Arena" whose label said leaderboards
 // but which opened on battles, with the Gauntlet hidden inside it.
 // The exam runners keep their own URLs (/simulator, /gauntlet/:level,
 // /battle/:id) and light Exams in the nav.
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { lazy } from '../utils/lazyWithRetry';
 import useTabParam from '../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
@@ -23,13 +24,13 @@ const GauntletTab = lazy(() => import('../features/exams/GauntletTab'));
 // Exams the reviewer (the admin) posted from the question bank.
 const AssignedExamsTab = lazy(() => import('../features/assigned-exams/AssignedExamsTab'));
 const BattlesTab = lazy(() => import('../features/exams/BattlesTab'));
-const RankingsTab = lazy(() => import('../features/exams/RankingsTab'));
 // The mock-board ledger (score trend, verdicts, reviews). It was the last card
 // on the old Dashboard.
 const MockBoardAnalytics = lazy(() => import('../components/MockBoardAnalytics'));
 // Mock boards printed on paper, their scanned answer sheets and results.
 const PaperSetsTab = lazy(() => import('../features/paper-sets/PaperSetsTab'));
 
+// The Rankings entry is a doorway: choosing it (or an old ?tab=rankings link) goes to /rankings.
 const TABS = [
   { id: 'mock', label: 'Mock board', icon: Zap },
   { id: 'assigned', label: 'Assigned', icon: FileText },
@@ -73,15 +74,19 @@ function useNewAssigned(active) {
 }
 
 export default function Exams() {
+  const navigate = useNavigate();
   const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'mock');
   const fresh = useNewAssigned(tab === 'assigned');
   const tabs = TABS.map((t) => (t.id === 'assigned' && fresh > 0 ? { ...t, badge: `${fresh} new` } : t));
+
+  // Rankings has its own page now; an old ?tab=rankings link lands there.
+  if (tab === 'rankings') return <Navigate to="/rankings" replace />;
 
   return (
     <Page>
       <PageHeader title="Exams" />
       <ModeGuide folded here={GUIDE_HERE[tab]} />
-      <Tabs id="exams" label="Exam types" active={tab} onChange={setTab} tabs={tabs} />
+      <Tabs id="exams" label="Exam types" active={tab} onChange={(id) => (id === 'rankings' ? navigate('/rankings') : setTab(id))} tabs={tabs} />
 
       <TabPanel id="exams" active={tab}>
       {tab === 'mock' ? (
@@ -92,7 +97,6 @@ export default function Exams() {
             {tab === 'assigned' && <AssignedExamsTab />}
             {tab === 'gauntlet' && <GauntletTab />}
             {tab === 'battles' && <BattlesTab />}
-            {tab === 'rankings' && <RankingsTab />}
             {tab === 'history' && <MockBoardAnalytics />}
             {tab === 'paper' && <PaperSetsTab />}
           </Suspense>

@@ -6,9 +6,11 @@ import { PRIMARY_NAV, activeNavId } from './navModel';
 // Materials missing from the phone bar, Profile missing from the sidebar), and
 // never lit /simulator.
 describe('navModel', () => {
-    it('has exactly the five learner destinations, in order', () => {
-        expect(PRIMARY_NAV.map((n) => n.label)).toEqual(['Today', 'Practice', 'Exams', 'Progress', 'Library']);
-        expect(PRIMARY_NAV.map((n) => n.to)).toEqual(['/', '/practice', '/exams', '/progress', '/library']);
+    it('has the five bottom-bar destinations and Rankings (sidebar and phone header only), in order', () => {
+        expect(PRIMARY_NAV.map((n) => n.label)).toEqual(['Today', 'Practice', 'Exams', 'Progress', 'Rankings', 'Library']);
+        expect(PRIMARY_NAV.map((n) => n.to)).toEqual(['/', '/practice', '/exams', '/progress', '/rankings', '/library']);
+        expect(PRIMARY_NAV.filter((n) => n.bar !== false).map((n) => n.label)).toEqual(['Today', 'Practice', 'Exams', 'Progress', 'Library']);
+        expect(PRIMARY_NAV.find((n) => n.id === 'rankings').bar).toBe(false);
     });
 
     it.each([
@@ -22,6 +24,7 @@ describe('navModel', () => {
         ['/battle/ABC123', 'exams'],
         ['/arena', 'exams'],
         ['/progress', 'progress'],
+        ['/rankings', 'rankings'],
         ['/library', 'library'],
         ['/materials', 'library'],
         ['/account', 'account'],

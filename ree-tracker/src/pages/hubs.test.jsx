@@ -14,7 +14,6 @@ vi.mock('../features/assigned-exams/assignedExamsApi', () => ({
     listAssignedBoard, markAssignedSeen, badgeSeenAt: (board) => board.seenAt,
 }));
 vi.mock('../features/exams/BattlesTab', () => ({ default: () => <p>exams:battles</p> }));
-vi.mock('../features/exams/RankingsTab', () => ({ default: () => <p>exams:rankings</p> }));
 vi.mock('../components/MockBoardAnalytics', () => ({ default: () => <p>past-sittings</p> }));
 vi.mock('../features/paper-sets/PaperSetsTab', () => ({ default: () => <section><h2>Paper sets</h2><p>exams:paper</p></section> }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' }, isAdmin: false }) }));
@@ -63,12 +62,12 @@ describe('Exams', () => {
         ]);
     });
 
-    it.each(['assigned', 'gauntlet', 'battles', 'rankings', 'paper'])('?tab=%s shows that section', async (tab) => {
+    it.each(['assigned', 'gauntlet', 'battles', 'paper'])('?tab=%s shows that section', async (tab) => {
         at(`/exams?tab=${tab}`, Exams);
         expect(await screen.findByText(`exams:${tab}`)).toBeInTheDocument();
     });
 
-    it.each(['mock', 'gauntlet', 'battles', 'rankings', 'history', 'paper'])('?tab=%s: headings step down from the h1', async (tab) => {
+    it.each(['mock', 'gauntlet', 'battles', 'history', 'paper'])('?tab=%s: headings step down from the h1', async (tab) => {
         const { container } = at(`/exams?tab=${tab}`, Exams);
         if (tab !== 'mock') await screen.findByText(tab === 'history' ? 'past-sittings' : `exams:${tab}`);
         expectNoSkippedLevels(container);
@@ -112,6 +111,17 @@ describe('Exams', () => {
         expect(await screen.findByText('exams:assigned')).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: 'Assigned' })).toBeInTheDocument();
         listAssignedBoard.mockResolvedValue({ items: [], seenAt: SEEN });
+    });
+
+    it('?tab=rankings lands on the Rankings page', () => {
+        at('/exams?tab=rankings', Exams);
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
+    });
+
+    it('choosing the Rankings tab goes to the Rankings page', () => {
+        at('/exams', Exams);
+        fireEvent.click(screen.getByRole('tab', { name: 'Rankings' }));
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
     });
 
     it('past sittings (the mock-board ledger, from the old dashboard) is its own tab', async () => {

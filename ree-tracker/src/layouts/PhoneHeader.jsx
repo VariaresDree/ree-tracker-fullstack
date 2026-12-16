@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import FocusLauncher from '../components/focus/FocusLauncher';
 import OfflineStatusBadge from '../components/OfflineStatusBadge';
 import { Logo, Wordmark } from '../components/ui';
+import { Trophy } from '../components/ui/icons';
 import AccountMenu from './AccountMenu';
 
 export default function PhoneHeader() {
@@ -18,6 +19,9 @@ export default function PhoneHeader() {
       </Link>
 
       <div className="flex items-center gap-1">
+        <Link to="/rankings" aria-label="Rankings" className="touch-target inline-flex items-center justify-center text-muted hover:text-textMain">
+          <Trophy size={20} aria-hidden="true" />
+        </Link>
         {/* Opens the full-screen timer (/focus), with a dot while a block runs. */}
         <FocusLauncher variant="header" />
         <Link to="/account#offline" aria-label="Connection and offline pack" className="touch-target inline-flex items-center justify-center">
