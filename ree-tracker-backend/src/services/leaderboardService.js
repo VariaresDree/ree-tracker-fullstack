@@ -171,6 +171,8 @@ async function doRefresh() {
             attempts.set(r.userId, cur);
         }
         const entries = buildEntries(users, { activeDays, attempts, lastStudyDay, rankScores, prevRanks }, now);
+        // The week's first rebuild IS the week's baseline: no change yet.
+        if (snapshotRows.length === 0) for (const e of entries) e.prevRank = e.rank;
         await prisma.$transaction([
             prisma.leaderboardEntry.deleteMany({}),
             prisma.leaderboardEntry.createMany({ data: entries }),

@@ -101,6 +101,8 @@ describe('refreshRankScores', () => {
         expect(sql).toContain('r."userId" IS NULL');
         expect(sql).toContain('a."createdAt" > r."computedAt"');
         expect(sql).toContain('r."computedAt" <');
+        // Decay alone is only refreshed for learners active in the last 30 days.
+        expect(sql).toContain('u."lastActive" >=');
         expect(sql).toContain('ORDER BY COALESCE(r."computedAt"');
         expect(values).toContainEqual(daysAgo(1));
         expect(values).toContain(MAX_USERS_PER_REFRESH);

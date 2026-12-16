@@ -18,6 +18,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_USERS_PER_REFRESH = 25;
 // Stored item parameters are trusted only once this many answers fed them.
 const MIN_CALIBRATION_N = 30;
+// Same 30-day "active" window the leaderboard ranks within.
+const ACTIVE_DAYS = 30;
 
 /**
  * The learner's graded first tries inside the ranking window, one row per
@@ -89,12 +91,16 @@ function manilaWeekStart(date = new Date()) {
 
 /**
  * Recompute RankScore for learners who need it: no row yet but some attempt, an
- * attempt newer than the row, or a row over a day old. Oldest first, at most
+ * attempt newer than the row, or a row over a day old for a learner active in
+ * the last 30 days. Oldest first, at most
  * MAX_USERS_PER_REFRESH per call.
  * @returns {Promise<number>} learners recomputed
  */
 async function refreshRankScores(now = new Date()) {
     const dayAgo = new Date(now.getTime() - DAY_MS);
+    // Decay alone only matters for learners who can be ranked (active in the
+    // last 30 days); a dormant learner is recomputed when they answer again.
+    const activeSince = new Date(now.getTime() - ACTIVE_DAYS * DAY_MS);
     const due = await prisma.$queryRaw`
         SELECT u."id"
         FROM "User" u
@@ -102,7 +108,7 @@ async function refreshRankScores(now = new Date()) {
         WHERE (r."userId" IS NULL
                AND EXISTS (SELECT 1 FROM "QuestionAttempt" a WHERE a."userId" = u."id"))
            OR (r."userId" IS NOT NULL
-               AND (r."computedAt" < ${dayAgo}
+               AND ((r."computedAt" < ${dayAgo} AND u."lastActive" >= ${activeSince})
                     OR EXISTS (SELECT 1 FROM "QuestionAttempt" a
                                WHERE a."userId" = u."id" AND a."createdAt" > r."computedAt")))
         ORDER BY COALESCE(r."computedAt", TIMESTAMP 'epoch') ASC

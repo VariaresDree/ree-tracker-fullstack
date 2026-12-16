@@ -67,6 +67,12 @@ describe('the rebuild with ranking scores', () => {
         expect(createManySnapshot).not.toHaveBeenCalled();
     });
 
+    it('the week\'s first rebuild is its own baseline: prevRank equals rank', async () => {
+        await refreshLeaderboard();
+        const { data } = createManyEntries.mock.calls[0][0];
+        expect(data.map((e) => [e.userId, e.rank, e.prevRank])).toEqual([['b', 1, 1], ['a', 2, 2]]);
+    });
+
     it('prevRank on each entry is the learner\'s rank in this week\'s snapshot', async () => {
         snapshotRows = [{ userId: 'a', rank: 1, score: 0.8 }, { userId: 'b', rank: 2, score: 0.7 }];
         await refreshLeaderboard();
