@@ -21,10 +21,9 @@ export function rowPills(exam, { resuming, next, fresh }) {
   return pills;
 }
 
-/** The facts line: where it sits (when the card doesn't say), its size, and its time. */
-export function rowChips(exam, { place, practice }) {
+/** The facts line: its size and its time. Where it sits is the card's group label. */
+export function rowChips(exam, { practice }) {
   return [
-    ...(place ? [place] : []),
     `${exam.itemCount} items`,
     practice ? 'untimed' : `${examLength(exam.timeLimitSecs)} timed`,
   ];

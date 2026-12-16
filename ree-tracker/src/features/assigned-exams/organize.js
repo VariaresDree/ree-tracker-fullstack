@@ -106,7 +106,9 @@ export function byTopic(exams, context) {
 /**
  * By section: [{ key, kind: 'section', section, name, exams, groups }], in
  * the admin's section order (Unsorted last); each block's `groups` are its
- * sets by topic (Whole subject first), in syllabus order.
+ * sets by topic (Whole subject first), in syllabus order. When a section
+ * holds sets of several subjects, each whole-subject group reads "Whole Math",
+ * "Whole EE".
  */
 export function bySection(exams, context) {
   const ix = placeIndex(context);
@@ -115,8 +117,13 @@ export function bySection(exams, context) {
     return { key: `section:${s.id}`, kind: 'section', section: s, name: s.name, rank: s.rank };
   }).sort((a, b) => a.rank - b.rank);
   for (const b of blocks) {
-    b.groups = byTopic(b.exams, context).map((t) => ({
-      key: `${b.key}|${t.key}`, name: t.name, topic: t.topic, subject: t.subject, exams: t.exams.slice().sort(bySetOrder),
+    const topics = byTopic(b.exams, context);
+    // A search can bring several subjects into one section; their whole-subject
+    // groups would all read "Whole subject", so each names its subject.
+    const manySubjects = new Set(topics.map((t) => t.subject)).size > 1;
+    b.groups = topics.map((t) => ({
+      key: `${b.key}|${t.key}`, name: manySubjects && t.kind === WHOLE ? `Whole ${subjectLabel(t.subject)}` : t.name,
+      topic: t.topic, subject: t.subject, exams: t.exams.slice().sort(bySetOrder),
     }));
     b.exams = b.groups.flatMap((g) => g.exams);
   }
@@ -161,12 +168,3 @@ export function topicChoices(subject, syllabus) {
     .sort((a, b) => subjectRank(normalizeSubject(a.subject)) - subjectRank(normalizeSubject(b.subject)) || (a.sortOrder ?? LAST) - (b.sortOrder ?? LAST));
   return [{ value: '', label: 'Whole subject' }, ...own.map((t) => ({ value: t.id, label: subject === 'Mixed' ? `${t.name} (${subjectLabel(normalizeSubject(t.subject))})` : t.name }))];
 }
-
-// What a row's card doesn't say: the section in a topic card, the topic in a section card.
-export const otherAxis = (exam, ctx, view) => {
-  if (view === 'section') {
-    const topic = ctx.topicOf(exam);
-    return topic.id == null ? `Whole ${subjectName(exam)}` : topic.name;
-  }
-  return ctx.sectionOf(exam).name;
-};

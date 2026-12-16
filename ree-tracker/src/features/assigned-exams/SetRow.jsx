@@ -6,8 +6,7 @@ import { availabilityLine, classLine, practisedLine, RESUME, topicsLine } from '
 import { rowChips, rowPills } from './rowFacts';
 
 // One set in a learner's card (Exams › Assigned), in two lines: its name with
-// its status beside it, then small facts (`place` names where else it sits: its
-// section in a topic card, its topic in a section card). The action button
+// its status beside it, then small facts (items, time). The action button
 // stretches over the whole row, so a tap anywhere starts the set; the Review
 // last try link stays above it. Only the card's next set to take gets the
 // filled button, so a card never shows a stack of equal purple bars. A shut
@@ -16,10 +15,13 @@ import { rowChips, rowPills } from './rowFacts';
 // Stretches the button's hit area over the row (the article is `relative`).
 // A transform or filter on the button would make it the containing block of
 // its ::after and shrink the overlay to the button, so the press scale
-// (.btn-press:active) and the primary hover brightness are switched off here.
-const STRETCH = "after:absolute after:inset-0 after:content-[''] active:!transform-none hover:!filter-none";
+// (.btn-press:active) and the primary hover brightness are switched off here;
+// the article tints on hover instead (has-[button:hover]). The overlay covers
+// the row's text, so any future link or tooltip on the row needs `relative
+// z-10`, as Review last try has.
+const STRETCH = "cursor-pointer after:absolute after:inset-0 after:cursor-pointer after:content-[''] active:!transform-none hover:!filter-none";
 
-export default function SetRow({ exam, practice, next, fresh, saved, place = null, onStart }) {
+export default function SetRow({ exam, practice, next, fresh, saved, onStart }) {
   const navigate = useNavigate();
   const resuming = saved?.assignedExamId === exam.id;
   const practised = practisedLine(exam.practised, exam.itemCount);
@@ -30,7 +32,7 @@ export default function SetRow({ exam, practice, next, fresh, saved, place = nul
   const pills = rowPills(exam, { resuming, next, fresh });
   return (
     <li className="min-w-0 py-3 first:pt-0 last:pb-0">
-      <article aria-labelledby={titleId} className="relative flex min-h-11 flex-col gap-1">
+      <article aria-labelledby={titleId} className="relative -mx-2 flex min-h-11 flex-col gap-1 rounded-[var(--radius-default)] px-2 has-[button:hover]:bg-surface2/50">
         <div data-row-line className="flex items-start justify-between gap-3">
           <SetTitle id={titleId} title={exam.title} className="font-semibold text-textMain" />
           {pills.length > 0 && (
@@ -40,7 +42,7 @@ export default function SetRow({ exam, practice, next, fresh, saved, place = nul
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {rowChips(exam, { place, practice }).map((c) => <Badge key={c} tone="neutral">{c}</Badge>)}
+          {rowChips(exam, { practice }).map((c) => <Badge key={c} tone="neutral">{c}</Badge>)}
         </div>
         {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">Covers {covers}</p>}
         {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}

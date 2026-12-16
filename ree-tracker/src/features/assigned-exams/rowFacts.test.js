@@ -44,13 +44,13 @@ describe('rowPills', () => {
 });
 
 describe('rowChips', () => {
-  it('lists place, items and time', () => {
-    expect(rowChips(base, { place: 'Test or Evaluation', practice: false })).toEqual(['Test or Evaluation', '50 items', '1 h 30 min timed']);
-  });
-  it('leaves out a missing place', () => {
-    expect(rowChips(base, { place: null, practice: false })).toEqual(['50 items', '1 h 30 min timed']);
+  it('lists items and time', () => {
+    expect(rowChips(base, { practice: false })).toEqual(['50 items', '1 h 30 min timed']);
   });
   it('says untimed for practice', () => {
-    expect(rowChips(base, { place: 'Practice Problems', practice: true })).toEqual(['Practice Problems', '50 items', 'untimed']);
+    expect(rowChips(base, { practice: true })).toEqual(['50 items', 'untimed']);
+  });
+  it('never names where the set sits: the card’s group label does', () => {
+    expect(rowChips(base, { place: 'Test or Evaluation', practice: false })).toEqual(['50 items', '1 h 30 min timed']);
   });
 });

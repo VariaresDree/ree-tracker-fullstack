@@ -64,7 +64,7 @@ describe('AssignedExamsAdmin', () => {
     renderAt();
     const draft = (await screen.findByText('EE prelim')).closest('li');
     expect(within(draft).getByText('Draft')).toBeInTheDocument();
-    expect(draft).toHaveTextContent('Test or Evaluation40 items2 h 24 min timed');
+    expect(draft).toHaveTextContent('40 items2 h 24 min timed');
     const live = screen.getByText('Circuits mock').closest('li');
     expect(within(live).getByText('Published')).toBeInTheDocument();
     // Unpublish waits under More; Results is on the row.
@@ -241,7 +241,8 @@ describe('AssignedExamsAdmin', () => {
     items = [exam({ id: 'a1', title: 'Algebra prelim', subject: 'Mathematics', topicId: 'alg', itemCount: 50, timeLimitSecs: 5400, status: 'published', publishedAt: '2026-11-18T03:00:00Z' })];
     renderAt();
     const row = (await screen.findByText('Algebra prelim')).closest('li');
-    ['Test or Evaluation', '50 items', '1 h 30 min timed'].forEach((c) => expect(within(row).getByText(c)).toBeInTheDocument());
+    ['50 items', '1 h 30 min timed'].forEach((c) => expect(within(row).getByText(c)).toBeInTheDocument());
+    expect(within(row).queryByText('Test or Evaluation')).toBeNull();
     expect(within(row).queryByText('Mathematics')).toBeNull();
   });
 

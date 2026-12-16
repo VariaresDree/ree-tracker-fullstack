@@ -457,7 +457,6 @@ describe('Exams › Assigned, set names', () => {
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
     expect(within(row).getByText('Algebra · Test')).toBeInTheDocument();
-    expect(within(row).getByText('Test or Evaluation')).toBeInTheDocument();
     expect(within(row).getByText('40 items')).toBeInTheDocument();
     expect(within(row).getByText('2 h 24 min timed')).toBeInTheDocument();
     expect(row).not.toHaveTextContent('or untimed practice');
@@ -514,7 +513,7 @@ describe('Exams › Assigned, set names', () => {
     expect(within(strip.parentElement).getByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2026A' })).toBeInTheDocument();
   });
 
-  it('a section card’s rows name their topic, a topic card’s their section', async () => {
+  it('no row chip repeats its group’s label, in either view', async () => {
     items = ALG();
     render(
       <MemoryRouter initialEntries={['/exams?tab=assigned&view=section']}>
@@ -522,8 +521,9 @@ describe('Exams › Assigned, set names', () => {
       </MemoryRouter>,
     );
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
-    expect(within(row).getByText('Algebra', { selector: 'span' })).toBeInTheDocument();
+    expect(within(row).queryByText('Algebra', { selector: 'span' })).toBeNull();
     expect(within(row).queryByText('Test or Evaluation')).toBeNull();
+    expect(within(row).getByText('40 items')).toBeInTheDocument();
   });
 
   it('the start sheet shows your best try', async () => {
@@ -531,6 +531,17 @@ describe('Exams › Assigned, set names', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2026A' }));
     expect(within(screen.getByRole('dialog')).getByText('Your best: 78% · 2 tries')).toBeInTheDocument();
+  });
+
+  it('the start sheet lists section · topic, items, time, pass mark, then your best try', async () => {
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2026A' }));
+    const lines = [...within(screen.getByRole('dialog')).getAllByRole('listitem')].map((li) => li.textContent.trim());
+    expect(lines[0]).toContain('Test or Evaluation · Algebra');
+    expect(lines[1]).toMatch(/items.*Pass mark/);
+    expect(lines[2]).toMatch(/when timed/);
+    expect(lines[3]).toContain('Your best: 78%');
   });
 });
 

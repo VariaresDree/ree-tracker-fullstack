@@ -24,7 +24,7 @@ import toast from 'react-hot-toast';
 import { Button, EmptyState, SectionHeader, SegmentedControl, Skeleton, StatusPill } from '../../../components/ui';
 import { ClipboardList, Ellipsis, FileUp, Layers, Plus } from '../../../components/ui/icons';
 import { labelText, setLabel } from '../setLabel';
-import { emptyTopics, otherAxis, subjectName, WHOLE } from '../organize';
+import { emptyTopics, subjectName, WHOLE } from '../organize';
 import { useAssignedList } from '../useAssignedList';
 import GroupCard, { SetGroups } from '../GroupCard';
 import ListToolbar from '../ListToolbar';
@@ -268,7 +268,6 @@ export default function AssignedExamsAdmin() {
                         key={exam.id}
                         exam={exam}
                         ctx={ctx}
-                        place={otherAxis(exam, ctx, view)}
                         busy={busyId === exam.id}
                         onEdit={(e) => open(e.id)}
                         onProof={(e) => show('proof', e.id)}

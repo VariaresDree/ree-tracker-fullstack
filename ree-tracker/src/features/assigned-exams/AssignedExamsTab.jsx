@@ -34,7 +34,7 @@ import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
 import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME } from './examMath';
 import { labelText, setLabel } from './setLabel';
-import { FOLD_ABOVE, otherAxis, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
+import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
 import ListToolbar from './ListToolbar';
@@ -52,7 +52,7 @@ const placeLine = (exam, ctx) => {
 // A card (a topic, the whole subject, or a section). Folded (a long list), it
 // shows how far the learner is and the one set to take next, with its
 // button, so most visits need no opening.
-function LearnerCard({ block, ctx, view, saved, seenAt, onStart, foldable, open, onToggle, subject }) {
+function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onToggle, subject }) {
   const navigate = useNavigate();
   const taken = block.exams.filter(isDone).length;
   const total = block.exams.length;
@@ -96,7 +96,6 @@ function LearnerCard({ block, ctx, view, saved, seenAt, onStart, foldable, open,
             key={exam.id}
             exam={exam}
             practice={startsAsPractice(exam, ctx.sectionOf(exam))}
-            place={otherAxis(exam, ctx, view)}
             next={exam === next}
             fresh={isNewFor(exam, seenAt)}
             saved={saved}
@@ -185,10 +184,10 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
       )}
     >
       <ul className="flex flex-col gap-2 text-sm text-textMain">
-        {exam.mine && <li className="flex gap-2"><Trophy size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> Your best: {exam.mine.best}% · {exam.mine.attempts} {exam.mine.attempts === 1 ? 'try' : 'tries'}</li>}
         {place && <li className="flex gap-2"><Layers size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> {place}</li>}
         <li className="flex gap-2"><ClipboardList size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> {exam.itemCount} items, numbered as your reviewer set them. Pass mark {PASS}%.</li>
         <li className="flex gap-2"><Clock size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> {length} when timed.</li>
+        {exam.mine && <li className="flex gap-2"><Trophy size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /> Your best: {exam.mine.best}% · {exam.mine.attempts} {exam.mine.attempts === 1 ? 'try' : 'tries'}</li>}
       </ul>
       <div className="mt-4 flex flex-col gap-2">
         <p className="text-sm font-medium text-textMain" aria-hidden="true">How do you want to take it?</p>
@@ -290,7 +289,6 @@ export default function AssignedExamsTab() {
           key={b.key}
           block={b}
           ctx={ctx}
-          view={list.view}
           saved={saved}
           seenAt={state.data?.seenAt}
           onStart={setTaking}
