@@ -1,0 +1,2 @@
+ALTER TABLE "User" ADD COLUMN "assignedSeenAt" TIMESTAMP(3);
+UPDATE "User" SET "assignedSeenAt" = CURRENT_TIMESTAMP;

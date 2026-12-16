@@ -29,6 +29,7 @@ model User {
   standardError    Float    @default(1.0) // population prior N(0,1) = engine/irt PRIOR_SE
   lastActive       DateTime @default(now())
   createdAt        DateTime @default(now())
+  assignedSeenAt   DateTime? // when the learner last opened Exams › Assigned (the NEW badge)
   
   // Legacy User Data Fields (Kept intact so the app doesn't crash)
   activityCalendar Json?
