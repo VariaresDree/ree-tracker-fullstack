@@ -51,11 +51,11 @@ export const importModulePack = (pack, { dryRun }) => apiRequest(`${ADMIN}/impor
 const LEARNER = '/api/assigned-exams';
 const KEEP_MS = 30_000;
 let listing = null;
-/** { items, sections, syllabus }: the published sets and where they sit (the Assigned tab). */
+/** { items, sections, syllabus, seenAt }: the published sets and where they sit (the Assigned tab). `seenAt`: the previous visit. */
 export const listAssignedBoard = ({ fresh = false } = {}) => {
   if (fresh || !listing || Date.now() - listing.at > KEEP_MS) {
     const promise = apiRequest(LEARNER, 'GET', null, { timeoutMs: SLOW }).then((r) => ({
-      items: r.items, sections: r.sections || [], syllabus: r.syllabus || [],
+      items: r.items, sections: r.sections || [], syllabus: r.syllabus || [], seenAt: r.seenAt ?? null,
     }));
     listing = { at: Date.now(), promise };
     promise.catch(() => { if (listing?.promise === promise) listing = null; });
@@ -68,8 +68,25 @@ export const listAssignedExams = (opts) => listAssignedBoard(opts).then((r) => r
 export function forgetAssignedExams() {
   listing = null;
 }
+
+// The time the server last stamped for this learner, so a cached list (kept 30 s)
+// doesn't bring the badge back after Assigned was opened.
+let markedAt = null;
+/** Tell the server the learner has looked at Assigned; remembers the stamped time. */
+export async function markAssignedSeen() {
+  const r = await apiRequest(`${LEARNER}/seen`, 'POST', {}, { timeoutMs: SLOW });
+  if (r?.seenAt) markedAt = r.seenAt;
+}
+/** What the badge and Today's link count from: the later of the list's seen time and the last stamp. */
+export function badgeSeenAt(board) {
+  const times = [board?.seenAt, markedAt].filter(Boolean);
+  return times.length ? times.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)) : null;
+}
 /** Test seam. */
-export const __resetAssignedExamList = forgetAssignedExams;
+export const __resetAssignedExamList = () => {
+  forgetAssignedExams();
+  markedAt = null;
+};
 
 /** An exam's questions in the shape the simulator runs (features/exams/review/retake.js). */
 export const getAssignedExamRun = async (id) => {

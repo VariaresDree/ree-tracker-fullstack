@@ -15,7 +15,7 @@ const lengthLine = (exam, practice) => (practice
   ? `${exam.itemCount} items · untimed, or ${examLength(exam.timeLimitSecs)} timed`
   : `${exam.itemCount} items · ${examLength(exam.timeLimitSecs)} timed, or untimed practice`);
 
-export default function SetRow({ exam, tag, cardName, practice, next, saved, onStart }) {
+export default function SetRow({ exam, tag, cardName, practice, next, fresh, saved, onStart }) {
   const navigate = useNavigate();
   const resuming = saved?.assignedExamId === exam.id;
   const practised = practisedLine(exam.practised, exam.itemCount);
@@ -32,7 +32,7 @@ export default function SetRow({ exam, tag, cardName, practice, next, saved, onS
             {tag && <Badge tone="neutral">{tag}</Badge>}
             {exam.mine
               ? <StatusPill tone={exam.mine.best >= PASS ? 'success' : 'amber'}>{triesLine(exam.mine)}</StatusPill>
-              : !shut && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
+              : !shut && (next || fresh) && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
             {shut && <StatusPill tone={shut.tone}>{shut.label}</StatusPill>}
           </div>
           <p id={titleId} className="font-semibold text-textMain break-words">{title}</p>

@@ -32,7 +32,7 @@ import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
 import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
-import { examLength, isDone, learnerSection, PASS, RESUME, shortTitle } from './examMath';
+import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME, shortTitle } from './examMath';
 import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
@@ -51,7 +51,7 @@ const placeLine = (exam, ctx) => {
 // A card (a topic, the whole subject, or a section). Folded (a long list), it
 // shows how far the learner is and the one set to take next, with its
 // button, so most visits need no opening.
-function LearnerCard({ block, ctx, saved, onStart, foldable, open, onToggle, subject }) {
+function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onToggle, subject }) {
   const navigate = useNavigate();
   const taken = block.exams.filter(isDone).length;
   const total = block.exams.length;
@@ -99,6 +99,7 @@ function LearnerCard({ block, ctx, saved, onStart, foldable, open, onToggle, sub
             cardName={nameFor(g)}
             practice={startsAsPractice(exam, ctx.sectionOf(exam))}
             next={exam === next}
+            fresh={isNewFor(exam, seenAt)}
             saved={saved}
             onStart={onStart}
           />
@@ -290,6 +291,7 @@ export default function AssignedExamsTab() {
           block={b}
           ctx={ctx}
           saved={saved}
+          seenAt={state.data?.seenAt}
           onStart={setTaking}
           foldable={foldable}
           open={folds.isOpen(b.key)}

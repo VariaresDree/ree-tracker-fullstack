@@ -2,14 +2,17 @@
 // Admin. Their tabs live in ?tab=; heavy children are mocked so these tests
 // pin the wiring, not the children.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../test/headings';
 
 vi.mock('../features/exams/GauntletTab', () => ({ default: () => <p>exams:gauntlet</p> }));
 vi.mock('../features/assigned-exams/AssignedExamsTab', () => ({ default: () => <p>exams:assigned</p> }));
-const listAssignedExams = vi.hoisted(() => vi.fn(async () => []));
-vi.mock('../features/assigned-exams/assignedExamsApi', () => ({ listAssignedExams }));
+const listAssignedBoard = vi.hoisted(() => vi.fn(async () => ({ items: [], seenAt: '2026-12-10T00:00:00Z' })));
+const markAssignedSeen = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../features/assigned-exams/assignedExamsApi', () => ({
+    listAssignedBoard, markAssignedSeen, badgeSeenAt: (board) => board.seenAt,
+}));
 vi.mock('../features/exams/BattlesTab', () => ({ default: () => <p>exams:battles</p> }));
 vi.mock('../features/exams/RankingsTab', () => ({ default: () => <p>exams:rankings</p> }));
 vi.mock('../components/MockBoardAnalytics', () => ({ default: () => <p>past-sittings</p> }));
@@ -71,10 +74,44 @@ describe('Exams', () => {
         expectNoSkippedLevels(container);
     });
 
+    const SEEN = '2026-12-10T00:00:00Z';
+    const posted = (id, publishedAt, over = {}) => ({ id, mine: null, availability: 'open', publishedAt, ...over });
+    const board = () => ({
+        seenAt: SEEN,
+        items: [
+            posted('a', '2026-12-12T00:00:00Z'), posted('b', '2026-12-13T00:00:00Z'),
+            posted('old', '2026-12-01T00:00:00Z'), posted('c', '2026-12-12T00:00:00Z', { mine: { attempts: 1 } }),
+            posted('d', '2026-12-12T00:00:00Z', { availability: 'locked' }),
+        ],
+    });
+
     it('Assigned says how many posted exams are new to this learner', async () => {
-        listAssignedExams.mockResolvedValueOnce([{ id: 'a', mine: null }, { id: 'b', mine: null, availability: 'open' }, { id: 'c', mine: { attempts: 1 } }, { id: 'd', mine: null, availability: 'locked' }]);
+        markAssignedSeen.mockClear();
+        listAssignedBoard.mockResolvedValueOnce(board());
         at('/exams', Exams);
         expect(await screen.findByRole('tab', { name: 'Assigned 2 new' })).toBeInTheDocument();
+        expect(markAssignedSeen).not.toHaveBeenCalled();
+    });
+
+    it('opening Assigned clears the badge and marks the list seen', async () => {
+        markAssignedSeen.mockClear();
+        listAssignedBoard.mockResolvedValue(board());
+        at('/exams?tab=assigned', Exams);
+        expect(await screen.findByRole('tab', { name: 'Assigned' })).toBeInTheDocument();
+        await waitFor(() => expect(markAssignedSeen).toHaveBeenCalledTimes(1));
+        expect(screen.queryByRole('tab', { name: /Assigned \d+ new/ })).not.toBeInTheDocument();
+        listAssignedBoard.mockResolvedValue({ items: [], seenAt: SEEN });
+    });
+
+    it('a failed mark-seen does not break the page', async () => {
+        markAssignedSeen.mockClear();
+        markAssignedSeen.mockRejectedValueOnce(new Error('offline'));
+        listAssignedBoard.mockResolvedValue(board());
+        at('/exams?tab=assigned', Exams);
+        await waitFor(() => expect(markAssignedSeen).toHaveBeenCalledTimes(1));
+        expect(await screen.findByText('exams:assigned')).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Assigned' })).toBeInTheDocument();
+        listAssignedBoard.mockResolvedValue({ items: [], seenAt: SEEN });
     });
 
     it('past sittings (the mock-board ledger, from the old dashboard) is its own tab', async () => {

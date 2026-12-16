@@ -8,14 +8,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileText } from '../../components/ui/icons';
-import { listAssignedExams } from './assignedExamsApi';
+import { badgeSeenAt, listAssignedBoard } from './assignedExamsApi';
 import { newExams } from './examMath';
 
 export default function NewExamLink() {
   const [fresh, setFresh] = useState([]);
   useEffect(() => {
     let live = true;
-    listAssignedExams().then((items) => { if (live) setFresh(newExams(items)); }, () => {});
+    listAssignedBoard().then((board) => { if (live) setFresh(newExams(board.items, badgeSeenAt(board))); }, () => {});
     return () => { live = false; };
   }, []);
   if (fresh.length === 0) return null;

@@ -83,6 +83,23 @@ describe('Exams › Assigned', () => {
     expect(within(sat).getByRole('button', { name: 'Take again: Mixed mock' })).toBeInTheDocument();
   });
 
+  it('a set published after the last visit shows New', async () => {
+    items = [exam({ id: 'a', title: 'First', publishedAt: '2026-12-01T00:00:00Z' }), exam({ id: 'b', title: 'Second', publishedAt: '2026-12-12T00:00:00Z' })];
+    apiRequest.mockImplementation(async () => ({ items, sections: SECTIONS, syllabus: SYLLABUS, seenAt: '2026-12-10T00:00:00Z' }));
+    renderTab();
+    const second = await screen.findByRole('article', { name: 'Second' });
+    expect(within(second).getByText('New')).toBeInTheDocument();
+  });
+
+  it('a set published before it shows no New pill', async () => {
+    items = [exam({ id: 'a', title: 'First', publishedAt: '2026-12-01T00:00:00Z' }), exam({ id: 'b', title: 'Second', publishedAt: '2026-12-12T00:00:00Z' })];
+    apiRequest.mockImplementation(async () => ({ items, sections: SECTIONS, syllabus: SYLLABUS, seenAt: '2026-12-10T00:00:00Z' }));
+    renderTab();
+    const first = await screen.findByRole('article', { name: 'First' });
+    expect(within(first).getByText('Up next')).toBeInTheDocument();
+    expect(within(first).queryByText('New')).not.toBeInTheDocument();
+  });
+
   it('lays a subject out by the syllabus: the whole subject first, then each topic in order, its sets under their sections', async () => {
     items = [
       exam({ id: 'p1', title: 'Trigonometry - Practice Problems', kind: 'practice-set', subject: 'Mathematics', sectionId: 'practice-problems', topicId: 'trig' }),
