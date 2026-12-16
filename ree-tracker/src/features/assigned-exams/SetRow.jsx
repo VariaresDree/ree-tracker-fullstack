@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, StatusPill } from '../../components/ui';
+import { Button, StatusPill } from '../../components/ui';
 import { Play, RotateCcw } from '../../components/ui/icons';
 import SetTitle from './SetTitle';
 import { availabilityLine, classLine, examLength, PASS, practisedLine, RESUME, topicsLine, triesLine } from './examMath';
@@ -16,7 +16,7 @@ const lengthLine = (exam, practice) => (practice
   ? `${exam.itemCount} items · untimed, or ${examLength(exam.timeLimitSecs)} timed`
   : `${exam.itemCount} items · ${examLength(exam.timeLimitSecs)} timed, or untimed practice`);
 
-export default function SetRow({ exam, tag, practice, next, fresh, saved, onStart }) {
+export default function SetRow({ exam, practice, next, fresh, saved, onStart }) {
   const navigate = useNavigate();
   const resuming = saved?.assignedExamId === exam.id;
   const practised = practisedLine(exam.practised, exam.itemCount);
@@ -29,7 +29,6 @@ export default function SetRow({ exam, tag, practice, next, fresh, saved, onStar
       <article aria-labelledby={titleId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            {tag && <Badge tone="neutral">{tag}</Badge>}
             {exam.mine
               ? <StatusPill tone={exam.mine.best >= PASS ? 'success' : 'amber'}>{triesLine(exam.mine)}</StatusPill>
               : !shut && (next || fresh) && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}

@@ -66,10 +66,6 @@ export const useEngineActionsSlice = () =>
     })),
   );
 
-// --- Feature flags (Phase 4.1) ---
-// Missing keys read as disabled. Usage: const battlesV2 = useFlag('battles-v2');
-export const useFlag = (key) => useStore((s) => s.featureFlags?.[key]?.enabled ?? false);
-
 // --- UI shell (desktop sidebar collapse + theme read) ---
 // Used by the always-mounted MainLayout so per-answer stats/syncQueue pushes
 // during a session don't re-render the entire app shell.

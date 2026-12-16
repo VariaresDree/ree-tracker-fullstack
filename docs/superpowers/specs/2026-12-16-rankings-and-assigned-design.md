@@ -1,6 +1,6 @@
 # Rankings page, Assigned exams fixes and layout, weekly exams — design
 
-Date: 2026-12-16. Status: waiting for the owner's approval.
+Date: 2026-12-16. Status: approved 2026-12-16.
 
 ## Why
 
@@ -221,7 +221,7 @@ The owner's answers (2026-12-16):
 - **Replaces `shortTitle`:** rows lead with the full "name · part" in every view, so "Test CG2026A" never appears on
   its own.
 - **Screens fixed:**
-  - **Sitting review:** shows the label and series as its heading. `sittingReview.js` already sends the title.
+  - **Sitting review:** shows the label and series as its heading. `sittingReview.js` gains the title (Task 7).
   - **Start sheet:** the label is the heading. "Before you start" becomes the small line above it.
   - **Simulator header, results and Past sittings:** use the label.
   - **Two-line titles on phones:** Past sittings, Today's link and the Battle lobby wrap to two lines (`line-clamp-2`)
