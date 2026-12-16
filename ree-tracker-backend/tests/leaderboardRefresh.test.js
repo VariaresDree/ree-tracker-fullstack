@@ -17,11 +17,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const prisma = require('../src/config/db');
 const { refreshLeaderboard } = require('../src/services/leaderboardService');
 
+// The rebuild now refreshes the score cache before it reads, so its first
+// groupBy is reached a few microtasks after the call, not synchronously.
+const settle = () => vi.waitFor(() => { if (!resolveGroupBy) throw new Error('not reached'); });
+
 let resolveGroupBy;
 let attemptGroupByCalls;
 
 beforeEach(() => {
     attemptGroupByCalls = 0;
+    resolveGroupBy = undefined;
 
     vi.spyOn(prisma.user, 'findMany').mockResolvedValue([]);
     vi.spyOn(prisma.activityLog, 'groupBy').mockResolvedValue([]);
@@ -31,6 +36,11 @@ beforeEach(() => {
         return new Promise((resolve) => { resolveGroupBy = () => resolve([]); });
     });
     vi.spyOn(prisma, '$transaction').mockResolvedValue([]);
+    // The ranking-score step and the weekly snapshot the rebuild now also runs.
+    vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+    vi.spyOn(prisma.rankScore, 'findMany').mockResolvedValue([]);
+    vi.spyOn(prisma.rankSnapshot, 'findMany').mockResolvedValue([]);
+    vi.spyOn(prisma.rankSnapshot, 'createMany').mockResolvedValue({ count: 0 });
 });
 
 afterEach(() => {
@@ -42,6 +52,7 @@ describe('refreshLeaderboard single-flight', () => {
         const a = refreshLeaderboard();
         const b = refreshLeaderboard();
         const c = refreshLeaderboard();
+        await settle();
 
         // The expensive aggregate must have been issued exactly once, not once
         // per caller.
@@ -57,11 +68,14 @@ describe('refreshLeaderboard single-flight', () => {
 
     it('allows a NEW rebuild once the in-flight one settles', async () => {
         const first = refreshLeaderboard();
+        await settle();
         resolveGroupBy();
         await first;
         expect(attemptGroupByCalls).toBe(1);
 
+        resolveGroupBy = undefined;
         const second = refreshLeaderboard();
+        await settle();
         expect(attemptGroupByCalls).toBe(2);
         resolveGroupBy();
         await second;
@@ -76,7 +90,9 @@ describe('refreshLeaderboard single-flight', () => {
         // for the life of the process.
         await expect(refreshLeaderboard()).resolves.toBeNull();
 
+        resolveGroupBy = undefined;
         const next = refreshLeaderboard();
+        await settle();
         resolveGroupBy();
         await next;
         // A fresh attempt actually ran rather than joining a dead promise.

@@ -3,7 +3,8 @@ const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
-const { isStale, refreshLeaderboard, noteLeaderboardDemand, RANK_MIN_ANSWERS } = require('../services/leaderboardService');
+const { isStale, refreshLeaderboard, noteLeaderboardDemand } = require('../services/leaderboardService');
+const { RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { fallbackDisplayName, effectiveStreak, dayBefore, todayManila } = require('@ree/shared');
 
 // Phase 4.1: reads are served from the materialized LeaderboardEntry snapshot
@@ -131,7 +132,7 @@ async function computeUserStats(userId) {
 }
 
 // Answers still to give before a learner is ranked (0 once they qualify).
-const neededFor = (answered) => Math.max(0, RANK_MIN_ANSWERS - (answered || 0));
+const neededFor = (answered) => Math.max(0, RANKED_MIN_ITEMS - (answered || 0));
 
 // Your own row, read live, for the top of the first page when the page doesn't
 // already hold you ("you are here"). It carries your snapshot rank when you
@@ -158,12 +159,12 @@ const ACTIVE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const activeWindow = () => ({ lastActive: { gte: new Date(Date.now() - ACTIVE_WINDOW_MS) } });
 
 // The snapshot's rule, live, for the stale-snapshot fallbacks: active in 30
-// days and at least RANK_MIN_ANSWERS answers. One grouped read of attempts.
+// days and at least RANKED_MIN_ITEMS answers. One grouped read of attempts.
 async function rankedWhere() {
     const rows = await prisma.questionAttempt.groupBy({
         by: ['userId'],
         _count: { _all: true },
-        having: { userId: { _count: { gte: RANK_MIN_ANSWERS } } },
+        having: { userId: { _count: { gte: RANKED_MIN_ITEMS } } },
     });
     return { ...activeWindow(), id: { in: (rows || []).map((r) => r.userId) } };
 }
@@ -201,7 +202,7 @@ router.get('/me', authMiddleware, async (req, res) => {
             prisma.user.findUnique({ where: { id: req.user.id }, select: liveSelect(today) }),
         ]);
 
-        // Unranked = not in the snapshot: fewer than RANK_MIN_ANSWERS answers,
+        // Unranked = not in the snapshot: fewer than RANKED_MIN_ITEMS answers,
         // or not active in 30 days. Never "θ at or below 0": θ is centred on 0,
         // so that called every below-middle learner unranked (2026-11-26, an
         // account with 3,947 answers at θ −0.8 read "Not ranked yet").
@@ -335,7 +336,7 @@ async function liveFallbackMe(req, res) {
             me ? prisma.user.count({ where: { ...ranked, thetaRating: { gt: me.thetaRating } } }) : Promise.resolve(0),
         ]);
 
-        const unranked = !me || stats.questionsAnswered < RANK_MIN_ANSWERS;
+        const unranked = !me || stats.questionsAnswered < RANKED_MIN_ITEMS;
 
         res.status(200).json({
             rank: unranked ? null : above + 1,
