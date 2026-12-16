@@ -209,12 +209,18 @@ describe('Exams › Assigned', () => {
     expect(simulatorState()).toEqual({ resumeDraft: true });
   });
 
+  it('the start sheet says the first timed try counts in the ranking', async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    expect(screen.getByRole('dialog', { name: 'EE prelim, week 3' })).toHaveTextContent('Your first timed try counts for your reviewer and in this set’s ranking, so take it when you’re ready.');
+  });
+
   it('runs it timed in the simulator with its own time', async () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
     const sheet = screen.getByRole('dialog', { name: 'EE prelim, week 3' });
     expect(sheet).toHaveTextContent('40 items, numbered as your reviewer set them. Pass mark 70%');
-    expect(sheet).toHaveTextContent('Your reviewer sees your first timed attempt');
+    expect(sheet).toHaveTextContent('Your first timed try counts for your reviewer and in this set’s ranking');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Start timed' }));
     expect(await screen.findByTestId('simulator-state')).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/api/assigned-exams/x1/questions', 'GET', null, expect.anything());

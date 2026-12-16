@@ -55,7 +55,15 @@ describe('phone shell', () => {
         at('/');
         const links = within(primaryNav()).getAllByRole('link');
         expect(links.map((l) => l.textContent)).toEqual(['Today', 'Practice', 'Exams', 'Progress', 'Library']);
+        expect(links).toHaveLength(5);
         expect(screen.queryByRole('button', { name: /navigation menu/i })).toBeNull();
+    });
+
+    it('the phone header has a Rankings link, since the bar keeps five', () => {
+        at('/');
+        const link = within(screen.getByRole('banner')).getByRole('link', { name: 'Rankings' });
+        expect(link).toHaveAttribute('href', '/rankings');
+        expect(link.className).toContain('touch-target');
     });
 
     it.each([
@@ -128,12 +136,12 @@ describe('phone shell', () => {
 });
 
 describe('desktop shell', () => {
-    it('a sidebar with the five destinations and no bottom bar', () => {
+    it('a sidebar with the destinations, Rankings among them, and no bottom bar', () => {
         desktop();
         at('/progress');
         const links = within(primaryNav()).getAllByRole('link');
-        expect(links).toHaveLength(5);
-        expect(links.map((l) => l.getAttribute('href'))).toEqual(['/', '/practice', '/exams', '/progress', '/library']);
+        expect(links).toHaveLength(6);
+        expect(links.map((l) => l.getAttribute('href'))).toEqual(['/', '/practice', '/exams', '/progress', '/rankings', '/library']);
         expect(within(primaryNav()).getByRole('link', { current: 'page' })).toHaveTextContent('Progress');
         expect(screen.getAllByRole('navigation', { name: 'Primary' })).toHaveLength(1);
         expect(screen.getAllByTestId('offline-badge')).toHaveLength(1);

@@ -102,7 +102,7 @@ describe('GET /leaderboard/paginated — the off-board self row', () => {
         const res = await request(app).get('/api/leaderboard/paginated').set('Authorization', `Bearer ${UID}`);
 
         expect(res.status).toBe(200);
-        expect(res.body.me).toMatchObject({ uid: UID, isSelf: true, streak: 0, rank: null, needed: 20 });
+        expect(res.body.me).toMatchObject({ uid: UID, isSelf: true, streak: 0, rank: null, needed: 100 });
         expect(res.body.items.every((a) => a.uid !== UID)).toBe(true);
     });
 
@@ -125,7 +125,7 @@ describe('GET /leaderboard/paginated — the off-board self row', () => {
 
 // θ is centred on 0, so "θ at or below 0" is not "no score": an account with
 // 3,947 answers at θ −0.8 read "Not ranked yet" (2026-11-26). Unranked now
-// means "not in the snapshot", which needs 20 answers.
+// means "not in the snapshot", which needs 100 first tries.
 describe('GET /leaderboard/me — who is ranked', () => {
     beforeEach(() => {
         vi.spyOn(prisma.leaderboardEntry, 'findFirst').mockResolvedValue({ snapshotAt: new Date() });
@@ -145,16 +145,19 @@ describe('GET /leaderboard/me — who is ranked', () => {
         vi.spyOn(prisma.leaderboardEntry, 'findUnique').mockResolvedValue(null);
         prisma.questionAttempt.groupBy.mockResolvedValue([{ isCorrect: true, _count: { _all: 13 } }]);
         const res = await request(app).get('/api/leaderboard/me').set('Authorization', `Bearer ${UID}`);
-        expect(res.body).toMatchObject({ rank: null, unranked: true, answered: 13, needed: 7 });
+        expect(res.body).toMatchObject({ rank: null, unranked: true, answered: 13, needed: 87 });
     });
 
-    it('while the snapshot is stale, ranks you live among learners with 20 answers', async () => {
+    it('while the snapshot is stale, ranks you live among learners with 100 answers', async () => {
         prisma.leaderboardEntry.findFirst.mockResolvedValue(null);
         vi.spyOn(prisma.activityLog, 'groupBy').mockResolvedValue([]);
         vi.spyOn(prisma, '$transaction').mockResolvedValue([]);
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        vi.spyOn(prisma.rankScore, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.rankSnapshot, 'findMany').mockResolvedValue([]);
         prisma.questionAttempt.groupBy.mockImplementation(async (args) => (args.having
             ? [{ userId: UID }, { userId: 'a' }, { userId: 'b' }]
-            : [{ isCorrect: true, _count: { _all: 30 } }]));
+            : [{ isCorrect: true, _count: { _all: 130 } }]));
         const count = vi.spyOn(prisma.user, 'count').mockImplementation(async ({ where }) => (where.thetaRating ? 2 : 3));
 
         const res = await request(app).get('/api/leaderboard/me').set('Authorization', `Bearer ${UID}`);

@@ -3,7 +3,9 @@ const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
-const { isStale, refreshLeaderboard, noteLeaderboardDemand, RANK_MIN_ANSWERS } = require('../services/leaderboardService');
+const { isStale } = require('../services/leaderboardService');
+const { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayIds } = require('../services/rankingCursor');
+const { RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { fallbackDisplayName, effectiveStreak, dayBefore, todayManila } = require('@ree/shared');
 
 // Phase 4.1: reads are served from the materialized LeaderboardEntry snapshot
@@ -57,23 +59,6 @@ function rowStudiedToday(u) {
     if (!Array.isArray(u.activityLogs)) return u.studiedToday;
     const today = todayManila();
     return u.activityLogs.some(({ date }) => date === today);
-}
-
-/**
- * Which of these users have a study day today: one indexed read for a page of
- * snapshot rows. Null if it fails; the list still answers, without the flag.
- */
-async function studiedTodayIds(userIds) {
-    if (userIds.length === 0) return new Set();
-    try {
-        const rows = await prisma.activityLog.findMany({
-            where: { date: todayManila(), userId: { in: userIds } },
-            select: { userId: true },
-        });
-        return new Set(rows.map((r) => r.userId));
-    } catch {
-        return null;
-    }
 }
 
 function toAgent(u) {
@@ -131,7 +116,7 @@ async function computeUserStats(userId) {
 }
 
 // Answers still to give before a learner is ranked (0 once they qualify).
-const neededFor = (answered) => Math.max(0, RANK_MIN_ANSWERS - (answered || 0));
+const neededFor = (answered) => Math.max(0, RANKED_MIN_ITEMS - (answered || 0));
 
 // Your own row, read live, for the top of the first page when the page doesn't
 // already hold you ("you are here"). It carries your snapshot rank when you
@@ -158,32 +143,14 @@ const ACTIVE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const activeWindow = () => ({ lastActive: { gte: new Date(Date.now() - ACTIVE_WINDOW_MS) } });
 
 // The snapshot's rule, live, for the stale-snapshot fallbacks: active in 30
-// days and at least RANK_MIN_ANSWERS answers. One grouped read of attempts.
+// days and at least RANKED_MIN_ITEMS answers. One grouped read of attempts.
 async function rankedWhere() {
     const rows = await prisma.questionAttempt.groupBy({
         by: ['userId'],
         _count: { _all: true },
-        having: { userId: { _count: { gte: RANK_MIN_ANSWERS } } },
+        having: { userId: { _count: { gte: RANKED_MIN_ITEMS } } },
     });
     return { ...activeWindow(), id: { in: (rows || []).map((r) => r.userId) } };
-}
-
-// One newest row tells us whether the whole snapshot is fresh (all rows share
-// a snapshotAt). Returns null when the table is empty.
-async function snapshotFreshness() {
-    const newest = await prisma.leaderboardEntry.findFirst({
-        orderBy: { snapshotAt: 'desc' },
-        select: { snapshotAt: true },
-    });
-    return newest?.snapshotAt ?? null;
-}
-
-// Stale/empty snapshot → serve the legacy live path once and kick a refresh.
-// refreshLeaderboard is single-flight, so N concurrent stale requests share one
-// rebuild instead of launching N of them.
-function kickRefresh() {
-    noteLeaderboardDemand();
-    refreshLeaderboard().catch(() => {});
 }
 
 router.get('/me', authMiddleware, async (req, res) => {
@@ -201,7 +168,7 @@ router.get('/me', authMiddleware, async (req, res) => {
             prisma.user.findUnique({ where: { id: req.user.id }, select: liveSelect(today) }),
         ]);
 
-        // Unranked = not in the snapshot: fewer than RANK_MIN_ANSWERS answers,
+        // Unranked = not in the snapshot: fewer than RANKED_MIN_ITEMS answers,
         // or not active in 30 days. Never "θ at or below 0": θ is centred on 0,
         // so that called every below-middle learner unranked (2026-11-26, an
         // account with 3,947 answers at θ −0.8 read "Not ranked yet").
@@ -248,23 +215,6 @@ router.get('/', authMiddleware, async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch leaderboard.' });
     }
 });
-
-// The cursor is opaque to the client, which only echoes nextCursor back.
-//   snapshot path: "<snapshotAt ms>:<last rank>"  (bound to ONE snapshot)
-//   live fallback: "live:<offset>"
-function parseCursor(raw) {
-    if (raw === undefined || raw === '') return { kind: 'none' };
-    if (typeof raw !== 'string') return { kind: 'bad' };
-    const live = /^live:(\d{1,9})$/.exec(raw);
-    if (live) return { kind: 'live', offset: Number(live[1]) };
-    const snap = /^(\d{1,16}):(\d{1,9})$/.exec(raw);
-    if (snap) return { kind: 'snap', at: Number(snap[1]), rank: Number(snap[2]) };
-    return { kind: 'bad' };
-}
-
-// The snapshot was rebuilt (or the cursor is unreadable) since the client got
-// its cursor: it must restart from the top rather than glue two snapshots.
-const respondStale = (res) => res.status(200).json({ success: true, stale: true, items: [], me: null, nextCursor: null });
 
 router.get('/paginated', authMiddleware, async (req, res) => {
     try {
@@ -335,7 +285,7 @@ async function liveFallbackMe(req, res) {
             me ? prisma.user.count({ where: { ...ranked, thetaRating: { gt: me.thetaRating } } }) : Promise.resolve(0),
         ]);
 
-        const unranked = !me || stats.questionsAnswered < RANK_MIN_ANSWERS;
+        const unranked = !me || stats.questionsAnswered < RANKED_MIN_ITEMS;
 
         res.status(200).json({
             rank: unranked ? null : above + 1,

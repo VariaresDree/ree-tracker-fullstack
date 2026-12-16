@@ -90,6 +90,7 @@ Plan: `pasted-content-id-8a6f-help-me-functional-book.md` (owner's machine): ran
 
 - **Rankings (PR 1):** ranked = 20+ server-graded answers, by ability; a negative θ is ranked. `/me` sends `answered` and `needed`. The "you are here" row carries its rank. Not verified live: open Exams › Rankings signed in as the owner after deploy, and check the card and the row agree.
 - **Deleted sittings (PR 2):** a try at an assigned exam deleted from Past sittings leaves its tries, best, first score, Taken and the reviewer's results (`sittingsFor` filters `hiddenFromHistory`); Undo (`/sessions/:id/unhide`) restores it. Answers still count. Proven against Postgres only in CI (`assignedExams.dbtest.js`). Not verified live: delete the owner's own test try, check Exams › Assigned and Results, then Undo.
+- **Rankings page (PR 3):** `/rankings` with Exams, Overall and This week tabs, a Your standing card, online dots with an Account › Privacy switch, and an Overall score on first tries only. Not verified live: open `/rankings` after deploy, switch the dot off in Account › Privacy and check it disappears for others.
 
 ## 0j. Handover, Assigned exams round of 2026-11-24
 

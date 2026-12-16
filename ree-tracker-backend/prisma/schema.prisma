@@ -30,6 +30,13 @@ model User {
   lastActive       DateTime @default(now())
   createdAt        DateTime @default(now())
   assignedSeenAt   DateTime? // when the learner last opened Exams › Assigned (the NEW badge)
+  // Presence for the Rankings page. lastSeenAt is stamped by the auth
+  // middleware (throttled); it is never sent to clients, only turned into
+  // "online now" / "active today". showPresence = false hides the learner.
+  lastSeenAt       DateTime?
+  showPresence     Boolean  @default(true)
+  rankScore        RankScore?
+  rankSnapshots    RankSnapshot[]
   
   // Legacy User Data Fields (Kept intact so the app doesn't crash)
   activityCalendar Json?
@@ -358,6 +365,10 @@ model QuestionAttempt {
   // 20261010000000).
   selectedAnswer  String?
   itemIndex       Int?
+  // True when the server graded this answer from a submitted option; false for
+  // a self-graded one (flashcard, rating). Only server-graded first tries feed
+  // the rankings.
+  serverGraded    Boolean  @default(false)
 
   user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   question        Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -373,6 +384,8 @@ model QuestionAttempt {
   // The activity calendar + totalAnswered both roll up on the answered date
   // (COALESCE(answeredAt, createdAt)) — see analyticsRoutes.
   @@index([userId, answeredAt])
+  // The rankings' first-try lookup: a learner's earliest answer per question.
+  @@index([userId, questionId, createdAt])
   // The mistake notebook reads a learner's newest wrong attempts
   // (GET /api/user/mistakes: userId, isCorrect = false, newest first).
   @@index([userId, isCorrect, createdAt])
@@ -503,6 +516,14 @@ model LeaderboardEntry {
   accuracy          Float @default(0)
   lastActive   DateTime
   snapshotAt   DateTime
+  // Rankings page: the cautious combined score the Overall list is ordered by,
+  // its standard error, per-subject scores and the first tries behind them.
+  // prevRank is the rank in the previous snapshot (for the up/down arrow).
+  rankScore     Float @default(0)
+  rankSe        Float @default(1)
+  subjectScores Json?
+  rankItems     Int   @default(0)
+  prevRank      Int?
 
   // snapshotFreshness() runs `findFirst({ orderBy: { snapshotAt: 'desc' } })` on
   // EVERY /leaderboard/me (polled at up to 60/min/user), /leaderboard and
@@ -510,6 +531,34 @@ model LeaderboardEntry {
   // whole table — and since every row shares the same snapshotAt by
   // construction, the sort was pure waste.
   @@index([snapshotAt])
+}
+
+// Rankings page: one row per learner, refreshed incrementally inside the
+// leaderboard rebuild. subjects = { Mathematics: {theta, se, n}, ESAS, EE }.
+model RankScore {
+  userId     String   @id
+  score      Float
+  se         Float
+  subjects   Json
+  items      Int
+  computedAt DateTime
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Rankings page: each learner's rank at the start of a week, for "up N since
+// Monday". weekStart is the Manila Monday as YYYY-MM-DD.
+model RankSnapshot {
+  userId    String
+  weekStart String
+  rank      Int
+  score     Float
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, weekStart])
+  @@index([weekStart])
 }
 
 // Phase 4.1: runtime feature flags — the rollout lever for later phases

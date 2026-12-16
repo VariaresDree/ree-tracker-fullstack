@@ -3,6 +3,7 @@ const { getAuth } = require('firebase-admin/auth');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { limitUser } = require('./userRateLimit');
+const { noteSeen } = require('../services/presence');
 
 // First-write bootstrap: the very first time we see a Firebase UID we make
 // sure a matching User row exists in Postgres so downstream upserts /
@@ -56,6 +57,10 @@ module.exports = async (req, res, next) => {
         // Fire-and-await — first call per UID hits the DB, subsequent calls
         // are O(1) Set lookups. ~1ms amortized cost.
         await ensureUserExists(decodedToken);
+        // Presence: not awaited, at most one write a minute per learner.
+        // Skipped under test, like the per-user rate limiter, so route tests
+        // never reach for a database (presence.test.js covers noteSeen).
+        if (process.env.NODE_ENV !== 'test') noteSeen(decodedToken.uid);
     } catch (error) {
         // Tokens last an hour and the client retries once with a fresh one, so
         // expiry is routine. Only error-level lines reach Admin › App health.

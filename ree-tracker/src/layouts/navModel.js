@@ -8,7 +8,7 @@
 // `segments` are the first path segments that belong to a destination, so the
 // exam runners (/simulator, /gauntlet/:n, /battle/:id) light Exams and the old
 // URLs (redirected) light where they now land.
-import { CalendarCheck, BrainCircuit, Zap, TrendingUp, Library, User, ShieldCheck } from '../components/ui/icons';
+import { CalendarCheck, BrainCircuit, Zap, TrendingUp, Trophy, Library, User, ShieldCheck } from '../components/ui/icons';
 
 // Where the shell changes. From a tablet up the navigation sits beside the page,
 // so nothing passes under it at any scroll position; a stretched phone layout
@@ -24,6 +24,8 @@ export const PRIMARY_NAV = [
   { id: 'practice', to: '/practice', label: 'Practice', icon: BrainCircuit, desc: 'Questions, flashcards, due reviews', segments: ['practice', 'review'] },
   { id: 'exams', to: '/exams', label: 'Exams', icon: Zap, desc: 'Mock boards, Gauntlet, battles', segments: ['exams', 'simulator', 'gauntlet', 'battle', 'arena'] },
   { id: 'progress', to: '/progress', label: 'Progress', icon: TrendingUp, desc: 'Forecast, topics, study plan', segments: ['progress'] },
+  // Reached from the sidebar and the phone header's trophy; the phone's bottom bar keeps its five (`bar: false`).
+  { id: 'rankings', to: '/rankings', label: 'Rankings', icon: Trophy, desc: 'Exams, overall and this week', segments: ['rankings'], bar: false },
   { id: 'library', to: '/library', label: 'Library', icon: Library, desc: 'Handouts, formula cards, notebook', segments: ['library', 'materials'] },
 ];
 

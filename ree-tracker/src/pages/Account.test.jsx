@@ -20,6 +20,7 @@ vi.mock('../services/dbQueries', () => ({ updateUserProfile: vi.fn() }));
 vi.mock('../features/profile/ThemingArchitecture', () => ({ default: () => null }));
 vi.mock('../features/profile/CredentialsTab', () => ({ default: () => null }));
 vi.mock('../features/account/NotificationSettings', () => ({ default: () => null }));
+vi.mock('../features/account/PrivacySettings', () => ({ default: () => <p>privacy stub</p> }));
 vi.mock('../features/account/OfflineSyncSettings', () => ({ default: () => null }));
 vi.mock('../features/account/Milestones', () => ({ default: () => null }));
 vi.mock('../features/account/DataSettings', () => ({ default: () => null }));
@@ -62,6 +63,12 @@ describe('Account', () => {
     const nav = screen.getByRole('navigation', { name: 'Account sections' });
     expect(nav).toHaveTextContent('Sign-in & security');
     expect(screen.getByRole('link', { name: 'Exam plan' })).toHaveAttribute('href', '/#exam-plan');
+  });
+
+  it('Account lists a Privacy section', () => {
+    render(<MemoryRouter><Account /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/#privacy');
+    expect(screen.getByRole('region', { name: 'Privacy' })).toHaveTextContent('privacy stub');
   });
 
   it('stats arriving mid-edit don’t wipe the exam plan form', () => {

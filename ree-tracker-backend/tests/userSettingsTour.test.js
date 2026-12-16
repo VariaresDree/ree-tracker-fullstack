@@ -59,4 +59,11 @@ describe('PUT /api/user/settings', () => {
         expect((await put({ tourDone: 'yes' })).status).toBe(400);
         expect(update).not.toHaveBeenCalled();
     });
+
+    it('saves showPresence on its own', async () => {
+        const res = await put({ showPresence: false });
+        expect(res.status).toBe(200);
+        expect(update.mock.calls[0][0].data).toEqual({ showPresence: false });
+        expect((await put({ showPresence: 'no' })).status).toBe(400);
+    });
 });

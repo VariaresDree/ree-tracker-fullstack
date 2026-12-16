@@ -28,7 +28,7 @@ export default function BottomBar() {
       onFocusCapture={show}
       className={`fixed bottom-0 inset-x-0 z-[45] bg-surface border-t border-border2 grid grid-cols-5 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] transition-[translate] duration-200 motion-reduce:transition-none ${hidden ? 'translate-y-full' : ''}`}
     >
-      {PRIMARY_NAV.map((item) => {
+      {PRIMARY_NAV.filter((item) => item.bar !== false).map((item) => {
         const Icon = item.icon;
         const on = active === item.id;
         return (

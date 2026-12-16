@@ -261,6 +261,9 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
 
         const attemptsData = newOnly.map(({ _difficulty, _a, _b, _c, _serverGraded, sessionId: _s, ...rest }) => ({
             ...rest,
+            // Persisted so the rankings can tell an answer the server graded
+            // from one the learner marked themselves.
+            serverGraded: Boolean(_serverGraded),
             sessionId: resolvedSessionId,
         }));
         // skipDuplicates backstops the race where two identical batches pass
