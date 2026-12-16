@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { toDisplaySubject } from '@ree/shared';
-import { Button, FormField, Select, StatusPill } from '../../../components/ui';
+import { Badge, Button, FormField, Select, StatusPill } from '../../../components/ui';
 import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Trash2 } from '../../../components/ui/icons';
-import { examLength, topicsLine, whenLabel } from '../examMath';
+import { topicsLine, whenLabel } from '../examMath';
+import { rowChips } from '../rowFacts';
 import SetTitle from '../SetTitle';
 import { subjectOf, topicChoices, UNSORTED } from '../organize';
 
@@ -12,43 +13,44 @@ import { subjectOf, topicChoices, UNSORTED } from '../organize';
 // and Delete.
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
-export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResults, onStatus, onLock, onPlace, onDelete }) {
+export default function AdminSetRow({ exam, ctx, place, busy, onEdit, onProof, onResults, onStatus, onLock, onPlace, onDelete }) {
   const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const published = exam.status === 'published';
   const subject = exam.subject === 'Mixed' ? 'Mixed subjects' : toDisplaySubject(exam.subject);
   const moreId = `more-${exam.id}`;
   const section = ctx.sectionOf(exam);
+  const chips = [...(exam.subject === 'Mixed' ? [subject] : []), ...rowChips(exam, { place, practice: section.mode === 'practice' })];
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div data-row-line className="flex flex-wrap items-center gap-1.5">
             <StatusPill tone={published ? 'success' : 'neutral'}>{published ? 'Published' : 'Draft'}</StatusPill>
             {section.id === UNSORTED && <StatusPill tone="amber">No section</StatusPill>}
             {exam.locked && <StatusPill tone="amber">Locked</StatusPill>}
             {!exam.locked && exam.availability === 'upcoming' && <StatusPill tone="velocity">Scheduled</StatusPill>}
             {!exam.locked && exam.availability === 'closed' && <StatusPill tone="neutral">Closed</StatusPill>}
+            <SetTitle title={exam.title} className="font-semibold text-textMain" />
           </div>
-          <SetTitle title={exam.title} className="font-semibold text-textMain" />
-          <p className="text-sm text-muted2">
-            {subject} · {exam.itemCount} items · {examLength(exam.timeLimitSecs)}
-            {section.mode === 'practice' && ' · starts untimed'}
-            {' · '}{published ? `posted ${day(exam.publishedAt)}` : `saved ${day(exam.updatedAt)}`}
-          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {chips.map((c) => <Badge key={c} tone="neutral">{c}</Badge>)}
+            <span className="text-sm text-muted2">{published ? `posted ${day(exam.publishedAt)}` : `saved ${day(exam.updatedAt)}`}</span>
+          </div>
           {exam.topics?.length > 1 && <p className="text-sm text-muted2 break-words">Covers {topicsLine(exam.topics)}</p>}
           {(exam.opensAt || exam.closesAt) && (
             <p className="text-sm text-muted2">
               {[exam.opensAt && `Opens ${whenLabel(exam.opensAt)}`, exam.closesAt && `Closes ${whenLabel(exam.closesAt)}`].filter(Boolean).join(' · ')}
             </p>
           )}
+        </div>
+        <div className="flex flex-col gap-2 sm:items-end sm:shrink-0">
           {exam.takers > 0 && (
-            <p className="text-sm text-textMain">
+            <p className="text-sm text-textMain sm:text-right">
               {exam.takers} {exam.takers === 1 ? 'learner' : 'learners'} took it · average {exam.average}% on the first try
             </p>
           )}
-        </div>
-        <div className="flex flex-wrap gap-2 shrink-0">
+          <div className="flex flex-wrap gap-2 sm:justify-end">
           <Button size="sm" variant="secondary" onClick={() => onProof(exam)} disabled={busy}>
             <ListChecks size={14} strokeWidth={1.75} aria-hidden="true" /> Proofread
           </Button>
@@ -66,6 +68,7 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
           <Button size="sm" variant="ghost" onClick={() => { setMore((m) => !m); setConfirmDelete(false); }} aria-expanded={more} aria-controls={moreId} aria-label={`More for ${exam.title}`}>
             <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
           </Button>
+          </div>
         </div>
       </div>
       {more && (

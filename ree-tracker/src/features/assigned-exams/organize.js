@@ -161,3 +161,12 @@ export function topicChoices(subject, syllabus) {
     .sort((a, b) => subjectRank(normalizeSubject(a.subject)) - subjectRank(normalizeSubject(b.subject)) || (a.sortOrder ?? LAST) - (b.sortOrder ?? LAST));
   return [{ value: '', label: 'Whole subject' }, ...own.map((t) => ({ value: t.id, label: subject === 'Mixed' ? `${t.name} (${subjectLabel(normalizeSubject(t.subject))})` : t.name }))];
 }
+
+// What a row's card doesn't say: the section in a topic card, the topic in a section card.
+export const otherAxis = (exam, ctx, view) => {
+  if (view === 'section') {
+    const topic = ctx.topicOf(exam);
+    return topic.id == null ? `Whole ${subjectName(exam)}` : topic.name;
+  }
+  return ctx.sectionOf(exam).name;
+};

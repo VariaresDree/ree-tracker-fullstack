@@ -34,7 +34,7 @@ import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
 import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME } from './examMath';
 import { labelText, setLabel } from './setLabel';
-import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
+import { FOLD_ABOVE, otherAxis, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
 import ListToolbar from './ListToolbar';
@@ -47,15 +47,6 @@ const SHOWN = { all: () => true, todo: (e) => learnerSection(e) === 'todo', take
 const placeLine = (exam, ctx) => {
   const topic = ctx.topicOf(exam);
   return [ctx.sectionOf(exam).name, topic.id == null ? `Whole ${subjectName(exam)}` : topic.name].join(' · ');
-};
-
-// What a row's card doesn't say: the section in a topic card, the topic in a section card.
-const otherAxis = (exam, ctx, view) => {
-  if (view === 'section') {
-    const topic = ctx.topicOf(exam);
-    return topic.id == null ? `Whole ${subjectName(exam)}` : topic.name;
-  }
-  return ctx.sectionOf(exam).name;
 };
 
 // A card (a topic, the whole subject, or a section). Folded (a long list), it
