@@ -95,7 +95,7 @@ export default function OverallTab({ onPresence }) {
           <h2 id="provisional-h" className="text-sm font-semibold text-textMain">Provisional (not ranked yet)</h2>
           <ul className="flex flex-col gap-1">
             {provisional.map((p) => (
-              <RankRow key={p.uid} name={p.displayName} main="" detail={`${Math.max(0, RANKED_MIN - p.needed)} of ${RANKED_MIN} questions`} presence={p.presence} me={p.uid === uid} />
+              <RankRow key={p.uid} name={p.displayName} main="" detail={`${p.items ?? Math.max(0, RANKED_MIN - p.needed)} of ${RANKED_MIN} questions`} presence={p.presence} me={p.uid === uid} />
             ))}
           </ul>
         </section>
