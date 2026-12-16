@@ -90,6 +90,7 @@ every feature add, change, or removal, not on a schedule.
       - The list loads as skeleton rows (it was a centred spinner).
       - It is as tall as its rows, up to 70% of the screen. It was a fixed 65vh, at least 500px, so a short list left a tall empty card.
       - Row labels use `text-micro` instead of 10px.
+      - **Paging (server):** `GET /api/leaderboard/paginated` pages by a cursor tied to one snapshot (`<snapshot ms>:<last rank>`; `live:<offset>` while the snapshot is stale, ties broken by id). Every row carries its `rank`, and your own row comes back as `me` beside the page, never inside `items`. A cursor from an older snapshot, or one that can't be read, gets `stale: true` with no rows, so a rebuild between two pages never glues two lists together.
     - **Past sittings:**
       - The three figures are placeholders until the first list arrives; they read "0", "0%" and "0 of 0" while it loaded.
       - The chart skeleton fits its panel.
