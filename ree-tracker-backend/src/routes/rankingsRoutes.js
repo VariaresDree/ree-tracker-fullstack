@@ -66,10 +66,16 @@ const changeOf = (prevRank, rank) => (prevRank == null ? null : prevRank - rank)
 // unknown, and JSON then drops it), and the old list's details.
 // Learners who turned off "Show when I'm online": their rows never say
 // whether they studied today, the same rule as the presence dots.
+// Null if the read fails: then no row says it (privacy fails closed, the list stays up).
 async function hiddenPresenceIds(ids) {
     if (ids.length === 0) return new Set();
-    const rows = await prisma.user.findMany({ where: { id: { in: ids }, showPresence: false }, select: { id: true } });
-    return new Set(rows.map((r) => r.id));
+    try {
+        const rows = await prisma.user.findMany({ where: { id: { in: ids }, showPresence: false }, select: { id: true } });
+        return new Set(rows.map((r) => r.id));
+    } catch (err) {
+        logger.warn('presence opt-out read failed; leaving out studiedToday', { error: err.message });
+        return null;
+    }
 }
 
 function itemOf(e, dots, studied, hidden = new Set()) {
@@ -82,7 +88,7 @@ function itemOf(e, dots, studied, hidden = new Set()) {
         change: changeOf(e.prevRank, e.rank),
         presence: dots.get(e.userId) ?? null,
         streak: e.globalStreak ?? 0,
-        studiedToday: studied && !hidden.has(e.userId) ? studied.has(e.userId) : undefined,
+        studiedToday: studied && hidden && !hidden.has(e.userId) ? studied.has(e.userId) : undefined,
         activeDays: e.activeDays ?? 0,
         answered: e.questionsAnswered ?? 0,
         accuracy: Math.round((e.accuracy ?? 0) * 100),

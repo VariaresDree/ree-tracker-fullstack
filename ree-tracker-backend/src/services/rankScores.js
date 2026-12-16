@@ -134,8 +134,23 @@ async function refreshRankScores(now = new Date()) {
     return done;
 }
 
+/**
+ * True while some learner with answers has no RankScore row yet: the cache is
+ * still filling (launch, or a long idle spell). A busy day of new answers from
+ * already-scored learners is not a backlog.
+ */
+async function hasUnscoredLearners() {
+    const rows = await prisma.$queryRaw`
+        SELECT 1 AS "x" FROM "User" u
+        WHERE NOT EXISTS (SELECT 1 FROM "RankScore" r WHERE r."userId" = u."id")
+          AND EXISTS (SELECT 1 FROM "QuestionAttempt" a WHERE a."userId" = u."id")
+        LIMIT 1`;
+    return Array.isArray(rows) && rows.length > 0;
+}
+
 module.exports = {
     firstTries,
+    hasUnscoredLearners,
     toResponses,
     manilaWeekStart,
     refreshRankScores,

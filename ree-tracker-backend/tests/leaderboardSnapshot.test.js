@@ -86,6 +86,7 @@ describe('the rebuild with ranking scores', () => {
 
     it('skips the week\'s snapshot while the score cache still has a backlog, and writes it once caught up', async () => {
         const refresh = vi.spyOn(rankScores, 'refreshRankScores').mockResolvedValue(rankScores.MAX_USERS_PER_REFRESH);
+        const unscored = vi.spyOn(rankScores, 'hasUnscoredLearners').mockResolvedValue(true);
         await refreshLeaderboard();
         expect(createManySnapshot).not.toHaveBeenCalled();
         // The board still treats this rebuild as the baseline: no arrows yet.
@@ -93,6 +94,14 @@ describe('the rebuild with ranking scores', () => {
         expect(data.map((e) => [e.userId, e.rank, e.prevRank])).toEqual([['b', 1, 1], ['a', 2, 2]]);
 
         refresh.mockResolvedValue(3);
+        await refreshLeaderboard();
+        expect(createManySnapshot).toHaveBeenCalledTimes(1);
+        expect(unscored).toHaveBeenCalledTimes(1); // only asked after a full batch
+    });
+
+    it('a full batch of already-scored learners (a busy day) is not a backlog: the snapshot is written', async () => {
+        vi.spyOn(rankScores, 'refreshRankScores').mockResolvedValue(rankScores.MAX_USERS_PER_REFRESH);
+        vi.spyOn(rankScores, 'hasUnscoredLearners').mockResolvedValue(false);
         await refreshLeaderboard();
         expect(createManySnapshot).toHaveBeenCalledTimes(1);
     });

@@ -96,7 +96,8 @@ export const RankRow = memo(function RankRow({ rank, name, main, detail, extra, 
             onClick={() => setOpen((o) => !o)}
             className="shrink-0 -my-2 -mr-2 inline-flex items-center justify-center gap-0.5 min-h-11 min-w-11 px-1 rounded-[var(--radius-default)] text-micro text-muted2 hover:bg-surface2"
           >
-            Details
+            {/* On a phone the chevron alone (the label names it), so the subject line keeps its width. */}
+            <span className="hidden sm:inline">Details</span>
             {open ? <ChevronUp size={14} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />}
           </button>
         )}

@@ -144,11 +144,12 @@ async function doRefresh() {
         const now = new Date();
         // 1. Bring a batch of stale ranking scores up to date. A failure keeps
         //    the old scores; the board is still built from what is cached.
-        //    A full batch means more learners are still waiting (the first
-        //    days after launch, or after a long idle spell).
+        //    A full batch with learners still unscored means the cache is
+        //    filling (the first days after launch, or a long idle spell).
         let backlog = false;
         try {
-            backlog = (await rankScoreService.refreshRankScores(now)) >= MAX_USERS_PER_REFRESH;
+            const done = await rankScoreService.refreshRankScores(now);
+            backlog = done >= MAX_USERS_PER_REFRESH && await rankScoreService.hasUnscoredLearners();
         } catch (err) {
             logger.warn('rank score refresh failed — keeping cached scores', { error: err.message });
         }

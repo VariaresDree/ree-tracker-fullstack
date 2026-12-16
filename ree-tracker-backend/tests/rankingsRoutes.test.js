@@ -203,6 +203,21 @@ describe('GET /overall on the live path (stale snapshot)', () => {
         expect(res.body.nextCursor).toBeNull();
     });
 
+    it('live rows: presence off never says whether they studied today, and a failed opt-out read leaves the flag out for all', async () => {
+        const rows = [live('a', 1.2), live('b', 0.8, { user: { displayName: 'B', globalStreak: 3, activityLogs: [{ date: '2026-12-15' }] } })];
+        setupLive({ rows, mine: { userId: UID, score: 0.1, items: 150 }, above: { score: 0.4 }, ahead: 3 });
+        prisma.user.findMany.mockResolvedValue([{ id: 'a' }]); // a turned it off (and studied today)
+        let res = await get('/overall');
+        expect(res.body.items[0]).not.toHaveProperty('studiedToday');
+        expect(res.body.items[1].studiedToday).toBe(false);
+
+        setupLive({ rows, mine: { userId: UID, score: 0.1, items: 150 }, above: { score: 0.4 }, ahead: 3 });
+        prisma.user.findMany.mockRejectedValue(new Error('db hiccup'));
+        res = await get('/overall');
+        expect(res.status).toBe(200);
+        expect(res.body.items.every((i) => !('studiedToday' in i))).toBe(true);
+    });
+
     it('the top learner has no gap; an inactive one is not ranked', async () => {
         setupLive({ rows: [live('a', 1.2)], mine: { userId: UID, score: 1.5, items: 150 }, above: null, ahead: 0 });
         let res = await get('/overall');
