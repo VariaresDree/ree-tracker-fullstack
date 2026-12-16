@@ -433,6 +433,23 @@ async function listContext() {
     return { sections, syllabus: topics.map((t) => ({ ...t, subject: normalizeSubject(t.subject) })) };
 }
 
+/**
+ * When the learner last opened Exams › Assigned: the stored time, else when
+ * they joined, else the epoch (no user row).
+ */
+async function seenAtFor(userId) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { assignedSeenAt: true, createdAt: true } });
+    return user?.assignedSeenAt || user?.createdAt || new Date(0);
+}
+
+/** Stamp "now" as the learner's seen time; `previous` is what it was before. */
+async function markSeen(userId) {
+    const previous = await seenAtFor(userId);
+    const seenAt = new Date();
+    await prisma.user.update({ where: { id: userId }, data: { assignedSeenAt: seenAt } });
+    return { seenAt, previous };
+}
+
 async function remove(id) {
     const { count } = await prisma.assignedExam.deleteMany({ where: { id } });
     if (count === 0) throw new AssignedExamError(404, 'That exam isn’t there any more.');
@@ -638,5 +655,5 @@ async function proof(id) {
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
     listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
-    arrange, listContext, checkedTopic,
+    arrange, listContext, checkedTopic, seenAtFor, markSeen,
 };

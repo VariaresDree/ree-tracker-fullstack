@@ -32,7 +32,8 @@ import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
 import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
-import { examLength, isDone, learnerSection, PASS, RESUME, shortTitle } from './examMath';
+import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME } from './examMath';
+import { labelText, setLabel } from './setLabel';
 import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
@@ -51,15 +52,13 @@ const placeLine = (exam, ctx) => {
 // A card (a topic, the whole subject, or a section). Folded (a long list), it
 // shows how far the learner is and the one set to take next, with its
 // button, so most visits need no opening.
-function LearnerCard({ block, ctx, saved, onStart, foldable, open, onToggle, subject }) {
+function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onToggle, subject }) {
   const navigate = useNavigate();
   const taken = block.exams.filter(isDone).length;
   const total = block.exams.length;
   const next = block.exams.find((e) => learnerSection(e) === 'todo');
   const unfinished = saved && block.exams.find((e) => e.id === saved.assignedExamId && !['shut', 'upcoming'].includes(learnerSection(e)));
   const lead = unfinished || next;
-  // In a topic card a set's title loses the topic's name; in a section card, its group's.
-  const nameFor = (g) => (block.kind === 'section' ? g.name : block.name);
   return (
     <GroupCard
       block={block}
@@ -73,7 +72,7 @@ function LearnerCard({ block, ctx, saved, onStart, foldable, open, onToggle, sub
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 text-sm text-muted2 break-words">
             {lead ? (
-              <>{unfinished ? 'Unfinished' : 'Up next'}: <span className="font-medium text-textMain">{shortTitle(lead.title, block.kind === 'section' ? ctx.topicOf(lead).name : block.name)}</span></>
+              <>{unfinished ? 'Unfinished' : 'Up next'}: <span className="font-medium text-textMain">{labelText(setLabel(lead.title))}</span></>
             ) : taken === total ? 'Every set taken. Open to take one again.' : 'Nothing open to take right now.'}
           </p>
           {lead && (
@@ -92,13 +91,13 @@ function LearnerCard({ block, ctx, saved, onStart, foldable, open, onToggle, sub
     >
       <SetGroups
         block={block}
-        renderRow={(exam, g) => (
+        renderRow={(exam) => (
           <SetRow
             key={exam.id}
             exam={exam}
-            cardName={nameFor(g)}
             practice={startsAsPractice(exam, ctx.sectionOf(exam))}
             next={exam === next}
+            fresh={isNewFor(exam, seenAt)}
             saved={saved}
             onStart={onStart}
           />
@@ -169,9 +168,9 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
     <Modal
       open
       onClose={onClose}
-      title="Before you start"
+      title={labelText(setLabel(exam.title))}
       icon={FileText}
-      eyebrow={exam.title}
+      eyebrow="Before you start"
       footer={(
         <>
           <Button variant="secondary" onClick={onClose} disabled={state.loading}>Not now</Button>
@@ -290,6 +289,7 @@ export default function AssignedExamsTab() {
           block={b}
           ctx={ctx}
           saved={saved}
+          seenAt={state.data?.seenAt}
           onStart={setTaking}
           foldable={foldable}
           open={folds.isOpen(b.key)}

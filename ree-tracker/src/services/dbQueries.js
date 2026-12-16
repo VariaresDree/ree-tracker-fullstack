@@ -499,11 +499,12 @@ const normalizeAgent = (a) => ({
     questionsAnswered: typeof a.questionsAnswered === 'number' ? a.questionsAnswered : 0,
     accuracy: typeof a.accuracy === 'number' ? a.accuracy : 0,
     lastActive: a.lastActive || null,
-    // The paginated first page leads with your own row when you're outside it
-    // (the server's "you are here"). It has no place in the list's order, but
-    // carries your rank (null until you have 20 answers) and the answers left.
+    // The server's place for this row in the whole list (null when it has none).
+    rank: typeof a.rank === 'number' ? a.rank : null,
+    // Your own row, sent beside the first page when you're outside it
+    // (`me`), carries the answers left until you have a rank.
     offBoard: !!a.offBoard,
-    ...(a.offBoard ? { rank: typeof a.rank === 'number' ? a.rank : null, needed: typeof a.needed === 'number' ? a.needed : null } : {}),
+    ...(a.offBoard ? { needed: typeof a.needed === 'number' ? a.needed : null } : {}),
 });
 
 // Rankings requests name today's Manila day. The server ignores it; the
@@ -516,9 +517,14 @@ export const fetchPaginatedLeaderboard = async (limitCount = 20, cursor = null) 
     if (cursor) qs.set('cursor', cursor);
     qs.set('day', todayManila());
     const data = await safeApiRequest(`/api/leaderboard/paginated?${qs}`, 'GET', null, null);
-    if (!data) return { agents: [], lastDoc: null };
-    const items = (data?.items || []).map(normalizeAgent);
-    return { agents: items, lastDoc: data?.nextCursor || null };
+    if (!data) return { agents: [], me: null, nextCursor: null, stale: false, failed: true };
+    return {
+        agents: (data.items || []).map(normalizeAgent),
+        me: data.me ? normalizeAgent(data.me) : null,
+        nextCursor: data.nextCursor || null,
+        stale: data.stale === true,
+        failed: false,
+    };
 };
 
 // Null when the request fails: the card says the rank isn't available. Its

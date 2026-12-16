@@ -23,7 +23,7 @@ import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Button, EmptyState, SectionHeader, SegmentedControl, Skeleton, StatusPill } from '../../../components/ui';
 import { ClipboardList, Ellipsis, FileUp, Layers, Plus } from '../../../components/ui/icons';
-import { shortTitle } from '../examMath';
+import { labelText, setLabel } from '../setLabel';
 import { emptyTopics, subjectName, WHOLE } from '../organize';
 import { useAssignedList } from '../useAssignedList';
 import GroupCard, { SetGroups } from '../GroupCard';
@@ -49,7 +49,7 @@ function AdminCard({ block, busy, arranging, onAll, onArrange, foldable, open, o
   const [more, setMore] = useState(false);
   const drafts = block.exams.filter((e) => e.status !== 'published');
   const live = block.exams.filter((e) => e.status === 'published');
-  const names = block.exams.map((e) => shortTitle(e.title, block.kind === 'topic' ? block.name : null));
+  const names = block.exams.map((e) => labelText(setLabel(e.title)));
   return (
     <GroupCard
       block={block}
@@ -263,11 +263,10 @@ export default function AssignedExamsAdmin() {
                 ) : (
                   <SetGroups
                     block={b}
-                    renderRow={(exam, g) => (
+                    renderRow={(exam) => (
                       <AdminSetRow
                         key={exam.id}
                         exam={exam}
-                        cardName={b.kind === 'section' ? g.name : b.name}
                         ctx={ctx}
                         busy={busyId === exam.id}
                         onEdit={(e) => open(e.id)}

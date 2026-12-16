@@ -75,8 +75,21 @@ export function availabilityLine(exam) {
   }
 }
 
-/** The exams a learner can start now and hasn't taken (Today's line, the tab's badge). */
-export const newExams = (items) => (items || []).filter((e) => !e.mine && (e.availability ?? 'open') === 'open');
+/** When a set became available, in ms: the later of its publish and open times (0 when neither is set). */
+export const availableAt = (exam) => Math.max(Date.parse(exam?.publishedAt) || 0, Date.parse(exam?.opensAt) || 0);
+
+/**
+ * New for a learner: open now, not done, and available after `seenAt` (their
+ * previous visit to Assigned). Without a seen time nothing counts as new.
+ */
+export function isNewFor(exam, seenAt) {
+  const seen = seenAt ? Date.parse(seenAt) : NaN;
+  if (Number.isNaN(seen)) return false;
+  return (exam.availability ?? 'open') === 'open' && availableAt(exam) > seen && !isDone(exam);
+}
+
+/** The exams that are new for this learner (Today's line, the tab's badge). */
+export const newExams = (items, seenAt) => (items || []).filter((e) => isNewFor(e, seenAt));
 
 /** Where a set sits for this learner: 'todo', 'taken', 'upcoming' or 'shut'. */
 export function learnerSection(exam) {
@@ -103,22 +116,6 @@ export function topicsLine(topics, max = 2) {
   return `${names.slice(0, max).join(', ')} and ${names.length - max} more`;
 }
 
-
-const SUBJECT_TAG = /\s*\((?:MATH|ESAS|EE)\)/gi;
-/**
- * A set's title inside its topic card: "Algebra - Test (MATH) CG2026A" under
- * Algebra reads "Test CG2026A"; "Fault Analysis - Test (EE) CG2026A" under
- * Power System Analysis keeps its handout's name, without the subject tag the
- * tab already gives. Anything else stays as the reviewer wrote it.
- */
-export function shortTitle(title, moduleName) {
-  let t = String(title ?? '').replace(SUBJECT_TAG, '');
-  if (moduleName) {
-    const name = moduleName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    t = t.replace(new RegExp(`^${name}\\s*[-–—:]\\s*`, 'i'), '');
-  }
-  return t.replace(/\s+/g, ' ').trim() || title;
-}
 
 /** "Import 40 questions and 2 sets", or "Replace 348 explanations" for a pack that only re-does them. */
 export function importLabel(p) {

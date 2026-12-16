@@ -83,6 +83,23 @@ describe('Exams › Assigned', () => {
     expect(within(sat).getByRole('button', { name: 'Take again: Mixed mock' })).toBeInTheDocument();
   });
 
+  it('a set published after the last visit shows New', async () => {
+    items = [exam({ id: 'a', title: 'First', publishedAt: '2026-12-01T00:00:00Z' }), exam({ id: 'b', title: 'Second', publishedAt: '2026-12-12T00:00:00Z' })];
+    apiRequest.mockImplementation(async () => ({ items, sections: SECTIONS, syllabus: SYLLABUS, seenAt: '2026-12-10T00:00:00Z' }));
+    renderTab();
+    const second = await screen.findByRole('article', { name: 'Second' });
+    expect(within(second).getByText('New')).toBeInTheDocument();
+  });
+
+  it('a set published before it shows no New pill', async () => {
+    items = [exam({ id: 'a', title: 'First', publishedAt: '2026-12-01T00:00:00Z' }), exam({ id: 'b', title: 'Second', publishedAt: '2026-12-12T00:00:00Z' })];
+    apiRequest.mockImplementation(async () => ({ items, sections: SECTIONS, syllabus: SYLLABUS, seenAt: '2026-12-10T00:00:00Z' }));
+    renderTab();
+    const first = await screen.findByRole('article', { name: 'First' });
+    expect(within(first).getByText('Up next')).toBeInTheDocument();
+    expect(within(first).queryByText('New')).not.toBeInTheDocument();
+  });
+
   it('lays a subject out by the syllabus: the whole subject first, then each topic in order, its sets under their sections', async () => {
     items = [
       exam({ id: 'p1', title: 'Trigonometry - Practice Problems', kind: 'practice-set', subject: 'Mathematics', sectionId: 'practice-problems', topicId: 'trig' }),
@@ -98,23 +115,22 @@ describe('Exams › Assigned', () => {
     expect(screen.getByRole('radio', { name: 'By topic' })).toBeChecked();
     expect(headings(3)).toEqual(['Whole subject', 'Algebra', 'Trigonometry']);
     expect(screen.queryByText(/Fault Analysis/)).toBeNull();
-    // Inside a card, the reviewer's order; a set leads with its short title, the full one beneath.
+    // Inside a card, the reviewer's order; a set leads with its topic and part.
     const algebra = screen.getByRole('heading', { level: 3, name: 'Algebra' }).closest('section');
-    expect(within(algebra).getAllByRole('article').map((a) => a.querySelector('p.font-semibold').textContent)).toEqual(['Evaluation', 'Test 1']);
-    expect(within(algebra).getByRole('article', { name: 'Test 1' })).toHaveTextContent('Algebra - Test 1');
+    expect(within(algebra).getAllByRole('article').map((a) => a.querySelector('p.font-semibold').textContent)).toEqual(['Algebra · Evaluation', 'Algebra · Test 1']);
     const trig = screen.getByRole('heading', { level: 3, name: 'Trigonometry' }).closest('section');
     expect(groups(trig)).toEqual(['Test or Evaluation · 1', 'Practice Problems · 1']);
-    expect(within(trig).getByRole('article', { name: 'Practice Problems' })).toHaveTextContent('40 items · untimed, or 2 h 24 min timed');
+    expect(within(trig).getByRole('article', { name: 'Trigonometry · Practice Problems' })).toHaveTextContent('40 items · untimed, or 2 h 24 min timed');
     // A set in a practice section opens on untimed practice, and says where it sits.
     fireEvent.click(within(trig).getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
-    const sheet = screen.getByRole('dialog', { name: 'Before you start' });
+    const sheet = screen.getByRole('dialog', { name: 'Trigonometry · Practice Problems' });
     expect(within(sheet).getByRole('radio', { name: 'Practice' })).toBeChecked();
     expect(sheet).toHaveTextContent('Practice Problems · Trigonometry');
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     // Fault Analysis sits under Power System Analysis, its syllabus topic.
     fireEvent.click(screen.getByRole('radio', { name: 'EE · 1' }));
     expect(headings(3)).toEqual(['Power System Analysis']);
-    expect(screen.getByRole('article', { name: 'Fault Analysis - Test CG2026A' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Fault Analysis · Test' })).toBeInTheDocument();
   });
 
   it('arranges by section on request: each section in the reviewer’s order, its sets under their topics', async () => {
@@ -130,15 +146,13 @@ describe('Exams › Assigned', () => {
     expect(headings(3)).toEqual(['Preboard', 'Test or Evaluation', 'Practice Problems']);
     const tests = screen.getByRole('heading', { level: 3, name: 'Test or Evaluation' }).closest('section');
     expect(groups(tests)).toEqual(['Algebra · 1', 'Trigonometry · 1']);
-    // Each row drops its group's topic from its title: "Test", with "Algebra - Test" beneath.
-    expect(within(tests).getAllByRole('article', { name: 'Test' }).map((a) => a.textContent)).toEqual([
-      expect.stringContaining('Algebra - Test'), expect.stringContaining('Trigonometry - Test'),
-    ]);
+    // Each row keeps its topic: "Algebra · Test".
+    expect(within(tests).getAllByRole('article').map((a) => a.querySelector('p.font-semibold').textContent)).toEqual(['Algebra · Test', 'Trigonometry · Test']);
     const preboard = screen.getByRole('heading', { level: 3, name: 'Preboard' }).closest('section');
     expect(groups(preboard)).toEqual(['Whole subject · 1']);
     // The section, not the old set type, says how a set starts.
     fireEvent.click(screen.getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
-    expect(within(screen.getByRole('dialog', { name: 'Before you start' })).getByRole('radio', { name: 'Practice' })).toBeChecked();
+    expect(within(screen.getByRole('dialog', { name: 'Trigonometry · Practice Problems' })).getByRole('radio', { name: 'Practice' })).toBeChecked();
   });
 
   it('shows what is left to take, or what is taken', async () => {
@@ -158,9 +172,9 @@ describe('Exams › Assigned', () => {
       exam({ id: 'p2', title: 'Algebra - Test', itemCount: 50, practised: { answered: 20, right: 15 }, subject: 'Mathematics', topicId: 'alg' }),
     ];
     renderTab();
-    expect(await screen.findByRole('article', { name: 'Practice Problems' })).toHaveTextContent('Practised 4 of 4 · 75% right');
+    expect(await screen.findByRole('article', { name: 'Algebra · Practice Problems' })).toHaveTextContent('Practised 4 of 4 · 75% right');
     expect(screen.getByRole('progressbar', { name: 'Algebra: 1 of 2 sets done' })).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'Test' })).getByText('Up next')).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Algebra · Test' })).getByText('Up next')).toBeInTheDocument();
   });
 
   it('opens the review of the learner’s last try', async () => {
@@ -195,7 +209,7 @@ describe('Exams › Assigned', () => {
   it('runs it timed in the simulator with its own time', async () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
-    const sheet = screen.getByRole('dialog', { name: 'Before you start' });
+    const sheet = screen.getByRole('dialog', { name: 'EE prelim, week 3' });
     expect(sheet).toHaveTextContent('40 items, numbered as your reviewer set them. Pass mark 70%');
     expect(sheet).toHaveTextContent('Your reviewer sees your first timed attempt');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Start timed' }));
@@ -210,7 +224,7 @@ describe('Exams › Assigned', () => {
   it('practises it untimed, in order, outside the reviewer’s results', async () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
-    const sheet = screen.getByRole('dialog', { name: 'Before you start' });
+    const sheet = screen.getByRole('dialog', { name: 'EE prelim, week 3' });
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Practice' }));
     expect(sheet).toHaveTextContent('No time limit');
     expect(sheet).toHaveTextContent('not your reviewer’s results');
@@ -322,9 +336,9 @@ describe('Exams › Assigned, a long list', () => {
     expect(screen.getByRole('button', { name: 'Electric Circuits 1' })).toHaveAttribute('aria-expanded', 'false');
     expect(within(circuits).queryByRole('article')).toBeNull();
     expect(circuits).toHaveTextContent('1 of 2 sets done');
-    expect(circuits).toHaveTextContent('Up next: Practice Problems CG2026A');
+    expect(circuits).toHaveTextContent('Up next: Electric Circuits 1 · Practice Problems');
     fireEvent.click(within(circuits).getByRole('button', { name: 'Start: Electric Circuits 1 - Practice Problems (EE) CG2026A' }));
-    expect(screen.getByRole('dialog', { name: 'Before you start' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Electric Circuits 1 · Practice Problems' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     // Opening a card shows its sets; Open all opens every one.
     fireEvent.click(screen.getByRole('button', { name: 'Electric Circuits 1' }));
@@ -333,6 +347,14 @@ describe('Exams › Assigned, a long list', () => {
     expect(screen.getAllByRole('article')).toHaveLength(10);
     fireEvent.click(screen.getByRole('button', { name: 'Fold all' }));
     expect(screen.queryAllByRole('article')).toHaveLength(0);
+  });
+
+  it('Up next names the set in full', async () => {
+    items = big();
+    items[0] = { ...items[0], mine: { attempts: 1, best: 80, first: 80 } };
+    renderAt();
+    const circuits = (await screen.findByRole('button', { name: 'Electric Circuits 1' })).closest('section');
+    expect(circuits).toHaveTextContent('Up next: Electric Circuits 1 · Practice Problems');
   });
 
   it('shows one topic from the picker, and keeps the subject and topic in the address', async () => {
@@ -378,12 +400,12 @@ describe('Exams › Assigned, a long list', () => {
     expect(screen.getByText('1 set matches “algebra” in every subject.')).toBeInTheDocument();
     const card = screen.getByRole('heading', { level: 3, name: /Algebra/ }).closest('section');
     expect(within(card).getByText('Math')).toBeInTheDocument();
-    expect(within(card).getByRole('article')).toHaveTextContent('Algebra - Test (MATH) CG2026A');
+    expect(within(card).getByRole('article')).toHaveTextContent('Algebra · Test');
     expect(screen.getByRole('combobox', { name: 'Topic' })).toBeDisabled();
     // A topic the title doesn't name finds its sets.
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'power system' } });
     expect(headings(3)).toEqual(['Power System AnalysisEE']);
-    expect(screen.getByRole('article', { name: 'Fault Analysis - Test CG2026A' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Fault Analysis · Test' })).toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'nothing like it' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(6);
@@ -397,6 +419,34 @@ describe('Exams › Assigned, a long list', () => {
     renderAt();
     fireEvent.click(await screen.findByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2026A' }));
     expect(simulatorState()).toEqual({ resumeDraft: true });
+  });
+});
+
+describe('Exams › Assigned, set names', () => {
+  const ALG = () => [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
+  const open = () => render(
+    <MemoryRouter initialEntries={['/exams?tab=assigned']}>
+      <Routes>
+        <Route path="/exams" element={<AssignedExamsTab />} />
+        <Route path="/simulator" element={<Simulator />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  it('rows name the topic and part', async () => {
+    items = ALG();
+    open();
+    const row = await screen.findByRole('article', { name: 'Algebra · Test' });
+    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
+    expect(screen.queryByText('Test CG2026A')).toBeNull();
+  });
+
+  it('the start sheet’s heading is the set’s name', async () => {
+    items = ALG();
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: Algebra - Test (MATH) CG2026A' }));
+    const sheet = screen.getByRole('dialog', { name: 'Algebra · Test' });
+    expect(within(sheet).getByText('Before you start')).toBeVisible();
   });
 });
 

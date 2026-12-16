@@ -227,6 +227,8 @@ async function buildSittingReview({ userId, sessionId, now = Date.now() }) {
             verdict: session.verdict && session.verdict !== 'IN_PROGRESS' ? session.verdict : null,
             generalAverage: cfg.generalAverage ?? null,
             subjectScores: cfg.subjectScores || null,
+            // An assigned set's title, as the reviewer named it.
+            title: cfg.assignedExamTitle || null,
             totalQuestions: rows.length,
             timeTakenSecs: session.timeTakenSecs ?? null,
             hasMarks: marked.size > 0,

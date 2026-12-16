@@ -94,6 +94,7 @@ function toAgent(u) {
         accuracy: u.accuracy ?? 0,
         lastActive: u.lastActive,
         gauntletLevel: 1,
+        ...(typeof u.rank === 'number' ? { rank: u.rank } : {}),
     };
 }
 
@@ -105,6 +106,7 @@ async function entriesToAgents(entries) {
 
 const entryToAgent = (e, studied) => toAgent({
     id: e.userId,
+    rank: e.rank,
     studiedToday: studied ? studied.has(e.userId) : undefined,
     displayName: e.displayName,
     role: e.role,
@@ -247,21 +249,44 @@ router.get('/', authMiddleware, async (req, res) => {
     }
 });
 
+// The cursor is opaque to the client, which only echoes nextCursor back.
+//   snapshot path: "<snapshotAt ms>:<last rank>"  (bound to ONE snapshot)
+//   live fallback: "live:<offset>"
+function parseCursor(raw) {
+    if (raw === undefined || raw === '') return { kind: 'none' };
+    if (typeof raw !== 'string') return { kind: 'bad' };
+    const live = /^live:(\d{1,9})$/.exec(raw);
+    if (live) return { kind: 'live', offset: Number(live[1]) };
+    const snap = /^(\d{1,16}):(\d{1,9})$/.exec(raw);
+    if (snap) return { kind: 'snap', at: Number(snap[1]), rank: Number(snap[2]) };
+    return { kind: 'bad' };
+}
+
+// The snapshot was rebuilt (or the cursor is unreadable) since the client got
+// its cursor: it must restart from the top rather than glue two snapshots.
+const respondStale = (res) => res.status(200).json({ success: true, stale: true, items: [], me: null, nextCursor: null });
+
 router.get('/paginated', authMiddleware, async (req, res) => {
     try {
         const limit = Math.min(parseInt(req.query.limit) || 20, 100);
-        // Rank-keyed cursor (opaque to the client — it round-trips nextCursor).
-        const cursorRank = Number.parseInt(req.query.cursor, 10);
-        const afterRank = Number.isFinite(cursorRank) ? cursorRank : 0;
+        const cursor = parseCursor(req.query.cursor);
 
         const snapshotAt = await snapshotFreshness();
         if (isStale(snapshotAt)) {
             kickRefresh();
-            return liveFallbackPaginated(req, res, limit);
+            return liveFallbackPaginated(req, res, limit, cursor);
+        }
+
+        // A live list keeps paging live even once the snapshot is fresh again:
+        // a rebuild must not make the first scroll announce "Rankings updated".
+        if (cursor.kind === 'live') return liveFallbackPaginated(req, res, limit, cursor);
+
+        if (cursor.kind !== 'none' && !(cursor.kind === 'snap' && cursor.at === snapshotAt.getTime())) {
+            return respondStale(res);
         }
 
         const entries = await prisma.leaderboardEntry.findMany({
-            where: { rank: { gt: afterRank } },
+            where: { rank: { gt: cursor.rank ?? 0 } },
             orderBy: { rank: 'asc' },
             take: limit + 1,
         });
@@ -269,20 +294,21 @@ router.get('/paginated', authMiddleware, async (req, res) => {
         const hasMore = entries.length > limit;
         if (hasMore) entries.pop();
 
-        // First page: prepend the current user if they're not visible in the
-        // top slice (Discord-style "you are here"). Lets users always find
-        // themselves without scrolling through thousands of rows.
-        let items = await entriesToAgents(entries);
-        if (!afterRank && !items.some((u) => u.uid === req.user.id)) {
+        // First page: your own row rides beside the page (Discord-style "you
+        // are here") when the page doesn't already hold you, so you can always
+        // find yourself without scrolling through thousands of rows.
+        const items = await entriesToAgents(entries);
+        let me = null;
+        if (cursor.kind === 'none' && !items.some((u) => u.uid === req.user.id)) {
             const entry = await prisma.leaderboardEntry.findUnique({ where: { userId: req.user.id }, select: { rank: true } });
-            const self = await selfRow(req.user.id, entry);
-            if (self) items = [self, ...items];
+            me = await selfRow(req.user.id, entry);
         }
 
         res.status(200).json({
             success: true,
             items,
-            nextCursor: hasMore ? String(entries[entries.length - 1].rank) : null,
+            me,
+            nextCursor: hasMore ? `${snapshotAt.getTime()}:${entries[entries.length - 1].rank}` : null,
         });
     } catch (error) {
         logger.error('leaderboard paginated error', { error: error.message });
@@ -342,31 +368,34 @@ async function liveFallbackList(req, res, limit) {
     }
 }
 
-async function liveFallbackPaginated(req, res, limit) {
+async function liveFallbackPaginated(req, res, limit, cursor) {
     try {
-        // The live path can't rank-cursor; serve the first page (the common
-        // case during the brief stale window) and let the next poll hit the
-        // rebuilt snapshot.
+        // Offset paging over the live list. Ties on θ are ordered by id so the
+        // same learner never repeats or drops out between two pages.
+        if (cursor.kind !== 'none' && cursor.kind !== 'live') return respondStale(res);
+        const offset = cursor.offset ?? 0;
+
         const today = todayManila();
         const users = await prisma.user.findMany({
             where: await rankedWhere(),
-            orderBy: { thetaRating: 'desc' },
+            orderBy: [{ thetaRating: 'desc' }, { id: 'asc' }],
+            skip: offset,
             take: limit + 1,
             select: liveSelect(today),
         });
         const hasMore = users.length > limit;
         if (hasMore) users.pop();
 
-        let items = users.map((u) => toAgent(u));
-        if (!items.some((u) => u.uid === req.user.id)) {
-            const self = await selfRow(req.user.id);
-            if (self) items = [self, ...items];
-        }
+        const items = users.map((u, i) => toAgent({ ...u, rank: offset + i + 1 }));
+        const me = cursor.kind === 'none' && !items.some((u) => u.uid === req.user.id)
+            ? await selfRow(req.user.id)
+            : null;
 
         res.status(200).json({
             success: true,
             items,
-            nextCursor: hasMore ? String(limit) : null,
+            me,
+            nextCursor: hasMore ? `live:${offset + limit}` : null,
         });
     } catch (error) {
         logger.error('leaderboard paginated fallback error', { error: error.message });

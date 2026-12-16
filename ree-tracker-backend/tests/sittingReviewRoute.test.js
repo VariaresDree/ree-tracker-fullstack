@@ -91,6 +91,22 @@ describe('GET /sittings/:id/review', () => {
         expect(res.body.session).toMatchObject({ kind: 'full-board', verdict: 'FAILED', generalAverage: 68.4, hasMarks: true });
     });
 
+    it('the review names the assigned set', async () => {
+        session = { id: 'as', mode: 'BOARD_SIM', config: { finalizedAt: 'x', assignedExamTitle: 'Algebra - Test (MATH) CG2026A' }, createdAt: new Date() };
+        attempts = [attempt('m1', 'Mathematics', { itemIndex: 0 })];
+        const res = await get('as');
+        expect(res.status).toBe(200);
+        expect(res.body.session.title).toBe('Algebra - Test (MATH) CG2026A');
+    });
+
+    it('an ordinary mock has no title', async () => {
+        session = { id: 'plain', mode: 'BOARD_SIM', config: { finalizedAt: 'x' }, createdAt: new Date() };
+        attempts = [attempt('m1', 'Mathematics', { itemIndex: 0 })];
+        const res = await get('plain');
+        expect(res.status).toBe(200);
+        expect(res.body.session.title).toBeNull();
+    });
+
     it('says when an answer from an older sitting wasn’t recorded', async () => {
         session = { id: 'old', mode: 'BOARD_SIM', config: { finalizedAt: 'x' }, createdAt: new Date() };
         attempts = [attempt('e1', 'EE', { selectedAnswer: null, itemIndex: null })];

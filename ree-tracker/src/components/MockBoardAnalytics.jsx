@@ -8,6 +8,7 @@ import {
 import { fetchMockHistory, hideExamSession, unhideExamSession } from '../services/dbQueries';
 import { forgetAssignedExams } from '../features/assigned-exams/assignedExamsApi';
 import { cachedMockHistory, rememberMockHistory } from '../services/mockHistoryCache';
+import { labelText, setLabel } from '../features/assigned-exams/setLabel';
 import { changeWords, sittingChange } from '../features/exams/sittingDelta';
 import { purgeSimulationLedger, dropLegacyLedger } from '../services/simulationLedger';
 import toast from 'react-hot-toast';
@@ -45,7 +46,7 @@ const toneOf = (verdict) => VERDICT_TONE_KEY[verdict] || 'danger';
 const TONE_TEXT = { success: 'var(--accent-success)', amber: 'var(--color-reeAmber-text)', danger: 'var(--accent-danger)' };
 const barFill = { success: 'var(--accent-success)', amber: 'var(--color-reeAmber)', danger: 'var(--accent-danger)' };
 const toneText = (verdict) => TONE_TEXT[toneOf(verdict)];
-const kindLabel = (r) => (r.assignedExamTitle ? `Assigned · ${r.assignedExamTitle}` : null)
+const kindLabel = (r) => (r.assignedExamTitle ? `Assigned · ${labelText(setLabel(r.assignedExamTitle))}` : null)
   || sittingKindLabel(r.kind) || (r.isPrcStandard ? 'One subject (PRC clock)' : 'Mock board');
 
 // The chart's hover card. Module level: defined inside the component it was a
@@ -197,7 +198,7 @@ export default function MockBoardAnalytics() {
         </span>
       ),
     },
-    { key: 'type', label: 'Type', render: (r) => kindLabel(r) },
+    { key: 'type', label: 'Type', wrap: true, render: (r) => kindLabel(r) },
     {
       key: 'subject',
       label: 'Subject',

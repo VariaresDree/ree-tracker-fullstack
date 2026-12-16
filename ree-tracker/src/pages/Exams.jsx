@@ -7,13 +7,13 @@
 // but which opened on battles, with the Gauntlet hidden inside it.
 // The exam runners keep their own URLs (/simulator, /gauntlet/:level,
 // /battle/:id) and light Exams in the nav.
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { lazy } from '../utils/lazyWithRetry';
 import useTabParam from '../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
 import ModeGuide from '../features/exams/ModeGuide';
 import { Zap, Shield, Swords, Trophy, History, ScanLine, FileText } from '../components/ui/icons';
-import { listAssignedExams } from '../features/assigned-exams/assignedExamsApi';
+import { badgeSeenAt, listAssignedBoard, markAssignedSeen } from '../features/assigned-exams/assignedExamsApi';
 import { newExams } from '../features/assigned-exams/examMath';
 import ErrorBoundary from '../components/ErrorBoundary';
 import MockBoardTab from '../features/exams/MockBoardTab';
@@ -44,20 +44,37 @@ const TABS = [
 // "You're here".
 const GUIDE_HERE = { mock: 'mock', gauntlet: 'gauntlet', battles: 'battles' };
 
-// How many posted exams this learner hasn't sat yet and can start now, for the tab's badge.
-function useNewAssigned() {
+// How many posted exams are new to this learner (opened since their last look at Assigned),
+// for the tab's badge. While Assigned is showing, the visit is stamped once, on the server,
+// and the badge reads 0: row pills still use the previous visit's time, from the list.
+function useNewAssigned(active) {
   const [count, setCount] = useState(0);
+  const stamped = useRef(false); // this activation has posted its stamp (StrictMode runs effects twice)
+  const cleared = useRef(false); // Deliberately stays set for the rest of this Exams mount: the badge stays clear for the visit, even if the stamp failed.
   useEffect(() => {
+    if (!active) stamped.current = false;
+    if (!active && cleared.current) return undefined;
     let live = true;
-    listAssignedExams().then((items) => { if (live) setCount(newExams(items).length); }, () => {});
+    listAssignedBoard().then((board) => {
+      if (!live) return;
+      if (!active) {
+        setCount(newExams(board.items, badgeSeenAt(board)).length);
+        return;
+      }
+      cleared.current = true;
+      setCount(0);
+      if (stamped.current) return;
+      stamped.current = true;
+      markAssignedSeen().catch(() => {});
+    }, () => {});
     return () => { live = false; };
-  }, []);
+  }, [active]);
   return count;
 }
 
 export default function Exams() {
   const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'mock');
-  const fresh = useNewAssigned();
+  const fresh = useNewAssigned(tab === 'assigned');
   const tabs = TABS.map((t) => (t.id === 'assigned' && fresh > 0 ? { ...t, badge: `${fresh} new` } : t));
 
   return (

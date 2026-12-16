@@ -34,6 +34,7 @@ import { fetchMockHistory } from '../../services/dbQueries';
 import { changeWords, halvesLine, sittingChange } from '../exams/sittingDelta';
 import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { classLine } from '../assigned-exams/examMath';
+import { labelText, setLabel } from '../assigned-exams/setLabel';
 import { scoreTone } from '../../utils/scoreTone';
 import { bySubtopic } from './bySubtopic';
 
@@ -116,7 +117,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   const pending = !!diagnostics.pending;
   const hasGwa = typeof diagnostics.generalAverage === 'number';
   const tone = VERDICT_TONE[diagnostics.verdict] || 'neutral';
-  const title = headingLevel === 1 ? (isBattle ? 'Battle results' : assigned?.title || 'Mock board results') : 'Last section';
+  const title = headingLevel === 1 ? (isBattle ? 'Battle results' : (assigned?.title && labelText(setLabel(assigned.title))) || 'Mock board results') : 'Last section';
   // An assigned set on one subject (a module's test or practice) reads as a
   // score against the pass mark, by subtopic: the board's weighted average,
   // its subject floor and "Not asked" rows mean nothing for it.

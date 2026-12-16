@@ -12,7 +12,8 @@ import { examResultsCsv, resultsFileName } from './admin/resultsCsv';
 
 vi.mock('../../services/dbQueries', () => ({ apiRequest: vi.fn() }));
 
-const exam = (over = {}) => ({ id: 'x1', title: 'EE prelim', availability: 'open', mine: null, ...over });
+const SEEN = '2026-11-01T00:00:00Z';
+const exam = (over = {}) => ({ id: 'x1', title: 'EE prelim', availability: 'open', mine: null, publishedAt: '2026-11-20T03:00:00Z', ...over });
 const renderLink = () => render(<MemoryRouter><NewExamLink /></MemoryRouter>);
 
 beforeEach(() => {
@@ -22,20 +23,20 @@ beforeEach(() => {
 
 describe('Today’s new-exam line', () => {
   it('names the one new exam and links to Exams › Assigned', async () => {
-    apiRequest.mockResolvedValue({ items: [exam(), exam({ id: 'x2', mine: { attempts: 1 } })] });
+    apiRequest.mockResolvedValue({ items: [exam(), exam({ id: 'x2', mine: { attempts: 1 } })], seenAt: SEEN });
     renderLink();
     const link = await screen.findByRole('link', { name: 'New exam: EE prelim' });
     expect(link).toHaveAttribute('href', '/exams?tab=assigned');
   });
 
   it('counts several, leaving out ones that are locked, not open yet or closed', async () => {
-    apiRequest.mockResolvedValue({ items: [exam(), exam({ id: 'b' }), exam({ id: 'c', availability: 'locked' }), exam({ id: 'd', availability: 'upcoming' }), exam({ id: 'e', availability: 'closed' })] });
+    apiRequest.mockResolvedValue({ items: [exam(), exam({ id: 'b' }), exam({ id: 'c', availability: 'locked' }), exam({ id: 'd', availability: 'upcoming' }), exam({ id: 'e', availability: 'closed' })], seenAt: SEEN });
     renderLink();
     expect(await screen.findByRole('link', { name: '2 new exams from your reviewer' })).toBeInTheDocument();
   });
 
   it('says nothing when there’s nothing new, or offline', async () => {
-    apiRequest.mockResolvedValueOnce({ items: [exam({ mine: { attempts: 1 } })] });
+    apiRequest.mockResolvedValueOnce({ items: [exam({ mine: { attempts: 1 } })], seenAt: SEEN });
     const { unmount } = renderLink();
     await vi.waitFor(() => expect(apiRequest).toHaveBeenCalled());
     expect(screen.queryByRole('link')).toBeNull();

@@ -1,7 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, StatusPill } from '../../components/ui';
+import { Button, StatusPill } from '../../components/ui';
 import { Play, RotateCcw } from '../../components/ui/icons';
-import { availabilityLine, classLine, examLength, PASS, practisedLine, RESUME, shortTitle, topicsLine, triesLine } from './examMath';
+import SetTitle from './SetTitle';
+import { availabilityLine, classLine, examLength, PASS, practisedLine, RESUME, topicsLine, triesLine } from './examMath';
 
 // One set in a learner's card (Exams › Assigned). Its badge names where else
 // it sits: its section in a topic card, its topic in a section card. Only the
@@ -15,7 +16,7 @@ const lengthLine = (exam, practice) => (practice
   ? `${exam.itemCount} items · untimed, or ${examLength(exam.timeLimitSecs)} timed`
   : `${exam.itemCount} items · ${examLength(exam.timeLimitSecs)} timed, or untimed practice`);
 
-export default function SetRow({ exam, tag, cardName, practice, next, saved, onStart }) {
+export default function SetRow({ exam, practice, next, fresh, saved, onStart }) {
   const navigate = useNavigate();
   const resuming = saved?.assignedExamId === exam.id;
   const practised = practisedLine(exam.practised, exam.itemCount);
@@ -23,21 +24,17 @@ export default function SetRow({ exam, tag, cardName, practice, next, saved, onS
   const when = availabilityLine(exam);
   const titleId = `exam-${exam.id}`;
   const covers = topicsLine(exam.topics);
-  const title = shortTitle(exam.title, cardName);
   return (
     <li className="min-w-0 py-3 first:pt-0 last:pb-0">
       <article aria-labelledby={titleId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            {tag && <Badge tone="neutral">{tag}</Badge>}
             {exam.mine
               ? <StatusPill tone={exam.mine.best >= PASS ? 'success' : 'amber'}>{triesLine(exam.mine)}</StatusPill>
-              : !shut && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
+              : !shut && (next || fresh) && <StatusPill tone="velocity">{next ? 'Up next' : 'New'}</StatusPill>}
             {shut && <StatusPill tone={shut.tone}>{shut.label}</StatusPill>}
           </div>
-          <p id={titleId} className="font-semibold text-textMain break-words">{title}</p>
-          {/* The full title, when the short one dropped the card's name (not only the subject tag). */}
-          {title !== shortTitle(exam.title) && <p className="text-xs text-muted2 break-words">{exam.title}</p>}
+          <SetTitle id={titleId} title={exam.title} className="font-semibold text-textMain" />
           <p className="text-sm text-muted2">{lengthLine(exam, practice)}</p>
           {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">Covers {covers}</p>}
           {exam.description && <p className="text-sm text-muted2 line-clamp-2 break-words">{exam.description}</p>}

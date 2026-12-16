@@ -21,9 +21,16 @@ const handle = (what, fn) => async (req, res) => {
 
 // The published sets, with the sections and syllabus topics the list places them by.
 router.get('/', handle('load the exams', async (req, res) => {
-    const [items, context] = await Promise.all([assignedExams.listForLearner(req.user.id), assignedExams.listContext()]);
-    return res.status(200).json({ items, ...context });
+    const [items, context, seenAt] = await Promise.all([
+        assignedExams.listForLearner(req.user.id), assignedExams.listContext(), assignedExams.seenAtFor(req.user.id),
+    ]);
+    return res.status(200).json({ items, seenAt, ...context });
 }));
+
+// The learner has opened the list: stamp it, and say what the time was before.
+router.post('/seen', handle('mark the exams seen', async (req, res) => (
+    res.status(200).json(await assignedExams.markSeen(req.user.id))
+)));
 
 router.get('/:id/questions', handle('open that exam', async (req, res) => (
     res.status(200).json(await assignedExams.questionsForLearner(req.params.id, req.user.id))

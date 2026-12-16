@@ -102,7 +102,8 @@ describe('GET /leaderboard/paginated — the off-board self row', () => {
         const res = await request(app).get('/api/leaderboard/paginated').set('Authorization', `Bearer ${UID}`);
 
         expect(res.status).toBe(200);
-        expect(res.body.items[0]).toMatchObject({ uid: UID, isSelf: true, streak: 0, rank: null, needed: 20 });
+        expect(res.body.me).toMatchObject({ uid: UID, isSelf: true, streak: 0, rank: null, needed: 20 });
+        expect(res.body.items.every((a) => a.uid !== UID)).toBe(true);
     });
 
     // A learner below the first page read "—" on their own row: it carried no rank.
@@ -117,7 +118,8 @@ describe('GET /leaderboard/paginated — the off-board self row', () => {
 
         const res = await request(app).get('/api/leaderboard/paginated').set('Authorization', `Bearer ${UID}`);
 
-        expect(res.body.items[0]).toMatchObject({ uid: UID, offBoard: true, rank: 27, needed: 0, questionsAnswered: 3947 });
+        expect(res.body.me).toMatchObject({ uid: UID, offBoard: true, rank: 27, needed: 0, questionsAnswered: 3947 });
+        expect(res.body.items.every((a) => a.uid !== UID)).toBe(true);
     });
 });
 

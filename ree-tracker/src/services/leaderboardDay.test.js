@@ -43,3 +43,32 @@ describe('a row says whether its streak was extended today', () => {
     expect(agents.map((a) => a.studiedToday)).toEqual([true, false, undefined]);
   });
 });
+
+describe('the page reply', () => {
+  it('carries the server’s rank, your own row, the cursor and the stale flag', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(reply({
+      items: [{ uid: 'x', rank: 3 }],
+      me: { uid: 'm', rank: 40, offBoard: true },
+      nextCursor: '1:20',
+    }))));
+    const res = await fetchPaginatedLeaderboard(20, null);
+    expect(res.agents[0].rank).toBe(3);
+    expect(res.me.rank).toBe(40);
+    expect(res.nextCursor).toBe('1:20');
+    expect(res.stale).toBe(false);
+    expect(res.failed).toBe(false);
+  });
+
+  it('passes a stale reply on', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(reply({ success: true, stale: true, items: [], me: null, nextCursor: null }))));
+    const res = await fetchPaginatedLeaderboard(20, 'old');
+    expect(res.stale).toBe(true);
+    expect(res.agents).toEqual([]);
+  });
+
+  it('says a failed request failed, instead of looking like an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('network'))));
+    const res = await fetchPaginatedLeaderboard(20, 'c1');
+    expect(res).toEqual({ agents: [], me: null, nextCursor: null, stale: false, failed: true });
+  });
+});

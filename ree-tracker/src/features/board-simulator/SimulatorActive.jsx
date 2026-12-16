@@ -28,6 +28,7 @@ import NoteButton, { NoteView } from '../notebook/NoteButton';
 import { questionTarget } from '../notebook/targets';
 import { explanationKey } from '../../services/aiExplanations';
 import SubmitDialog from '../../components/exam/SubmitDialog';
+import { labelText, setLabel } from '../assigned-exams/setLabel';
 
 const NO_MARKS = new Set();
 
@@ -117,7 +118,7 @@ export default function SimulatorActive({ engine, onExitReview, onLeave, isOnlin
   const isLast = currentIndex === totalQuestions - 1;
   // An assigned set (Exams › Assigned) is named while it is taken, and can be
   // left: its deadline is absolute, and its card offers Resume.
-  const assignedTitle = engine.config?.retake?.kind === 'assigned' ? engine.config.retake.title : null;
+  const assignedTitle = engine.config?.retake?.kind === 'assigned' ? labelText(setLabel(engine.config.retake.title)) : null;
   const assignedSection = assignedTitle ? engine.config.retake.section : null;
 
   return (

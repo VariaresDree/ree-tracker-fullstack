@@ -83,14 +83,14 @@ describe('AssignedExamsAdmin', () => {
       exam({ id: 'm1', title: 'Algebra - Test (MATH)', subject: 'Mathematics', topicId: 'alg' }),
     ];
     renderAt('/admin?tab=exams&subject=EE');
-    await screen.findByText('Fault Analysis - Practice Problems CG2026A');
+    await screen.findByText('Fault Analysis · Practice Problems');
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Whole subject', 'Electric Circuits 1', 'Power System Analysis']);
     expect(groups(cardOf('Power System Analysis'))).toEqual(['Test or Evaluation · 1', 'Practice Problems · 1']);
     // A topic with no set yet still shows, in one line.
     expect(screen.getByText(/No sets yet:/).parentElement).toHaveTextContent('No sets yet: Power System Protection');
     expect(screen.queryByText('Algebra - Test (MATH)')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Math · 1' }));
-    expect(screen.getByText('Test')).toBeInTheDocument();
+    expect(screen.getByText('Algebra · Test')).toBeInTheDocument();
     expect(screen.getByText(/No sets yet:/).parentElement).toHaveTextContent('No sets yet: Trigonometry');
   });
 
@@ -145,11 +145,11 @@ describe('AssignedExamsAdmin', () => {
     await waitFor(() => expect(patches()).toEqual([['/api/admin/assigned-exams/arrange', { ids: ['b', 'a', 'c'], sectionId: undefined, topicId: undefined }]]));
     expect(toast.success).toHaveBeenCalledWith('Order saved. Learners see the same order.');
     await waitFor(() => expect(within(cardOf('Power System Analysis')).queryByRole('button', { name: 'Save order' })).toBeNull());
-    expect(within(cardOf('Power System Analysis')).getAllByRole('listitem').map((li) => li.textContent.slice(0, 8))).toEqual(['DraftB -', 'DraftA -', 'DraftC -']);
+    expect(within(cardOf('Power System Analysis')).getAllByRole('listitem').map((li) => li.textContent.slice(0, 8))).toEqual(['DraftB ·', 'DraftA ·', 'DraftC ·']);
 
     fireEvent.click(screen.getByRole('button', { name: 'More for Power System Analysis' }));
     fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'C - Test' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'C · Test' }));
     fireEvent.change(screen.getByLabelText(/to section/), { target: { value: 'topic-check' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move' }));
     await waitFor(() => expect(patches()[1]).toEqual(['/api/admin/assigned-exams/arrange', { ids: ['c'], sectionId: 'topic-check', keepOrder: true }]));
@@ -229,11 +229,12 @@ describe('AssignedExamsAdmin', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('?tab=exams&import=1');
   });
 
-  it('names a set by its short title inside its topic card, with the full title beneath', async () => {
+  it('admin rows name the topic and part', async () => {
     items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
     renderAt();
-    const row = (await screen.findByText('Test CG2026A')).closest('li');
-    expect(row).toHaveTextContent('Algebra - Test (MATH) CG2026A');
+    const row = (await screen.findByText('Algebra · Test')).closest('li');
+    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
+    expect(screen.queryByText('Test CG2026A')).toBeNull();
   });
 
   it('publishes every draft of a card, and takes them all back', async () => {
@@ -264,7 +265,7 @@ describe('AssignedExamsAdmin', () => {
     ];
     renderAt('/admin?tab=exams&subject=EE');
     const card = (await screen.findByRole('button', { name: 'Power System Analysis' })).closest('section');
-    expect(card).toHaveTextContent('Mod 1 - Test CG2026A · Mod 1 - Practice Problems CG2026A');
+    expect(card).toHaveTextContent('Mod 1 · Test · Mod 1 · Practice Problems');
     expect(within(card).getByText('1 draft')).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Proofread' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open all' }));
@@ -296,9 +297,9 @@ describe('AssignedExamsAdmin', () => {
     expect(screen.getByText('1 set matches “transformer” in every subject.')).toBeInTheDocument();
     const card = screen.getByText('Transformer basics').closest('section');
     expect(within(card).getByText('Math')).toBeInTheDocument();
-    expect(screen.queryByText('Machinery 1 - Test')).toBeNull();
+    expect(screen.queryByText('Machinery 1 · Test')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'circuits evaluation' } });
-    expect(screen.getByText('Machinery 1 - Test')).toBeInTheDocument();
+    expect(screen.getByText('Machinery 1 · Test')).toBeInTheDocument();
   });
 
   it('opens a saved set for editing', () => {
