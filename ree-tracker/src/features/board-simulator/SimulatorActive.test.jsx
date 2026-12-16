@@ -151,10 +151,16 @@ describe('SimulatorActive', () => {
   it('names an assigned set while it is taken, and can leave it with the clock running', () => {
     const onLeave = vi.fn();
     render(<SimulatorActive isOnline onLeave={onLeave} engine={engine({ config: { retake: { kind: 'assigned', title: 'Algebra - Test (MATH) CG2026A' } } })} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Algebra - Test (MATH) CG2026A in progress' })).toBeInTheDocument();
-    expect(screen.getByText('Algebra - Test (MATH) CG2026A')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Algebra · Test in progress' })).toBeInTheDocument();
+    expect(screen.getByText('Algebra · Test')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Leave for now. The clock keeps running; resume from Exams › Assigned.' }));
     expect(onLeave).toHaveBeenCalled();
+  });
+
+  it('the assigned header reads the section and the set\'s name', () => {
+    render(<SimulatorActive isOnline onLeave={vi.fn()} engine={engine({ config: { retake: { kind: 'assigned', title: 'EE - Preboard 1 (EE) CG2026A', section: 'Preboard' } } })} />);
+    const header = screen.getByText('EE · Preboard 1', { selector: 'p' });
+    expect(header).toHaveTextContent('Preboard · EE · Preboard 1');
   });
 
   it('a mock board has no Leave', () => {

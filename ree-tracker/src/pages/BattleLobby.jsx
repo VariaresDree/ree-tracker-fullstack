@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { labelText, setLabel } from '../features/assigned-exams/setLabel';
 import { pickedTopics, topicsLabel } from '../features/syllabus/topicPick';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -264,7 +265,9 @@ function BattleRoom({ battleId }) {
                     {battleConfig && (
                         <div className="flex flex-wrap justify-center gap-2 mt-6">
                             {battleConfig.config?.mode === 'assigned' && battleConfig.config.title && (
-                                <Badge tone="neutral" className="max-w-full truncate">Assigned: {battleConfig.config.title}</Badge>
+                                <Badge tone="neutral" className="max-w-full !h-auto min-h-6 py-0.5 whitespace-normal text-left">
+                                    <span className="line-clamp-2 break-words">Assigned: {labelText(setLabel(battleConfig.config.title))}</span>
+                                </Badge>
                             )}
                             <Badge tone="signal">
                                 Subject: {battleConfig.config?.mode === 'blended' ? 'Full mock' : battleConfig.config?.subject}

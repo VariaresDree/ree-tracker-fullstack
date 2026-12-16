@@ -270,6 +270,14 @@ describe('the lobby says how the battle is set up', () => {
     expect(screen.getByText('Same order for everyone')).toBeInTheDocument();
   });
 
+  it('an assigned set is named in full, wrapping rather than truncating', () => {
+    socketState = { ...base(), battleConfig: { config: { mode: 'assigned', title: 'Algebra - Test (MATH) CG2026A', subject: 'MATH' }, questionCount: 20, timeLimitSecs: 1800 } };
+    renderAt();
+    const badge = screen.getByText('Assigned: Algebra · Test');
+    expect(badge).toHaveClass('line-clamp-2');
+    expect(badge).not.toHaveClass('truncate');
+  });
+
   it('a whole subject, each player’s own order: neither badge', () => {
     renderAt();
     expect(screen.queryByText(/^Topic:/)).not.toBeInTheDocument();

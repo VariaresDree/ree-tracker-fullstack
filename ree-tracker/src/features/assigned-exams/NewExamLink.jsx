@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { FileText } from '../../components/ui/icons';
 import { badgeSeenAt, listAssignedBoard } from './assignedExamsApi';
 import { newExams } from './examMath';
+import { labelText, setLabel } from './setLabel';
 
 export default function NewExamLink() {
   const [fresh, setFresh] = useState([]);
@@ -25,7 +26,7 @@ export default function NewExamLink() {
       className="touch-target inline-flex items-center gap-1.5 min-h-8 min-w-0 max-w-full text-xs text-textMain hover:underline underline-offset-2"
     >
       <FileText size={13} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">{fresh.length === 1 ? `New exam: ${fresh[0].title}` : `${fresh.length} new exams from your reviewer`}</span>
+      <span className="line-clamp-2 break-words">{fresh.length === 1 ? `New exam: ${labelText(setLabel(fresh[0].title))}` : `${fresh.length} new exams from your reviewer`}</span>
     </Link>
   );
 }

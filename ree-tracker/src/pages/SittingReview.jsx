@@ -42,6 +42,7 @@ import { questionTarget } from '../features/notebook/targets';
 import TopicCardsLink from '../features/reference/TopicCardsLink';
 import BattlePicks from '../features/exams/BattlePicks';
 import { ordinal } from '../features/exams/battleModes';
+import { labelText, setLabel } from '../features/assigned-exams/setLabel';
 import { letterIn } from '../features/quiz/examCopy';
 import ItemActions from '../components/exam/ItemActions';
 import { useItemTools } from '../features/quiz/useItemTools';
@@ -195,6 +196,8 @@ export default function SittingReview() {
   const correct = items.filter((i) => i.isCorrect).length;
   const blank = items.filter((i) => i.answered === false).length;
   const kind = sittingKindLabel(session.kind) || 'Sitting';
+  // An assigned sitting is headed by its set's name, its series beside the verdict.
+  const setName = session.title ? setLabel(session.title) : null;
   const date = session.createdAt ? new Date(session.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null;
 
   const filterOptions = REVIEW_FILTERS
@@ -207,9 +210,14 @@ export default function SittingReview() {
         <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Back to Exams
       </Button>
       <PageHeader
-        title={`${kind} review`}
+        title={setName ? labelText(setName) : `${kind} review`}
         subtitle={[date, `${items.length} items`, session.timeTakenSecs ? `${formatDuration(session.timeTakenSecs)} used` : null].filter(Boolean).join(' · ')}
-        meta={session.verdict ? <Badge tone={VERDICT_TONE[session.verdict] || 'neutral'}>{session.verdict}</Badge> : null}
+        meta={(setName?.series || session.verdict) ? (
+          <>
+            {setName?.series && <Badge tone="neutral">{setName.series}</Badge>}
+            {session.verdict && <Badge tone={VERDICT_TONE[session.verdict] || 'neutral'}>{session.verdict}</Badge>}
+          </>
+        ) : null}
         actions={battle && (!rematch || rematch.status === 'WAITING') ? (
           <Button tone="danger" onClick={startRematch} loading={rematching} disabled={rematching}>
             <Swords size={16} strokeWidth={1.75} aria-hidden="true" /> {rematch ? 'Join rematch' : 'Rematch'}

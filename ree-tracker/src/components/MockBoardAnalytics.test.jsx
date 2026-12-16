@@ -79,6 +79,12 @@ describe('MockBoardAnalytics', () => {
     expect(['s1', 'b1']).toContain(hideExamSession.mock.calls[0][0]);
   });
 
+  it('names an assigned sitting by its set in Past sittings', async () => {
+    fetchMockHistory.mockResolvedValue([{ ...ROWS[1], id: 'a2', kind: 'assigned', assignedExamId: 'x1', assignedExamTitle: 'Algebra - Test (MATH) CG2026A' }]);
+    render(<MockBoardAnalytics />);
+    expect((await screen.findAllByText('Assigned · Algebra · Test')).length).toBeGreaterThan(0);
+  });
+
   // Owner's decision, 2026-11-26: a deleted try at an assigned exam is gone
   // from its tries and results too, and Undo brings it back.
   it('deleting a try at an assigned exam says so, refreshes the Assigned list, and Undo restores it', async () => {

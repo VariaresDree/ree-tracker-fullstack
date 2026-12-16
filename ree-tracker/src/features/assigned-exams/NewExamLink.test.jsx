@@ -29,7 +29,9 @@ describe('NewExamLink', () => {
       items: [set(), set({ id: 'x2', publishedAt: '2026-12-01T00:00:00Z' })], seenAt: '2026-12-10T00:00:00Z',
     });
     renderLink();
-    expect(await screen.findByRole('link', { name: /New exam:/ })).toHaveAttribute('href', '/exams?tab=assigned');
+    const link = await screen.findByRole('link', { name: 'New exam: Algebra · Test' });
+    expect(link).toHaveAttribute('href', '/exams?tab=assigned');
+    expect(screen.getByText('New exam: Algebra · Test')).toHaveClass('line-clamp-2');
   });
 
   it('counts several new sets', async () => {

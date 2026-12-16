@@ -4,7 +4,8 @@ import { ChevronDown, ChevronUp, ChevronsUpDown } from './icons';
 
 // Responsive data table. Renders a real <table> from `sm` up (sortable headers,
 // hover rows) and reflows to stacked label/value cards on mobile. Columns:
-//   { key, label, align?('left'|'right'|'center'), sortable?, render?(row), sortAccessor?(row) }
+//   { key, label, align?('left'|'right'|'center'), sortable?, render?(row), sortAccessor?(row),
+//     wrap? (long text: two lines on a phone card instead of one cut off) }
 export function DataTable({
   columns = [],
   rows = [],
@@ -137,7 +138,7 @@ export function DataTable({
             {columns.map((col) => (
               <div key={col.key} className="flex items-center justify-between gap-3">
                 <span className="text-micro font-mono uppercase tracking-wider text-muted shrink-0">{col.label}</span>
-                <span className="text-sm text-textMain text-right tabular-nums min-w-0 truncate">
+                <span className={cn('text-sm text-textMain text-right tabular-nums min-w-0', col.wrap ? 'line-clamp-2 break-words' : 'truncate')}>
                   {col.render ? col.render(r) : r[col.key]}
                 </span>
               </div>
