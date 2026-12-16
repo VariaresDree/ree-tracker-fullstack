@@ -28,6 +28,7 @@ import NotificationSettings from '../features/account/NotificationSettings';
 import OfflineSyncSettings from '../features/account/OfflineSyncSettings';
 import Milestones from '../features/account/Milestones';
 import DataSettings from '../features/account/DataSettings';
+import PrivacySettings from '../features/account/PrivacySettings';
 import SecuritySettings from '../features/account/SecuritySettings';
 import AppVersion from '../features/account/AppVersion';
 import { forgetTourSeen, tourSeen } from '../features/onboarding/tourKey';
@@ -46,6 +47,7 @@ const SECTIONS = [
   ['exam-plan', 'Exam plan'],
   ['appearance', 'Appearance'],
   ['notifications', 'Notifications'],
+  ['privacy', 'Privacy'],
   ['offline', 'Offline & sync'],
   ['placement', 'Placement test'],
   ['achievements', 'Achievements'],
@@ -185,6 +187,10 @@ export default function Account() {
 
       <Section id="notifications" title="Notifications">
         <NotificationSettings />
+      </Section>
+
+      <Section id="privacy" title="Privacy">
+        <PrivacySettings />
       </Section>
 
       <Section id="offline" title="Offline & sync">
