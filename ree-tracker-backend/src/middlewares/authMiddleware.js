@@ -58,7 +58,9 @@ module.exports = async (req, res, next) => {
         // are O(1) Set lookups. ~1ms amortized cost.
         await ensureUserExists(decodedToken);
         // Presence: not awaited, at most one write a minute per learner.
-        noteSeen(decodedToken.uid);
+        // Skipped under test, like the per-user rate limiter, so route tests
+        // never reach for a database (presence.test.js covers noteSeen).
+        if (process.env.NODE_ENV !== 'test') noteSeen(decodedToken.uid);
     } catch (error) {
         // Tokens last an hour and the client retries once with a fresh one, so
         // expiry is routine. Only error-level lines reach Admin › App health.

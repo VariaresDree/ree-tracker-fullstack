@@ -14,7 +14,9 @@
 'use strict';
 
 const express = require('express');
+const { Prisma } = require('@prisma/client');
 const prisma = require('../config/db');
+const { manilaDaySql } = require('../utils/manilaDate');
 const logger = require('../utils/logger');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { isStale } = require('../services/leaderboardService');
@@ -205,7 +207,7 @@ async function weekRows(now) {
         SELECT qa."userId", u."displayName",
                COUNT(*)::int AS "answers",
                COUNT(*) FILTER (WHERE qa."isCorrect")::int AS "correct",
-               COUNT(DISTINCT (COALESCE(qa."answeredAt", qa."createdAt") AT TIME ZONE 'Asia/Manila')::date)::int AS "days"
+               COUNT(DISTINCT ${manilaDaySql(Prisma.sql`COALESCE(qa."answeredAt", qa."createdAt")`)})::int AS "days"
         FROM "QuestionAttempt" qa
         JOIN "User" u ON u."id" = qa."userId"
         WHERE COALESCE(qa."answeredAt", qa."createdAt") >= ${since}

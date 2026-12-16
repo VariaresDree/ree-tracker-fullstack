@@ -141,6 +141,13 @@ describe('GET /week', () => {
         expect(q).toHaveBeenCalledTimes(1); // cached for 45 s
     });
 
+    it('counts study days on the Manila calendar (naive UTC columns, two-step cast)', async () => {
+        const q = vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        await get('/week');
+        const frags = q.mock.calls[0].slice(1).filter((v) => v && typeof v.sql === 'string');
+        expect(frags.some((f) => f.sql.includes(`AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila'`))).toBe(true);
+    });
+
     it('gives the points behind the learner above', async () => {
         vi.spyOn(prisma, '$queryRaw').mockResolvedValue([
             { userId: 'a', displayName: 'A', answers: 90, correct: 40, days: 2 },
