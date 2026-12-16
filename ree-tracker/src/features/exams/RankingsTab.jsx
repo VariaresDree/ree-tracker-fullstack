@@ -12,6 +12,7 @@ import { useManilaDay } from '../../hooks/useManilaDay';
 import { Badge, Button, Card, CardEyebrow, CardHeader, CardTitle, EmptyState, Grid, Skeleton, StatusPill } from '../../components/ui';
 import { ChevronDown, ChevronUp, Flame, Trophy } from '../../components/ui/icons';
 import YourRankCard from './YourRankCard';
+import { mergeByUid } from './rankingsPaging';
 
 const PAGE = 20;
 
@@ -119,10 +120,22 @@ function Rankings() {
   const { currentUser } = useAuth();
   const isOnline = useNetworkStatus();
   const [leaderboard, setLeaderboard] = useState([]);
+  // Your own row, when the server sends it beside the first page, and the
+  // cursor for the next page. `stale` means the ranking was rebuilt since the
+  // list began, so more pages would not line up with the ones shown.
+  const [me, setMe] = useState(null);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [stale, setStale] = useState(false);
   const [isLoadingRankings, setIsLoadingRankings] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [lastDoc, setLastDoc] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
+  const hasMore = nextCursor !== null && !stale;
+  // The first page, and a fresh start after a stale reply.
+  const applyFirstPage = ({ agents, me: mine, nextCursor: cursor }) => {
+    setLeaderboard(agents || []);
+    setMe(mine || null);
+    setNextCursor(cursor ?? null);
+    setStale(false);
+  };
   // A failed load shows an error with Try again — it used to fall through to
   // "No rankings yet", as if nobody had answered a question.
   const [loadError, setLoadError] = useState(false);
@@ -151,12 +164,10 @@ function Rankings() {
     if (rankingsLoadedRef.current || !isOnline) return;    // load once — never re-fire on `leaderboard` change
     rankingsLoadedRef.current = true;
     fetchPaginatedLeaderboard(PAGE, null).then(
-      ({ agents, lastDoc: newLastDoc }) => {
+      (page) => {
         // No mounted check: StrictMode's mount-unmount-mount would drop this
         // first load, and a setState after unmount is a no-op anyway.
-        setLeaderboard(agents || []);
-        setLastDoc(newLastDoc);
-        setHasMore((agents || []).length === PAGE);
+        applyFirstPage(page);
         setLoadError(false);
         setIsLoadingRankings(false);
       },
@@ -195,11 +206,14 @@ function Rankings() {
       if (!entries[0].isIntersecting || !hasMore) return;
       setIsFetchingMore(true);
       try {
-        const { agents, lastDoc: newLastDoc } = await fetchPaginatedLeaderboard(PAGE, lastDoc);
+        const { agents, nextCursor: cursor, stale: isStale } = await fetchPaginatedLeaderboard(PAGE, nextCursor);
         if (!mountedRef.current) return;
-        setLeaderboard((prev) => [...(prev || []), ...(agents || [])]);
-        setLastDoc(newLastDoc);
-        setHasMore((agents || []).length === PAGE);
+        if (isStale) {
+          setStale(true);
+        } else {
+          setLeaderboard((prev) => mergeByUid(prev || [], agents || []));
+          setNextCursor(cursor ?? null);
+        }
       } catch {
         if (mountedRef.current) toast.error("Couldn't load more of the rankings.");
       } finally {
@@ -208,17 +222,14 @@ function Rankings() {
     });
 
     observer.current.observe(node);
-  }, [showLoading, isFetchingMore, hasMore, lastDoc]);
+  }, [showLoading, isFetchingMore, hasMore, nextCursor]);
 
   // Retry after an offline or failed load (the load effect fires once).
   const retryRankings = async () => {
     if (!navigator.onLine) return toast.error('Still offline. Reconnect and try again.');
     setIsLoadingRankings(true);
     try {
-      const { agents, lastDoc: newLastDoc } = await fetchPaginatedLeaderboard(PAGE, null);
-      setLeaderboard(agents || []);
-      setLastDoc(newLastDoc);
-      setHasMore((agents || []).length === PAGE);
+      applyFirstPage(await fetchPaginatedLeaderboard(PAGE, null));
       setLoadError(false);
       rankingsLoadedRef.current = true;         // mark loaded so the effect won't re-fetch
     } catch {
@@ -227,13 +238,12 @@ function Rankings() {
     setIsLoadingRankings(false);
   };
 
-  // Rows are numbered by their place in the list, not counting a leading
-  // "you are here" row. "Your rank" uses the same number when you're in the
-  // list: it comes from a separate request, which can straddle a snapshot
-  // rebuild and briefly disagree with the list below it.
-  const offBoardLead = leaderboard?.[0]?.offBoard ? 1 : 0;
-  const myIndex = (leaderboard || []).findIndex((a) => a.uid === currentUser?.uid && !a.offBoard);
-  const myListRank = myIndex >= 0 ? myIndex + 1 - offBoardLead : null;
+  // Rows carry the server's rank. "Your rank" uses the rank in the list when
+  // you're in it: it comes from a separate request, which can straddle a
+  // snapshot rebuild and briefly disagree with the list below it.
+  const myRow = (leaderboard || []).find((a) => a.uid === currentUser?.uid);
+  const myListRank = myRow?.rank ?? null;
+  const showMe = me && !(leaderboard || []).some((a) => a.uid === me.uid);
 
   return (
     <div className="flex flex-col gap-6">
@@ -260,7 +270,7 @@ function Rankings() {
               <span className="sr-only">Loading rankings…</span>
               {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}
             </div>
-          ) : (leaderboard || []).length === 0 ? (
+          ) : (leaderboard || []).length === 0 && !showMe ? (
             loadError && isOnline ? (
               <EmptyState
                 icon={Trophy}
@@ -290,11 +300,14 @@ function Rankings() {
                   A grey flame means no answers yet today. That streak ends at midnight unless they answer.
                 </p>
               )}
+              {showMe && (
+                <LeaderboardRow key={me.uid} agent={me} rank={me.rank ?? null} isMe rowRef={null} />
+              )}
               {(leaderboard || []).map((agent, idx) => (
                 <LeaderboardRow
                   key={agent.uid}
                   agent={agent}
-                  rank={agent.offBoard ? agent.rank ?? null : idx + 1 - offBoardLead}
+                  rank={agent.rank ?? null}
                   isMe={agent.uid === currentUser?.uid}
                   rowRef={idx === (leaderboard || []).length - 1 ? lastElementRef : null}
                 />
@@ -306,7 +319,14 @@ function Rankings() {
                 </div>
               )}
 
-              {!hasMore && (leaderboard || []).length > 0 && (
+              {stale && (
+                <div className="flex items-center justify-center gap-3 py-6">
+                  <span className="text-sm text-muted2">Rankings updated</span>
+                  <Button size="sm" onClick={retryRankings}>Refresh</Button>
+                </div>
+              )}
+
+              {!hasMore && !stale && (leaderboard || []).length > 0 && (
                 <div className="text-center py-8">
                   <span className="text-eyebrow border-t border-border2 pt-4 px-12">End of list</span>
                 </div>

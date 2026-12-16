@@ -2,7 +2,7 @@
 // Rankings render, keep their behavior, and head their sections with h2 under
 // the hub's h1 (Arena's cards used h3).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 vi.mock('react-hot-toast', () => {
@@ -45,7 +45,17 @@ const { default: RankingsTab } = await import('./RankingsTab');
 const { battleLabel } = await import('./battleModes');
 
 // IntersectionObserver drives the rankings' infinite scroll; jsdom lacks it.
-globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+// Instances are kept so a test can scroll the list's last row into view.
+const observers = [];
+globalThis.IntersectionObserver = class {
+  constructor(cb) { this.cb = cb; observers.push(this); }
+  observe() {}
+  disconnect() { this.gone = true; }
+};
+const scrollToEnd = async () => {
+  const live = observers.filter((o) => !o.gone).pop();
+  await act(async () => { await live.cb([{ isIntersecting: true }]); });
+};
 
 let path;
 function PathProbe() {
@@ -276,8 +286,8 @@ describe('GauntletTab — loading and cleared boards', () => {
 describe('RankingsTab', () => {
   const agent = (uid, theta, extra = {}) => ({ uid, displayName: uid.toUpperCase(), thetaRating: theta, streak: 1, ...extra });
 
-  it('numbers rows by place, and your rank agrees with the list', async () => {
-    fetchPaginatedLeaderboard.mockResolvedValue({ agents: [agent('a', 0.9), agent('me', 0.5), agent('c', 0.1)], lastDoc: null });
+  it('numbers rows by the server’s rank, and your rank agrees with the list', async () => {
+    fetchPaginatedLeaderboard.mockResolvedValue({ agents: [agent('a', 0.9, { rank: 1 }), agent('me', 0.5, { rank: 2 }), agent('c', 0.1, { rank: 3 })], nextCursor: null, me: null, stale: false });
     fetchLeaderboardMe.mockResolvedValue({ rank: 3, total: 3 }); // a stale snapshot
     renderTab(<RankingsTab />);
     expect(await screen.findByText('ME')).toBeInTheDocument();
@@ -290,8 +300,8 @@ describe('RankingsTab', () => {
 
   it('a new Manila day loads the list and your rank again (a screen left open kept yesterday’s streaks)', async () => {
     fetchPaginatedLeaderboard
-      .mockResolvedValueOnce({ agents: [agent('a', 0.9, { streak: 3 })], lastDoc: null })
-      .mockResolvedValueOnce({ agents: [agent('a', 0.9, { streak: 0 })], lastDoc: null });
+      .mockResolvedValueOnce({ agents: [agent('a', 0.9, { streak: 3 })], nextCursor: null, me: null, stale: false })
+      .mockResolvedValueOnce({ agents: [agent('a', 0.9, { streak: 0 })], nextCursor: null, me: null, stale: false });
     fetchLeaderboardMe.mockResolvedValue({ rank: 1, total: 1 });
     const view = renderTab(<RankingsTab />);
     expect(await screen.findByText('A')).toBeInTheDocument();
@@ -306,11 +316,11 @@ describe('RankingsTab', () => {
   it('greys the flame of a streak not yet extended today, and says what that means', async () => {
     fetchPaginatedLeaderboard.mockResolvedValue({
       agents: [
-        agent('a', 0.9, { streak: 5, studiedToday: true }),
-        agent('b', 0.5, { streak: 3, studiedToday: false }),
-        agent('c', 0.1, { streak: 0, studiedToday: false }), // no streak to lose
+        agent('a', 0.9, { rank: 1, streak: 5, studiedToday: true }),
+        agent('b', 0.5, { rank: 2, streak: 3, studiedToday: false }),
+        agent('c', 0.1, { rank: 3, streak: 0, studiedToday: false }), // no streak to lose
       ],
-      lastDoc: null,
+      nextCursor: null, me: null, stale: false,
     });
     fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 3 });
     renderTab(<RankingsTab />);
@@ -323,7 +333,7 @@ describe('RankingsTab', () => {
   });
 
   it('when every streak is extended, or the server doesn’t say, nothing is greyed or explained', async () => {
-    fetchPaginatedLeaderboard.mockResolvedValue({ agents: [agent('a', 0.9, { streak: 5, studiedToday: true }), agent('b', 0.5, { streak: 3 })], lastDoc: null });
+    fetchPaginatedLeaderboard.mockResolvedValue({ agents: [agent('a', 0.9, { streak: 5, studiedToday: true }), agent('b', 0.5, { streak: 3 })], nextCursor: null, me: null, stale: false });
     fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 2 });
     renderTab(<RankingsTab />);
     await screen.findByText('B');
@@ -332,7 +342,7 @@ describe('RankingsTab', () => {
   });
 
   it('a failed load says so with Try again, not "No rankings yet"', async () => {
-    fetchPaginatedLeaderboard.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce({ agents: [agent('a', 0.9)], lastDoc: null });
+    fetchPaginatedLeaderboard.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce({ agents: [agent('a', 0.9)], nextCursor: null, me: null, stale: false });
     fetchLeaderboardMe.mockResolvedValue({ rank: 1, total: 1 });
     renderTab(<RankingsTab />);
     expect(await screen.findByText("Couldn't load the rankings")).toBeInTheDocument();
@@ -354,29 +364,15 @@ describe('RankingsTab', () => {
     view.rerender(tabTree(<RankingsTab />));
     expect(screen.getByText('Loading rankings…')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load the rankings")).not.toBeInTheDocument();
-    answer({ agents: [agent('a', 0.9)], lastDoc: null });
+    answer({ agents: [agent('a', 0.9)], nextCursor: null, me: null, stale: false });
     expect(await screen.findByText('A')).toBeInTheDocument();
   });
 
-  it('the server’s leading "you are here" row is not numbered #1', async () => {
+  it('your own row from me leads the list with its rank', async () => {
     fetchPaginatedLeaderboard.mockResolvedValue({
-      agents: [agent('me', -0.5, { offBoard: true }), agent('a', 0.9), agent('b', 0.4)],
-      lastDoc: null,
-    });
-    fetchLeaderboardMe.mockResolvedValue({ rank: 41, total: 60 });
-    renderTab(<RankingsTab />);
-    await screen.findByText('ME');
-    const rows = screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent);
-    expect(rows[0]).toMatch(/^—ME/);
-    expect(rows[1]).toMatch(/^1A/);
-    expect(await screen.findByText('#41')).toBeInTheDocument();
-  });
-
-  // Below the first page your own row read "—" even when you were ranked.
-  it('the "you are here" row shows your rank when you have one', async () => {
-    fetchPaginatedLeaderboard.mockResolvedValue({
-      agents: [agent('me', -0.8, { offBoard: true, rank: 27 }), agent('a', 0.9)],
-      lastDoc: null,
+      agents: [agent('a', 0.9, { rank: 1 }), agent('b', 0.4, { rank: 2 })],
+      me: agent('me', -0.8, { offBoard: true, rank: 27 }),
+      nextCursor: null, stale: false,
     });
     fetchLeaderboardMe.mockResolvedValue({ rank: 27, total: 30 });
     renderTab(<RankingsTab />);
@@ -384,5 +380,83 @@ describe('RankingsTab', () => {
     const rows = screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent);
     expect(rows[0]).toMatch(/^27ME/);
     expect(rows[1]).toMatch(/^1A/);
+  });
+
+  it('a "you are here" row with no rank yet reads a dash, not #1', async () => {
+    fetchPaginatedLeaderboard.mockResolvedValue({
+      agents: [agent('a', 0.9, { rank: 1 })],
+      me: agent('me', -0.5, { offBoard: true, rank: null }),
+      nextCursor: null, stale: false,
+    });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 60 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('ME');
+    const rows = screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent);
+    expect(rows[0]).toMatch(/^—ME/);
+  });
+
+  const ranked = (n, from = 1) => Array.from({ length: n }, (_, i) => agent(`u${from + i}`, 1 - (from + i) / 100, { rank: from + i, displayName: `User ${from + i}` }));
+
+  it('exactly 20 ranked users load one page and end', async () => {
+    fetchPaginatedLeaderboard.mockResolvedValue({ agents: ranked(20), me: null, nextCursor: null, stale: false });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 20 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('User 20');
+    await scrollToEnd();
+    expect(fetchPaginatedLeaderboard).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('End of list')).toBeInTheDocument();
+  });
+
+  it('21 users fetch page two with the server’s cursor', async () => {
+    fetchPaginatedLeaderboard
+      .mockResolvedValueOnce({ agents: ranked(20), me: null, nextCursor: 'c1', stale: false })
+      .mockResolvedValueOnce({ agents: ranked(1, 21), me: null, nextCursor: null, stale: false });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 21 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('User 20');
+    await scrollToEnd();
+    expect(fetchPaginatedLeaderboard).toHaveBeenLastCalledWith(20, 'c1');
+    expect(await screen.findAllByText('User 21')).toHaveLength(1);
+  });
+
+  it('a repeated uid on page two shows once', async () => {
+    fetchPaginatedLeaderboard
+      .mockResolvedValueOnce({ agents: [agent('ana', 0.9, { rank: 1, displayName: 'Ana R.' })], me: null, nextCursor: 'c1', stale: false })
+      .mockResolvedValueOnce({ agents: [agent('ana', 0.9, { rank: 1, displayName: 'Ana R.' }), agent('bo', 0.8, { rank: 2, displayName: 'Bo' })], me: null, nextCursor: null, stale: false });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 2 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('Ana R.');
+    await scrollToEnd();
+    await screen.findByText('Bo');
+    expect(screen.getAllByText('Ana R.')).toHaveLength(1);
+  });
+
+  it('rows show the server’s rank', async () => {
+    fetchPaginatedLeaderboard.mockResolvedValue({
+      agents: [agent('a', 0.9, { rank: 7 }), agent('b', 0.8, { rank: 8 })], me: null, nextCursor: null, stale: false,
+    });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 20 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('A');
+    const rows = screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent);
+    expect(rows[0]).toMatch(/^7A/);
+    expect(rows[1]).toMatch(/^8B/);
+  });
+
+  it('a stale reply keeps the rows and offers Refresh', async () => {
+    fetchPaginatedLeaderboard
+      .mockResolvedValueOnce({ agents: ranked(20), me: null, nextCursor: 'c1', stale: false })
+      .mockResolvedValueOnce({ agents: [], me: null, nextCursor: null, stale: true })
+      .mockResolvedValueOnce({ agents: ranked(20), me: null, nextCursor: 'c2', stale: false });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 40 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('User 20');
+    await scrollToEnd();
+    expect(await screen.findByText('Rankings updated')).toBeInTheDocument();
+    expect(screen.getByText('User 1')).toBeInTheDocument();
+    expect(screen.queryByText('End of list')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await vi.waitFor(() => expect(fetchPaginatedLeaderboard).toHaveBeenLastCalledWith(20, null));
+    await vi.waitFor(() => expect(screen.queryByText('Rankings updated')).toBeNull());
   });
 });
