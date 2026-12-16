@@ -46,3 +46,9 @@ ALTER TABLE "RankScore" ADD CONSTRAINT "RankScore_userId_fkey" FOREIGN KEY ("use
 
 -- AddForeignKey
 ALTER TABLE "RankSnapshot" ADD CONSTRAINT "RankSnapshot_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Row-level security, as every table has (migration 20261019000000). The app
+-- reaches the database as the owner, which bypasses it; this keeps the
+-- Supabase API roles out.
+ALTER TABLE "RankScore" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RankSnapshot" ENABLE ROW LEVEL SECURITY;
