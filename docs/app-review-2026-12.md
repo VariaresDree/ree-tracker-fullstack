@@ -28,7 +28,7 @@ Usage as of 2026-12-16. "Users" means distinct learners who ever created a row.
 | Answers (`QuestionAttempt`) | 14,205 | 24 | 15 Dec | Core. Feeds θ, readiness, rankings. |
 | Study sessions | 632 | 19 | 15 Dec | Core. |
 | Flashcards (`SRSCard` scheduled) | 4,902 | 24 | 11 Dec | Core. Every active learner has cards. |
-| Flashcard reviews (`CardReview`) | 3 | 2 | 12 Dec | Almost unused. Reviews mostly run through the SRS cards themselves. |
+| Flashcard reviews (`CardReview`) | 3 | 2 | 12 Dec | Almost unused. |
 | Bookmarks | 12 | 4 | 9 Dec | Light. |
 | Question reports (`QuestionFlag`) | 95 | 11 | 5 Dec | Healthy. A real quality feedback loop. |
 
@@ -124,7 +124,7 @@ list. Items 11 to 14 come from the rankings-and-assigned spec (`docs/superpowers
 | 5 | **Today nudges toward EE** | EE carries 45% of the board and is where the Overall score is most sensitive. | Small. A rule in Today's suggestions. |
 | 6 | **Question history view** (`QuestionVersion`) | Admins can see and restore edits. Pairs with the trim plan below. | Small to medium. Read only at first. |
 | 7 | **Bank filter by source, type and difficulty** | Easier to build custom sets and to check coverage. | Small. Index the columns it filters on. |
-| 8 | **Admin item statistics** (discrimination, time per item) | Calibration has not started (no question has 30 answers fitted), so these show which items are weak before θ can. | Medium. Feeds the 3-parameter model later. |
+| 8 | **Admin item statistics** (discrimination, time per item) | Shows which items are weak or slow, from answers already stored. | Medium. Feeds the 3-parameter model later. |
 | 9 | **Split the largest files** (`useSimulatorEngine.js` about 1,000 lines, `useStore.js` about 900, `battleLifecycle.js` about 970) | Lower risk per change, faster review. | No user change. Do it file by file, behind the existing tests. |
 | 10 | **A Playwright flow for assigned exams** | Assigned exams are the newest, fastest-changing area. One end to end flow guards open, start, submit, review. | Small. Runs in the existing e2e job. |
 | 11 | **Rankings page and the fairer Overall score** (spec Part C) | Fixes the "short lucky run tops the list" and "Math-only learner ranks first" problems. | PR 3. Incremental rebuild keeps it small at today's size. |
@@ -179,7 +179,7 @@ Notes on order:
 
 - **Limits to watch:** monthly bandwidth, build minutes and serverless or edge request counts on the Hobby plan.
   Current use is not in the usage queries, so no figure here. Read it from the Vercel dashboard (Usage).
-- **Boot bundle:** about 675 of 700 kB (`npm run check:bundle`). That budget is the real constraint on the frontend
+- **Boot bundle:** about 682 of 700 kB (`npm run check:bundle`). That budget is the real constraint on the frontend
   before bandwidth is. New pages load lazily.
 - **Near the limit:** raise cache lifetimes on static assets, drop unused images, and keep the service worker cache
   doing its job.
@@ -191,7 +191,7 @@ Notes on order:
 | Database | 189 MB | 500 MB | about 400 MB | Trim `QuestionVersion` |
 | Render hours | read from dashboard | 750 h a month | about 650 h | Reduce keepalive pings |
 | Vercel | read from dashboard | Hobby plan quotas | about 80% of any quota | Cache more, ship less |
-| Boot bundle | about 675 kB | 700 kB | now | Lazy-load new code |
+| Boot bundle | about 682 kB | 700 kB | now | Lazy-load new code |
 
 ## Listed, not changed
 
