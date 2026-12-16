@@ -56,6 +56,7 @@ describe('the page reply', () => {
     expect(res.me.rank).toBe(40);
     expect(res.nextCursor).toBe('1:20');
     expect(res.stale).toBe(false);
+    expect(res.failed).toBe(false);
   });
 
   it('passes a stale reply on', async () => {
@@ -63,5 +64,11 @@ describe('the page reply', () => {
     const res = await fetchPaginatedLeaderboard(20, 'old');
     expect(res.stale).toBe(true);
     expect(res.agents).toEqual([]);
+  });
+
+  it('says a failed request failed, instead of looking like an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('network'))));
+    const res = await fetchPaginatedLeaderboard(20, 'c1');
+    expect(res).toEqual({ agents: [], me: null, nextCursor: null, stale: false, failed: true });
   });
 });

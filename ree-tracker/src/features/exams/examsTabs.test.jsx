@@ -42,6 +42,7 @@ const { fetchPaginatedLeaderboard, fetchLeaderboardMe } = await import('../../se
 const { default: BattlesTab } = await import('./BattlesTab');
 const { default: GauntletTab } = await import('./GauntletTab');
 const { default: RankingsTab } = await import('./RankingsTab');
+const { default: toast } = await import('react-hot-toast');
 const { battleLabel } = await import('./battleModes');
 
 // IntersectionObserver drives the rankings' infinite scroll; jsdom lacks it.
@@ -441,6 +442,34 @@ describe('RankingsTab', () => {
     const rows = screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent);
     expect(rows[0]).toMatch(/^7A/);
     expect(rows[1]).toMatch(/^8B/);
+  });
+
+  it('a failed page two keeps the rows and the cursor', async () => {
+    const failedReply = { agents: [], me: null, nextCursor: null, stale: false, failed: true };
+    fetchPaginatedLeaderboard
+      .mockResolvedValueOnce({ agents: ranked(20), me: null, nextCursor: 'c1', stale: false })
+      .mockResolvedValueOnce(failedReply)
+      .mockResolvedValueOnce({ agents: ranked(1, 21), me: null, nextCursor: null, stale: false });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 21 });
+    renderTab(<RankingsTab />);
+    await screen.findByText('User 20');
+    await scrollToEnd();
+    expect(toast.error).toHaveBeenCalledWith("Couldn't load more of the rankings.");
+    expect(screen.getByText('User 20')).toBeInTheDocument();
+    expect(screen.queryByText('End of list')).toBeNull();
+    await scrollToEnd();
+    expect(fetchPaginatedLeaderboard).toHaveBeenNthCalledWith(2, 20, 'c1');
+    expect(fetchPaginatedLeaderboard).toHaveBeenNthCalledWith(3, 20, 'c1');
+    expect(await screen.findByText('User 21')).toBeInTheDocument();
+  });
+
+  it('a failed first load shows the error, not "No rankings yet"', async () => {
+    fetchPaginatedLeaderboard.mockResolvedValueOnce({ agents: [], me: null, nextCursor: null, stale: false, failed: true });
+    fetchLeaderboardMe.mockResolvedValue({ rank: null, total: 0 });
+    renderTab(<RankingsTab />);
+    expect(await screen.findByText("Couldn't load the rankings")).toBeInTheDocument();
+    expect(screen.queryByText('No rankings yet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('a stale reply keeps the rows and offers Refresh', async () => {

@@ -517,12 +517,13 @@ export const fetchPaginatedLeaderboard = async (limitCount = 20, cursor = null) 
     if (cursor) qs.set('cursor', cursor);
     qs.set('day', todayManila());
     const data = await safeApiRequest(`/api/leaderboard/paginated?${qs}`, 'GET', null, null);
-    if (!data) return { agents: [], me: null, nextCursor: null, stale: false };
+    if (!data) return { agents: [], me: null, nextCursor: null, stale: false, failed: true };
     return {
         agents: (data.items || []).map(normalizeAgent),
         me: data.me ? normalizeAgent(data.me) : null,
         nextCursor: data.nextCursor || null,
         stale: data.stale === true,
+        failed: false,
     };
 };
 

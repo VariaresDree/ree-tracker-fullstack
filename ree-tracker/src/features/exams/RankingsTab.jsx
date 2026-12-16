@@ -167,6 +167,13 @@ function Rankings() {
       (page) => {
         // No mounted check: StrictMode's mount-unmount-mount would drop this
         // first load, and a setState after unmount is a no-op anyway.
+        if (page.failed) {
+          // A failed request resolves empty; it is an error, not "no rankings".
+          rankingsLoadedRef.current = false;
+          setLoadError(true);
+          setIsLoadingRankings(false);
+          return;
+        }
         applyFirstPage(page);
         setLoadError(false);
         setIsLoadingRankings(false);
@@ -206,9 +213,12 @@ function Rankings() {
       if (!entries[0].isIntersecting || !hasMore) return;
       setIsFetchingMore(true);
       try {
-        const { agents, nextCursor: cursor, stale: isStale } = await fetchPaginatedLeaderboard(PAGE, nextCursor);
+        const { agents, nextCursor: cursor, stale: isStale, failed } = await fetchPaginatedLeaderboard(PAGE, nextCursor);
         if (!mountedRef.current) return;
-        if (isStale) {
+        if (failed) {
+          // Keep the rows and the cursor so the next scroll tries again.
+          toast.error("Couldn't load more of the rankings.");
+        } else if (isStale) {
           setStale(true);
         } else {
           setLeaderboard((prev) => mergeByUid(prev || [], agents || []));
@@ -229,9 +239,16 @@ function Rankings() {
     if (!navigator.onLine) return toast.error('Still offline. Reconnect and try again.');
     setIsLoadingRankings(true);
     try {
-      applyFirstPage(await fetchPaginatedLeaderboard(PAGE, null));
-      setLoadError(false);
-      rankingsLoadedRef.current = true;         // mark loaded so the effect won't re-fetch
+      const page = await fetchPaginatedLeaderboard(PAGE, null);
+      if (page.failed) {
+        // Keep any rows already shown; an empty list shows the error state.
+        setLoadError(true);
+        if ((leaderboard || []).length > 0) toast.error("Couldn't refresh the rankings.");
+      } else {
+        applyFirstPage(page);
+        setLoadError(false);
+        rankingsLoadedRef.current = true;       // mark loaded so the effect won't re-fetch
+      }
     } catch {
       setLoadError(true);
     }
@@ -321,7 +338,7 @@ function Rankings() {
 
               {stale && (
                 <div className="flex items-center justify-center gap-3 py-6">
-                  <span className="text-sm text-muted2">Rankings updated</span>
+                  <span role="status" className="text-sm text-muted2">Rankings updated</span>
                   <Button size="sm" onClick={retryRankings}>Refresh</Button>
                 </div>
               )}
