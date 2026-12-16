@@ -32,7 +32,7 @@ export default function SetRow({ exam, practice, next, fresh, saved, onStart }) 
   const pills = rowPills(exam, { resuming, next, fresh });
   return (
     <li className="min-w-0 py-3 first:pt-0 last:pb-0">
-      <article aria-labelledby={titleId} className="relative -mx-2 flex min-h-11 flex-col gap-1 rounded-[var(--radius-default)] px-2 has-[button:hover]:bg-surface2/50">
+      <article aria-labelledby={titleId} className="relative -mx-2 -my-1 flex min-h-11 flex-col gap-1 rounded-[var(--radius-default)] px-2 py-1 has-[button:hover]:bg-surface2">
         <div data-row-line className="flex items-start justify-between gap-3">
           <SetTitle id={titleId} title={exam.title} className="font-semibold text-textMain" />
           {pills.length > 0 && (
