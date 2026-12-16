@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, FormField, Select } from '../../../components/ui';
 import { ChevronDown, ChevronUp } from '../../../components/ui/icons';
-import { shortTitle } from '../examMath';
+import { labelText, setLabel } from '../setLabel';
 import { cardId, topicChoices } from '../organize';
 
 // A card's Arrange (Admin › Assigned exams › a card's More › Arrange): each
@@ -34,7 +34,6 @@ export default function ArrangeList({ block, ctx, subject, busy, onSave, onMove,
     ...(to.sectionId !== KEEP ? { sectionId: to.sectionId || null } : {}),
     ...(to.topicId !== KEEP ? { topicId: to.topicId || null } : {}),
   });
-  const nameFor = (g) => (block.kind === 'section' ? g.name : block.name);
 
   return (
     <div className="flex flex-col gap-4">
@@ -48,7 +47,7 @@ export default function ArrangeList({ block, ctx, subject, busy, onSave, onMove,
             <ol aria-labelledby={id} className="flex flex-col divide-y divide-border">
               {ids.map((examId, i) => {
                 const exam = byId.get(examId);
-                const title = shortTitle(exam.title, nameFor(g));
+                const title = labelText(setLabel(exam.title));
                 const box = `pick-${examId}`;
                 return (
                   <li key={examId} className="flex items-center gap-2 py-2">

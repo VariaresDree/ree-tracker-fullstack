@@ -117,22 +117,6 @@ export function topicsLine(topics, max = 2) {
 }
 
 
-const SUBJECT_TAG = /\s*\((?:MATH|ESAS|EE)\)/gi;
-/**
- * A set's title inside its topic card: "Algebra - Test (MATH) CG2026A" under
- * Algebra reads "Test CG2026A"; "Fault Analysis - Test (EE) CG2026A" under
- * Power System Analysis keeps its handout's name, without the subject tag the
- * tab already gives. Anything else stays as the reviewer wrote it.
- */
-export function shortTitle(title, moduleName) {
-  let t = String(title ?? '').replace(SUBJECT_TAG, '');
-  if (moduleName) {
-    const name = moduleName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    t = t.replace(new RegExp(`^${name}\\s*[-–—:]\\s*`, 'i'), '');
-  }
-  return t.replace(/\s+/g, ' ').trim() || title;
-}
-
 /** "Import 40 questions and 2 sets", or "Replace 348 explanations" for a pack that only re-does them. */
 export function importLabel(p) {
   const parts = [];

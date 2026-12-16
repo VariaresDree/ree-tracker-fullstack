@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { toDisplaySubject } from '@ree/shared';
 import { Button, FormField, Select, StatusPill } from '../../../components/ui';
 import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Trash2 } from '../../../components/ui/icons';
-import { examLength, shortTitle, topicsLine, whenLabel } from '../examMath';
+import { examLength, topicsLine, whenLabel } from '../examMath';
+import SetTitle from '../SetTitle';
 import { subjectOf, topicChoices, UNSORTED } from '../organize';
 
 // One set in an Admin › Assigned exams card: what it is and how it went, with
@@ -11,13 +12,12 @@ import { subjectOf, topicChoices, UNSORTED } from '../organize';
 // and Delete.
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
-export default function AdminSetRow({ exam, cardName, ctx, busy, onEdit, onProof, onResults, onStatus, onLock, onPlace, onDelete }) {
+export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResults, onStatus, onLock, onPlace, onDelete }) {
   const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const published = exam.status === 'published';
   const subject = exam.subject === 'Mixed' ? 'Mixed subjects' : toDisplaySubject(exam.subject);
   const moreId = `more-${exam.id}`;
-  const title = shortTitle(exam.title, cardName);
   const section = ctx.sectionOf(exam);
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
@@ -30,9 +30,7 @@ export default function AdminSetRow({ exam, cardName, ctx, busy, onEdit, onProof
             {!exam.locked && exam.availability === 'upcoming' && <StatusPill tone="velocity">Scheduled</StatusPill>}
             {!exam.locked && exam.availability === 'closed' && <StatusPill tone="neutral">Closed</StatusPill>}
           </div>
-          <p className="font-semibold text-textMain break-words min-w-0">{title}</p>
-          {/* The full title, when the short one dropped the card's name (not only the subject tag). */}
-          {title !== shortTitle(exam.title) && <p className="text-xs text-muted2 break-words min-w-0">{exam.title}</p>}
+          <SetTitle title={exam.title} className="font-semibold text-textMain" />
           <p className="text-sm text-muted2">
             {subject} · {exam.itemCount} items · {examLength(exam.timeLimitSecs)}
             {section.mode === 'practice' && ' · starts untimed'}
