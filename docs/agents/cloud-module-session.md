@@ -1,6 +1,6 @@
 # Prompt for a cloud session: one module into a pack
 
-The owner starts a cloud session on this repository (claude.ai/code, from a phone or any browser), pastes the prompt below, and attaches the module's files. The session writes a module pack; the owner imports it in the app (Admin › Assigned exams › Import pack). No password or token ever goes to the session.
+The owner starts a cloud session on this repository (claude.ai/code, from a phone or any browser), pastes the prompt below, and attaches the module's files. The same prompt works in a session on the owner's own computer: there, write the pack outside the repository and give its path. The session writes a module pack; the owner imports it in the app (Admin › Assigned exams › Import pack). No password or token ever goes to the session.
 
 ---
 
@@ -30,6 +30,8 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
 Don't change the app's code in this session unless I ask. If something in the module doesn't fit the recipe (no answer key, figures the text can't carry, a part split across files), ask me before guessing.
 
 ---
+
+**A whole-subject paper (weekly exam, preboard, quiz set):** one set, not Test + Practice Problems. Give it `"section": "Weekly Exam"` (or `"Preboard"`, `"Quizzes"`) and `"topic": "Whole subject"`, kind `exam`, the paper's own time or else the board's sitting for the subject (Math 300 min, ESAS 240, EE 360), and a `topic` on every question so results break down by topic. Title it like `ESAS Weekly Exam 1 (ESAS) CG2026A`. Check the live list first so the title is new (`docs/module-packs.md` › Section and topic).
 
 **When there is no answer key:** solve every item and use your solutions as the key. Put the items you are less than sure of on the change list, so I can check them against my notes.
 

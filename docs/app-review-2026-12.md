@@ -127,10 +127,10 @@ list. Items 11 to 14 come from the rankings-and-assigned spec (`docs/superpowers
 | 8 | **Admin item statistics** (discrimination, time per item) | Shows which items are weak or slow, from answers already stored. | Medium. Feeds the 3-parameter model later. |
 | 9 | **Split the largest files** (`useSimulatorEngine.js` about 1,000 lines, `useStore.js` about 900, `battleLifecycle.js` about 970) | Lower risk per change, faster review. | No user change. Do it file by file, behind the existing tests. |
 | 10 | **A Playwright flow for assigned exams** | Assigned exams are the newest, fastest-changing area. One end to end flow guards open, start, submit, review. | Small. Runs in the existing e2e job. |
-| 11 | **Rankings page and the fairer Overall score** (spec Part C) | Fixes the "short lucky run tops the list" and "Math-only learner ranks first" problems. | PR 3. Incremental rebuild keeps it small at today's size. |
-| 12 | **Online status with an opt-out** (spec Part C) | Makes the group feel present. | A heartbeat only while the app is visible, so Render stays within its hours. |
-| 13 | **Assigned layout** (spec Part B) | Clear names, progress per topic, a Continue strip. | PR 2. No data change. |
-| 14 | **Weekly exam packs** (spec Part D) | Content, not code. Math 1 and 2 are attached. ESAS and EE follow. | No code. Uses the pack recipe. |
+| 11 | **Rankings page and the fairer Overall score** (spec Part C). **Done: #428.** | Fixes the "short lucky run tops the list" and "Math-only learner ranks first" problems. | PR 3. Incremental rebuild keeps it small at today's size. |
+| 12 | **Online status with an opt-out** (spec Part C). **Done: #428.** | Makes the group feel present. | A heartbeat only while the app is visible, so Render stays within its hours. |
+| 13 | **Assigned layout** (spec Part B). **Done: #427.** | Clear names, progress per topic, a Continue strip. | PR 2. No data change. |
+| 14 | **Weekly exam packs** (spec Part D). Math 1 and 2 live; ESAS and EE in the owner's content session. | Content, not code. Math 1 and 2 are attached. ESAS and EE follow. | No code. Uses the pack recipe. |
 
 Notes on order:
 
