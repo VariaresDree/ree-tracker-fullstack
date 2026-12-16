@@ -5,6 +5,7 @@
 // and mock board are the same sitting.
 import { pickedTopics, topicsLabel } from '../syllabus/topicPick';
 import { SIM_PROFILES } from '../board-simulator/profiles';
+import { labelText, setLabel } from '../assigned-exams/setLabel';
 
 const profile = (id) => SIM_PROFILES.find((p) => p.id === id);
 
@@ -19,11 +20,11 @@ export const BATTLE_MODES = [
   description: m.description || profile(m.profile).description,
 }));
 
-/** A battle's format in a few words, from its saved config: "EE", "EE · Electric Circuits 2", "Mathematics · Algebra and 2 more", "Full mock", "Assigned · EE prelim". */
+/** A battle's format in a few words, from its saved config: "EE", "EE · Electric Circuits 2", "Mathematics · Algebra and 2 more", "Full mock", "Assigned · Algebra · Test". */
 export function battleLabel(config) {
   if (!config) return 'Battle';
   if (config.mode === 'blended') return 'Full mock';
-  if (config.mode === 'assigned') return config.title ? `Assigned · ${config.title}` : 'Assigned exam';
+  if (config.mode === 'assigned') return config.title ? `Assigned · ${labelText(setLabel(config.title))}` : 'Assigned exam';
   const subject = config.subject || 'Battle';
   const topics = pickedTopics(config);
   return topics.length ? `${subject} · ${topicsLabel(topics, 1)}` : subject;

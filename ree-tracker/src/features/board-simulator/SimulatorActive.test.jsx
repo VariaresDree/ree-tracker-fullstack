@@ -158,9 +158,9 @@ describe('SimulatorActive', () => {
   });
 
   it('the assigned header reads the section and the set\'s name', () => {
-    render(<SimulatorActive isOnline onLeave={vi.fn()} engine={engine({ config: { retake: { kind: 'assigned', title: 'EE - Preboard 1 (EE) CG2026A', section: 'Preboard' } } })} />);
-    const header = screen.getByText('EE · Preboard 1', { selector: 'p' });
-    expect(header).toHaveTextContent('Preboard · EE · Preboard 1');
+    render(<SimulatorActive isOnline onLeave={vi.fn()} engine={engine({ config: { retake: { kind: 'assigned', title: 'EE Preboard 1 (EE) CG2026A', section: 'Preboard' } } })} />);
+    const header = screen.getByText('EE Preboard 1', { selector: 'p' });
+    expect(header).toHaveTextContent('Preboard · EE Preboard 1');
   });
 
   it('a mock board has no Leave', () => {

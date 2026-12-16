@@ -25,7 +25,7 @@ export function setLabel(title) {
 
   const tagged = takeTag(rest)
   rest = tagged.text
-  let subject = tagged.subject
+  const subject = tagged.subject
 
   let name = rest
   let part = null
@@ -33,11 +33,6 @@ export function setLabel(title) {
   if (split) {
     name = rest.slice(0, split.index).trim()
     part = rest.slice(split.index + split[0].length).trim()
-    if (!subject) {
-      const t = takeTag(part)
-      part = t.text
-      subject = t.subject
-    }
     if (!part) part = null
   }
 

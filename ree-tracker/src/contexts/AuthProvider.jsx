@@ -255,6 +255,8 @@ export const AuthProvider = ({ children }) => {
     try { await teardownPushNotifications(); } catch { /* best-effort */ }
     // And this browser's reminder, so the next person to use it gets none.
     try { await (await import('../services/webPush')).disableWebPush(); } catch { /* best-effort */ }
+    // The assigned-exams list and seen stamp are per account, not per tab.
+    try { (await import('../features/assigned-exams/assignedExamsApi')).resetAssignedExamsCache(); } catch { /* best-effort */ }
     // Clear the display-name mirror guard so the next user to sign in on this
     // tab re-mirrors their own name (the flag is per-session, not per-user).
     try { sessionStorage.removeItem('dn_mirrored'); } catch { /* ignore */ }

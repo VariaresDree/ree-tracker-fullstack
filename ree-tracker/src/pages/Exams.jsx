@@ -50,7 +50,7 @@ const GUIDE_HERE = { mock: 'mock', gauntlet: 'gauntlet', battles: 'battles' };
 function useNewAssigned(active) {
   const [count, setCount] = useState(0);
   const stamped = useRef(false); // this activation has posted its stamp (StrictMode runs effects twice)
-  const cleared = useRef(false); // this visit's badge was cleared, even if the stamp failed
+  const cleared = useRef(false); // Deliberately stays set for the rest of this Exams mount: the badge stays clear for the visit, even if the stamp failed.
   useEffect(() => {
     if (!active) stamped.current = false;
     if (!active && cleared.current) return undefined;

@@ -255,9 +255,9 @@ router.get('/', authMiddleware, async (req, res) => {
 function parseCursor(raw) {
     if (raw === undefined || raw === '') return { kind: 'none' };
     if (typeof raw !== 'string') return { kind: 'bad' };
-    const live = /^live:(\d+)$/.exec(raw);
+    const live = /^live:(\d{1,9})$/.exec(raw);
     if (live) return { kind: 'live', offset: Number(live[1]) };
-    const snap = /^(\d+):(\d+)$/.exec(raw);
+    const snap = /^(\d{1,16}):(\d{1,9})$/.exec(raw);
     if (snap) return { kind: 'snap', at: Number(snap[1]), rank: Number(snap[2]) };
     return { kind: 'bad' };
 }
@@ -276,6 +276,10 @@ router.get('/paginated', authMiddleware, async (req, res) => {
             kickRefresh();
             return liveFallbackPaginated(req, res, limit, cursor);
         }
+
+        // A live list keeps paging live even once the snapshot is fresh again:
+        // a rebuild must not make the first scroll announce "Rankings updated".
+        if (cursor.kind === 'live') return liveFallbackPaginated(req, res, limit, cursor);
 
         if (cursor.kind !== 'none' && !(cursor.kind === 'snap' && cursor.at === snapshotAt.getTime())) {
             return respondStale(res);

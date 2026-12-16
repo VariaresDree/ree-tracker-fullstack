@@ -82,11 +82,13 @@ export function badgeSeenAt(board) {
   const times = [board?.seenAt, markedAt].filter(Boolean);
   return times.length ? times.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)) : null;
 }
-/** Test seam. */
-export const __resetAssignedExamList = () => {
+/** Sign-out: the next account on this tab must not inherit this one's list or seen stamp. */
+export function resetAssignedExamsCache() {
   forgetAssignedExams();
   markedAt = null;
-};
+}
+/** Test seam. */
+export const __resetAssignedExamList = resetAssignedExamsCache;
 
 /** An exam's questions in the shape the simulator runs (features/exams/review/retake.js). */
 export const getAssignedExamRun = async (id) => {

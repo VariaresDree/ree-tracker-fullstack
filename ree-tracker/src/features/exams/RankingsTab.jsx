@@ -336,12 +336,11 @@ function Rankings() {
                 </div>
               )}
 
-              {stale && (
-                <div className="flex items-center justify-center gap-3 py-6">
-                  <span role="status" className="text-sm text-muted2">Rankings updated</span>
-                  <Button size="sm" onClick={retryRankings}>Refresh</Button>
-                </div>
-              )}
+              {/* The status region stays mounted so its text is announced when the list goes stale. */}
+              <div className={stale ? 'flex items-center justify-center gap-3 py-6' : undefined}>
+                <span role="status" className="text-sm text-muted2">{stale && 'Rankings updated'}</span>
+                {stale && <Button size="sm" onClick={retryRankings}>Refresh</Button>}
+              </div>
 
               {!hasMore && !stale && (leaderboard || []).length > 0 && (
                 <div className="text-center py-8">

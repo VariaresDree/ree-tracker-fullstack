@@ -51,6 +51,9 @@ vi.mock('../services/pushNotifications', () => ({
   teardownPushNotifications: vi.fn(() => Promise.resolve()),
 }));
 
+const resetAssignedExamsCache = vi.hoisted(() => vi.fn());
+vi.mock('../features/assigned-exams/assignedExamsApi', () => ({ resetAssignedExamsCache }));
+
 vi.mock('../store/useStore', () => ({
   useStore: {
     getState: () => ({
@@ -228,5 +231,18 @@ describe('AuthProvider — display-name mirror', () => {
     vi.mocked(getAnalyticsProfile).mockImplementationOnce(() => Promise.resolve({ data: { profile: { displayName: long.slice(0, 32) } } }));
     await signInAs(long);
     expect(updateUserProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthProvider — sign-out', () => {
+  it('forgets the assigned-exams cache so the next account starts clean', async () => {
+    let auth;
+    const Grab = () => { auth = useAuth(); return null; };
+    render(<AuthProvider><Grab /></AuthProvider>);
+    await act(async () => { authStateCallback({ uid: 'u1', email: 'user@example.com', displayName: null }); });
+
+    await act(async () => { await auth.logout(); });
+
+    expect(resetAssignedExamsCache).toHaveBeenCalledTimes(1);
   });
 });

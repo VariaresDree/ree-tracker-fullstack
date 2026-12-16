@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const listAssignedBoard = vi.hoisted(() => vi.fn());
@@ -20,7 +20,7 @@ describe('NewExamLink', () => {
     listAssignedBoard.mockResolvedValue({ items: [set(), set({ id: 'x2' })], seenAt: '2026-12-20T00:00:00Z' });
     const { container } = renderLink();
     await waitFor(() => expect(listAssignedBoard).toHaveBeenCalled());
-    await Promise.resolve();
+    await act(async () => {});
     expect(container).toBeEmptyDOMElement();
   });
 

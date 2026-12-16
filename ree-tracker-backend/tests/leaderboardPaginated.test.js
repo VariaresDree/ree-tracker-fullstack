@@ -113,11 +113,33 @@ describe('GET /leaderboard/paginated — the snapshot path', () => {
         expect(findMany).not.toHaveBeenCalled();
     });
 
-    it('a live cursor against a fresh snapshot returns stale', async () => {
+    it('a live cursor against a fresh snapshot keeps paging live', async () => {
+        const users = Array.from({ length: 3 }, (_, i) => liveUser(`l${i}`));
+        const userFindMany = vi.spyOn(prisma.user, 'findMany').mockResolvedValue(users);
+
         const res = await get(app, 'live:20');
 
-        expect(res.body).toEqual(STALE_REPLY);
+        expect(res.status).toBe(200);
+        expect(res.body.stale).toBeUndefined();
+        expect(res.body.items.map((a) => a.rank)).toEqual([21, 22, 23]);
+        expect(res.body.nextCursor).toBeNull();
+        expect(userFindMany).toHaveBeenCalledWith(expect.objectContaining({
+            skip: 20, orderBy: [{ thetaRating: 'desc' }, { id: 'asc' }],
+        }));
         expect(findMany).not.toHaveBeenCalled();
+    });
+
+    it('a snapshot cursor from another snapshot is still stale', async () => {
+        const res = await get(app, `${SNAP.getTime() - 1}:20`);
+
+        expect(res.body).toEqual(STALE_REPLY);
+    });
+
+    it.each([`${SNAP.getTime()}:123456789012`, 'live:123456789012'])('an absurd cursor %s returns stale, not 500', async (cursor) => {
+        const res = await get(app, cursor);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual(STALE_REPLY);
     });
 
     it('me sits beside the page, never inside items', async () => {
