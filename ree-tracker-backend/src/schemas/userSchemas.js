@@ -11,8 +11,10 @@ const settingsUpdateSchema = z.object({
     dailyTarget: z.number().int().min(1).max(500).optional(),
     // Getting started: true when finished or skipped, false to show it again.
     tourDone: z.boolean().optional(),
+    // Rankings: false hides the learner's online dot and "active today".
+    showPresence: z.boolean().optional(),
 }).refine(
-    (d) => d.examDate !== undefined || d.dailyTarget !== undefined || d.tourDone !== undefined,
+    (d) => d.examDate !== undefined || d.dailyTarget !== undefined || d.tourDone !== undefined || d.showPresence !== undefined,
     { message: 'No valid settings provided.' },
 );
 

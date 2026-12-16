@@ -312,6 +312,9 @@ async function bootstrap() {
     app.use('/api/metadata', require('./src/routes/metadataRoutes'));
     app.use('/api/leaderboard/me', meRateLimiter);
     app.use('/api/leaderboard', require('./src/routes/leaderboardRoutes'));
+    app.use('/api/rankings', require('./src/routes/rankingsRoutes'));
+    // The app's heartbeat: authMiddleware has already stamped lastSeenAt.
+    app.post('/api/presence', authMiddleware, (req, res) => res.sendStatus(204));
     app.use('/api/bookmarks', require('./src/routes/bookmarkRoutes'));
     app.use('/api/user', require('./src/routes/userRoutes'));
     app.use('/api/config', require('./src/routes/configRoutes'));

@@ -22,6 +22,7 @@ const profileView = (u) => ({
     role: u.role,
     examDate: u.examDate,
     dailyTarget: u.dailyTarget,
+    showPresence: u.showPresence,
     createdAt: u.createdAt,
     lastActive: u.lastActive,
 });
@@ -106,11 +107,12 @@ router.delete('/profile', authMiddleware, async (req, res) => {
 
 router.put('/settings', authMiddleware, validate(settingsUpdateSchema), async (req, res) => {
     try {
-        const { examDate, dailyTarget, tourDone } = req.body;
+        const { examDate, dailyTarget, tourDone, showPresence } = req.body;
         const data = {};
         if (examDate !== undefined) data.examDate = examDate;
         if (dailyTarget !== undefined) data.dailyTarget = dailyTarget;
         if (tourDone !== undefined) data.tourDoneAt = tourDone ? new Date() : null;
+        if (showPresence !== undefined) data.showPresence = showPresence;
         await prisma.user.update({ where: { id: req.user.id }, data, select: { id: true } });
         // The dashboard carries these back, and its 30 s cache would undo a
         // change made a moment ago (a skipped Getting started card came back).

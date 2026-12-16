@@ -3,7 +3,8 @@ const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
-const { isStale, refreshLeaderboard, noteLeaderboardDemand } = require('../services/leaderboardService');
+const { isStale } = require('../services/leaderboardService');
+const { parseCursor, respondStale, snapshotFreshness, kickRefresh } = require('../services/rankingCursor');
 const { RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { fallbackDisplayName, effectiveStreak, dayBefore, todayManila } = require('@ree/shared');
 
@@ -169,24 +170,6 @@ async function rankedWhere() {
     return { ...activeWindow(), id: { in: (rows || []).map((r) => r.userId) } };
 }
 
-// One newest row tells us whether the whole snapshot is fresh (all rows share
-// a snapshotAt). Returns null when the table is empty.
-async function snapshotFreshness() {
-    const newest = await prisma.leaderboardEntry.findFirst({
-        orderBy: { snapshotAt: 'desc' },
-        select: { snapshotAt: true },
-    });
-    return newest?.snapshotAt ?? null;
-}
-
-// Stale/empty snapshot → serve the legacy live path once and kick a refresh.
-// refreshLeaderboard is single-flight, so N concurrent stale requests share one
-// rebuild instead of launching N of them.
-function kickRefresh() {
-    noteLeaderboardDemand();
-    refreshLeaderboard().catch(() => {});
-}
-
 router.get('/me', authMiddleware, async (req, res) => {
     try {
         const snapshotAt = await snapshotFreshness();
@@ -249,23 +232,6 @@ router.get('/', authMiddleware, async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch leaderboard.' });
     }
 });
-
-// The cursor is opaque to the client, which only echoes nextCursor back.
-//   snapshot path: "<snapshotAt ms>:<last rank>"  (bound to ONE snapshot)
-//   live fallback: "live:<offset>"
-function parseCursor(raw) {
-    if (raw === undefined || raw === '') return { kind: 'none' };
-    if (typeof raw !== 'string') return { kind: 'bad' };
-    const live = /^live:(\d{1,9})$/.exec(raw);
-    if (live) return { kind: 'live', offset: Number(live[1]) };
-    const snap = /^(\d{1,16}):(\d{1,9})$/.exec(raw);
-    if (snap) return { kind: 'snap', at: Number(snap[1]), rank: Number(snap[2]) };
-    return { kind: 'bad' };
-}
-
-// The snapshot was rebuilt (or the cursor is unreadable) since the client got
-// its cursor: it must restart from the top rather than glue two snapshots.
-const respondStale = (res) => res.status(200).json({ success: true, stale: true, items: [], me: null, nextCursor: null });
 
 router.get('/paginated', authMiddleware, async (req, res) => {
     try {

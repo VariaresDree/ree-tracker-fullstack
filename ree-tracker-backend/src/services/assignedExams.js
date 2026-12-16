@@ -135,7 +135,8 @@ async function liveQuestions(questionIds, select, client = prisma) {
 async function sittingsFor(examIds) {
     if (!examIds.length) return [];
     return prisma.$queryRaw`
-        SELECT "id", "userId", "score", "totalQuestions", "mode", "createdAt",
+        SELECT "id", "userId", "score", "totalQuestions", "mode", "createdAt", "timeTakenSecs",
+               "config"->>'finalizedAt' AS "finalizedAt",
                "config"->>'assignedExamId' AS "examId"
         FROM "ExamSession"
         WHERE "config"->>'assignedExamId' = ANY(${examIds}::text[])
@@ -160,7 +161,7 @@ function summarize(rows) {
         const pct = pctOf(r);
         const was = learners.get(r.userId);
         if (!was) {
-            learners.set(r.userId, { userId: r.userId, first: pct, firstSessionId: r.id, firstMode: r.mode, best: pct, attempts: 1, last: r.createdAt, lastSessionId: r.id });
+            learners.set(r.userId, { userId: r.userId, first: pct, firstSessionId: r.id, firstMode: r.mode, firstTimeSecs: r.timeTakenSecs ?? null, firstAt: r.finalizedAt || r.createdAt, best: pct, attempts: 1, last: r.createdAt, lastSessionId: r.id });
         } else {
             Object.assign(was, { best: Math.max(was.best, pct), attempts: was.attempts + 1, last: r.createdAt, lastSessionId: r.id });
         }
@@ -653,7 +654,7 @@ async function proof(id) {
 }
 
 module.exports = {
-    AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
+    AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, sittingsFor, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
     listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
     arrange, listContext, checkedTopic, seenAtFor, markSeen,
 };
