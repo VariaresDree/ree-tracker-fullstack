@@ -7,6 +7,8 @@ const fetchOverall = vi.fn();
 const fetchWeek = vi.fn();
 vi.mock('./rankingsApi', () => ({ fetchOverall: (...a) => fetchOverall(...a), fetchWeek: (...a) => fetchWeek(...a) }));
 
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me' } }) }));
+
 const { default: RankingsPage } = await import('./RankingsPage');
 
 function UrlProbe() { const l = useLocation(); return <p data-testid="url">{l.pathname + l.search}</p>; }
@@ -40,6 +42,11 @@ describe('RankingsPage', () => {
   it('the week tab takes its presence from the week reply', async () => {
     at('/rankings?tab=week');
     expect(await screen.findByText(/1 online · 2 today/)).toBeInTheDocument();
+  });
+
+  it('has a How rankings work link under the tabs', () => {
+    at('/rankings');
+    expect(screen.getByRole('button', { name: 'How rankings work' })).toBeInTheDocument();
   });
 
   it('keeps the tab in ?tab=', async () => {

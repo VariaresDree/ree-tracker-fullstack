@@ -10,10 +10,11 @@ import useTabParam from '../../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../../components/ui';
 import { FileText, Trophy, CalendarCheck } from '../../components/ui/icons';
 import ErrorBoundary from '../../components/ErrorBoundary';
+import HowRankingsWork from './HowRankingsWork';
 
-const ExamsTab = lazy(() => import('./TabPlaceholder').then((m) => ({ default: m.ExamsPlaceholder })));
-const OverallTab = lazy(() => import('./TabPlaceholder').then((m) => ({ default: m.OverallPlaceholder })));
-const WeekTab = lazy(() => import('./TabPlaceholder').then((m) => ({ default: m.WeekPlaceholder })));
+const ExamsTab = lazy(() => import('./ExamsTab'));
+const OverallTab = lazy(() => import('./OverallTab'));
+const WeekTab = lazy(() => import('./WeekTab'));
 
 const TABS = [
   { id: 'exams', label: 'Exams', icon: FileText },
@@ -43,6 +44,7 @@ export default function RankingsPage() {
     <Page>
       <PageHeader title="Rankings" meta={<PresenceLine presence={presence} />} />
       <Tabs id="rankings" label="Rankings" active={tab} onChange={setTab} tabs={TABS} />
+      <HowRankingsWork />
       <TabPanel id="rankings" active={tab}>
         <ErrorBoundary name="Rankings" key={tab}>
           <Suspense fallback={<Skeleton className="h-64" />}>
