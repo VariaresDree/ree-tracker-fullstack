@@ -12,6 +12,7 @@ firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
 const presence = require('../src/services/presence');
+const leaderboardService = require('../src/services/leaderboardService');
 const rankingsRoutes = require('../src/routes/rankingsRoutes');
 
 const UID = 'me';
@@ -29,6 +30,8 @@ beforeEach(() => {
     vi.spyOn(prisma.user, 'updateMany').mockResolvedValue({ count: 1 });
     vi.spyOn(presence, 'presenceFor').mockImplementation(async (ids) => new Map(ids.map((id) => [id, id === 'u1' ? 'online' : null])));
     vi.spyOn(presence, 'presenceCounts').mockResolvedValue({ online: 2, today: 5 });
+    vi.spyOn(leaderboardService, 'noteLeaderboardDemand');
+    vi.spyOn(leaderboardService, 'refreshLeaderboard').mockResolvedValue(0);
     vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 afterEach(() => {
@@ -40,7 +43,8 @@ const get = (path) => request(app).get(`/api/rankings${path}`).set('Authorizatio
 const subj = (t, n = 50) => ({ theta: t, se: 0.2, n });
 const entry = (rank, extra = {}) => ({
     userId: `u${rank}`, rank, displayName: `User ${rank}`, rankScore: 4 - rank / 10, rankItems: 200, prevRank: rank,
-    subjectScores: { Mathematics: subj(1), ESAS: subj(0), EE: subj(-1, 4) }, ...extra,
+    subjectScores: { Mathematics: subj(1), ESAS: subj(0), EE: subj(-1, 4) },
+    globalStreak: rank * 2, activeDays: 10 + rank, questionsAnswered: 300 + rank, accuracy: 0.6234, ...extra,
 });
 
 describe('GET /overall', () => {
@@ -54,6 +58,7 @@ describe('GET /overall', () => {
         });
         vi.spyOn(prisma.rankScore, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.rankScore, 'findUnique').mockResolvedValue(null);
+        vi.spyOn(prisma.activityLog, 'findMany').mockResolvedValue([{ userId: 'u1' }]);
         return findMany;
     };
 
@@ -68,10 +73,14 @@ describe('GET /overall', () => {
         const [a, b] = res.body.items;
         expect(a).toEqual({
             rank: 1, uid: 'u1', displayName: 'User 1', score: 99, // (3.9+4)/8 = 98.75%
-            subjects: { Mathematics: 63, ESAS: 50, EE: 'few' }, change: 2, presence: 'online',
+            // Cautious subject values, toPercent(theta - se): (1-0.2+4)/8, (0-0.2+4)/8.
+            subjects: { Mathematics: 60, ESAS: 48, EE: 'few' }, change: 2, presence: 'online',
+            streak: 2, studiedToday: true, activeDays: 11, answered: 301, accuracy: 62,
         });
         expect(b.change).toBeNull();
         expect(b.presence).toBeNull();
+        expect(b.studiedToday).toBe(false);
+        expect(prisma.activityLog.findMany.mock.calls[0][0].where).toMatchObject({ userId: { in: ['u1', 'u2'] } });
         expect(res.body.presence).toEqual({ online: 2, today: 5 });
         expect(res.body.me).toEqual({
             rank: 2, of: 3, topPercent: 67, gapToNext: 4, change: -1, score: 95, provisional: false, needed: null,
@@ -108,6 +117,89 @@ describe('GET /overall', () => {
         expect(findMany.mock.calls[1][0].where).toEqual({ rank: { gt: 5 } });
         const old = await get('/overall').query({ cursor: `${SNAP.getTime() - 1}:5` });
         expect(old.body).toMatchObject({ stale: true, items: [], nextCursor: null });
+    });
+
+    it('notes leaderboard demand on every request, so the gated rebuild keeps running', async () => {
+        setup();
+        await get('/overall');
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        await get('/week');
+        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue([]);
+        await get('/exams');
+        expect(leaderboardService.noteLeaderboardDemand).toHaveBeenCalledTimes(3);
+    });
+
+    it('a learner whose studiedToday read fails gets no flag, not a false one', async () => {
+        setup();
+        prisma.activityLog.findMany.mockRejectedValue(new Error('down'));
+        const res = await get('/overall');
+        expect(res.status).toBe(200);
+        expect(res.body.items[0]).not.toHaveProperty('studiedToday');
+    });
+});
+
+describe('GET /overall on the live path (stale snapshot)', () => {
+    const live = (userId, score, extra = {}) => ({
+        userId, score, items: 150, subjects: { Mathematics: subj(1), ESAS: subj(0), EE: subj(-1) },
+        user: { displayName: userId.toUpperCase(), globalStreak: 4, activityLogs: [{ date: '2026-12-16' }] }, ...extra,
+    });
+    const setupLive = ({ rows, mine = null, above = null, ahead = 0, snaps = [], mySnap = null }) => {
+        vi.spyOn(prisma.leaderboardEntry, 'findFirst').mockResolvedValue(null); // empty snapshot
+        vi.spyOn(prisma.rankScore, 'findMany').mockImplementation(async ({ where }) => (where.items.gte ? rows : []));
+        vi.spyOn(prisma.rankScore, 'count').mockImplementation(async ({ where }) => (where.score ? ahead : 40));
+        vi.spyOn(prisma.rankScore, 'findFirst').mockImplementation(async ({ where }) => (where.userId ? mine : above));
+        vi.spyOn(prisma.rankScore, 'findUnique').mockResolvedValue(null);
+        vi.spyOn(prisma.rankSnapshot, 'findMany').mockResolvedValue(snaps);
+        vi.spyOn(prisma.rankSnapshot, 'findUnique').mockResolvedValue(mySnap);
+        vi.spyOn(prisma.activityLog, 'groupBy').mockResolvedValue([{ userId: 'a', _count: { _all: 9 } }]);
+        vi.spyOn(prisma.questionAttempt, 'groupBy').mockResolvedValue([
+            { userId: 'a', isCorrect: true, _count: { _all: 30 } }, { userId: 'a', isCorrect: false, _count: { _all: 10 } },
+        ]);
+    };
+
+    it('change comes from this week\'s snapshot, gap from the next-higher live score, and demand is noted', async () => {
+        setupLive({
+            rows: [
+                live('a', 1.2),
+                live('b', 0.8, { user: { displayName: 'B', globalStreak: 3, activityLogs: [{ date: '2026-12-15' }] } }),
+                live('c', 0.4, { user: { displayName: 'C', globalStreak: 6, activityLogs: [] } }),
+            ],
+            mine: { userId: UID, score: 0.1, items: 150 },
+            above: { score: 0.4 },
+            ahead: 3,
+            snaps: [{ userId: 'a', rank: 3 }, { userId: 'b', rank: 2 }],
+            mySnap: { rank: 2 },
+        });
+        const res = await get('/overall');
+        expect(res.status).toBe(200);
+        expect(leaderboardService.refreshLeaderboard).toHaveBeenCalled();
+        expect(leaderboardService.noteLeaderboardDemand).toHaveBeenCalled();
+        const [a, b, c] = res.body.items;
+        expect(a).toEqual({
+            rank: 1, uid: 'a', displayName: 'A', score: 65, subjects: { Mathematics: 60, ESAS: 48, EE: 35 },
+            change: 2, presence: null, streak: 4, studiedToday: true, activeDays: 9, answered: 40, accuracy: 75,
+        });
+        expect(b).toMatchObject({ rank: 2, change: 0, streak: 3, studiedToday: false, activeDays: 0, answered: 0, accuracy: 0 });
+        // No snapshot row: no change. No study day since yesterday: the streak reads 0.
+        expect(c).toMatchObject({ rank: 3, change: null, streak: 0, studiedToday: false });
+        // Read for this Manila week and this page only.
+        expect(prisma.rankSnapshot.findMany.mock.calls[0][0].where).toEqual({ weekStart: '2026-12-14', userId: { in: ['a', 'b', 'c'] } });
+        // #4 of 40: (0.4+4)/8 = 55 against (0.1+4)/8 = 51 is 4 behind; #2 on Monday, so down 2.
+        expect(res.body.me).toEqual({
+            rank: 4, of: 40, topPercent: 10, gapToNext: 4, change: -2, score: 51, provisional: false, needed: null,
+        });
+        expect(res.body.nextCursor).toBeNull();
+    });
+
+    it('the top learner has no gap; an inactive one is not ranked', async () => {
+        setupLive({ rows: [live('a', 1.2)], mine: { userId: UID, score: 1.5, items: 150 }, above: null, ahead: 0 });
+        let res = await get('/overall');
+        expect(res.body.me).toMatchObject({ rank: 1, gapToNext: null, change: null });
+
+        setupLive({ rows: [live('a', 1.2)], mine: null });
+        prisma.rankScore.findUnique.mockResolvedValue({ userId: UID, score: 1.5, items: 150 });
+        res = await get('/overall');
+        expect(res.body.me).toMatchObject({ rank: null, provisional: true, needed: 0 });
     });
 });
 
@@ -234,6 +326,15 @@ describe('GET /exams/:id', () => {
         expect(res.body.items[0].finishedAt).toBeTruthy();
         expect(res.body.stats).toEqual({ takers: 4, average: 75, median: 80, top: 80 });
         expect(res.body.me).toMatchObject({ rank: 2, of: 4, score: 80 });
+    });
+
+    it('a time of 0 or none is unknown: null, and after every known time', async () => {
+        open([
+            sitting(1, 'x', 8, { timeTakenSecs: 0 }), sitting(2, 'y', 8, { timeTakenSecs: null }),
+            sitting(3, 'z', 8, { timeTakenSecs: 900 }), sitting(4, UID, 6),
+        ]);
+        const res = await get('/exams/e1');
+        expect(res.body.items.map((i) => [i.uid, i.timeSecs])).toEqual([['z', 900], ['x', null], ['y', null], [UID, 600]]);
     });
 
     it('a deleted first try lets the next one count', async () => {

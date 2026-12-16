@@ -8,6 +8,11 @@ import useOwnRowPin from './useOwnRowPin';
 import useRankingsLoad from './useRankingsLoad';
 import { ListSkeleton, LoadError } from './ListState';
 
+// "206 answers": the number, with a smaller unit after it.
+function AnswerCount({ n }) {
+  return <>{n}<span className="text-micro font-normal text-muted2"> {n === 1 ? 'answer' : 'answers'}</span></>;
+}
+
 export default function WeekTab({ onPresence }) {
   const uid = useAuth().currentUser?.uid;
   const [ownRef, pinned] = useOwnRowPin();
@@ -15,13 +20,13 @@ export default function WeekTab({ onPresence }) {
   const state = useRankingsLoad(fetcher);
   const load = state.reload;
 
-  if (state.status === 'error') return <LoadError onRetry={load} />;
+  if (state.status === 'error') return <LoadError onRetry={load} error={state.error} />;
   if (state.status === 'loading') return <ListSkeleton />;
 
   const { items = [], me = null } = state.data;
   const mine = items.find((r) => r.uid === uid);
   const row = (r, extra = {}) => (
-    <RankRow key={r.uid} rank={r.rank} name={r.displayName} main={`${r.answers}`}
+    <RankRow key={r.uid} rank={r.rank} name={r.displayName} main={<AnswerCount n={r.answers} />}
       detail={`${r.accuracy}% right · ${r.days} ${r.days === 1 ? 'day' : 'days'}`}
       presence={r.presence} me={r.uid === uid} {...extra} />
   );

@@ -4,7 +4,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // board by it, and keep a once-a-week rank snapshot for the "up N" arrows.
 const prisma = require('../src/config/db');
 const { refreshLeaderboard } = require('../src/services/leaderboardService');
-const { manilaWeekStart } = require('../src/services/rankScores');
+const rankScores = require('../src/services/rankScores');
+
+const { manilaWeekStart } = rankScores;
 
 const subjects = { Mathematics: { theta: 0, se: 1, n: 0 }, ESAS: { theta: 0, se: 1, n: 0 }, EE: { theta: 0, se: 1, n: 0 } };
 const user = (id) => ({
@@ -80,5 +82,18 @@ describe('the rebuild with ranking scores', () => {
         expect(data.map((e) => [e.userId, e.rank, e.prevRank])).toEqual([['b', 1, 2], ['a', 2, 1]]);
         // The snapshot is read for the current Manila week only.
         expect(prisma.rankSnapshot.findMany.mock.calls[0][0].where).toEqual({ weekStart: manilaWeekStart(new Date()) });
+    });
+
+    it('skips the week\'s snapshot while the score cache still has a backlog, and writes it once caught up', async () => {
+        const refresh = vi.spyOn(rankScores, 'refreshRankScores').mockResolvedValue(rankScores.MAX_USERS_PER_REFRESH);
+        await refreshLeaderboard();
+        expect(createManySnapshot).not.toHaveBeenCalled();
+        // The board still treats this rebuild as the baseline: no arrows yet.
+        const { data } = createManyEntries.mock.calls[0][0];
+        expect(data.map((e) => [e.userId, e.rank, e.prevRank])).toEqual([['b', 1, 1], ['a', 2, 2]]);
+
+        refresh.mockResolvedValue(3);
+        await refreshLeaderboard();
+        expect(createManySnapshot).toHaveBeenCalledTimes(1);
     });
 });

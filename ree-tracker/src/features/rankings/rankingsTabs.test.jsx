@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -18,6 +18,7 @@ const { default: ExamsTab } = await import('./ExamsTab');
 const { default: StandingCard } = await import('./StandingCard');
 const { default: HowRankingsWork } = await import('./HowRankingsWork');
 const { RankRow } = await import('./RankRow');
+const { default: useOwnRowPin } = await import('./useOwnRowPin');
 
 const subj = { Mathematics: 70, ESAS: 66, EE: 61 };
 const item = (rank, uid, over = {}) => ({ rank, uid, displayName: `Name ${uid}`, score: 90 - rank, subjects: subj, change: null, presence: null, ...over });
@@ -62,6 +63,66 @@ describe('OverallTab', () => {
     api.fetchOverall.mockResolvedValue(overallReply());
     ui(<OverallTab />);
     expect(await screen.findByText(/Math: few answers/)).toBeInTheDocument();
+  });
+
+  it('the detail line wraps on a phone instead of cutting off the last subject', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply());
+    ui(<OverallTab />);
+    const line = await screen.findByText(/Math: few answers/);
+    expect(line).toHaveAttribute('data-detail');
+    expect(line).not.toHaveClass('truncate');
+    expect(line).toHaveClass('break-words');
+  });
+
+  it('rows show the streak, grey with a legend when not yet extended today', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [
+      item(1, 'a', { streak: 12, studiedToday: true }),
+      item(2, 'b', { streak: 5, studiedToday: false }),
+      item(3, 'c', { streak: 0, studiedToday: false }),
+      item(4, 'd', { streak: 3 }),
+    ] }));
+    ui(<OverallTab />);
+    const a = (await screen.findByText('Name a')).closest('li');
+    const hot = within(a).getByText(/12-day streak/);
+    expect(hot.style.color).toContain('--color-reeAmber-text');
+    const b = screen.getByText('Name b').closest('li');
+    const resting = within(b).getByText(/5-day streak/);
+    expect(resting).toHaveClass('text-muted');
+    expect(within(b).getByText(', no answers yet today')).toHaveClass('sr-only');
+    expect(screen.getByText(/A grey flame means no answers yet today/)).toBeInTheDocument();
+    // No streak, no line; no word from the server is not a no.
+    expect(screen.getByText('Name c').closest('li').querySelector('[data-streak]')).toBeNull();
+    expect(within(screen.getByText('Name d').closest('li')).getByText(/3-day streak/)).not.toHaveClass('text-muted');
+  });
+
+  it('no grey flame, no legend', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { streak: 4, studiedToday: true })] }));
+    ui(<OverallTab />);
+    await screen.findByText('Name a');
+    expect(screen.queryByText(/A grey flame/)).toBeNull();
+  });
+
+  it('a Details button per row shows active days, answered and accuracy', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { activeDays: 14, answered: 820, accuracy: 71 })] }));
+    ui(<OverallTab />);
+    const row = (await screen.findByText('Name a')).closest('li');
+    const btn = within(row).getByRole('button', { name: 'Details for Name a' });
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(btn).toHaveClass('min-h-11', 'min-w-11');
+    expect(within(row).getByText('Active days 14 · Answered 820 · Accuracy 71%')).not.toBeVisible();
+    await userEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    expect(within(row).getByText('Active days 14 · Answered 820 · Accuracy 71%')).toBeVisible();
+    expect(document.getElementById(btn.getAttribute('aria-controls'))).toHaveTextContent('Answered 820');
+    expect(row.tagName).toBe('LI');
+  });
+
+  it('offline, it says so and offers Retry', async () => {
+    api.fetchOverall.mockRejectedValueOnce(new Error('[OFFLINE]')).mockResolvedValueOnce(overallReply());
+    ui(<OverallTab />);
+    expect(await screen.findByText("You're offline. Reconnect to see the rankings.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Name a')).toBeInTheDocument();
   });
 
   it('Show more loads the next page with the cursor', async () => {
@@ -134,10 +195,21 @@ describe('WeekTab', () => {
     });
     ui(<WeekTab />);
     const row = (await screen.findByText('Ann')).closest('li');
-    expect(row).toHaveTextContent('120');
+    expect(row).toHaveTextContent('120 answers');
     expect(row).toHaveTextContent('82% right · 4 days');
     expect(row.textContent).not.toMatch(/[▲▼]/);
     expect(screen.getByText('#3 of 15 this week · 120 answers')).toBeInTheDocument();
+  });
+
+  it('one answer reads singular, and offline says so', async () => {
+    api.fetchWeek.mockResolvedValueOnce({ items: [{ rank: 1, uid: 'a', displayName: 'Ann', answers: 1, accuracy: 100, days: 1, presence: null }], me: null });
+    const { unmount } = ui(<WeekTab />);
+    const one = (await screen.findByText('Ann')).closest('li');
+    expect(one).toHaveTextContent(/1 answer$/);
+    unmount();
+    api.fetchWeek.mockRejectedValueOnce(new Error('[OFFLINE]'));
+    ui(<WeekTab />);
+    expect(await screen.findByText("You're offline. Reconnect to see the rankings.")).toBeInTheDocument();
   });
 
   it('says so when you have no answers this week', async () => {
@@ -161,7 +233,8 @@ describe('ExamsTab', () => {
     const select = await screen.findByRole('combobox');
     expect(select).toHaveValue('v1');
     expect(api.fetchExamRanking).toHaveBeenCalledWith('v1');
-    expect(within(select).getByRole('option', { name: /Hidden.*Sit it to see the ranking/ })).toBeInTheDocument();
+    // A short suffix, so the label isn't cut off at 375 px.
+    expect(within(select).getByRole('option', { name: /Hidden.* · not taken yet$/ })).toBeInTheDocument();
   });
 
   it('a hidden set says Sit it to see the ranking and shows no names', async () => {
@@ -188,6 +261,17 @@ describe('ExamsTab', () => {
     expect(row).toHaveTextContent('1 h 12 min');
     expect(screen.getByText('12 took it · average 64% · median 66% · top 92%')).toBeInTheDocument();
     expect(screen.getByText('#4 of 12 · 78%')).toBeInTheDocument();
+  });
+
+  it('an unknown time reads as a dash', async () => {
+    api.fetchExamPicker.mockResolvedValue(picker);
+    api.fetchExamRanking.mockResolvedValue({
+      exam: { id: 'v1', title: 'x' }, stats: null, me: null,
+      items: [{ rank: 1, uid: 'z', displayName: 'Zed', score: 78, timeSecs: null, presence: null }, { rank: 2, uid: 'y', displayName: 'Yan', score: 70, timeSecs: 0, presence: null }],
+    });
+    ui(<ExamsTab />);
+    expect((await screen.findByText('Zed')).closest('li')).toHaveTextContent('Zed—');
+    expect(screen.getByText('Yan').closest('li')).toHaveTextContent('Yan—');
   });
 });
 
@@ -221,12 +305,40 @@ describe('RankRow', () => {
   });
 });
 
+describe('useOwnRowPin', () => {
+  let fire;
+  beforeEach(() => {
+    globalThis.IntersectionObserver = class {
+      constructor(cb) { fire = cb; }
+      observe() {}
+      disconnect() {}
+    };
+  });
+
+  function Probe() {
+    const [ref, pinned] = useOwnRowPin();
+    return <div ref={ref} data-testid="own" data-pinned={pinned ? 'yes' : 'no'} />;
+  }
+
+  it('pins only while your row is below the screen, not after scrolling past it', () => {
+    render(<Probe />);
+    const own = screen.getByTestId('own');
+    act(() => fire([{ isIntersecting: false, boundingClientRect: { top: 900, bottom: 950 } }]));
+    expect(own).toHaveAttribute('data-pinned', 'yes');
+    act(() => fire([{ isIntersecting: true, boundingClientRect: { top: 300, bottom: 350 } }]));
+    expect(own).toHaveAttribute('data-pinned', 'no');
+    act(() => fire([{ isIntersecting: false, boundingClientRect: { top: -200, bottom: -150 } }]));
+    expect(own).toHaveAttribute('data-pinned', 'no');
+  });
+});
+
 describe('HowRankingsWork', () => {
   it('opens and closes', async () => {
     render(<HowRankingsWork />);
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'How rankings work' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('EE 45%, ESAS 30%, Math 25%');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Each subject score on a row is that careful estimate too');
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

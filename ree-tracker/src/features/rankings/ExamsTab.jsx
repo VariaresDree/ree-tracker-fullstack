@@ -15,8 +15,10 @@ import useOwnRowPin from './useOwnRowPin';
 import useRankingsLoad from './useRankingsLoad';
 import { ListSkeleton, LoadError } from './ListState';
 
+// A time of 0 or none is unknown (the server sends null and sorts it last).
 function formatTime(secs) {
-  const s = Math.max(0, Math.round(Number(secs) || 0));
+  const s = Math.round(Number(secs));
+  if (!Number.isFinite(s) || s <= 0) return '—';
   if (s < 60) return `${s} s`;
   const m = Math.round(s / 60);
   const h = Math.floor(m / 60);
@@ -32,7 +34,7 @@ function ExamList({ id }) {
   const state = useRankingsLoad(fetcher);
   const load = state.reload;
 
-  if (state.status === 'error') return <LoadError onRetry={load} />;
+  if (state.status === 'error') return <LoadError onRetry={load} error={state.error} />;
   if (state.status === 'loading') return <ListSkeleton />;
   const d = state.data;
   if (d.hidden) {
@@ -67,7 +69,7 @@ export default function ExamsTab() {
   const picker = { status: pickerState.status, items: pickerState.data?.items || [] };
   const load = pickerState.reload;
 
-  if (picker.status === 'error') return <LoadError onRetry={load} />;
+  if (picker.status === 'error') return <LoadError onRetry={load} error={pickerState.error} />;
   if (picker.status === 'loading') return <ListSkeleton />;
   if (picker.items.length === 0) {
     return <EmptyState icon={Trophy} compact title="No exam rankings yet" description="A set appears here once 3 people have taken it." />;
@@ -80,7 +82,7 @@ export default function ExamsTab() {
         <span className="text-sm font-semibold text-textMain">Exam set</span>
         <Select value={current.id} onChange={(e) => setChosen(e.target.value)}>
           {picker.items.map((e) => (
-            <option key={e.id} value={e.id}>{labelOf(e)}{e.visible ? '' : ' · Sit it to see the ranking'}</option>
+            <option key={e.id} value={e.id}>{labelOf(e)}{e.visible ? '' : ' · not taken yet'}</option>
           ))}
         </Select>
       </label>

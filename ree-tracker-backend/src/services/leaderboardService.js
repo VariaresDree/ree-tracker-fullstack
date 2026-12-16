@@ -16,7 +16,10 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { effectiveStreak, manilaDateOf } = require('@ree/shared');
 const { RANKED_MIN_ITEMS } = require('../engine/rankScore');
-const { refreshRankScores, manilaWeekStart } = require('./rankScores');
+// Through the module object, so a test can stand in for the score refresh.
+const rankScoreService = require('./rankScores');
+
+const { manilaWeekStart, MAX_USERS_PER_REFRESH } = rankScoreService;
 
 // Same "active" window the legacy live queries used.
 const ACTIVE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -141,8 +144,11 @@ async function doRefresh() {
         const now = new Date();
         // 1. Bring a batch of stale ranking scores up to date. A failure keeps
         //    the old scores; the board is still built from what is cached.
+        //    A full batch means more learners are still waiting (the first
+        //    days after launch, or after a long idle spell).
+        let backlog = false;
         try {
-            await refreshRankScores(now);
+            backlog = (await rankScoreService.refreshRankScores(now)) >= MAX_USERS_PER_REFRESH;
         } catch (err) {
             logger.warn('rank score refresh failed — keeping cached scores', { error: err.message });
         }
@@ -178,8 +184,11 @@ async function doRefresh() {
             prisma.leaderboardEntry.createMany({ data: entries }),
         ]);
         // The week's first rebuild records everyone's rank, once. A failure
-        // here only costs this week's arrows, never the board.
-        if (snapshotRows.length === 0 && entries.length > 0) {
+        // here only costs this week's arrows, never the board. While the score
+        // cache is still catching up, ranks move as learners get their first
+        // score, so the snapshot waits for the first rebuild with no backlog:
+        // otherwise the week's arrows would only show the cache filling in.
+        if (snapshotRows.length === 0 && entries.length > 0 && !backlog) {
             try {
                 await prisma.rankSnapshot.createMany({
                     data: entries.map((e) => ({ userId: e.userId, weekStart, rank: e.rank, score: e.rankScore })),

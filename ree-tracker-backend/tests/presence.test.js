@@ -15,12 +15,13 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('noteSeen', () => {
-    it('writes at most once a minute per learner', async () => {
+    it('writes at most once every 45 s per learner, so each 60 s heartbeat lands', async () => {
         const update = vi.spyOn(prisma.user, 'updateMany').mockResolvedValue({ id: 'a' });
         presence.noteSeen('a', NOW.getTime());
         presence.noteSeen('a', NOW.getTime() + 30_000);
         presence.noteSeen('b', NOW.getTime() + 30_000);
-        presence.noteSeen('a', NOW.getTime() + 61_000);
+        presence.noteSeen('a', NOW.getTime() + 44_000);
+        presence.noteSeen('a', NOW.getTime() + 46_000);
         await Promise.resolve();
         expect(update).toHaveBeenCalledTimes(3);
         expect(update.mock.calls[0][0].where).toEqual({ id: 'a' });

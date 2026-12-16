@@ -5,11 +5,16 @@
 // (each assigned exam's first sittings).
 //
 // Percent convention: every score here is an integer 0-100 (the engine's
-// toPercent(theta), (theta + 4) / 8 rounded). Subjects likewise,
-// or 'few' when the learner has under 10 first tries in it.
+// toPercent(theta), (theta + 4) / 8 rounded). Subjects show the same cautious
+// value the Overall score is built from, toPercent(theta - se), so Overall reads
+// as their board-weighted mean; or 'few' when the learner has under 10 first
+// tries in it.
 //
 // Privacy: presence is 'online' | 'today' | null (services/presence.js), never
 // a time. An exam's rows are refused (403) until the requester has sat it.
+//
+// Every request here notes leaderboard demand, so the demand-gated rebuild
+// (services/leaderboardService.js) keeps running while people browse.
 
 'use strict';
 
@@ -19,17 +24,21 @@ const prisma = require('../config/db');
 const { manilaDaySql } = require('../utils/manilaDate');
 const logger = require('../utils/logger');
 const authMiddleware = require('../middlewares/authMiddleware');
-const { isStale } = require('../services/leaderboardService');
-const { parseCursor, respondStale, snapshotFreshness, kickRefresh } = require('../services/rankingCursor');
+const leaderboardService = require('../services/leaderboardService');
+const { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayIds } = require('../services/rankingCursor');
 const presence = require('../services/presence');
 const { manilaWeekStart } = require('../services/rankScores');
 const { toPercent, RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { sittingsFor, summarize, availabilityOf, CLASS_MIN } = require('../services/assignedExams');
 const { SECTION } = require('../services/examPlacement');
-const { fallbackDisplayName } = require('@ree/shared');
+const { fallbackDisplayName, effectiveStreak, dayBefore, manilaDateOf } = require('@ree/shared');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use((req, res, next) => {
+    leaderboardService.noteLeaderboardDemand();
+    next();
+});
 
 const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 const SUBJECT_MIN_N = 10;
@@ -44,14 +53,18 @@ function subjectsOf(json) {
     const out = {};
     for (const s of SUBJECTS) {
         const v = json && json[s];
-        out[s] = v && Number.isFinite(v.theta) && (v.n ?? 0) >= SUBJECT_MIN_N ? pct(v.theta) : 'few';
+        const se = Number.isFinite(v?.se) ? v.se : 0;
+        out[s] = v && Number.isFinite(v.theta) && (v.n ?? 0) >= SUBJECT_MIN_N ? pct(v.theta - se) : 'few';
     }
     return out;
 }
 
 const changeOf = (prevRank, rank) => (prevRank == null ? null : prevRank - rank);
 
-function itemOf(e, dots) {
+// One Overall row. Beside the score: the streak as stored (judged on the
+// snapshot's Manila day), whether its owner has answered today (undefined when
+// unknown, and JSON then drops it), and the old list's details.
+function itemOf(e, dots, studied) {
     return {
         rank: e.rank,
         uid: e.userId,
@@ -60,6 +73,11 @@ function itemOf(e, dots) {
         subjects: subjectsOf(e.subjectScores),
         change: changeOf(e.prevRank, e.rank),
         presence: dots.get(e.userId) ?? null,
+        streak: e.globalStreak ?? 0,
+        studiedToday: studied ? studied.has(e.userId) : undefined,
+        activeDays: e.activeDays ?? 0,
+        answered: e.questionsAnswered ?? 0,
+        accuracy: Math.round((e.accuracy ?? 0) * 100),
     };
 }
 
@@ -111,34 +129,88 @@ async function provisionalStanding(userId, of) {
     };
 }
 
-// The stale-snapshot path: the RankScore cache, ordered live. Same shape, no "change".
+// The stale-snapshot path: the RankScore cache, ordered live, in the snapshot
+// path's shape. "change" comes from this week's RankSnapshot (null without
+// one); the streak is judged from the two study days that can keep it alive,
+// and the details are read for this page's learners only.
 async function liveOverall(req, res, limit, cursor, now) {
     if (cursor.kind !== 'none' && cursor.kind !== 'live') return respondStale(res);
     const offset = cursor.offset ?? 0;
+    const today = manilaDateOf(new Date(now));
+    const weekStart = manilaWeekStart(new Date(now));
     const where = { items: { gte: RANKED_MIN_ITEMS }, user: { lastActive: { gte: new Date(now - ACTIVE_WINDOW_MS) } } };
     const rows = await prisma.rankScore.findMany({
         where,
         orderBy: [{ score: 'desc' }, { userId: 'asc' }],
         skip: offset,
         take: limit + 1,
-        select: { userId: true, score: true, subjects: true, items: true, user: { select: { displayName: true } } },
+        select: {
+            userId: true, score: true, subjects: true, items: true,
+            user: {
+                select: {
+                    displayName: true,
+                    globalStreak: true,
+                    activityLogs: { where: { date: { gte: dayBefore(today) } }, select: { date: true } },
+                },
+            },
+        },
     });
     const hasMore = rows.length > limit;
     if (hasMore) rows.pop();
-    const dots = await presence.presenceFor(rows.map((r) => r.userId), new Date(now));
-    const items = rows.map((r, i) => itemOf({
-        rank: offset + i + 1, userId: r.userId, displayName: r.user?.displayName, rankScore: r.score,
-        subjectScores: r.subjects, prevRank: null,
-    }, dots));
+    const ids = rows.map((r) => r.userId);
+    const inIds = { userId: { in: ids } };
+    const [dots, snaps, dayRows, attemptRows] = await Promise.all([
+        presence.presenceFor(ids, new Date(now)),
+        ids.length ? prisma.rankSnapshot.findMany({ where: { weekStart, ...inIds }, select: { userId: true, rank: true } }) : [],
+        ids.length ? prisma.activityLog.groupBy({ by: ['userId'], where: inIds, _count: { _all: true } }) : [],
+        ids.length ? prisma.questionAttempt.groupBy({ by: ['userId', 'isCorrect'], where: inIds, _count: { _all: true } }) : [],
+    ]);
+    const prevRanks = new Map(snaps.map((s) => [s.userId, s.rank]));
+    const activeDays = new Map(dayRows.map((r) => [r.userId, r._count._all]));
+    const attempts = new Map();
+    for (const r of attemptRows) {
+        const cur = attempts.get(r.userId) || { total: 0, correct: 0 };
+        cur.total += r._count._all;
+        if (r.isCorrect) cur.correct += r._count._all;
+        attempts.set(r.userId, cur);
+    }
+    const studied = new Set();
+    const items = rows.map((r, i) => {
+        const days = (r.user?.activityLogs || []).map((l) => l.date);
+        if (days.includes(today)) studied.add(r.userId);
+        const lastStudyDay = days.reduce((a, d) => (!a || d > a ? d : a), null);
+        const at = attempts.get(r.userId) || { total: 0, correct: 0 };
+        return itemOf({
+            rank: offset + i + 1, userId: r.userId, displayName: r.user?.displayName, rankScore: r.score,
+            subjectScores: r.subjects, prevRank: prevRanks.get(r.userId) ?? null,
+            globalStreak: effectiveStreak(r.user?.globalStreak ?? 0, lastStudyDay, today),
+            activeDays: activeDays.get(r.userId) ?? 0,
+            questionsAnswered: at.total,
+            accuracy: at.total > 0 ? at.correct / at.total : 0,
+        }, dots, studied);
+    });
     let me = null;
     let provisional = [];
     if (cursor.kind === 'none') {
-        const [of, mine] = await Promise.all([prisma.rankScore.count({ where }), prisma.rankScore.findUnique({ where: { userId: req.user.id } })]);
-        if (mine && mine.items >= RANKED_MIN_ITEMS) {
-            const ahead = await prisma.rankScore.count({ where: { ...where, score: { gt: mine.score } } });
-            me = { rank: ahead + 1, of, topPercent: Math.ceil(((ahead + 1) / Math.max(of, 1)) * 100), gapToNext: null, change: null, score: pct(mine.score), provisional: false, needed: null };
+        const userId = req.user.id;
+        const [of, mine] = await Promise.all([prisma.rankScore.count({ where }), prisma.rankScore.findFirst({ where: { ...where, userId } })]);
+        if (mine) {
+            const above = await prisma.rankScore.findFirst({
+                where: { ...where, score: { gt: mine.score } },
+                orderBy: [{ score: 'asc' }, { userId: 'desc' }],
+                select: { score: true },
+            });
+            const ahead = above ? await prisma.rankScore.count({ where: { ...where, score: { gt: mine.score } } }) : 0;
+            const rank = ahead + 1;
+            const snap = await prisma.rankSnapshot.findUnique({ where: { userId_weekStart: { userId, weekStart } }, select: { rank: true } });
+            me = {
+                rank, of, topPercent: Math.ceil((rank / Math.max(of, 1)) * 100),
+                gapToNext: above ? Math.max(0, pct(above.score) - pct(mine.score)) : null,
+                change: changeOf(snap?.rank ?? null, rank),
+                score: pct(mine.score), provisional: false, needed: null,
+            };
         } else {
-            me = await provisionalStanding(req.user.id, of);
+            me = await provisionalStanding(userId, of);
         }
         provisional = await provisionalList(now);
     }
@@ -155,7 +227,7 @@ router.get('/overall', async (req, res) => {
         const now = Date.now();
 
         const snapshotAt = await snapshotFreshness();
-        if (isStale(snapshotAt)) {
+        if (leaderboardService.isStale(snapshotAt)) {
             kickRefresh();
             return await liveOverall(req, res, limit, cursor, now);
         }
@@ -171,8 +243,10 @@ router.get('/overall', async (req, res) => {
         if (hasMore) entries.pop();
 
         const first = cursor.kind === 'none';
-        const [dots, counts, of, provisional] = await Promise.all([
-            presence.presenceFor(entries.map((e) => e.userId), new Date(now)),
+        const ids = entries.map((e) => e.userId);
+        const [dots, studied, counts, of, provisional] = await Promise.all([
+            presence.presenceFor(ids, new Date(now)),
+            studiedTodayIds(ids),
             presence.presenceCounts(new Date(now)),
             first ? prisma.leaderboardEntry.count() : Promise.resolve(0),
             first ? provisionalList(now) : Promise.resolve([]),
@@ -180,7 +254,7 @@ router.get('/overall', async (req, res) => {
         const me = first ? await standing(req.user.id, of) : null;
 
         return res.status(200).json({
-            items: entries.map((e) => itemOf(e, dots)),
+            items: entries.map((e) => itemOf(e, dots, studied)),
             nextCursor: hasMore ? `${snapshotAt.getTime()}:${entries[entries.length - 1].rank}` : null,
             me,
             provisional,
@@ -287,7 +361,10 @@ router.get('/exams', async (req, res) => {
     }
 });
 
-const byTime = (a, b) => (a ?? Infinity) - (b ?? Infinity);
+// A time of 0 or none is unknown (an older sitting, or a clock that never
+// ran): it sorts after every known time and goes out as null.
+const knownTime = (secs) => (Number.isFinite(secs) && secs > 0 ? secs : null);
+const byTime = (a, b) => (knownTime(a) ?? Infinity) - (knownTime(b) ?? Infinity) || 0;
 
 router.get('/exams/:id', async (req, res) => {
     try {
@@ -316,7 +393,7 @@ router.get('/exams/:id', async (req, res) => {
             uid: l.userId,
             displayName: nameOf(l.userId, names.get(l.userId)),
             score: l.first,
-            timeSecs: l.firstTimeSecs,
+            timeSecs: knownTime(l.firstTimeSecs),
             finishedAt: l.firstAt,
             presence: dots.get(l.userId) ?? null,
         }));

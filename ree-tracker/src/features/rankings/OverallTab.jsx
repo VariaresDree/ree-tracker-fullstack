@@ -1,6 +1,12 @@
 // src/features/rankings/OverallTab.jsx
+//
+// Each row: the score, the subject line, then the streak (a grey flame while
+// the streak is alive on yesterday's answers and not yet extended today, as
+// the old Exams list drew it), and a Details button for active days, answered
+// and accuracy.
 import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui';
+import { Flame } from '../../components/ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchOverall } from './rankingsApi';
 import { RankRow } from './RankRow';
@@ -12,6 +18,29 @@ import { ListSkeleton, LoadError } from './ListState';
 
 const subjectText = (label, v) => (v === 'few' ? `${label}: few answers` : `${label} ${v}`);
 const detailOf = (s = {}) => [subjectText('EE', s.EE), subjectText('ESAS', s.ESAS), subjectText('Math', s.Mathematics)].join(' · ');
+
+// No word from the server is not a no: only studiedToday === false greys it.
+const isResting = (r) => r.streak > 0 && r.studiedToday === false;
+
+function StreakLine({ row }) {
+  if (!(row.streak > 0)) return null;
+  const resting = isResting(row);
+  return (
+    <span
+      data-streak
+      className={`inline-flex items-center gap-1 text-micro tabular-nums ${resting ? 'text-muted' : ''}`}
+      style={resting ? undefined : { color: 'var(--color-reeAmber-text)' }}
+    >
+      <Flame size={12} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+      {row.streak}-day streak
+      {resting && <span className="sr-only">, no answers yet today</span>}
+    </span>
+  );
+}
+
+const detailsOf = (r) => (Number.isFinite(r.answered)
+  ? `Active days ${r.activeDays ?? 0} · Answered ${r.answered} · Accuracy ${r.accuracy ?? 0}%`
+  : undefined);
 
 function mergeByUid(old, next) {
   const seen = new Set(old.map((r) => r.uid));
@@ -42,7 +71,7 @@ export default function OverallTab({ onPresence }) {
     }
   };
 
-  if (first.status === 'error') return <LoadError onRetry={load} />;
+  if (first.status === 'error') return <LoadError onRetry={load} error={first.error} />;
   if (first.status === 'loading') return <ListSkeleton />;
 
   const r1 = first.data;
@@ -60,6 +89,8 @@ export default function OverallTab({ onPresence }) {
       name={r.displayName}
       main={r.score}
       detail={detailOf(r.subjects)}
+      extra={<StreakLine row={r} />}
+      details={detailsOf(r)}
       change={r.change}
       presence={r.presence}
       me={r.uid === uid}
@@ -70,6 +101,10 @@ export default function OverallTab({ onPresence }) {
   return (
     <div className="flex flex-col gap-4">
       <StandingCard standing={me} tab="overall" />
+      {/* The grey flame's meaning, said once, and only when one shows. */}
+      {items.some(isResting) && (
+        <p className="text-xs text-muted2">A grey flame means no answers yet today. That streak ends at midnight unless they answer.</p>
+      )}
       {items.length === 0 && !stale ? (
         <p className="text-sm text-muted2 py-6 text-center">No one is ranked yet.</p>
       ) : (

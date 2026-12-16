@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 
@@ -8,13 +8,17 @@ const fetchWeek = vi.fn();
 vi.mock('./rankingsApi', () => ({ fetchOverall: (...a) => fetchOverall(...a), fetchWeek: (...a) => fetchWeek(...a) }));
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me' } }) }));
+let day = '2026-12-17';
+vi.mock('../../hooks/useManilaDay', () => ({ useManilaDay: () => day }));
 
 const { default: RankingsPage } = await import('./RankingsPage');
 
 function UrlProbe() { const l = useLocation(); return <p data-testid="url">{l.pathname + l.search}</p>; }
-const at = (entry) => render(<MemoryRouter initialEntries={[entry]}><RankingsPage /><UrlProbe /></MemoryRouter>);
+const page = (entry) => <MemoryRouter initialEntries={[entry]}><RankingsPage /><UrlProbe /></MemoryRouter>;
+const at = (entry) => render(page(entry));
 
 beforeEach(() => {
+  day = '2026-12-17';
   fetchOverall.mockReset(); fetchWeek.mockReset();
   fetchOverall.mockResolvedValue({ items: [], presence: { online: 5, today: 12 } });
   fetchWeek.mockResolvedValue({ items: [], presence: { online: 1, today: 2 } });
@@ -53,5 +57,14 @@ describe('RankingsPage', () => {
     at('/rankings');
     await userEvent.click(screen.getByRole('tab', { name: 'This week' }));
     expect(screen.getByTestId('url')).toHaveTextContent('/rankings?tab=week');
+  });
+
+  it('a new Manila day loads the open tab again', async () => {
+    const { rerender } = at('/rankings');
+    await screen.findByText(/5 online · 12 today/);
+    expect(fetchOverall).toHaveBeenCalledTimes(1);
+    day = '2026-12-18';
+    rerender(page('/rankings'));
+    await waitFor(() => expect(fetchOverall).toHaveBeenCalledTimes(2));
   });
 });

@@ -118,16 +118,26 @@ describe('Exams', () => {
         expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
     });
 
-    it('choosing the Rankings tab goes to the Rankings page', () => {
+    it('Rankings is a link to its page, not a tab', () => {
         at('/exams', Exams);
-        fireEvent.click(screen.getByRole('tab', { name: 'Rankings' }));
+        expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /rankings/i })).toBeNull();
+        const link = screen.getByRole('link', { name: /Rankings · Exams, overall and this week/ });
+        expect(link).toHaveAttribute('href', '/rankings');
+        expect(link).toHaveClass('min-h-11');
+        fireEvent.click(link);
         expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
+    });
+
+    it('arrow keys along the tabs never leave the page', () => {
+        at('/exams?tab=battles', Exams);
+        fireEvent.keyDown(screen.getByRole('tab', { name: 'Battles' }), { key: 'ArrowRight' });
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/exams\?tab=history$/);
     });
 
     it('past sittings (the mock-board ledger, from the old dashboard) is its own tab', async () => {
         at('/exams?tab=history', Exams);
         const tabs = within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent);
-        expect(tabs).toEqual(['Mock board', 'Assigned', 'Gauntlet', 'Battles', 'Rankings', 'Past sittings', 'Paper sets']);
+        expect(tabs).toEqual(['Mock board', 'Assigned', 'Gauntlet', 'Battles', 'Past sittings', 'Paper sets']);
         expect(await screen.findByText('past-sittings')).toBeInTheDocument();
     });
 

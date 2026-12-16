@@ -12,7 +12,9 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { manilaDateOf } = require('@ree/shared');
 
-const WRITE_EVERY_MS = 60_000;
+// Under the client's 60 s heartbeat, so each beat writes and a learner who is
+// still here never drifts past the 2-minute "online" edge between writes.
+const WRITE_EVERY_MS = 45_000;
 const ONLINE_MS = 2 * 60_000;
 const MAX_TRACKED = 5000;
 
@@ -20,7 +22,7 @@ const lastWrite = new Map(); // userId → ms of our last write (oldest first)
 
 const asMs = (now) => (now instanceof Date ? now.getTime() : now ?? Date.now());
 
-/** Stamps lastSeenAt, at most once a minute per learner. Fire-and-forget. */
+/** Stamps lastSeenAt, at most once every 45 s per learner. Fire-and-forget. */
 function noteSeen(userId, now = Date.now()) {
     if (!userId) return;
     const ms = asMs(now);

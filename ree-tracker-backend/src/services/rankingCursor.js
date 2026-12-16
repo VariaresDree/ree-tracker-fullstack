@@ -1,13 +1,15 @@
 // src/services/rankingCursor.js
 //
 // What the paged ranking routes share (/api/leaderboard/paginated and
-// /api/rankings/overall): the cursor, the "start again" reply, and the
-// snapshot's freshness.
+// /api/rankings/overall): the cursor, the "start again" reply, the
+// snapshot's freshness, and who has studied today (the grey-flame flag).
 
 'use strict';
 
 const prisma = require('../config/db');
-const { refreshLeaderboard, noteLeaderboardDemand } = require('./leaderboardService');
+const { todayManila } = require('@ree/shared');
+// Through the module object, so a test can stand in for the rebuild.
+const leaderboardService = require('./leaderboardService');
 
 // The cursor is opaque to the client, which only echoes nextCursor back.
 //   snapshot path: "<snapshotAt ms>:<last rank>"  (bound to ONE snapshot)
@@ -40,8 +42,25 @@ async function snapshotFreshness() {
 // refreshLeaderboard is single-flight, so N concurrent stale requests share one
 // rebuild instead of launching N of them.
 function kickRefresh() {
-    noteLeaderboardDemand();
-    refreshLeaderboard().catch(() => {});
+    leaderboardService.noteLeaderboardDemand();
+    leaderboardService.refreshLeaderboard().catch(() => {});
 }
 
-module.exports = { parseCursor, respondStale, snapshotFreshness, kickRefresh };
+/**
+ * Which of these users have a study day today: one indexed read for a page of
+ * snapshot rows. Null if it fails; the list still answers, without the flag.
+ */
+async function studiedTodayIds(userIds) {
+    if (userIds.length === 0) return new Set();
+    try {
+        const rows = await prisma.activityLog.findMany({
+            where: { date: todayManila(), userId: { in: userIds } },
+            select: { userId: true },
+        });
+        return new Set(rows.map((r) => r.userId));
+    } catch {
+        return null;
+    }
+}
+
+module.exports = { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayIds };

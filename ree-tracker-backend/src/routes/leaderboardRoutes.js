@@ -4,7 +4,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { isStale } = require('../services/leaderboardService');
-const { parseCursor, respondStale, snapshotFreshness, kickRefresh } = require('../services/rankingCursor');
+const { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayIds } = require('../services/rankingCursor');
 const { RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { fallbackDisplayName, effectiveStreak, dayBefore, todayManila } = require('@ree/shared');
 
@@ -59,23 +59,6 @@ function rowStudiedToday(u) {
     if (!Array.isArray(u.activityLogs)) return u.studiedToday;
     const today = todayManila();
     return u.activityLogs.some(({ date }) => date === today);
-}
-
-/**
- * Which of these users have a study day today: one indexed read for a page of
- * snapshot rows. Null if it fails; the list still answers, without the flag.
- */
-async function studiedTodayIds(userIds) {
-    if (userIds.length === 0) return new Set();
-    try {
-        const rows = await prisma.activityLog.findMany({
-            where: { date: todayManila(), userId: { in: userIds } },
-            select: { userId: true },
-        });
-        return new Set(rows.map((r) => r.userId));
-    } catch {
-        return null;
-    }
 }
 
 function toAgent(u) {
