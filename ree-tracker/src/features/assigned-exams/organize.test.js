@@ -84,6 +84,21 @@ describe('bySection', () => {
     ]);
     expect(blocks[1].groups.map((g) => [g.name, g.exams.length])).toEqual([['Electric Circuits 1', 1], ['Power System Analysis', 2]]);
   });
+
+  it('keeps “Whole subject” while a section holds one subject', () => {
+    expect(bySection(EE, ctx)[0].groups.map((g) => g.name)).toEqual(['Whole subject']);
+  });
+
+  it('names each whole-subject group by its subject when a section spans subjects', () => {
+    const mixed = [...EE, set('Math Preboard 1', 'preboard', null, { subject: 'Mathematics' }), set('Algebra - Test', 'test-or-evaluation', 'alg', { subject: 'Mathematics' })];
+    const blocks = bySection(mixed, ctx);
+    expect(blocks[0].groups.map((g) => g.name)).toEqual(['Whole Math', 'Whole EE']);
+    expect(new Set(blocks[0].groups.map((g) => g.key)).size).toBe(2);
+    // A topic keeps its name; a section holding one subject is unchanged.
+    expect(blocks[1].groups.map((g) => g.name)).toEqual(['Algebra', 'Electric Circuits 1', 'Power System Analysis']);
+    // By topic keeps its plain “Whole subject” cards.
+    expect(byTopic(mixed, ctx).filter((b) => b.kind === 'whole').map((b) => b.name)).toEqual(['Whole subject', 'Whole subject']);
+  });
 });
 
 describe('the rest', () => {

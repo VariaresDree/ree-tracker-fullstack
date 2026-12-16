@@ -64,7 +64,7 @@ describe('AssignedExamsAdmin', () => {
     renderAt();
     const draft = (await screen.findByText('EE prelim')).closest('li');
     expect(within(draft).getByText('Draft')).toBeInTheDocument();
-    expect(draft).toHaveTextContent('EE · 40 items · 2 h 24 min');
+    expect(draft).toHaveTextContent('40 items2 h 24 min timed');
     const live = screen.getByText('Circuits mock').closest('li');
     expect(within(live).getByText('Published')).toBeInTheDocument();
     // Unpublish waits under More; Results is on the row.
@@ -235,6 +235,33 @@ describe('AssignedExamsAdmin', () => {
     const row = (await screen.findByText('Algebra · Test')).closest('li');
     expect(within(row).getByText('CG2026A')).toBeInTheDocument();
     expect(screen.queryByText('Test CG2026A')).toBeNull();
+  });
+
+  it('admin rows show the facts as chips', async () => {
+    items = [exam({ id: 'a1', title: 'Algebra prelim', subject: 'Mathematics', topicId: 'alg', itemCount: 50, timeLimitSecs: 5400, status: 'published', publishedAt: '2026-11-18T03:00:00Z' })];
+    renderAt();
+    const row = (await screen.findByText('Algebra prelim')).closest('li');
+    ['50 items', '1 h 30 min timed'].forEach((c) => expect(within(row).getByText(c)).toBeInTheDocument());
+    expect(within(row).queryByText('Test or Evaluation')).toBeNull();
+    expect(within(row).queryByText('Mathematics')).toBeNull();
+  });
+
+  it('a practice section shows an untimed chip, and a mixed set names its subject', async () => {
+    items = [exam({ id: 'p1', title: 'Drill', sectionId: 'practice-problems' }), exam({ id: 'm1', title: 'Boards mix', subject: 'Mixed', topicId: null, sectionId: 'preboard' })];
+    renderAt();
+    const drill = (await screen.findByText('Drill')).closest('li');
+    expect(within(drill).getByText('untimed')).toBeInTheDocument();
+    expect(drill).not.toHaveTextContent('starts untimed');
+    fireEvent.click(screen.getByRole('radio', { name: 'Mixed · 1' }));
+    expect(within((await screen.findByText('Boards mix')).closest('li')).getByText('Mixed subjects')).toBeInTheDocument();
+  });
+
+  it('takers sit beside the actions', async () => {
+    items = [exam({ status: 'published', publishedAt: '2026-11-18T03:00:00Z', takers: 4, average: 63 })];
+    renderAt();
+    const row = (await screen.findByText('EE prelim')).closest('li');
+    const takers = within(row).getByText('4 learners took it · average 63% on the first try');
+    expect(takers.parentElement).toBe(within(row).getByRole('button', { name: 'Proofread' }).parentElement.parentElement);
   });
 
   it('publishes every draft of a card, and takes them all back', async () => {

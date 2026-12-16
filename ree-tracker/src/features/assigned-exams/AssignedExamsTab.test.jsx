@@ -69,7 +69,8 @@ describe('Exams › Assigned', () => {
     renderTab();
     const fresh = await screen.findByRole('article', { name: 'EE prelim, week 3' });
     expect(within(fresh).getByText('Up next')).toBeInTheDocument();
-    expect(fresh).toHaveTextContent('40 items · 2 h 24 min timed, or untimed practice');
+    expect(fresh).toHaveTextContent('40 items');
+    expect(fresh).toHaveTextContent('2 h 24 min timed');
     // Not in a syllabus topic: the whole subject's card, under its section.
     expect(screen.getByRole('progressbar', { name: 'Whole subject: 0 of 1 sets done' })).toBeInTheDocument();
     expect(groups()).toEqual(['Test or Evaluation · 1']);
@@ -120,7 +121,8 @@ describe('Exams › Assigned', () => {
     expect(within(algebra).getAllByRole('article').map((a) => a.querySelector('p.font-semibold').textContent)).toEqual(['Algebra · Evaluation', 'Algebra · Test 1']);
     const trig = screen.getByRole('heading', { level: 3, name: 'Trigonometry' }).closest('section');
     expect(groups(trig)).toEqual(['Test or Evaluation · 1', 'Practice Problems · 1']);
-    expect(within(trig).getByRole('article', { name: 'Trigonometry · Practice Problems' })).toHaveTextContent('40 items · untimed, or 2 h 24 min timed');
+    expect(within(trig).getByRole('article', { name: 'Trigonometry · Practice Problems' })).toHaveTextContent('40 items');
+    expect(within(trig).getByRole('article', { name: 'Trigonometry · Practice Problems' })).toHaveTextContent('untimed');
     // A set in a practice section opens on untimed practice, and says where it sits.
     fireEvent.click(within(trig).getByRole('button', { name: 'Start: Trigonometry - Practice Problems' }));
     const sheet = screen.getByRole('dialog', { name: 'Trigonometry · Practice Problems' });
@@ -177,11 +179,12 @@ describe('Exams › Assigned', () => {
     expect(within(screen.getByRole('article', { name: 'Algebra · Test' })).getByText('Up next')).toBeInTheDocument();
   });
 
-  it('opens the review of the learner’s last try', async () => {
+  it('Review last try still opens the review', async () => {
     items = [exam({ mine: { attempts: 2, best: 80, first: 60, lastSessionId: 's9', lastAt: '2026-11-30T00:00:00Z' } })];
     renderTab();
     fireEvent.click(await screen.findByRole('link', { name: 'Review last try: EE prelim, week 3' }));
     expect(await screen.findByText('review page')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('resumes an unfinished timed sitting of the set from its card', async () => {
@@ -447,6 +450,98 @@ describe('Exams › Assigned, set names', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Start: Algebra - Test (MATH) CG2026A' }));
     const sheet = screen.getByRole('dialog', { name: 'Algebra · Test' });
     expect(within(sheet).getByText('Before you start')).toBeVisible();
+  });
+
+  it('a row reads name and status on one line, facts on the next', async () => {
+    items = ALG();
+    open();
+    const row = await screen.findByRole('article', { name: 'Algebra · Test' });
+    expect(within(row).getByText('Algebra · Test')).toBeInTheDocument();
+    expect(within(row).getByText('40 items')).toBeInTheDocument();
+    expect(within(row).getByText('2 h 24 min timed')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('or untimed practice');
+  });
+
+  it('the start button stretches over the whole row', async () => {
+    items = ALG();
+    open();
+    const row = await screen.findByRole('article', { name: 'Algebra · Test' });
+    expect(row).toHaveClass('relative');
+    const start = within(row).getByRole('button', { name: 'Start: Algebra - Test (MATH) CG2026A' });
+    expect(start.className).toContain("after:absolute");
+    expect(start.className).toContain('after:inset-0');
+    // No positioned element between the row and its button would clip the overlay.
+    expect(start.className).toContain('active:!transform-none');
+    expect(start.className).toContain('hover:!filter-none');
+    for (let el = start; el && el !== row; el = el.parentElement) expect(el.className).not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/);
+    fireEvent.click(start);
+    expect(screen.getByRole('dialog', { name: 'Algebra · Test' })).toBeVisible();
+  });
+
+  it('Review last try stays clickable above the stretched row', async () => {
+    items = [exam({ mine: { attempts: 2, best: 80, first: 60, lastSessionId: 's9' } })];
+    renderTab();
+    expect((await screen.findByRole('link', { name: 'Review last try: EE prelim, week 3' })).className).toContain('z-10');
+  });
+
+  it('a locked set’s row has no start control', async () => {
+    items = [exam({ id: 'l', title: 'Locked one', availability: 'locked' })];
+    renderTab();
+    const row = (await screen.findByText('Locked one')).closest('article');
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(within(row).getByText('Locked')).toBeInTheDocument();
+    expect(row.innerHTML).not.toContain('after:inset-0');
+  });
+
+  it('a row’s pills sit on the name’s line', async () => {
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
+    open();
+    const row = await screen.findByRole('article', { name: 'Algebra · Test' });
+    const line = within(row).getByText('Up next').closest('[data-row-line]');
+    expect(line).toContainElement(within(row).getByText('Algebra · Test'));
+  });
+
+  it('Continue names the set by its label', async () => {
+    items = ALG();
+    localStorage.setItem('ree_sim_cache', JSON.stringify({
+      config: { retake: { kind: 'assigned', assignedExamId: 'a1' } }, questions: [{ id: 'q1' }, { id: 'q2' }], answers: { q1: 'A' }, endTime: Date.now() + 30 * 60 * 1000,
+    }));
+    open();
+    const strip = (await screen.findByText('Continue where you left off')).parentElement;
+    expect(strip).toHaveTextContent('Algebra · Test');
+    expect(strip).not.toHaveTextContent('(MATH)');
+    expect(within(strip.parentElement).getByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2026A' })).toBeInTheDocument();
+  });
+
+  it('no row chip repeats its group’s label, in either view', async () => {
+    items = ALG();
+    render(
+      <MemoryRouter initialEntries={['/exams?tab=assigned&view=section']}>
+        <Routes><Route path="/exams" element={<AssignedExamsTab />} /></Routes>
+      </MemoryRouter>,
+    );
+    const row = await screen.findByRole('article', { name: 'Algebra · Test' });
+    expect(within(row).queryByText('Algebra', { selector: 'span' })).toBeNull();
+    expect(within(row).queryByText('Test or Evaluation')).toBeNull();
+    expect(within(row).getByText('40 items')).toBeInTheDocument();
+  });
+
+  it('the start sheet shows your best try', async () => {
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2026A' }));
+    expect(within(screen.getByRole('dialog')).getByText('Your best: 78% · 2 tries')).toBeInTheDocument();
+  });
+
+  it('the start sheet lists section · topic, items, time, pass mark, then your best try', async () => {
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2026A' }));
+    const lines = [...within(screen.getByRole('dialog')).getAllByRole('listitem')].map((li) => li.textContent.trim());
+    expect(lines[0]).toContain('Test or Evaluation · Algebra');
+    expect(lines[1]).toMatch(/items.*Pass mark/);
+    expect(lines[2]).toMatch(/when timed/);
+    expect(lines[3]).toContain('Your best: 78%');
   });
 });
 
