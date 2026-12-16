@@ -81,7 +81,7 @@ function rankScoreFor(rowsBySubject, weights = DEFAULT_WEIGHTS) {
   let items = 0;
   for (const s of SUBJECTS) {
     const est = eapEstimate((rowsBySubject && rowsBySubject[s]) || []);
-    const w = weights[s];
+    const w = Number.isFinite(weights?.[s]) ? weights[s] : DEFAULT_WEIGHTS[s];
     subjects[s] = est;
     score += w * (est.theta - est.se);
     variance += w * w * est.se * est.se;
