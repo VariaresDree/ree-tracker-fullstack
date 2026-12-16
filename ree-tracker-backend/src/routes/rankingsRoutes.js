@@ -64,7 +64,15 @@ const changeOf = (prevRank, rank) => (prevRank == null ? null : prevRank - rank)
 // One Overall row. Beside the score: the streak as stored (judged on the
 // snapshot's Manila day), whether its owner has answered today (undefined when
 // unknown, and JSON then drops it), and the old list's details.
-function itemOf(e, dots, studied) {
+// Learners who turned off "Show when I'm online": their rows never say
+// whether they studied today, the same rule as the presence dots.
+async function hiddenPresenceIds(ids) {
+    if (ids.length === 0) return new Set();
+    const rows = await prisma.user.findMany({ where: { id: { in: ids }, showPresence: false }, select: { id: true } });
+    return new Set(rows.map((r) => r.id));
+}
+
+function itemOf(e, dots, studied, hidden = new Set()) {
     return {
         rank: e.rank,
         uid: e.userId,
@@ -74,7 +82,7 @@ function itemOf(e, dots, studied) {
         change: changeOf(e.prevRank, e.rank),
         presence: dots.get(e.userId) ?? null,
         streak: e.globalStreak ?? 0,
-        studiedToday: studied ? studied.has(e.userId) : undefined,
+        studiedToday: studied && !hidden.has(e.userId) ? studied.has(e.userId) : undefined,
         activeDays: e.activeDays ?? 0,
         answered: e.questionsAnswered ?? 0,
         accuracy: Math.round((e.accuracy ?? 0) * 100),
@@ -159,11 +167,12 @@ async function liveOverall(req, res, limit, cursor, now) {
     if (hasMore) rows.pop();
     const ids = rows.map((r) => r.userId);
     const inIds = { userId: { in: ids } };
-    const [dots, snaps, dayRows, attemptRows] = await Promise.all([
+    const [dots, snaps, dayRows, attemptRows, hidden] = await Promise.all([
         presence.presenceFor(ids, new Date(now)),
         ids.length ? prisma.rankSnapshot.findMany({ where: { weekStart, ...inIds }, select: { userId: true, rank: true } }) : [],
         ids.length ? prisma.activityLog.groupBy({ by: ['userId'], where: inIds, _count: { _all: true } }) : [],
         ids.length ? prisma.questionAttempt.groupBy({ by: ['userId', 'isCorrect'], where: inIds, _count: { _all: true } }) : [],
+        hiddenPresenceIds(ids),
     ]);
     const prevRanks = new Map(snaps.map((s) => [s.userId, s.rank]));
     const activeDays = new Map(dayRows.map((r) => [r.userId, r._count._all]));
@@ -187,7 +196,7 @@ async function liveOverall(req, res, limit, cursor, now) {
             activeDays: activeDays.get(r.userId) ?? 0,
             questionsAnswered: at.total,
             accuracy: at.total > 0 ? at.correct / at.total : 0,
-        }, dots, studied);
+        }, dots, studied, hidden);
     });
     let me = null;
     let provisional = [];
@@ -244,17 +253,18 @@ router.get('/overall', async (req, res) => {
 
         const first = cursor.kind === 'none';
         const ids = entries.map((e) => e.userId);
-        const [dots, studied, counts, of, provisional] = await Promise.all([
+        const [dots, studied, counts, of, provisional, hidden] = await Promise.all([
             presence.presenceFor(ids, new Date(now)),
             studiedTodayIds(ids),
             presence.presenceCounts(new Date(now)),
             first ? prisma.leaderboardEntry.count() : Promise.resolve(0),
             first ? provisionalList(now) : Promise.resolve([]),
+            hiddenPresenceIds(ids),
         ]);
         const me = first ? await standing(req.user.id, of) : null;
 
         return res.status(200).json({
-            items: entries.map((e) => itemOf(e, dots, studied)),
+            items: entries.map((e) => itemOf(e, dots, studied, hidden)),
             nextCursor: hasMore ? `${snapshotAt.getTime()}:${entries[entries.length - 1].rank}` : null,
             me,
             provisional,

@@ -30,6 +30,8 @@ beforeEach(() => {
     vi.spyOn(prisma.user, 'updateMany').mockResolvedValue({ count: 1 });
     vi.spyOn(presence, 'presenceFor').mockImplementation(async (ids) => new Map(ids.map((id) => [id, id === 'u1' ? 'online' : null])));
     vi.spyOn(presence, 'presenceCounts').mockResolvedValue({ online: 2, today: 5 });
+    // Nobody has turned presence off unless a test says so.
+    vi.spyOn(prisma.user, 'findMany').mockResolvedValue([]);
     vi.spyOn(leaderboardService, 'noteLeaderboardDemand');
     vi.spyOn(leaderboardService, 'refreshLeaderboard').mockResolvedValue(0);
     vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -61,6 +63,16 @@ describe('GET /overall', () => {
         vi.spyOn(prisma.activityLog, 'findMany').mockResolvedValue([{ userId: 'u1' }]);
         return findMany;
     };
+
+    it('a learner with presence off never says whether they studied today', async () => {
+        setup({ rows: [entry(1), entry(2)], mine: entry(2, { userId: UID }), rank: (r) => entry(r) });
+        prisma.user.findMany.mockResolvedValue([{ id: 'u1' }]); // u1 turned it off (and studied today)
+        const res = await get('/overall');
+        const [a, b] = res.body.items;
+        expect(a).not.toHaveProperty('studiedToday');
+        expect(b.studiedToday).toBe(false);
+        expect(prisma.user.findMany.mock.calls.at(-1)[0].where).toMatchObject({ showPresence: false });
+    });
 
     it('returns rank, score percent, subject percents and change', async () => {
         setup({
