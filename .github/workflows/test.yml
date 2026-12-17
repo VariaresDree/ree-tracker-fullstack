@@ -148,7 +148,9 @@ jobs:
     # result matches schema.prisma, then runs tests/integration against it.
     services:
       postgres:
-        image: postgres:16
+        # Amazon's public mirror of the official image: Docker Hub refused the
+        # anonymous pull on 2026-12-16 and both Postgres jobs failed before a test ran.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ree
           POSTGRES_PASSWORD: ree
@@ -201,7 +203,7 @@ jobs:
     # before: only the login page was testable.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ree
           POSTGRES_PASSWORD: ree

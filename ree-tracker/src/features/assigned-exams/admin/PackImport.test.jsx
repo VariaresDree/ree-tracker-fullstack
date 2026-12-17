@@ -106,11 +106,11 @@ describe('PackImport', () => {
   it('opens on a pack file and shows one source at a time', () => {
     render(<PackImport onDone={vi.fn()} />);
     expect(screen.getByRole('radio', { name: 'File' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('Pick a pack file')).toBeInTheDocument();
+    expect(screen.getByText('Pick pack files')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Pack link/)).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Link' }));
     expect(screen.getByLabelText(/Pack link/)).toBeInTheDocument();
-    expect(screen.queryByText('Pick a pack file')).toBeNull();
+    expect(screen.queryByText('Pick pack files')).toBeNull();
   });
 
   it('groups the problems by item, the pack-wide ones first', async () => {

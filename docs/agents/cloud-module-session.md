@@ -21,7 +21,8 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
 4. **Check it.** Run `npm ci` once, then `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>` until it prints `OK: ready to import.`
 5. **Hand it over without making it public.** Never commit the pack or any handout text: the repository is public.
    - Make a secret gist with `gh gist create --secret <pack.json>` and give me its **Raw** link.
-   - If you can't make a gist, say so and give me the file another way (a download, or the text if it's small). A cloud session whose GitHub access is bound to this repository can't make gists: write the pack outside the repository (the session's scratchpad) and send it as a file. I pick it in Import pack › Pack file.
+   - If you can't make a gist, say so and give me the file another way (a download, or the text if it's small). A cloud session whose GitHub access is bound to this repository can't make gists: write the pack outside the repository (the session's scratchpad) and send it as a file. I pick it in Import pack › File.
+   - More than one pack: also give me one `.zip` with all the `.json` files. Import pack › File opens it and imports them together.
 6. **Reply** with:
    - the Raw link;
    - each set's title, item count and time;

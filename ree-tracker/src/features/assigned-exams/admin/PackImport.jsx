@@ -2,11 +2,12 @@
 // handout's questions and the sets made from them, docs/module-packs.md),
 // usually written by a cloud session and opened here on a phone: a file (what
 // a session hands over when it can't make a gist), a secret gist's Raw link,
-// or pasted text, one at a time. Each asks the server for a dry run, which
-// lists any problems (grouped by item) and what would go in; every item shows
-// with its key and its explanation before Import writes it all in one request
-// (backend services/modulePack.js), or nothing when anything is wrong.
-// Once in, each set links to its Proofread.
+// or pasted text. Each asks the server for a dry run, which lists any problems
+// (grouped by item) and what would go in; every item shows with its key and its
+// explanation before Import writes it all in one request (backend
+// services/modulePack.js), or nothing when anything is wrong.
+// Once in, each set links to its Proofread. Several files, or one .zip of them
+// (packFiles.js), go to the list in PackBatch.jsx instead.
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { toDisplaySubject } from '@ree/shared';
@@ -15,42 +16,14 @@ import { Badge, Button, Card, FormField, Input, SectionHeader, SegmentedControl,
 import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, groupProblems, importLabel, keyOf, plainProblem } from '../examMath';
+import { examLength, groupProblems, importLabel, keyOf } from '../examMath';
 import ItemProof from './ItemProof';
+import PackBatch from './PackBatch';
+import { parsePack, readPackFiles } from './packFiles';
+import Problems from './PackProblems';
 
 const SOURCES = [{ value: 'file', label: 'File' }, { value: 'link', label: 'Link' }, { value: 'paste', label: 'Paste' }];
 const PAGE = 20;
-
-/** The pack in a file or pasted text; a readable reason when it isn't one. */
-function parsePack(text) {
-  let pack;
-  try {
-    pack = JSON.parse(text);
-  } catch {
-    throw new Error('That isn’t a pack: the text isn’t valid JSON. Copy the whole file, from { to }.');
-  }
-  if (pack?.format !== 'ree-module-pack/1') throw new Error('That isn’t a module pack (its "format" should be "ree-module-pack/1").');
-  return pack;
-}
-
-function Problems({ problems }) {
-  const groups = groupProblems(problems);
-  return (
-    <div role="alert" className="flex flex-col gap-2 text-sm">
-      <p className="font-semibold text-[var(--accent-danger)]">Nothing can go in until {problems.length === 1 ? 'this is' : `these ${problems.length} are`} fixed in the pack:</p>
-      <ul aria-label="Problems" className="flex flex-col gap-2 text-textMain">
-        {groups.map((g) => (g.ref === null
-          ? g.lines.map((line) => <li key={line}>{plainProblem(line)}</li>)
-          : (
-            <li key={g.ref} className="flex flex-col gap-0.5">
-              <span className="font-semibold">Item {g.ref}</span>
-              <ul className="list-disc pl-5">{g.lines.map((line) => <li key={line}>{plainProblem(line)}</li>)}</ul>
-            </li>
-          )))}
-      </ul>
-    </div>
-  );
-}
 
 /** The pack's items as learners will meet them, with the key marked; a filter to the ones with problems. */
 function PackItems({ questions, problems }) {
@@ -109,18 +82,12 @@ export default function PackImport({ onDone, onProof }) {
   const [pasted, setPasted] = useState('');
   const [link, setLink] = useState('');
   const [done, setDone] = useState(null);
+  const [batch, setBatch] = useState(null);
 
-  const preview = async (text) => {
+  const previewPack = async (parsed) => {
     setError('');
     setCheck(null);
     setDone(null);
-    let parsed;
-    try {
-      parsed = parsePack(text);
-    } catch (err) {
-      setError(err.message);
-      return;
-    }
     setBusy(true);
     try {
       setCheck(await importModulePack(parsed, { dryRun: true }));
@@ -130,6 +97,17 @@ export default function PackImport({ onDone, onProof }) {
       setError(plainError(err));
     }
     setBusy(false);
+  };
+  const preview = async (text) => {
+    let parsed;
+    try {
+      parsed = parsePack(text);
+    } catch (err) {
+      setCheck(null);
+      setError(err.message);
+      return;
+    }
+    await previewPack(parsed);
   };
 
   // A gist's Raw link (gist.githubusercontent.com) is served to any page, so it can be read here.
@@ -157,8 +135,16 @@ export default function PackImport({ onDone, onProof }) {
     await preview(text);
   };
 
-  const onFiles = async ([file]) => {
-    if (file) preview(await file.text());
+  // One pack gets the full preview; several get a line each and one button.
+  const onFiles = async (files) => {
+    setError('');
+    setCheck(null);
+    setBusy(true);
+    const found = await readPackFiles(files);
+    setBusy(false);
+    if (found.length > 1) setBatch(found);
+    else if (found[0]?.pack) await previewPack(found[0].pack);
+    else setError(found[0]?.error || 'No pack in there. Pick .json files, or a .zip of them.');
   };
 
   const run = async () => {
@@ -192,15 +178,17 @@ export default function PackImport({ onDone, onProof }) {
         </Button>
       </div>
       <SectionHeader
-        title="Import a module pack"
-        description="A pack holds a module’s questions (with answers and solutions) and the sets made from them, such as its test and practice set. Open the file, link or text a cloud session gave you; you’ll see every item before anything is saved."
+        title="Import module packs"
+        description="A pack holds a module’s questions (with answers and solutions) and the sets made from them, such as its test and practice set. Open the file, link or text a session gave you; you’ll see every item before anything is saved. Pick many files, or one .zip, to check and import them together."
       />
 
-      {!done && (
+      {batch && <PackBatch entries={batch} onDone={onDone} onReset={() => setBatch(null)} onProof={onProof} />}
+
+      {!done && !batch && (
         <Card padding="md" className="flex flex-col gap-4">
           <SegmentedControl label="Open the pack from" value={source} onChange={(v) => { setSource(v); setError(''); }} options={SOURCES} className="sm:max-w-sm" />
           {source === 'file' && (
-            <FileDrop label="Pick a module pack" title="Pick a pack file" hint={busy ? 'Checking the pack…' : '.json, from a cloud session'} accept=".json,application/json" compact onFiles={onFiles} />
+            <FileDrop label="Pick a module pack" title="Pick pack files" hint={busy ? 'Reading…' : 'One or many .json files, or one .zip of them'} accept=".json,application/json,.zip,application/zip,application/x-zip-compressed" compact onFiles={onFiles} />
           )}
           {source === 'link' && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
