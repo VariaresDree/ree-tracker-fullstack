@@ -37,12 +37,12 @@ export function readSavedRuns(now = Date.now()) {
 
 /**
  * The timed sitting saved on this device (the simulator's draft), if any:
- * which assigned set it is (null for a mock board or a retake) and how far
- * along. Exams › Assigned offers Resume on that set, and asks before a new
+ * which assigned set it is (null for a mock board or a retake), its title and
+ * how far along. Exams › Assigned offers Resume on that set, and asks before a new
  * timed start replaces it.
  */
 export function savedSitting(now = Date.now()) {
   const draft = read('ree_sim_cache');
   if (!draft?.questions?.length) return null;
-  return { assignedExamId: draft.config?.retake?.assignedExamId || null, summary: draftSummary(draft, now) };
+  return { assignedExamId: draft.config?.retake?.assignedExamId || null, title: draft.config?.retake?.title || null, summary: draftSummary(draft, now) };
 }

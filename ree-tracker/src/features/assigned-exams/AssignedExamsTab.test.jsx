@@ -38,8 +38,8 @@ function Simulator() {
   return <pre data-testid="simulator-state">{JSON.stringify(useLocation().state)}</pre>;
 }
 const simulatorState = () => JSON.parse(screen.getByTestId('simulator-state').textContent);
-const renderTab = () => render(
-  <MemoryRouter initialEntries={['/exams?tab=assigned']}>
+const renderTab = (at = '/exams?tab=assigned') => render(
+  <MemoryRouter initialEntries={[at]}>
     <Routes>
       <Route path="/exams" element={<AssignedExamsTab />} />
       <Route path="/simulator" element={<Simulator />} />
@@ -213,6 +213,14 @@ describe('Exams › Assigned', () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
     expect(screen.getByRole('dialog', { name: 'EE prelim, week 3' })).toHaveTextContent('Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.');
+  });
+
+  it('?start=<id> (Today’s link) opens that set’s Start sheet; closing it leaves the list', async () => {
+    renderTab('/exams?tab=assigned&start=x1');
+    const sheet = await screen.findByRole('dialog', { name: 'EE prelim, week 3' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start: EE prelim, week 3' })).toBeInTheDocument();
   });
 
   it('runs it timed in the simulator with its own time', async () => {

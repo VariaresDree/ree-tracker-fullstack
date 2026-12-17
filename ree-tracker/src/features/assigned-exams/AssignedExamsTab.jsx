@@ -23,7 +23,7 @@
 //     A set in a practice section (Practice Problems) opens on this.
 //   - Battle: hosts a ranked battle on the exam and opens its lobby.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card, EmptyState, Modal, ProgressIndicator, SegmentedControl, Skeleton } from '../../components/ui';
 import { ClipboardList, Clock, FileText, Layers, Play, RotateCcw, Trophy } from '../../components/ui/icons';
@@ -207,7 +207,14 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
 export default function AssignedExamsTab() {
   const navigate = useNavigate();
   const [state, setState] = useState({ data: null, error: '' });
-  const [taking, setTaking] = useState(null);
+  const [picked, setPicked] = useState(null);
+  // ?start=<set id>: Today's link opens that set's Start sheet. Closing it drops the id.
+  const [params, setParams] = useSearchParams();
+  const startId = params.get('start');
+  const setTaking = (exam) => {
+    setPicked(exam);
+    if (startId) setParams((prev) => { const p = new URLSearchParams(prev); p.delete('start'); return p; }, { replace: true });
+  };
   const [show, setShow] = useState('all');
 
   const load = useCallback((fresh = false) => listAssignedBoard({ fresh }).then(
@@ -224,6 +231,7 @@ export default function AssignedExamsTab() {
   const { items, context: ctx, base, blocks, searching, search, foldable, folds } = list;
   const counts = { all: base.length, todo: base.filter(SHOWN.todo).length, taken: base.filter(isDone).length };
   const saved = useMemo(() => savedSitting(), []);
+  const taking = picked || (startId && items.find((e) => e.id === startId && (e.availability ?? 'open') === 'open')) || null;
   // A timed set left unfinished on this device, wherever it sits in the list.
   const unfinished = saved && items.find((e) => e.id === saved.assignedExamId && !['shut', 'upcoming'].includes(learnerSection(e)));
 
