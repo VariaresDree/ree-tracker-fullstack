@@ -43,6 +43,9 @@ describe('labelText', () => {
   it('joins name and part', () => {
     expect(labelText(setLabel('Algebra - Test (MATH) CG2026A'))).toBe('Algebra · Test')
   })
+  it('a refresher’s month is its series', () => {
+    expect(setLabel('EE Refresher 3 (EE) August 2024')).toEqual({ name: 'EE Refresher 3', part: null, series: 'August 2024', subject: 'EE' })
+  })
   it('name alone without a part', () => {
     expect(labelText(setLabel('EE Preboard 1 (EE) CG2026A'))).toBe('EE Preboard 1')
   })

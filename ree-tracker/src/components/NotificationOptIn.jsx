@@ -6,13 +6,14 @@
 // strictly inside the explicit "Enable" click handler.
 //
 // Platform behavior:
-//   • Native (Capacitor): schedules the on-device daily reminder (which asks
-//     LocalNotifications permission itself).
-//   • Web browser: only in-page session notifications are possible — a
-//     while-closed daily reminder needs the installed app — so it requests
-//     Notification permission and says so honestly.
-//   • iOS in a browser tab: permission would silently no-op, so we show an
-//     "Add to Home Screen" explainer instead of a prompt.
+//   • Native (Capacitor): applyDailyReminder, from the server or the device.
+//   • A browser that can: signs it up for Web Push (services/webReminder), the
+//     same as Account › Notifications. It also gets the push a new assigned
+//     exam sends.
+//   • iOS in a browser tab: no push there, so it explains Add to Home Screen.
+//   • Any other browser has nothing to turn on, so nothing shows.
+// Until 2026-12-17 the browser's button only asked for permission and said the
+// reminder was the phone app's, so no browser was ever signed up from here.
 //
 // Placement: every session ends on a results screen (Practice's summary, a
 // mock board's or the Gauntlet's results), and a floating card there covered
@@ -26,6 +27,9 @@ import { Button } from './ui';
 import { Bell, X } from './ui/icons';
 import { useNotificationSlice } from '../store/slices';
 import { applyDailyReminder } from '../services/reminderPrefs';
+import { owesOptIn } from '../services/optInRound';
+import { webPushOn, webPushSupport } from '../services/webPush';
+import { formatHour, turnOnWebReminder } from '../services/webReminder';
 
 // How many inline copies are mounted (a results screen hosting the offer).
 let inlineHosts = 0;
@@ -53,48 +57,47 @@ export default function NotificationOptIn({ inline = false }) {
   // over a results screen for a frame.
   useLayoutEffect(() => (inline ? registerInlineHost() : undefined), [inline]);
 
-  if (!optInEligible || notifications.promptedForOptIn) return null;
+  if (!optInEligible || !owesOptIn(notifications)) return null;
   if (!inline && hostedInline) return null;
 
   const isNative = Capacitor.isNativePlatform();
-  const isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  // A browser tab on iOS can't hold a notification permission — installing to
-  // the Home Screen is the prerequisite. (Native Capacitor is unaffected.)
-  const iosNeedsInstall = isIOS && !isStandalone && !isNative;
+  const web = isNative ? null : webPushSupport();
+  const iosNeedsInstall = web === 'ios-home-screen';
+  if (!isNative && !iosNeedsInstall && (web !== 'ready' || webPushOn())) return null;
 
   const dismiss = () => markOptInPrompted();
 
   const enable = async () => {
     setBusy(true);
     try {
-      if (isNative) {
-        // From the server when this phone gets pushes, otherwise on the
-        // device; never both (services/reminderPrefs).
-        const { ok } = await applyDailyReminder({
-          on: true,
-          hour: notifications.reminderHour,
-          minute: notifications.reminderMinute,
-        });
+      if (!isNative) {
+        const { ok, refused, hour, message } = await turnOnWebReminder(notifications.reminderHour);
         if (ok) {
-          setNotificationPrefs({ enabled: true, dailyReminderEnabled: true });
-          toast.success('Daily reminder set — change the time anytime in Account.');
+          setNotificationPrefs({ enabled: true, dailyReminderEnabled: true, reminderHour: hour });
+          toast.success(message);
         } else {
-          toast('Notifications are off in your system settings.');
+          (refused ? toast : toast.error)(message);
+          // The server or the push service didn't answer: the offer stays, to try again.
+          if (!refused) return;
         }
-      } else if ('Notification' in window) {
-        const perm = await Notification.requestPermission();
-        if (perm === 'granted') {
-          setNotificationPrefs({ enabled: true });
-          toast.success('Notifications on. Daily reminders need the REE.ai phone app.');
-        } else {
-          toast('Notifications blocked — you can enable them later in Account.');
-        }
+        markOptInPrompted();
+        return;
       }
-    } finally {
+      // From the server when this phone gets pushes, otherwise on the device;
+      // never both (services/reminderPrefs).
+      const { ok } = await applyDailyReminder({
+        on: true,
+        hour: notifications.reminderHour,
+        minute: notifications.reminderMinute,
+      });
+      if (ok) {
+        setNotificationPrefs({ enabled: true, dailyReminderEnabled: true });
+        toast.success('Daily reminder set — change the time anytime in Account.');
+      } else {
+        toast('Notifications are off in your system settings.');
+      }
       markOptInPrompted();
+    } finally {
       setBusy(false);
     }
   };
@@ -111,27 +114,17 @@ export default function NotificationOptIn({ inline = false }) {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-textMain">Keep your streak alive?</p>
-            {iosNeedsInstall ? (
-              <p className="text-xs text-muted2 mt-1">
-                Add REE.ai to your Home Screen (Share → Add to Home Screen) to get a notification when a focus block ends. The daily reminder comes from the REE.ai phone app.
-              </p>
-            ) : isNative ? (
-              <p className="text-xs text-muted2 mt-1">
-                Get a daily nudge to practise. You choose the time in Account.
-              </p>
-            ) : (
-              // A browser can't schedule the daily reminder (NotificationSettings
-              // says so too); what it can do is ping when a focus block ends.
-              <p className="text-xs text-muted2 mt-1">
-                Get a notification when a focus block or break ends. The daily reminder comes from the REE.ai phone app.
-              </p>
-            )}
+            <p className="text-xs text-muted2 mt-1">
+              {iosNeedsInstall
+                ? 'On iPhone and iPad, add REE.ai to your Home Screen first (Share → Add to Home Screen). Open it from there, then turn reminders on in Account.'
+                : `A daily nudge at ${formatHour(notifications.reminderHour ?? 19)} with what’s due, and a note when your reviewer posts an exam. Change the time in Account.`}
+            </p>
             <div className="flex items-center gap-2 mt-3">
               {iosNeedsInstall ? (
                 <Button size="sm" variant="secondary" onClick={dismiss}>Got it</Button>
               ) : (
                 <>
-                  <Button size="sm" onClick={enable} disabled={busy}>{isNative ? 'Enable reminders' : 'Turn on notifications'}</Button>
+                  <Button size="sm" onClick={enable} disabled={busy}>{busy ? 'Turning on…' : 'Turn on reminders'}</Button>
                   <Button size="sm" variant="ghost" onClick={dismiss} disabled={busy}>Not now</Button>
                 </>
               )}

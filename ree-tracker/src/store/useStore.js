@@ -1,4 +1,5 @@
 // src/store/useStore.js
+import { OPT_IN_ROUND, owesOptIn } from '../services/optInRound';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { get, set, del } from 'idb-keyval';
@@ -194,7 +195,7 @@ export const useStore = create(
         // they've shown intent. Flip the transient eligibility flag (not
         // persisted) so NotificationOptIn can surface — but only if they haven't
         // already answered the prompt (`promptedForOptIn` is persisted).
-        if (!getStore().notifications.promptedForOptIn) set({ optInEligible: true });
+        if (owesOptIn(getStore().notifications)) set({ optInEligible: true });
       },
 
       // SINGLE SOURCE OF TRUTH for the target board-exam date + daily quota.
@@ -842,7 +843,7 @@ export const useStore = create(
       // so the contextual opt-in appears in-session, never on a cold start.
       optInEligible: false,
       setNotificationPrefs: (patch) => set((state) => ({ notifications: { ...state.notifications, ...patch } })),
-      markOptInPrompted: () => set((state) => ({ notifications: { ...state.notifications, promptedForOptIn: true } })),
+      markOptInPrompted: () => set((state) => ({ notifications: { ...state.notifications, promptedForOptIn: OPT_IN_ROUND } })),
     }),
     {
       name: 'ree-tracker-secure-storage',

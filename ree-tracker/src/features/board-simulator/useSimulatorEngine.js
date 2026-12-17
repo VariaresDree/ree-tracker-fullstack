@@ -294,7 +294,7 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
       
       // Shuffled, so a drawn mock is never predictable; an assigned exam
       // keeps the numbered order its reviewer made it in.
-      if (config.retake?.kind !== 'assigned') pool = shuffleArray(pool);
+      if (!['assigned', 'part'].includes(config.retake?.kind)) pool = shuffleArray(pool);
 
       // The choices are put in this sitting's order at start (presentOptions).
       return { pool, timeLimitSecs };
@@ -640,7 +640,7 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
                 ? Array.from(new Set([...(loadFullBoard()?.sections || []).flatMap((sec) => sec?.markedQuestionIds || []), ...sectionMarkedIds]))
                 : sectionMarkedIds;
             const examMeta = {
-                kind: isFullBoard ? 'full-board' : isRetake ? (['mistakes', 'assigned'].includes(config.retake?.kind) ? config.retake.kind : 'retake') : config.mode === 'blended' ? 'blended' : (config.isPrcStandard ? 'subject' : 'custom'),
+                kind: isFullBoard ? 'full-board' : isRetake ? (['mistakes', 'assigned'].includes(config.retake?.kind) ? config.retake.kind : config.retake?.kind === 'part' ? 'custom' : 'retake') : config.mode === 'blended' ? 'blended' : (config.isPrcStandard ? 'subject' : 'custom'),
                 isPrcStandard: !!config.isPrcStandard,
                 targetSubject: isFullBoard ? 'Full board' : String(config.subject || '').slice(0, 32),
                 ...(markedIds.length > 0 ? { markedQuestionIds: markedIds.slice(0, 300) } : {}),

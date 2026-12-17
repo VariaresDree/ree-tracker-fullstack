@@ -25,7 +25,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button, Card, EmptyState, Modal, ProgressIndicator, SegmentedControl, Skeleton } from '../../components/ui';
+import { Button, Card, EmptyState, FormField, Modal, ProgressIndicator, SegmentedControl, Select, Skeleton } from '../../components/ui';
 import { ClipboardList, Clock, FileText, Layers, Play, RotateCcw, Trophy } from '../../components/ui/icons';
 import { createMultiplayerBattle } from '../../services/dbQueries';
 import { plainError } from '../shared-quizzes/quizFilesApi';
@@ -34,6 +34,7 @@ import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
 import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME } from './examMath';
 import { labelText, setLabel } from './setLabel';
+import { examParts, partLabel } from './parts';
 import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
@@ -123,7 +124,11 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
   const uid = useAuth()?.currentUser?.uid;
   const [mode, setMode] = useState(practice ? 'practice' : 'timed');
   const [state, setState] = useState({ loading: false, error: '' });
-  const length = examLength(exam.timeLimitSecs);
+  // A long paper can be taken a part at a time; a battle is always on all of it.
+  const parts = examParts(exam);
+  const [pick, setPick] = useState('');
+  const part = mode === 'battle' ? null : parts[pick === '' ? -1 : Number(pick)] || null;
+  const length = examLength((part || exam).timeLimitSecs);
   // The simulator holds one timed sitting at a time: starting another replaces it.
   const [saved] = useState(() => savedSitting());
   const replacing = mode === 'timed' && saved;
@@ -138,18 +143,19 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
         return;
       }
       const run = await getAssignedExamRun(exam.id);
+      const questions = part ? run.questions.slice(part.from - 1, part.to) : run.questions;
       if (mode === 'practice') {
-        launchPractice(navigate, itemsPreset(run.questions, { keepOrder: true }));
+        launchPractice(navigate, itemsPreset(questions, { keepOrder: true }));
         return;
       }
       navigate('/simulator', {
         state: {
           retake: {
             ownerUid: uid,
-            kind: 'assigned',
+            kind: part ? 'part' : 'assigned',
             sourceSessionId: null,
-            assigned: { id: run.id, title: run.title, timeLimitSecs: run.timeLimitSecs, ...(section?.id && section.id !== 'unsorted' ? { section: section.name } : {}) },
-            questions: run.questions,
+            assigned: { id: run.id, title: part ? `${labelText(setLabel(run.title))} · ${partLabel(part).toLowerCase()}` : run.title, timeLimitSecs: part ? part.timeLimitSecs : run.timeLimitSecs, ...(section?.id && section.id !== 'unsorted' ? { section: section.name } : {}) },
+            questions,
           },
         },
       });
@@ -159,7 +165,7 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
   };
 
   const note = {
-    timed: `${length} on the clock; when it runs out, your answers are submitted. Answers and explanations show after you submit. ${exam.mine ? 'Your first timed try is the one that sets your place and your reviewer’s results; this one counts toward your best.' : 'Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.'}`,
+    timed: part ? `${length} on the clock for these ${part.to - part.from + 1} items. A part is for practice: it doesn’t set your place or count for your reviewer. For those, take all ${exam.itemCount} items, best while they’re still new to you.` : `${length} on the clock; when it runs out, your answers are submitted. Answers and explanations show after you submit. ${exam.mine ? 'Your first timed try is the one that sets your place and your reviewer’s results; this one counts toward your best.' : 'Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.'}`,
     practice: 'No time limit. Each answer and its explanation show as you go, in the same order. It goes into your own review and mistakes, not your reviewer’s results.',
     battle: `Race friends on the same ${exam.itemCount} items with the same ${length}. Ranked: your rating moves. You get a code to share in the lobby.`,
   }[mode];
@@ -192,6 +198,14 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
       <div className="mt-4 flex flex-col gap-2">
         <p className="text-sm font-medium text-textMain" aria-hidden="true">How do you want to take it?</p>
         <SegmentedControl label="How do you want to take it?" value={mode} onChange={setMode} options={MODES} />
+        {parts.length > 0 && mode !== 'battle' && (
+          <FormField label="How much of it?">
+            <Select value={pick} onChange={(e) => setPick(e.target.value)}>
+              <option value="">All {exam.itemCount} items · {examLength(exam.timeLimitSecs)}</option>
+              {parts.map((p, i) => <option key={p.from} value={i}>{partLabel(p)} · {examLength(p.timeLimitSecs)}</option>)}
+            </Select>
+          </FormField>
+        )}
         <p className="text-sm text-muted2" aria-live="polite">{note}</p>
       </div>
       {replacing && (

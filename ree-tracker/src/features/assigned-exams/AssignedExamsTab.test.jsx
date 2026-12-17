@@ -215,6 +215,24 @@ describe('Exams › Assigned', () => {
     expect(screen.getByRole('dialog', { name: 'EE prelim, week 3' })).toHaveTextContent('Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.');
   });
 
+  it('a long paper can be taken a part at a time, which is no try at the exam', async () => {
+    items[0] = { ...items[0], itemCount: 100, timeLimitSecs: 21600 };
+    const base = apiRequest.getMockImplementation();
+    const questions = Array.from({ length: 100 }, (_, i) => ({ id: `q${i + 1}`, text: `Q${i + 1}`, subject: 'EE', subtopic: 'Circuits' }));
+    apiRequest.mockImplementation(async (url, ...rest) => (url.endsWith('/questions') ? { id: 'x1', title: 'EE prelim, week 3', timeLimitSecs: 21600, questions } : base(url, ...rest)));
+    renderTab('/exams?tab=assigned&start=x1');
+    const sheet = await screen.findByRole('dialog');
+    const pick = within(sheet).getByLabelText('How much of it?');
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['All 100 items · 6 h', 'Items 1–50 · 3 h', 'Items 51–100 · 3 h']);
+    fireEvent.change(pick, { target: { value: '1' } });
+    expect(sheet).toHaveTextContent('3 h on the clock for these 50 items. A part is for practice');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Start timed' }));
+    await screen.findByTestId('simulator-state');
+    const { retake } = simulatorState();
+    expect(retake).toMatchObject({ kind: 'part', assigned: { title: 'EE prelim, week 3 · items 51–100', timeLimitSecs: 10800 } });
+    expect(retake.questions.map((q) => q.id)).toEqual(questions.slice(50).map((q) => q.id));
+  });
+
   it('?start=<id> (Today’s link) opens that set’s Start sheet; closing it leaves the list', async () => {
     renderTab('/exams?tab=assigned&start=x1');
     const sheet = await screen.findByRole('dialog', { name: 'EE prelim, week 3' });

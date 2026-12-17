@@ -15,7 +15,7 @@ import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR } from '@ree/shared';
 import LatexRenderer from '../../components/LatexRenderer';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import { Badge, Button, Card, EmptyState, Grid, PageHeader, ProgressIndicator, StatusPill } from '../../components/ui';
-import { ChevronDown, Shield, TriangleAlert, ClipboardList, Clock, Play, RotateCcw, Swords } from '../../components/ui/icons';
+import { ChevronDown, Shield, TriangleAlert, ClipboardList, Clock, Play, RotateCcw, Swords, Target } from '../../components/ui/icons';
 import ItemActions from '../../components/exam/ItemActions';
 import ResultsCard from '../../components/exam/ResultsCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -29,7 +29,7 @@ import SolutionPanel from '../quiz/SolutionPanel';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useItemTools } from '../quiz/useItemTools';
 import { formatDuration, formatTimeOfDay } from '../../utils/time';
-import { drillPreset, launchPractice } from '../active-recall/presets';
+import { drillPreset, launchPractice, topicsPreset } from '../active-recall/presets';
 import { fetchMockHistory } from '../../services/dbQueries';
 import { changeWords, halvesLine, sittingChange } from '../exams/sittingDelta';
 import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
@@ -126,7 +126,8 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   const resultsBy = diagnostics?.pending ? diagnostics.resultsBy : null;
   const resultsDue = useIsPast(resultsBy);
   const change = useSittingChange(diagnostics?.sessionId, isOnline && !isBattle && !!diagnostics && !diagnostics.pending);
-  const assigned = engine?.config?.retake?.kind === 'assigned' ? engine.config.retake : null;
+  const assigned = ['assigned', 'part'].includes(engine?.config?.retake?.kind) ? engine.config.retake : null;
+  const isPart = assigned?.kind === 'part';
   const classAverage = useClassLine(assigned?.assignedExamId, isOnline && !!diagnostics && !diagnostics.pending);
   if (!diagnostics) return null;
 
@@ -139,6 +140,8 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   // its subject floor and "Not asked" rows mean nothing for it.
   const oneSubjectSet = !!assigned && !isBattle && new Set((session.questions || []).map((q) => q.subject)).size === 1;
   const topics = oneSubjectSet ? byTopic(session.questions) : null;
+  // The topics to work on: the weakest few under the pass mark.
+  const weak = (topics || []).filter((t) => t.pct < GENERAL_AVERAGE).slice(0, 3).map((t) => t.name);
   const passedSet = oneSubjectSet && diagnostics.score >= GENERAL_AVERAGE;
 
   // A retake or another mock, from the results of an ordinary one. A battle has its
@@ -152,7 +155,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
     navigate(assigned ? '/exams?tab=assigned' : '/exams?tab=history');
   };
   const takeAgain = () => engine.startSimulation(retakeConfig(engine.config, {
-    questions: session.questions, kind: 'assigned', assigned: { id: assigned.assignedExamId, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs, section: assigned.section },
+    questions: session.questions, kind: assigned.kind, assigned: { id: assigned.assignedExamId || 'part', title: assigned.title, timeLimitSecs: assigned.timeLimitSecs, section: assigned.section },
   }));
 
   return (
@@ -165,6 +168,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         verdict={!pending && !oneSubjectSet ? diagnostics.verdict : null}
         notes={[
           oneSubjectSet && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
+          isPart && 'A part of the exam: it doesn’t set your place or count for your reviewer.',
           diagnostics.timedOut && 'Time ran out, so your answers were submitted.',
           !pending && halvesLine(session.questions),
         ]}
@@ -225,6 +229,14 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
               <Section className="text-base font-semibold text-textMain">{topics ? 'By topic' : 'By subtopic'}</Section>
               {classAverage && <p className="text-sm text-muted2">{classAverage}.</p>}
               {topics && <p className="text-sm text-muted2">Weakest first. Open a topic to see its subtopics.</p>}
+              {weak.length > 0 && (
+                <div className="flex flex-col items-start gap-1.5">
+                  <Button variant="secondary" size="sm" onClick={() => launchPractice(navigate, topicsPreset({ subject: session.questions[0].subject, topics: weak }))}>
+                    <Target size={16} strokeWidth={1.75} aria-hidden="true" /> {weak.length === 1 ? 'Practise your weakest topic' : `Practise your ${weak.length} weakest topics`}
+                  </Button>
+                  <p className="text-xs text-muted2">20 questions from the bank on {weak.length > 1 ? `${weak.slice(0, -1).join(', ')} and ${weak.at(-1)}` : weak[0]}.</p>
+                </div>
+              )}
               <ul className="flex flex-col gap-3">
                 {(topics || bySubtopic(session.questions)).map((g) => (
                   <li key={g.name} className="min-w-0">

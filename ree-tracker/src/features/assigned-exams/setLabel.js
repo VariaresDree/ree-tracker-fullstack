@@ -1,7 +1,8 @@
 // A set's name, worked out from its title. Pure; no I/O.
 // Titles look like "Algebra - Test (MATH) CG2026A": topic, part, subject tag, series.
 
-const SERIES_RE = /\s+([A-Z]{1,3}\d{4}[A-Z]?)$/
+// A series is a code (CG2026A) or the month of a board (August 2024, on the refreshers).
+const SERIES_RE = /\s+([A-Z]{1,3}\d{4}[A-Z]?|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})$/
 const TAG_RE = /\s*\((MATH|ESAS|EE)\)$/i
 const SPLIT_RE = /\s+[-–—]\s+/
 
