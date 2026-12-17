@@ -35,8 +35,7 @@ import { useQrModules } from './qr';
 import { buildSetTex, buildSetTexNow, openInOverleaf, prepareTex } from './texExport';
 import PrintToolbar from './PrintToolbar';
 import ItemEditor from './ItemEditor';
-
-const APP_URL = import.meta.env.VITE_PUBLIC_APP_URL || 'https://ree-tracker.vercel.app';
+import { APP_URL } from '../../../utils/shareText';
 
 /** The Android app (Capacitor) prints nothing itself: it opens the browser. */
 function isNativeApp() {

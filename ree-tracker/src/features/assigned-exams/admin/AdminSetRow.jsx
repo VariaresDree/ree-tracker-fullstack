@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Badge, Button, FormField, Select, StatusPill } from '../../../components/ui';
-import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Trash2 } from '../../../components/ui/icons';
-import { topicsLine, whenLabel } from '../examMath';
+import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Share2, Trash2 } from '../../../components/ui/icons';
+import toast from 'react-hot-toast';
+import { shareText } from '../../../utils/shareText';
+import { shareMessage, topicsLine, whenLabel } from '../examMath';
 import { rowChips } from '../rowFacts';
 import SetTitle from '../SetTitle';
 import { subjectOf, topicChoices, UNSORTED } from '../organize';
 
 // One set in an Admin › Assigned exams card: what it is and how it went, with
-// Proofread, Results and Edit (and Publish, for a draft) on it. More holds
+// Proofread, Share, Results and Edit (and Publish, for a draft) on it. More holds
 // the rest: where it sits (its section and syllabus topic), Lock, Unpublish
 // and Delete.
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -18,6 +20,13 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
   const published = exam.status === 'published';
   const moreId = `more-${exam.id}`;
   const section = ctx.sectionOf(exam);
+  // Only a set learners can start now: the link opens nothing for a locked or closed one.
+  const openNow = published && !exam.locked && (exam.availability ?? 'open') === 'open';
+  const share = async () => {
+    const done = await shareText({ title: 'REE.ai', text: shareMessage(exam, { practice: section.mode === 'practice' }) });
+    if (done === 'copied') toast.success('Message and link copied. Paste it in your group chat.');
+    if (done === 'failed') toast.error('Couldn’t copy the link. Try again.');
+  };
   const chips = rowChips(exam, { practice: section.mode === 'practice' });
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
@@ -52,6 +61,11 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
           <Button size="sm" variant="secondary" onClick={() => onProof(exam)} disabled={busy}>
             <ListChecks size={14} strokeWidth={1.75} aria-hidden="true" /> Proofread
           </Button>
+          {openNow && (
+            <Button size="sm" variant="secondary" onClick={share} aria-label={`Share ${exam.title}`}>
+              <Share2 size={14} strokeWidth={1.75} aria-hidden="true" /> Share
+            </Button>
+          )}
           {published && (
             <Button size="sm" variant="secondary" onClick={() => onResults(exam)} disabled={busy}>
               <BarChart3 size={14} strokeWidth={1.75} aria-hidden="true" /> Results
