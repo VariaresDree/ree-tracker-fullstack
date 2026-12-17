@@ -259,6 +259,19 @@ describe('AssignedExamsAdmin', () => {
     expect(drill).not.toHaveTextContent('starts untimed');
   });
 
+  it('shares a set learners can start, with a link to its Start screen; not a draft or a locked one', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.assign(navigator, { clipboard: { writeText } });
+    const live = { status: 'published', publishedAt: '2026-12-17T03:00:00Z' };
+    items = [exam({ ...live, id: 'w2', title: 'EE Weekly Exam 2 (EE) CG2026A', itemCount: 100, timeLimitSecs: 21600 }), exam({ ...live, id: 'lk', title: 'Locked one', locked: true }), exam({ id: 'dr', title: 'Draft one' })];
+    renderAt();
+    fireEvent.click(await screen.findByRole('button', { name: 'Share EE Weekly Exam 2 (EE) CG2026A' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toMatch(/^EE Weekly Exam 2.* is ready on REE\.ai: 100 items, 6 h\.\nhttps:\/\/ree-tracker\.vercel\.app\/exams\?tab=assigned&start=w2$/);
+    expect(screen.queryByRole('button', { name: 'Share Locked one' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share Draft one' })).toBeNull();
+  });
+
   it('takers sit beside the actions', async () => {
     items = [exam({ status: 'published', publishedAt: '2026-11-18T03:00:00Z', takers: 4, average: 63 })];
     renderAt();

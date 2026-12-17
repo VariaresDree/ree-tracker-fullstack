@@ -1,5 +1,7 @@
 // Small pure rules for assigned exams, shared by the builder and its tests.
 import { boardPaceSeconds, matchOption, normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { APP_URL } from '../../utils/shareText';
+import { labelText, setLabel } from './setLabel';
 
 // The server's limits (backend schemas/assignedExamSchemas.js): any size up to
 // a full PRC board's worth, any time up to a day.
@@ -19,6 +21,9 @@ export function examLength(secs) {
   if (m < 60) return `${m} min`;
   return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
 }
+
+/** The message a group chat gets: what the set is, and a link that opens its Start screen. */
+export const shareMessage = (exam, { practice = false } = {}) => `${labelText(setLabel(exam.title))} is ready on REE.ai: ${exam.itemCount} items${practice ? '' : `, ${examLength(exam.timeLimitSecs)}`}.\n${APP_URL}/exams?tab=assigned&start=${encodeURIComponent(exam.id)}`;
 
 /** "Math 12 · EE 28": how many of each subject, in the order they were picked. */
 export function subjectMix(questions) {

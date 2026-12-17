@@ -92,7 +92,7 @@ describe('POST /api/user/client-errors', () => {
 });
 
 describe('admin reads', () => {
-    it.each([['get', '/api/admin/app-health'], ['delete', '/api/admin/app-health/errors/e1']])('%s %s refuses a learner', async (method, url) => {
+    it.each([['get', '/api/admin/app-health'], ['get', '/api/admin/learners'], ['delete', '/api/admin/app-health/errors/e1']])('%s %s refuses a learner', async (method, url) => {
         const del = vi.spyOn(prisma.appError, 'deleteMany').mockResolvedValue({ count: 0 });
         const res = await request(app)[method](url).set(as(USER_UID));
         expect(res.status).toBe(403);

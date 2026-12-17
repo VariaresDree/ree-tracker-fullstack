@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 const { runRecalibration } = require('../services/calibrationService');
 const { sendToUser } = require('../services/pushService');
 const { healthSummary, dismissError } = require('../services/appHealthService');
+const { learnerOverview } = require('../services/learnerOverview');
 const { saveBoardBlueprint, resetBoardBlueprint } = require('../services/boardBlueprint');
 const { validate } = require('../middlewares/validate');
 const { boardBlueprintSchema } = require('../schemas/configSchemas');
@@ -71,6 +72,16 @@ router.delete('/board-blueprint', async (req, res) => {
     } catch (error) {
         logger.error('board blueprint reset failed', { error: error.message, stack: error.stack });
         return res.status(500).json({ error: 'Could not reset the board counts.' });
+    }
+});
+
+// GET /api/admin/learners: who is studying, who has gone quiet, and their split across subjects.
+router.get('/learners', async (req, res) => {
+    try {
+        return res.status(200).json(await learnerOverview());
+    } catch (error) {
+        logger.error('learners read failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({ error: 'Could not load the learners.' });
     }
 });
 

@@ -9,6 +9,7 @@ import { requestRematch } from '../services/dbQueries';
 import { Button, Badge, StatusPill, Card, CardHeader, CardTitle, CardBody, EmptyState, IconChip, Modal, Page, PageHeader } from '../components/ui';
 import { ChevronLeft, Swords, Users, Copy, Trophy, ClipboardList, Clock, RotateCcw, UserMinus, Share2 } from '../components/ui/icons';
 import { formatTimeOfDay } from '../utils/time';
+import { APP_URL, canShare as shareSheet, shareText } from '../utils/shareText';
 import toast from 'react-hot-toast';
 
 const REMATCH_NEEDS_CONNECTION = 'Rematch needs a connection. Reconnect and try again.';
@@ -83,29 +84,18 @@ function BattleRoom({ battleId }) {
         if (error && inRoom) toast.error(error);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once per new message
     }, [error]);
-    const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    const canShare = shareSheet();
     const isHost = participants.some(p => p.id === currentUser?.uid && p.isHost);
     const canStart = isHost && present.length >= 2 && battleStatus === 'WAITING';
     const waitingForHost = !isHost && battleStatus === 'WAITING' && present.length >= 2;
     const [starting, setStarting] = useState(false);
 
     const copyInviteLink = async () => {
-        const text = `Join my live REE.ai Board Battle!\n\nBattle code: ${battleId}`;
-        // A phone's share sheet (Messenger, SMS…), else the clipboard.
-        if (canShare) {
-            try {
-                await navigator.share({ title: 'REE.ai battle', text });
-                return;
-            } catch (err) {
-                if (err?.name === 'AbortError') return;
-            }
-        }
-        try {
-            await navigator.clipboard.writeText(text);
-            toast.success("Battle code copied — send it to your opponents.");
-        } catch {
-            toast.error(`Couldn’t copy. The code is ${battleId}.`);
-        }
+        // The link opens this room (after sign-in, when they need one); the code is for typing in.
+        const text = `Join my live REE.ai Board Battle!\n${APP_URL}/battle/${battleId}\n\nBattle code: ${battleId}`;
+        const done = await shareText({ title: 'REE.ai battle', text });
+        if (done === 'copied') toast.success('Invite copied. Send it to your opponents.');
+        if (done === 'failed') toast.error(`Couldn’t copy. The code is ${battleId}.`);
     };
 
     // "Battle started!" used to show before the server agreed; the status
@@ -428,7 +418,7 @@ function BattleRoom({ battleId }) {
                     <Button variant="secondary" className="flex-1" onClick={copyInviteLink}>
                         {canShare
                             ? <><Share2 size={16} strokeWidth={1.75} aria-hidden="true" /> Invite players</>
-                            : <><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> Copy battle code</>}
+                            : <><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> Copy invite</>}
                     </Button>
                 )}
 
