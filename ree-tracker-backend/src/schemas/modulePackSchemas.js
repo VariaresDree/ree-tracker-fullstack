@@ -94,6 +94,16 @@ function explanationProblems(explanation, answer) {
     return out;
 }
 
+/** A choice compared loosely: no spaces, no `$` or `\(`/`\)` math markers, any case. */
+const choiceKey = (s) => String(s ?? '').replace(/\\\(|\\\)/g, '').replace(/[\s$]/g, '').toLowerCase();
+
+/**
+ * Pure: what makes two questions with the same text one question: the same
+ * choices, in any order, and the same key. The text alone isn't enough:
+ * "Which of the following statements is FALSE?" heads many questions.
+ */
+const choicesKey = (options, answer) => `${(options || []).map(choiceKey).sort().join('|')}>${choiceKey(answer)}`;
+
 /** Pure: a problem for each title two of the pack's sets share (case aside); the checker and the server say the same. */
 function duplicateTitles(sets) {
     const seen = new Set();
@@ -109,4 +119,4 @@ function duplicateTitles(sets) {
 /** The warning for an item a set lists twice: the server leaves the repeat out once. */
 const repeatInSet = (title, ref) => `"${title}": item ${ref} repeats an earlier item, so it's left out once.`;
 
-module.exports = { modulePackSchema, answerOf, explanationProblems, duplicateTitles, repeatInSet, PACK_FORMAT, MAX_PACK_QUESTIONS };
+module.exports = { modulePackSchema, answerOf, choicesKey, explanationProblems, duplicateTitles, repeatInSet, PACK_FORMAT, MAX_PACK_QUESTIONS };

@@ -9,7 +9,7 @@ import { Button, Card, ProgressIndicator, StatusPill } from '../../../components
 import { Check, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack, setAdminExamsStatus } from '../assignedExamsApi';
-import { examLength } from '../examMath';
+import { examLength, groupWarnings, packItems } from '../examMath';
 import Problems from './PackProblems';
 
 const PILL = {
@@ -37,7 +37,7 @@ function PackLine({ row, onProof }) {
           <p className="text-sm text-muted2 break-words">
             {p
               ? [
-                p.sets.length === 1 ? `${p.sets[0].items} items · ${examLength(p.sets[0].minutes * 60)}` : null,
+                p.sets.length === 1 ? `${packItems(p.sets[0])} · ${examLength(p.sets[0].minutes * 60)}` : null,
                 `${p.questions.new} new`,
                 p.questions.reused > 0 ? `${p.questions.reused} already in the bank` : null,
               ].filter(Boolean).join(' · ')
@@ -49,7 +49,7 @@ function PackLine({ row, onProof }) {
       {row.error && <p role="alert" className="text-sm text-[var(--accent-danger)]">{row.error}</p>}
       {row.check?.problems.length > 0 && <Problems problems={row.check.problems} />}
       {row.state === 'ready' && row.check.warnings.length > 0 && (
-        <ul className="list-disc pl-5 text-sm text-muted2">{row.check.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        <ul className="list-disc pl-5 text-sm text-muted2">{groupWarnings(row.check.warnings).map((w) => <li key={w}>{w}</li>)}</ul>
       )}
       {row.state === 'done' && onProof && row.res.sets.length > 0 && (
         <div className="flex flex-wrap gap-2">

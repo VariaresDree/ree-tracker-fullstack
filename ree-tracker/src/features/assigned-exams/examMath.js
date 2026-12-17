@@ -127,6 +127,30 @@ export function importLabel(p) {
   return `${verb} ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
 }
 
+/** "145 of 149 items": a set's size in a pack's preview, and how many it lists when repeats are left out. */
+export const packItems = (s) => `${s.listed ? `${s.items} of ${s.listed}` : s.items} items`;
+
+/**
+ * A pack's warnings, the same one said once for all its items: "Items 11, 27,
+ * 46: an older bank question has this text …". Items left out of a set come
+ * first: the rest are routine, and hid them (2026-12-17).
+ */
+export function groupWarnings(warnings) {
+  const groups = new Map();
+  for (const w of warnings || []) {
+    const left = /^"(.+)": item (\S+) repeats an earlier item/.exec(w);
+    const item = /^Item (\S+?): (.*)$/.exec(w);
+    const [key, ref] = left ? [`left:${left[1]}`, left[2]] : item ? [item[2], item[1]] : [w, null];
+    if (!groups.has(key)) groups.set(key, { left: !!left, text: left ? null : key, refs: [] });
+    if (ref) groups.get(key).refs.push(ref);
+  }
+  return [...groups.values()].sort((a, b) => b.left - a.left).map(({ left, text, refs }) => {
+    const items = `${refs.length === 1 ? 'Item' : 'Items'} ${refs.join(', ')}`;
+    if (left) return `${items}: left out, because the set already has the same question with the same choices.`;
+    return refs.length ? `${items}: ${text}` : text;
+  });
+}
+
 /**
  * A pack's problems for the preview: the pack-wide ones first, then each
  * item's, in the handout's order. "Item 12: …" and "Item 12 appears twice …"

@@ -16,7 +16,7 @@ import { Badge, Button, Card, FormField, Input, SectionHeader, SegmentedControl,
 import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, groupProblems, importLabel, keyOf } from '../examMath';
+import { examLength, groupProblems, groupWarnings, importLabel, keyOf, packItems } from '../examMath';
 import ItemProof from './ItemProof';
 import PackBatch from './PackBatch';
 import { parsePack, readPackFiles } from './packFiles';
@@ -232,7 +232,7 @@ export default function PackImport({ onDone, onProof }) {
                   {s.section && <Badge tone="neutral">{s.section}</Badge>}
                   <span className="font-medium text-textMain break-words min-w-0">{s.title}</span>
                   <span className="text-sm text-muted2">
-                    {s.items} items · {examLength(s.minutes * 60)}
+                    {packItems(s)} · {examLength(s.minutes * 60)}
                     {s.topic ? ` · ${s.topic}` : s.replaces ? ' · keeps its section and topic' : ''}
                   </span>
                   {s.replaces && <Badge tone="amber">Replaces the set's items</Badge>}
@@ -243,7 +243,7 @@ export default function PackImport({ onDone, onProof }) {
           {check.problems.length > 0 && <Problems problems={check.problems} />}
           {check.warnings.length > 0 && (
             <ul className="list-disc pl-5 text-sm text-muted2">
-              {check.warnings.map((x) => <li key={x}>{x}</li>)}
+              {groupWarnings(check.warnings).map((x) => <li key={x}>{x}</li>)}
             </ul>
           )}
           {check.problems.length === 0 && (
