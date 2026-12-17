@@ -4,6 +4,7 @@
 // those items (at the board's pace for each), or an untimed Practice session.
 // The review already carries each item's question and key, so neither needs a
 // new request — and both work offline once the review has loaded.
+import { mainSubject } from '@ree/shared';
 import { setupConfig } from '../../board-simulator/profiles';
 
 /** Wrong or left blank. A row whose answer wasn't recorded still counts if wrong. */
@@ -52,7 +53,8 @@ export function retakeConfig(base, { questions, sourceSessionId = null, kind = '
   return {
     ...setupConfig(base),
     mode: 'subject',
-    subject: subjects.size === 1 ? [...subjects][0] : 'Mixed',
+    // A posted exam is under one subject (mainSubject); misses gathered from several are a mix.
+    subject: subjects.size === 1 ? [...subjects][0] : ((kind === 'assigned' || kind === 'part') && mainSubject(questions)) || 'Mixed',
     isPrcStandard: false,
     count: questions.length,
     source: 'retake',

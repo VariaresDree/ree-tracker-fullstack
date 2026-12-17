@@ -16,7 +16,7 @@
 'use strict';
 
 const prisma = require('../config/db');
-const { gradeBoardExam, deriveVerdict, OPTION_ORDER_VERSION } = require('@ree/shared');
+const { gradeBoardExam, deriveVerdict, mainSubject, OPTION_ORDER_VERSION } = require('@ree/shared');
 const { subjectScoresBySession } = require('./deepAnalyticsHelpers');
 const assignedExams = require('./assignedExams');
 
@@ -41,6 +41,14 @@ async function subjectRowsFor(userId, sessionIds) {
         FROM "QuestionAttempt"
         WHERE "userId" = ${userId} AND "sessionId" = ANY(${sessionIds}::text[])
         GROUP BY "sessionId", "subject"`;
+}
+
+/** Pure: a sitting's per-subject counts as one subject's, the one most of them have. */
+function underOneSubject(rows) {
+    const subject = mainSubject(rows.map((r) => ({ subject: r.subject, count: r.total })));
+    if (!subject) return rows;
+    const sum = (key) => rows.reduce((n, r) => n + (Number(r[key]) || 0), 0);
+    return [{ ...rows[0], subject, total: sum('total'), correct: sum('correct') }];
 }
 
 /** Whitelist the client-described shape of a sitting. Never used for grading. */
@@ -74,12 +82,11 @@ async function finalizeSession({ userId, sessionId, meta = {} }) {
     });
     if (!session) throw new ExamHistoryError(404, 'Exam session not found.');
 
-    const subjects = subjectScoresBySession(await subjectRowsFor(userId, [sessionId]))[sessionId] || {};
+    const rows = await subjectRowsFor(userId, [sessionId]);
     // The attempts may still be in the client's outbox. 409 is retryable to
     // the sync policy, so a queued finalise simply runs again later.
-    if (Object.keys(subjects).length === 0) throw new ExamHistoryError(409, 'No answers are recorded for this session yet.');
+    if (rows.length === 0) throw new ExamHistoryError(409, 'No answers are recorded for this session yet.');
 
-    const { generalAverage, verdict } = gradeBoardExam(subjects);
     const prior = session.config && typeof session.config === 'object' ? session.config : {};
     const described = sanitizeMeta(meta);
     // A sitting of an assigned exam is tagged only once its answers prove it,
@@ -87,6 +94,11 @@ async function finalizeSession({ userId, sessionId, meta = {} }) {
     const tag = !prior.assignedExamId && typeof meta.assignedExamId === 'string'
         ? await assignedExams.tagFor(meta.assignedExamId, userId, sessionId)
         : null;
+    // An assigned exam is on one subject. A few questions it reuses from another
+    // aren't a subject of their own: one EE miss in an ESAS paper would put "EE"
+    // under the floor and fail it.
+    const subjects = subjectScoresBySession(tag || prior.assignedExamId ? underOneSubject(rows) : rows)[sessionId] || {};
+    const { generalAverage, verdict } = gradeBoardExam(subjects);
     // The choices were shown in the seeded order only if every finalise of the
     // sitting says so: a full board's earlier section finalised without the
     // tag (an older version of the app) showed its own order.

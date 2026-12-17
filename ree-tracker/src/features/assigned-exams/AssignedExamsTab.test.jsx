@@ -55,7 +55,7 @@ beforeEach(() => {
   __resetAssignedExamList();
   vi.clearAllMocks();
   localStorage.clear();
-  items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'Mixed', mine: { attempts: 2, best: 78, first: 64 }, class: { average: 66, takers: 5, rank: 2 } })];
+  items = [exam(), exam({ id: 'x2', title: 'ESAS mock', subject: 'ESAS', mine: { attempts: 2, best: 78, first: 64 }, class: { average: 66, takers: 5, rank: 2 } })];
   apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? run : { items, sections: SECTIONS, syllabus: SYLLABUS }));
 });
 
@@ -77,11 +77,11 @@ describe('Exams › Assigned', () => {
     expect(within(fresh).getByText('Circuits 1 and Machinery 1.')).toBeInTheDocument();
     expect(within(fresh).getByRole('button', { name: 'Start: EE prelim, week 3' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: /Mixed/ }));
-    const sat = screen.getByRole('article', { name: 'Mixed mock' });
+    fireEvent.click(screen.getByRole('radio', { name: /ESAS/ }));
+    const sat = screen.getByRole('article', { name: 'ESAS mock' });
     expect(within(sat).getByText('Best 78% · 2 tries')).toBeInTheDocument();
     expect(within(sat).getByText('Your place: #2 of 5 · Class average 66%')).toBeInTheDocument();
-    expect(within(sat).getByRole('button', { name: 'Take again: Mixed mock' })).toBeInTheDocument();
+    expect(within(sat).getByRole('button', { name: 'Take again: ESAS mock' })).toBeInTheDocument();
   });
 
   it('a set published after the last visit shows New', async () => {
@@ -578,6 +578,12 @@ describe('Exams › Assigned, set names', () => {
 });
 
 describe('retakeConfig for an assigned exam', () => {
+  it('is under the subject most of its questions have; misses from several stay a mix', () => {
+    const questions = [{ id: 'a', subject: 'EE' }, { id: 'b', subject: 'ESAS' }, { id: 'c', subject: 'ESAS' }];
+    expect(retakeConfig({}, { questions, kind: 'assigned', assigned: { id: 'x1', title: 'T', timeLimitSecs: 600 } }).subject).toBe('ESAS');
+    expect(retakeConfig({}, { questions, kind: 'mistakes' }).subject).toBe('Mixed');
+  });
+
   const questions = [{ id: 'q1', subject: 'EE' }];
   it('carries the exam and its time, and names the sitting Assigned', () => {
     const cfg = retakeConfig({ battleId: 'OLD' }, { questions, kind: 'assigned', assigned: { id: 'x1', title: 'T', timeLimitSecs: 600 } });

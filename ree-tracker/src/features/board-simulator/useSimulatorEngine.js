@@ -14,7 +14,7 @@ import { useEngineActionsSlice } from '../../store/slices';
 import { shuffleArray } from '../../utils/shuffle';
 import { applyFocusFilter, boardWeightedSample, deepestGroup, poolLimit, stratifiedSample } from './poolFilters';
 import { groupsForDraw } from './drawModes';
-import { computeBattleDiagnostics, weakTopicsOf } from './battleGrades';
+import { computeBattleDiagnostics, oneSubjectScores, weakTopicsOf } from './battleGrades';
 import { reportQuestion } from '../../services/reportQuestion';
 import {
   deriveVerdict, gradeBoardExam, toDisplaySubject, apportionItems,
@@ -715,11 +715,13 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
         // Computed BEFORE the verdict now: the PRC rule needs the per-subject
         // spread, not just the average. Subjects the exam never asked about stay
         // null and are left UNRATED rather than scored as zero.
-        const subjectScores = {
+        const spread = {
             Math: subjBreakdown.Math.t > 0 ? Math.round((subjBreakdown.Math.c / subjBreakdown.Math.t) * 100) : null,
             ESAS: subjBreakdown.ESAS.t > 0 ? Math.round((subjBreakdown.ESAS.c / subjBreakdown.ESAS.t) * 100) : null,
             EE: subjBreakdown.EE.t > 0 ? Math.round((subjBreakdown.EE.c / subjBreakdown.EE.t) * 100) : null
         };
+
+        const subjectScores = ['assigned', 'part'].includes(config.retake?.kind) ? oneSubjectScores(finalQs, score) : spread;
 
         // ONE definition, shared with the API (@ree/shared): the PRC general
         // WEIGHTED average (25/30/45) plus the 50% subject floor. `score` stays
@@ -946,6 +948,7 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
       explanationKey: explanationKey || {},
       timeSpentPerQuestion: timeSpentPerQuestion.current,
       timeTakenSecs: session.diagnostics.timeTakenSecs || 0,
+      oneSubject: config.mode === 'assigned',
     });
 
     setSession(prev => ({

@@ -10,7 +10,8 @@ firebaseAuth.getAuth = () => ({ verifyIdToken });
 const prisma = require('../src/config/db');
 const { mockPlacement } = require('./helpers/placementMocks');
 const adminRoutes = require('../src/routes/adminAssignedExamRoutes');
-const { subjectOf, topicsOf } = require('../src/services/assignedExams');
+const { mainSubject } = require('@ree/shared');
+const { topicsOf } = require('../src/services/assignedExams');
 const { assignedExamSchema } = require('../src/schemas/assignedExamSchemas');
 
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
@@ -19,12 +20,15 @@ const body = (over = {}) => ({ title: 'EE prelim', questionIds: ids(6), timeLimi
 // The bank: q1…q20 are EE, m1…m20 Mathematics (stored under its old spelling).
 const bankRow = (id) => ({ id, subject: id.startsWith('m') ? 'Math' : 'EE', subtopic: 'Circuits' });
 
-describe('subjectOf', () => {
-    it('names the one subject every question shares, in its canonical spelling', () => {
-        expect(subjectOf([{ subject: 'Math' }, { subject: 'Mathematics' }])).toBe('Mathematics');
+describe('mainSubject', () => {
+    it('names the subject most questions have, in its canonical spelling', () => {
+        expect(mainSubject([{ subject: 'Math' }, { subject: 'EE' }, { subject: 'Mathematics' }])).toBe('Mathematics');
+        expect(mainSubject([{ subject: 'EE', count: 4 }, { subject: 'ESAS', count: 232 }])).toBe('ESAS');
     });
-    it('is Mixed when the questions span subjects', () => {
-        expect(subjectOf([{ subject: 'EE' }, { subject: 'ESAS' }])).toBe('Mixed');
+    it('gives a tie to board order, and nothing for no questions', () => {
+        expect(mainSubject([{ subject: 'EE' }, { subject: 'ESAS' }])).toBe('ESAS');
+        expect(mainSubject([])).toBeNull();
+        expect(mainSubject([{ subject: 'Mixed' }])).toBeNull();
     });
 });
 
@@ -119,9 +123,9 @@ describe('admin assigned-exam routes', () => {
         expect(res.body.item.subject).toBe('EE');
     });
 
-    it('a paper across subjects is Mixed', async () => {
-        await request(app).post('/api/admin/assigned-exams').set(as('admin')).send(body({ questionIds: [...ids(3), ...ids(3, 'm')] }));
-        expect(exam.create.mock.calls[0][0].data.subject).toBe('Mixed');
+    it('a paper with a few questions from another subject stays under its own', async () => {
+        await request(app).post('/api/admin/assigned-exams').set(as('admin')).send(body({ questionIds: [...ids(2, 'm'), ...ids(5)] }));
+        expect(exam.create.mock.calls[0][0].data.subject).toBe('EE');
     });
 
     it('drops questions deleted from the bank since they were picked, keeping the order', async () => {

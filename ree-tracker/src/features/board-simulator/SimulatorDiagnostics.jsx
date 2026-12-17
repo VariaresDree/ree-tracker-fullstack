@@ -11,7 +11,7 @@
 // full board included.
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR } from '@ree/shared';
+import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR, mainSubject, normalizeSubject } from '@ree/shared';
 import LatexRenderer from '../../components/LatexRenderer';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import { Badge, Button, Card, EmptyState, Grid, PageHeader, ProgressIndicator, StatusPill } from '../../components/ui';
@@ -135,13 +135,17 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   const hasGwa = typeof diagnostics.generalAverage === 'number';
   const tone = VERDICT_TONE[diagnostics.verdict] || 'neutral';
   const title = headingLevel === 1 ? (isBattle ? 'Battle results' : (assigned?.title && labelText(setLabel(assigned.title))) || 'Mock board results') : 'Last section';
-  // An assigned set on one subject (a module's test or practice) reads as a
-  // score against the pass mark, by subtopic: the board's weighted average,
-  // its subject floor and "Not asked" rows mean nothing for it.
-  const oneSubjectSet = !!assigned && !isBattle && new Set((session.questions || []).map((q) => q.subject)).size === 1;
+  // An assigned set is on one subject, even when it reuses a few questions
+  // filed under another: it reads as a score against the pass mark, by topic or
+  // subtopic. The board's weighted average, its subject floor and "Not asked"
+  // rows mean nothing for it.
+  const oneSubjectSet = !!assigned && !isBattle;
   const topics = oneSubjectSet ? byTopic(session.questions) : null;
-  // The topics to work on: the weakest few under the pass mark.
-  const weak = (topics || []).filter((t) => t.pct < GENERAL_AVERAGE).slice(0, 3).map((t) => t.name);
+  // The topics to work on: the weakest few of the exam's own subject under the
+  // pass mark (not the topic of one question it took from another subject).
+  const subject = oneSubjectSet ? mainSubject(session.questions) : null;
+  const ownTopics = new Set((session.questions || []).filter((q) => normalizeSubject(q.subject) === subject).map((q) => q.subtopic || 'Other'));
+  const weak = (topics || []).filter((t) => t.pct < GENERAL_AVERAGE && ownTopics.has(t.name)).slice(0, 3).map((t) => t.name);
   const passedSet = oneSubjectSet && diagnostics.score >= GENERAL_AVERAGE;
 
   // A retake or another mock, from the results of an ordinary one. A battle has its
@@ -231,7 +235,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
               {topics && <p className="text-sm text-muted2">Weakest first. Open a topic to see its subtopics.</p>}
               {weak.length > 0 && (
                 <div className="flex flex-col items-start gap-1.5">
-                  <Button variant="secondary" size="sm" onClick={() => launchPractice(navigate, topicsPreset({ subject: session.questions[0].subject, topics: weak }))}>
+                  <Button variant="secondary" size="sm" onClick={() => launchPractice(navigate, topicsPreset({ subject, topics: weak }))}>
                     <Target size={16} strokeWidth={1.75} aria-hidden="true" /> {weak.length === 1 ? 'Practise your weakest topic' : `Practise your ${weak.length} weakest topics`}
                   </Button>
                   <p className="text-xs text-muted2">20 questions from the bank on {weak.length > 1 ? `${weak.slice(0, -1).join(', ')} and ${weak.at(-1)}` : weak[0]}.</p>

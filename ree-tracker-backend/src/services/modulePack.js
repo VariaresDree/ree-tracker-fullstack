@@ -190,16 +190,18 @@ async function importPack(given, userId) {
     // A live question is reused only when it is the same question: same choices
     // and key, not just the same stem, whichever of the bank's copies that is.
     // Another question under the same stem would otherwise stand in for the
-    // handout's. (An explanation pack falls back to the oldest copy; its key
+    // handout's. The pack's own subject's copy comes first, then the oldest, so an
+    // ESAS paper doesn't take the EE copy of a question ESAS has too. (An explanation pack falls back to the oldest copy; its key
     // check below decides.)
     const liveKey = new Map();
     if (live.size) {
-        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set([...live.values()].flat())] } }, select: { id: true, options: true, answer: true } });
-        for (const r of rows) liveKey.set(r.id, choicesKey(r.options, r.answer));
+        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set([...live.values()].flat())] } }, select: { id: true, subject: true, options: true, answer: true } });
+        for (const r of rows) liveKey.set(r.id, { same: choicesKey(r.options, r.answer), own: normalizeSubject(r.subject) === subject });
     }
     const liveFor = (x) => {
         const ids = live.get(x.key) || [];
-        return ids.find((id) => liveKey.get(id) === x.same) ?? (pack.updateExplanations ? ids[0] : undefined);
+        const same = ids.filter((id) => liveKey.get(id)?.same === x.same);
+        return same.find((id) => liveKey.get(id).own) ?? same[0] ?? (pack.updateExplanations ? ids[0] : undefined);
     };
 
     const firstOf = new Map(); // a new question's text, choices and key → its first item

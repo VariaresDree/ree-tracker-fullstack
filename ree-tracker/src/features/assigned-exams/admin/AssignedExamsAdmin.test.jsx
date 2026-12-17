@@ -246,14 +246,17 @@ describe('AssignedExamsAdmin', () => {
     expect(within(row).queryByText('Mathematics')).toBeNull();
   });
 
-  it('a practice section shows an untimed chip, and a mixed set names its subject', async () => {
-    items = [exam({ id: 'p1', title: 'Drill', sectionId: 'practice-problems' }), exam({ id: 'm1', title: 'Boards mix', subject: 'Mixed', topicId: null, sectionId: 'preboard' })];
+  it('a practice section shows an untimed chip, and no set is Mixed', async () => {
+    items = [exam({ id: 'p1', title: 'Drill', sectionId: 'practice-problems' }), exam({ id: 'm1', title: 'Boards mix', subject: 'Mixed', topicId: null, sectionId: 'preboard', topics: [{ subject: 'ESAS', topic: 'Physics', count: 9 }, { subject: 'EE', topic: 'Electronics', count: 1 }] })];
     renderAt();
+    // Saved as Mixed before 2026-12-17: most of its questions are ESAS.
+    expect(within((await screen.findByText('Boards mix')).closest('li')).queryByText(/Mixed/)).toBeNull();
+    expect(screen.getByRole('radio', { name: 'ESAS · 1' })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /Mixed/ })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'EE · 1' }));
     const drill = (await screen.findByText('Drill')).closest('li');
     expect(within(drill).getByText('untimed')).toBeInTheDocument();
     expect(drill).not.toHaveTextContent('starts untimed');
-    fireEvent.click(screen.getByRole('radio', { name: 'Mixed · 1' }));
-    expect(within((await screen.findByText('Boards mix')).closest('li')).getByText('Mixed subjects')).toBeInTheDocument();
   });
 
   it('takers sit beside the actions', async () => {

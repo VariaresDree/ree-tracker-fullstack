@@ -2,7 +2,7 @@
 // question bank.
 //
 // Since 2026-12-11 the list follows the syllabus. Subject tabs (Math, ESAS,
-// EE, Mixed); then, By topic (the default), a Whole subject card first (the
+// EE); then, By topic (the default), a Whole subject card first (the
 // preboards) and one card per syllabus topic in syllabus order, each holding
 // its sets under their sections (Test or Evaluation, Practice Problems, Topic
 // Check, …); or, By section, one card per section holding its sets under

@@ -82,7 +82,7 @@ describe('a new set', () => {
         expect((await post({ topicId: 't-old' })).body.error).toMatch(/isn’t in the syllabus/);
         const other = await post({ topicId: 't-alg' });
         expect(other.status).toBe(422);
-        expect(other.body.error).toBe('Algebra is under Mathematics; this set\'s questions are EE.');
+        expect(other.body.error).toBe('Algebra is under Mathematics; most of this set\'s questions are EE.');
         expect(exam.create).not.toHaveBeenCalled();
         // A paper across subjects can sit under any topic.
         expect((await post({ questionIds: [...ids(5), ...ids(5, 'm')], topicId: 't-alg' })).status).toBe(201);
@@ -136,7 +136,7 @@ describe('PATCH /arrange', () => {
         expect((await arrange({ ids: ['a'], sectionId: 'gone' })).status).toBe(422);
         const mixed = await arrange({ ids: ['a', 'm1'], topicId: 't-psa' });
         expect(mixed.status).toBe(422);
-        expect(mixed.body.error).toMatch(/Power System Analysis is under EE; this set's questions are Mathematics/);
+        expect(mixed.body.error).toMatch(/Power System Analysis is under EE; most of this set's questions are Mathematics/);
         expect(exam.update).not.toHaveBeenCalled();
     });
 
