@@ -108,6 +108,7 @@ The checker and the server refuse an explanation with no Key idea, no Solution o
    - If the gist can't be made, give the file as a download, or paste it if it is small. A cloud session bound to this repository can't make gists: it writes the pack in its scratchpad (never inside the repository) and sends the file; the owner picks it in Import pack › Pack file. `.gitignore` refuses `*.pack.json`, `packs/` and `.coachg/` as a second guard. (The Coach G Algebra items committed in `dfc65a5` were removed from the tree on 2026-12-01; older commits still hold them, since the owner chose not to rewrite history.)
    - Alongside the link, give the change list: the items whose key differs from the official key and why, every wording fix, any repeats, and any item you are unsure of.
 8. **The owner imports it** in Admin › Assigned exams › Import pack. The preview shows new versus reused questions and the sets; Import writes them. No password or token is ever shared with a session.
+   - **Several packs** (2026-12-17): put the `.json` files in one `.zip`, or pick them all at once. Import pack checks each, then imports them together and publishes the sets in one go.
 
 ## Topic Check sets from the bank
 
