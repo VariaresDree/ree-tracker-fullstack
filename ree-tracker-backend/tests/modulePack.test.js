@@ -446,6 +446,60 @@ describe('POST /import-pack', () => {
     });
 });
 
+describe('pictures in a pack', () => {
+    const pictures = require('./helpers/pictures');
+    const withPicture = (over = {}) => pack({
+        figures: { rl: `data:image/png;base64,${pictures.png}` },
+        questions: [q(1, { text: 'Find $x$ in the circuit.\n\n![Series RL circuit](figure:rl)' }), q(2), q(3), q(4)], ...over,
+    });
+
+    it('saves each picture and points the text at its address', async () => {
+        const saved = vi.spyOn(prisma.figure, 'createMany').mockResolvedValue({ count: 1 });
+        const res = await send(withPicture());
+        expect(res.body).toMatchObject({ ok: true, problems: [], preview: { pictures: 1 } });
+        const [{ data, skipDuplicates }] = saved.mock.calls[0];
+        expect(skipDuplicates).toBe(true);
+        expect(data).toEqual([expect.objectContaining({ mime: 'image/png', width: 40, height: 24 })]);
+        expect(created[0].text).toBe(`Find $x$ in the circuit.\n\n![Series RL circuit](/figures/${data[0].id}-40x24.png)`);
+    });
+
+    it('saves nothing on a dry run', async () => {
+        const saved = vi.spyOn(prisma.figure, 'createMany').mockResolvedValue({ count: 1 });
+        expect((await send(withPicture({ dryRun: true }))).body).toMatchObject({ ok: true, preview: { pictures: 1 } });
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('refuses a missing, unreadable, linked or undescribed picture, and one the app no longer has', async () => {
+        vi.spyOn(prisma.figure, 'findMany').mockResolvedValue([]);
+        const gone = `/figures/${'a'.repeat(32)}-40x24.png`;
+        const res = await send(withPicture({
+            figures: { bad: 'bm90IGEgcGljdHVyZSBhdCBhbGwsIGp1c3Qgd29yZHMgaGVyZQ==', spare: pictures.webp },
+            questions: [
+                q(1, { text: 'One ![a](figure:nope)' }), q(2, { text: 'Two ![b](figure:bad)' }), q(3, { text: 'Three ![c](https://example.com/x.png)' }),
+                q(4, { text: `Four ![ ](figure:spare)` }), q(5, { text: `Five ![d](${gone})` }),
+            ],
+        }));
+        expect(res.body.ok).toBe(false);
+        expect(res.body.problems).toEqual(expect.arrayContaining([
+            'Picture "bad" isn\'t a PNG, WebP or JPEG picture.',
+            'Item 1: the pack has no picture named "nope".',
+            'Item 3: the picture "https://example.com/x.png" is a link. Put the picture in the pack\'s figures.',
+            'Item 4: a picture needs a description, as in ![Series RL circuit](figure:name).',
+            "Item 5: its picture isn't in the app. Put the picture in the pack's figures.",
+        ]));
+    });
+
+    it('lets a choice be a picture, keyed by its letter', async () => {
+        vi.spyOn(prisma.figure, 'createMany').mockResolvedValue({ count: 1 });
+        const options = ['![Star](figure:rl)', '![Delta](figure:rl)', 'Neither', 'Both'];
+        const explanation = '**Key idea:** Look.\n\n**Why:** It is a star.\n\n**Answer:** ![Star](figure:rl)';
+        const res = await send(withPicture({ questions: [q(1, { options, answer: 'A', explanation }), q(2), q(3), q(4)] }));
+        expect(res.body.problems).toEqual([]);
+        expect(created[0].answer).toMatch(/^!\[Star\]\(\/figures\/[0-9a-f]{32}-40x24\.png\)$/);
+        expect(created[0].options).toContain(created[0].answer);
+    });
+});
+
 describe('scripts/check-module-pack', () => {
     const { checkPack } = require('../scripts/check-module-pack');
     it('passes a sound pack and names each problem in a broken one', () => {

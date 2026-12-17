@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-    const ids = [1, 2, 3, 4, 5, 6, 7, 8].map(Q);
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(Q);
     await prisma.questionVersion.deleteMany({ where: { questionId: { in: ids } } });
     await prisma.userTopicPerformance.deleteMany({ where: { userId: U } });
     await prisma.questionAttempt.deleteMany({ where: { userId: U } });
@@ -39,6 +39,13 @@ afterAll(async () => {
 });
 
 describe('replaceQuestions', () => {
+    it('refuses a reply that dropped the picture, and takes one that kept it', async () => {
+        const picture = `![Circuit](/figures/${'a'.repeat(32)}-40x24.png)`;
+        const row = await prisma.question.create({ data: base(9, { text: `${RUN} stem 9?\n\n${picture}` }) });
+        expect((await replaceQuestions([fix(row, { text: `${RUN} stem nine?` })], U)).skipped).toEqual([{ id: Q(9), reason: 'missing-picture' }]);
+        expect((await replaceQuestions([fix(row, { text: `${RUN} stem nine?\n\n${picture}` })], U)).skipped).toEqual([]);
+    });
+
     it('updates a question in place, keeps its attempts, records what it was, stamps it checked', async () => {
         const row = await prisma.question.create({ data: base(1) });
         await prisma.questionAttempt.createMany({ data: [attempt(1, '2 A', true)] });

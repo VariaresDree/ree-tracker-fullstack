@@ -1367,6 +1367,8 @@ body {
 /* Pipe tables (utils/remarkPipeTables). The wrapper scrolls a table wider than
    the card, as a display formula does; the cells take the theme's text colour
    and hairline border, so they read on every theme. */
+/* A list row cut to a few lines shows the words, not a slice of the picture. */
+[class*='line-clamp-'] .figure { display: none; }
 .math-text .math-table {
   max-width: 100%;
   overflow-x: auto;

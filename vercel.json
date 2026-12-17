@@ -6,6 +6,10 @@
   "outputDirectory": "ree-tracker/dist",
   "rewrites": [
     {
+      "source": "/figures/:file",
+      "destination": "https://ree-tracker-backend.onrender.com/api/figures/:file"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
@@ -60,6 +64,15 @@
         {
           "key": "Cache-Control",
           "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/figures/:file",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
         }
       ]
     }

@@ -219,6 +219,8 @@ function Preview({ ps, onBack }) {
     setPrinting(true);
     try {
       await (document.fonts?.ready || Promise.resolve());
+      // A picture still loading would print as a blank box; one that can't load doesn't hold the paper up.
+      await Promise.allSettled([...document.querySelectorAll('.ree-sheet-type .figure img')].map((img) => img.decode()));
       window.print();
       ps.markPrinted();
     } finally {

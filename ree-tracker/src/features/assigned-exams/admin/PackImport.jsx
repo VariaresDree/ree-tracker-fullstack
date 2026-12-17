@@ -26,7 +26,17 @@ const SOURCES = [{ value: 'file', label: 'File' }, { value: 'link', label: 'Link
 const PAGE = 20;
 
 /** The pack's items as learners will meet them, with the key marked; a filter to the ones with problems. */
-function PackItems({ questions, problems }) {
+function PackItems({ questions: given, figures, problems }) {
+  // A pack's pictures are in the file until it is imported, so the preview shows them from there.
+  const questions = useMemo(() => {
+    const show = (s) => String(s ?? '').replace(/\]\(figure:([\w.-]+)\)/g, (whole, name) => {
+      const data = figures?.[name];
+      if (!data) return whole;
+      if (data.startsWith('data:')) return `](${data})`;
+      return `](data:image/${data.startsWith('iVBOR') ? 'png' : data.startsWith('UklGR') ? 'webp' : 'jpeg'};base64,${data})`;
+    });
+    return given.map((q) => (Object.keys(figures || {}).length ? { ...q, text: show(q.text), options: q.options?.map(show), answer: show(q.answer), explanation: show(q.explanation) } : q));
+  }, [given, figures]);
   const byRef = useMemo(() => new Map(groupProblems(problems).filter((g) => g.ref !== null).map((g) => [g.ref, g.lines])), [problems]);
   const flagged = questions.filter((q) => byRef.has(String(q.ref)));
   const [show, setShow] = useState('all');
@@ -218,7 +228,7 @@ export default function PackImport({ onDone, onProof }) {
           <div className="flex flex-col gap-1">
             <h3 id="pack-preview" className="text-base font-semibold text-textMain">{toDisplaySubject(p.subject)} · {p.topic}</h3>
             <p className="text-sm text-muted2">
-              {p.questions.total} questions: {p.questions.new} new
+              {p.questions.total} questions{p.pictures ? `, ${p.pictures} picture${p.pictures === 1 ? '' : 's'}` : ''}: {p.questions.new} new
               {p.questions.reused > 0 && `, ${p.questions.reused} already in the bank (reused, not copied)`}
               {p.questions.repeats > 0 && `, ${p.questions.repeats} repeating another in the pack`}
               {p.questions.updated > 0 && `. ${p.questions.updated} of those get the pack's explanation`}
@@ -261,7 +271,7 @@ export default function PackImport({ onDone, onProof }) {
               </div>
             </>
           )}
-          <PackItems questions={pack?.questions || []} problems={check.problems} />
+          <PackItems questions={pack?.questions || []} figures={pack?.figures} problems={check.problems} />
         </Card>
       )}
 

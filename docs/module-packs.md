@@ -35,6 +35,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
 - `topic`: a topic of that subject's syllabus, as the app names it, such as `Algebra`, `Trigonometry`, `Analytic Geometry` or `Electric Circuits 1`. An unknown topic is refused and the refusal names it. A question can carry its own `topic` for an odd item from another topic of the same subject.
 - `source`: lowercase letters, digits and dashes. It is stored on each new question, so the module's questions can be found later.
 - `publish`: whether the sets go live at once (the import screen can still change it).
+- `figures`: optional, the pack's pictures by name. See [Pictures](#pictures).
 - `updateExplanations`: optional. When `true`, a question already in the bank gets the pack's explanation, but only where the bank's key is the pack's key (otherwise the pack is refused). The old text is kept in the question's history. Use it to re-do a live module's explanations: a pack with `"sets": []` and this flag only replaces explanations.
 
 **Question fields:**
@@ -62,6 +63,24 @@ A pack holds up to 600 questions and 12 sets.
 - **Reuses questions:** an item with an `id` is that question. Otherwise a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied when its choices and key match the pack's too (ignoring spaces, case, `$` and `\(`/`\)`, and the order of the choices), so importing a pack twice adds nothing twice. Every bank copy of that text is looked at, not only the oldest (2026-12-17). With no match the pack's version is added as a new question and the preview says so. Explanation packs (`updateExplanations`) fall back to the oldest copy, and are refused where its key differs.
 - **Handles repeats:** a repeat is the same text, choices and key. Inside the pack it points at its first copy; inside one set it is left out once, and the preview says "145 of 149 items" and which. Until 2026-12-17 the text alone made a repeat, so a paper with several "Which of the following statements is FALSE?" lost all but one of them.
 - **All or nothing:** any problem refuses the whole pack, and every problem is listed. Problems are a key that is no choice, an explanation out of the app's layout or whose `**Answer:**` line doesn't give the key, two identical choices, an unmatched `$`, an unknown topic, a set naming a missing item, a set title that already exists, or (with `updateExplanations`) a bank key that differs from the pack's.
+
+## Pictures
+
+An item can show a picture in its text, a choice or its explanation (2026-12-17). Put the file in the pack's `figures` as base64, and name it where it belongs:
+
+```json
+{
+  "figures": { "item-12": "data:image/png;base64,iVBORw0KG…" },
+  "questions": [{ "ref": 12, "text": "Find the current after 0.5 s.\n\n![Series RL circuit: 12 V source, 4 Ω resistor, 2 H coil](figure:item-12)", "…": "…" }]
+}
+```
+
+- **The description** in `[…]` is required. It is read aloud, and shown if the picture doesn't load. Give the values the picture shows, but not the answer. No `[ ] ( ) $` inside it.
+- **The file** is a PNG, WebP or JPEG, 300 KB at most. Crop to the figure alone and scale to about 1,000 pixels wide; WebP or PNG line art is then 5 to 60 KB. A pack is 2 MB at most in all, so split a paper with more than about 30 pictures.
+- **When to use one:** when the figure carries what the item needs. If a sentence says the same ("a 4 Ω resistor in series with a 2 H coil"), write the sentence.
+- **A picture as a choice** works: put the same `![…](figure:…)` in the choice and in the explanation's `**Answer:**` line, and give the key by its letter.
+- **On import** the app saves each picture once and swaps the name for its address (`/figures/…`), so importing twice still matches. Copying an item back out of the bank keeps its address, and needs no `figures`.
+- The checker and the server refuse an unreadable file, a name that isn't in the pack, a picture with no description and a link to another site.
 
 ## Explanations
 

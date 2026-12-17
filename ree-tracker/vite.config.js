@@ -48,7 +48,12 @@ export default defineConfig(async ({ mode, command }) => {
     );
   }
 
+  // Vercel passes /figures to the API (vercel.json); dev and preview do it here.
+  const proxy = { '/figures': { target: env.VITE_BACKEND_URL || 'http://localhost:5000', changeOrigin: true, rewrite: (p) => `/api${p}` } };
+
   return {
+  server: { proxy },
+  preview: { proxy },
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
   },
@@ -62,7 +67,7 @@ export default defineConfig(async ({ mode, command }) => {
   // build. Listing it here forces esbuild to convert it to ESM, so named imports
   // resolve in dev, in vitest, and in the production bundle alike.
   optimizeDeps: {
-    include: ['@ree/shared', '@ree/shared/paperSets', '@ree/shared/modelJson', '@ree/shared/explanation', '@ree/shared/questionReplace', '@ree/shared/outsideScores', '@ree/shared/subtopics', '@ree/shared/subtopicTagPrompt', '@ree/shared/boardItems', '@ree/shared/units', '@ree/shared/srs'],
+    include: ['@ree/shared', '@ree/shared/paperSets', '@ree/shared/modelJson', '@ree/shared/explanation', '@ree/shared/questionReplace', '@ree/shared/outsideScores', '@ree/shared/subtopics', '@ree/shared/subtopicTagPrompt', '@ree/shared/boardItems', '@ree/shared/units', '@ree/shared/srs', '@ree/shared/figures'],
   },
   ssr: {
     noExternal: ['@ree/shared'],

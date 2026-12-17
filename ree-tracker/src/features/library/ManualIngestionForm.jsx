@@ -1,6 +1,7 @@
 // src/features/library/ManualIngestionForm.jsx
 import { useStore } from '../../store/useStore';
-import { Button, FormField, Select, Input, Textarea } from '../../components/ui';
+import { Button, FormField, Select, Input } from '../../components/ui';
+import PictureTextarea from './PictureTextarea';
 
 export default function ManualIngestionForm({
     manualQ, setManualQ,
@@ -67,10 +68,10 @@ export default function ManualIngestionForm({
 
                 {/* Question text */}
                 <FormField label="Question text" required>
-                    <Textarea
+                    <PictureTextarea
                         required
                         value={manualQ.text || ''}
-                        onChange={e => setManualQ({ ...manualQ, text: e.target.value })}
+                        onText={text => setManualQ({ ...manualQ, text })}
                         className="min-h-[100px] leading-relaxed custom-scrollbar"
                         placeholder="Enter the complete question text…"
                     />
@@ -109,9 +110,9 @@ export default function ManualIngestionForm({
 
                 {/* Explanation */}
                 <FormField label="Solution / explanation" hint="Optional — shown as the offline solution after answering.">
-                    <Textarea
+                    <PictureTextarea
                         value={manualQ.fixedExplanation || ''}
-                        onChange={e => setManualQ({ ...manualQ, fixedExplanation: e.target.value })}
+                        onText={fixedExplanation => setManualQ({ ...manualQ, fixedExplanation })}
                         className="min-h-[100px] leading-relaxed custom-scrollbar"
                         placeholder="Step-by-step derivation or conceptual context…"
                     />

@@ -283,6 +283,19 @@ model QuestionPendingReview {
 // REJECTED, keyed by reviewId) and live-question edits (LIVE_EDIT, keyed by
 // questionId, snapshot = the row BEFORE the edit). A wrong "correct answer"
 // fix must always be traceable to who changed what, when.
+// A picture a question, choice or explanation shows, named in its text as
+// /figures/<id>-<w>x<h>.<ext> (@ree/shared/figures). The id is the hash of the
+// bytes, so the same picture is stored once and an address never changes
+// meaning. Served through Vercel's cache, so a row is read about once.
+model Figure {
+  id        String   @id
+  mime      String
+  bytes     Bytes
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+}
+
 model QuestionVersion {
   id         String   @id @default(uuid())
   questionId String?

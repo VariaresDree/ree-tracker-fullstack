@@ -118,6 +118,7 @@ export {
   Camera,
   CameraOff,
   Images,
+  ImagePlus,
   Flashlight,
   FlashlightOff,
   Printer,

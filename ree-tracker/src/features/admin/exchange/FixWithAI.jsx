@@ -42,6 +42,7 @@ const REFUSALS = {
   'in-battle': "It's in a running battle. Try again when the battle ends.",
   'needs-key-confirmation': 'A changed key has to be ticked on purpose.',
   'missing-explanation': 'It has no explanation.',
+  'missing-picture': 'The reply dropped its picture. Put the ![…](/figures/…) line back.',
   'unbalanced-math': 'Unbalanced $ in the math.',
 };
 const refusalWords = (reason) => REFUSALS[reason] || 'It could not be applied.';

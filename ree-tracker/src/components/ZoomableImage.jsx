@@ -1,6 +1,6 @@
 // src/components/ZoomableImage.jsx
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
-import { Button } from './ui';
+import { Button, cn } from './ui';
 import { Minus, Plus, RotateCcw } from './ui/icons';
 
 // Inline sizes: the library injects its own unlayered CSS (fit-content), which
@@ -8,7 +8,7 @@ import { Minus, Plus, RotateCcw } from './ui/icons';
 // to the image. `wheel.step` multiplies a wheel notch's deltaY (about 100).
 const FILL = { width: '100%', height: '100%' };
 
-export default function ZoomableImage({ src, alt }) {
+export default function ZoomableImage({ src, alt, paper = false }) {
   return (
     <div className="w-full h-full bg-surface2 border border-border2 rounded-[var(--radius-default)] overflow-hidden relative">
       <TransformWrapper initialScale={1} minScale={1} maxScale={8} wheel={{ step: 0.005 }}>
@@ -27,7 +27,7 @@ export default function ZoomableImage({ src, alt }) {
               <img
                 src={src}
                 alt={alt || 'Zoomable reference'}
-                className="w-full h-full object-contain"
+                className={cn('w-full h-full object-contain', paper && 'bg-white')}
                 draggable="false"
                 decoding="async"
               />

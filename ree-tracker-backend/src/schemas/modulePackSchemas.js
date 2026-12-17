@@ -3,6 +3,7 @@
 const { z } = require('zod');
 const { matchOption, structureExplanation, explanationSections } = require('@ree/shared');
 const { normMath, containsMath } = require('../engine/keyCheck');
+const { MAX_FIGURE_BYTES } = require('../utils/figures');
 const { EXAM_KINDS, MAX_ITEMS } = require('./assignedExamSchemas');
 
 const PACK_FORMAT = 'ree-module-pack/1';
@@ -57,6 +58,9 @@ const modulePackSchema = z.object({
     publish: z.boolean().default(false),
     questions: z.array(packQuestionSchema).min(1).max(MAX_PACK_QUESTIONS),
     sets: z.array(packSetSchema).max(12).default([]),
+    // Pictures, by a name the items' text uses: ![what it shows](figure:name).
+    // Each is a PNG, WebP or JPEG as base64, with or without data:…;base64,
+    figures: z.record(z.string().regex(/^[A-Za-z0-9._-]{1,60}$/, 'letters, digits, dots and dashes'), z.string().min(1).max(MAX_FIGURE_BYTES * 1.4)).default({}),
     // For a question already in the bank with the same key, replace its
     // explanation with the pack's (a pack re-done in the app's layout).
     updateExplanations: z.boolean().default(false),
