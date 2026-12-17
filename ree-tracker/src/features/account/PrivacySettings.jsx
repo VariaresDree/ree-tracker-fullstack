@@ -1,7 +1,8 @@
 // src/features/account/PrivacySettings.jsx
 //
-// Account › Privacy: whether others see you as online. It only changes the
-// dot and the "Active today" label in Rankings; you still appear in the lists.
+// Account › Privacy: whether others see you as online: the dot and the "Active
+// today" label in Rankings, and its Today list (being on it says you studied
+// today). You still appear in This week and Overall.
 // The saved value comes from the profile (GET /api/user/profile replies
 // { success, user: { showPresence, ... } }; on unless it is false) and is
 // written with PUT /api/user/settings. Online only: offline it says so and the
@@ -47,7 +48,7 @@ export default function PrivacySettings() {
     <div className="flex items-start gap-3">
       <div className="flex-1 min-w-0">
         <label htmlFor={id} className="text-sm font-medium text-textMain">Show when I’m online</label>
-        <p id={hintId} className="text-sm text-muted2 mt-1">Others see a green dot when you’re online, and ‘Active today’ after you study. When it’s off, you still appear in rankings.</p>
+        <p id={hintId} className="text-sm text-muted2 mt-1">Others see a green dot when you’re online, and ‘Active today’ after you study. When it’s off, you’re also left out of the Today ranking others see; you still appear in This week and Overall.</p>
         {loadFailed && <p role="status" className="text-sm text-danger mt-1">Couldn’t load this setting. Try again later.</p>}
       </div>
       <button

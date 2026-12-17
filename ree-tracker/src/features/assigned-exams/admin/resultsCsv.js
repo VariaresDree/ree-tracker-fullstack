@@ -1,7 +1,7 @@
 // src/features/assigned-exams/admin/resultsCsv.js
 //
-// An assigned exam's results as one CSV for a spreadsheet: the learners (first
-// try, best, tries, last taken, how they first took it), a blank row, then the
+// An assigned exam's results as one CSV for a spreadsheet: the learners (place,
+// first try and its time, best, tries, last taken, how they first took it), a blank row, then the
 // questions hardest first. The cell rules (quoting, the formula guard, CRLF)
 // are the paper sets' (features/paper-sets/results/resultsCsv.js).
 import { manilaDateTime, toCsv } from '../../paper-sets/results/resultsCsv';
@@ -10,8 +10,8 @@ import { manilaDateTime, toCsv } from '../../paper-sets/results/resultsCsv';
 export function examResultsCsv({ exam, learners = [], items = [] }) {
   return toCsv([
     [exam.title],
-    ['Learner', 'First try %', 'Best %', 'Tries', 'Last taken (Manila)', 'First taken'],
-    ...learners.map((l) => [l.displayName, l.first, l.best, l.attempts, manilaDateTime(l.last), l.firstMode === 'BATTLE' ? 'In a battle' : 'Alone']),
+    ['Place', 'Learner', 'First try %', 'Time (min)', 'Best %', 'Tries', 'Last taken (Manila)', 'First taken'],
+    ...learners.map((l) => [l.rank, l.displayName, l.first, l.firstTimeSecs ? Math.round(l.firstTimeSecs / 60) : '', l.best, l.attempts, manilaDateTime(l.last), l.firstMode === 'BATTLE' ? 'In a battle' : 'Alone']),
     [],
     ['Question', 'Subject', 'Topic', 'Right on first tries %', 'Right', 'Answered', 'Question id'],
     ...items.map((i) => [i.question?.text ?? '(deleted from the bank)', i.question?.subject ?? '', i.question?.subtopic ?? '', i.pct, i.correct, i.answered, i.questionId]),

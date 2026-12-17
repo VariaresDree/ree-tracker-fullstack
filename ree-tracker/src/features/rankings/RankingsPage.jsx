@@ -1,30 +1,34 @@
-// src/features/rankings/RankingsPage.jsx
-//
-// /rankings: Exams, Overall and This week, in ?tab= (Overall by default). The
-// header's presence line ("5 online · 12 today") comes from whichever list
-// reply the open tab has; until one arrives there is no line. Each tab body is
-// its own lazy chunk and gets `onPresence` to report the reply's counts. A new
-// Manila day starts the open tab over (useManilaDay), so streaks, "active
-// today" and This week are never yesterday's on a page left open overnight.
+// /rankings: Today, This week and Overall, in ?tab= (This week by default: it
+// starts over every Monday, so anyone can lead it). The header's presence line
+// ("5 online · 12 today") comes from whichever list reply the open tab has;
+// until one arrives there is no line. The info button says what the page is for
+// (AboutRankings), and one line under the tabs says what the open list counts.
+// Each tab body gets `onPresence` to report the reply's counts. A new Manila
+// day starts the open tab over (useManilaDay), so Today and the streaks are
+// never yesterday's on a page left open overnight.
 import { Suspense, useCallback, useState } from 'react';
 import { lazy } from '../../utils/lazyWithRetry';
 import useTabParam from '../../hooks/useTabParam';
 import { useManilaDay } from '../../hooks/useManilaDay';
-import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../../components/ui';
-import { FileText, Trophy, CalendarCheck } from '../../components/ui/icons';
+import { Page, PageHeader, Tabs, TabPanel } from '../../components/ui';
+import { Trophy, CalendarCheck, Zap } from '../../components/ui/icons';
 import ErrorBoundary from '../../components/ErrorBoundary';
-import HowRankingsWork from './HowRankingsWork';
+import AboutRankings from './AboutRankings';
+import { ListSkeleton } from './ListState';
 
-const ExamsTab = lazy(() => import('./ExamsTab'));
+const PeriodTab = lazy(() => import('./PeriodTab'));
 const OverallTab = lazy(() => import('./OverallTab'));
-const WeekTab = lazy(() => import('./WeekTab'));
 
 const TABS = [
-  { id: 'exams', label: 'Exams', icon: FileText },
-  { id: 'overall', label: 'Overall', icon: Trophy },
+  { id: 'today', label: 'Today', icon: Zap },
   { id: 'week', label: 'This week', icon: CalendarCheck },
+  { id: 'overall', label: 'Overall', icon: Trophy },
 ];
-const BODIES = { exams: ExamsTab, overall: OverallTab, week: WeekTab };
+const COUNTS = {
+  today: 'Most questions right since midnight. Each question counts once.',
+  week: 'Most questions right since Monday. Each question counts once.',
+  overall: 'How ready each learner is for the board, out of 100, from first answers in the last 6 months.',
+};
 
 // The dot is decoration: the words carry the meaning.
 function PresenceLine({ presence }) {
@@ -38,21 +42,20 @@ function PresenceLine({ presence }) {
 }
 
 export default function RankingsPage() {
-  const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'overall');
+  const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'week');
   const day = useManilaDay();
   const [presence, setPresence] = useState(null);
   const onPresence = useCallback((p) => setPresence(p), []);
-  const Body = BODIES[tab];
 
   return (
-    <Page>
-      <PageHeader title="Rankings" meta={<PresenceLine presence={presence} />} />
+    <Page width="narrow">
+      <PageHeader title="Rankings" about={<AboutRankings />} meta={<PresenceLine presence={presence} />} />
       <Tabs id="rankings" label="Rankings" active={tab} onChange={setTab} tabs={TABS} />
-      <HowRankingsWork />
       <TabPanel id="rankings" active={tab}>
+        <p className="text-sm text-muted2 mb-4">{COUNTS[tab]}</p>
         <ErrorBoundary name="Rankings" key={`${tab}:${day}`}>
-          <Suspense fallback={<Skeleton className="h-64" />}>
-            <Body onPresence={onPresence} />
+          <Suspense fallback={<ListSkeleton />}>
+            {tab === 'overall' ? <OverallTab onPresence={onPresence} /> : <PeriodTab period={tab} onPresence={onPresence} />}
           </Suspense>
         </ErrorBoundary>
       </TabPanel>

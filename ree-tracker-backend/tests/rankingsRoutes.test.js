@@ -3,8 +3,8 @@ import express from 'express';
 import request from 'supertest';
 
 // The Rankings page's three lists. Privacy is the point of several of these:
-// an exam's rows are refused (not hidden) until you have sat it, and presence
-// is only ever 'online' | 'today' | null.
+// presence is only ever 'online' | 'today' | null, a learner who turned it off
+// isn't on anyone else's Today, and an exam has no list here at all.
 
 const verifyIdToken = vi.fn();
 const firebaseAuth = require('firebase-admin/auth');
@@ -24,7 +24,7 @@ beforeEach(() => {
     app = express();
     app.use(express.json());
     app.use('/api/rankings', rankingsRoutes);
-    rankingsRoutes._resetWeekCache();
+    rankingsRoutes._resetPeriodCache();
     verifyIdToken.mockImplementation(async (t) => ({ uid: t, email: `${t}@example.com` }));
     vi.spyOn(prisma.user, 'upsert').mockResolvedValue({ id: UID });
     vi.spyOn(prisma.user, 'updateMany').mockResolvedValue({ count: 1 });
@@ -136,8 +136,7 @@ describe('GET /overall', () => {
         await get('/overall');
         vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
         await get('/week');
-        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue([]);
-        await get('/exams');
+        await get('/today');
         expect(leaderboardService.noteLeaderboardDemand).toHaveBeenCalledTimes(3);
     });
 
@@ -230,32 +229,28 @@ describe('GET /overall on the live path (stale snapshot)', () => {
     });
 });
 
-const exam = (id, extra = {}) => ({
-    id, title: `Exam ${id}`, status: 'published', publishedAt: new Date('2026-12-01T00:00:00Z'),
-    opensAt: null, closesAt: null, locked: false, sectionId: 'test-or-evaluation',
-    section: { name: 'Test or Evaluation', mode: 'timed' }, ...extra,
-});
-const sitting = (id, userId, score, extra = {}) => ({
-    id, userId, score, totalQuestions: 10, mode: 'assigned', createdAt: new Date(`2026-12-02T0${id % 10}:00:00Z`),
-    examId: 'e1', timeTakenSecs: 600, ...extra,
-});
+const row = (userId, right, answers, extra = {}) => ({ userId, displayName: userId.toUpperCase(), showPresence: true, right, correct: right, answers, days: 1, ...extra });
 
 describe('GET /week', () => {
-    it('orders by answers, then accuracy, then id, and reads this Manila week', async () => {
+    it('orders by questions got right, then accuracy, then id, and reads this Manila week', async () => {
         const q = vi.spyOn(prisma, '$queryRaw').mockResolvedValue([
-            { userId: 'c', displayName: 'C', answers: 50, correct: 25, days: 3 },
-            { userId: UID, displayName: 'Me', answers: 80, correct: 40, days: 4 },
-            { userId: 'a', displayName: null, answers: 50, correct: 40, days: 2 },
-            { userId: 'b', displayName: 'B', answers: 50, correct: 25, days: 1 },
+            row('c', 25, 50, { days: 3 }),
+            row(UID, 40, 80, { days: 4 }),
+            row('guesser', 24, 200),
+            row('a', 25, 30, { displayName: null, days: 2 }),
+            row('b', 25, 50),
         ]);
         const res = await get('/week');
         expect(res.status).toBe(200);
-        expect(res.body.items.map((i) => [i.rank, i.uid])).toEqual([[1, UID], [2, 'a'], [3, 'b'], [4, 'c']]);
-        expect(res.body.items[1]).toMatchObject({ answers: 50, accuracy: 80, days: 2, presence: null });
-        expect(res.body.me).toEqual({ rank: 1, of: 4, answers: 80, gapToNext: null });
+        expect(res.body.items.map((i) => [i.rank, i.uid])).toEqual([[1, UID], [2, 'a'], [3, 'b'], [4, 'c'], [5, 'guesser']]);
+        expect(res.body.items[1]).toMatchObject({ right: 25, answers: 30, accuracy: 83, days: 2, presence: null });
+        expect(res.body.items[1]).not.toHaveProperty('showPresence');
+        expect(res.body.me).toEqual({ rank: 1, of: 5, right: 40, answers: 80, gapToNext: null });
         expect(res.body.presence).toEqual({ online: 2, today: 5 });
         // Monday 2026-12-14 00:00 Manila.
         expect(q.mock.calls[0].flat().some((v) => v instanceof Date && v.toISOString() === '2026-12-13T16:00:00.000Z')).toBe(true);
+        // The same question got right twice counts once.
+        expect(q.mock.calls[0][0].join(' ')).toContain('COUNT(DISTINCT qa."questionId") FILTER (WHERE qa."isCorrect")');
         await get('/week');
         expect(q).toHaveBeenCalledTimes(1); // cached for 45 s
     });
@@ -267,113 +262,40 @@ describe('GET /week', () => {
         expect(frags.some((f) => f.sql.includes(`AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila'`))).toBe(true);
     });
 
-    it('gives the points behind the learner above', async () => {
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([
-            { userId: 'a', displayName: 'A', answers: 90, correct: 40, days: 2 },
-            { userId: UID, displayName: 'Me', answers: 70, correct: 40, days: 4 },
-        ]);
+    it('gives how far behind the learner above, and your place even past the rows sent', async () => {
+        const many = Array.from({ length: 120 }, (_, i) => row(`u${String(i).padStart(3, '0')}`, 200 - i, 300));
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([...many, row(UID, 60, 300)]);
         const res = await get('/week');
-        expect(res.body.me).toEqual({ rank: 2, of: 2, answers: 70, gapToNext: 20 });
+        expect(res.body.items).toHaveLength(100);
+        expect(res.body.me).toEqual({ rank: 121, of: 121, right: 60, answers: 300, gapToNext: 21 });
     });
 });
 
-describe('GET /exams', () => {
-    const picker = (sittings, exams) => {
-        vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue(exams);
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue(sittings);
-    };
-    const three = (extra = []) => [sitting(1, 'x', 5), sitting(2, 'y', 6), sitting(3, 'z', 7), ...extra];
+describe('GET /today', () => {
+    it('reads from Manila midnight, with its own cache', async () => {
+        const q = vi.spyOn(prisma, '$queryRaw').mockResolvedValue([row('a', 5, 6)]);
+        await get('/week');
+        const res = await get('/today');
+        expect(q).toHaveBeenCalledTimes(2);
+        // 2026-12-16 08:00 Manila, so since 2026-12-16 00:00 Manila.
+        expect(q.mock.calls[1].flat().some((v) => v instanceof Date && v.toISOString() === '2026-12-15T16:00:00.000Z')).toBe(true);
+        expect(res.body.items).toHaveLength(1);
+        expect(res.body.me).toEqual({ rank: null, of: 1, right: 0, answers: 0, gapToNext: null });
+    });
 
-    it('marks visibility, needs three takers, and orders Preboard and Weekly first', async () => {
-        const exams = [
-            exam('e1', { publishedAt: new Date('2026-12-10T00:00:00Z') }),
-            exam('e2', { sectionId: 'preboard', section: { name: 'Preboard', mode: 'timed' }, publishedAt: new Date('2026-11-01T00:00:00Z') }),
-            exam('e3', { closesAt: new Date('2026-12-10T00:00:00Z') }),
-            exam('e4'),
-        ];
-        const rows = [
-            ...three(),
-            ...[1, 2, 3].map((i) => sitting(10 + i, ['x', 'y', UID][i - 1], 5, { examId: 'e2' })),
-            ...[1, 2, 3].map((i) => sitting(20 + i, ['x', 'y', 'z'][i - 1], 5, { examId: 'e3' })),
-            sitting(31, 'x', 5, { examId: 'e4' }), sitting(32, 'y', 5, { examId: 'e4' }),
-        ];
-        picker(rows, exams);
-        const res = await get('/exams');
-        expect(res.status).toBe(200);
-        expect(res.body.items.map((e) => e.id)).toEqual(['e2', 'e1', 'e3']);
-        expect(res.body.items).toEqual([
-            { id: 'e2', title: 'Exam e2', sectionName: 'Preboard', takers: 3, visible: true, closed: false },
-            { id: 'e1', title: 'Exam e1', sectionName: 'Test or Evaluation', takers: 3, visible: false, closed: false },
-            { id: 'e3', title: 'Exam e3', sectionName: 'Test or Evaluation', takers: 3, visible: true, closed: true },
-        ]);
-        expect(prisma.assignedExam.findMany.mock.calls[0][0].where).toMatchObject({ status: 'published', section: { mode: 'timed' } });
+    it('leaves out a learner who turned presence off, except from their own list; This week keeps them', async () => {
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([row('a', 9, 9, { showPresence: false }), row(UID, 5, 6, { showPresence: false }), row('b', 3, 6)]);
+        const today = await get('/today');
+        expect(today.body.items.map((i) => [i.rank, i.uid])).toEqual([[1, UID], [2, 'b']]);
+        expect(today.body.me).toMatchObject({ rank: 1, of: 2 });
+        const week = await get('/week');
+        expect(week.body.items.map((i) => i.uid)).toEqual(['a', UID, 'b']);
     });
 });
 
-describe('GET /exams/:id', () => {
-    const open = (sittings, ex = exam('e1')) => {
-        vi.spyOn(prisma.assignedExam, 'findUnique').mockResolvedValue(ex);
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue(sittings);
-        vi.spyOn(prisma.user, 'findMany').mockResolvedValue([
-            { id: 'x', displayName: 'X' }, { id: 'y', displayName: 'Y' }, { id: 'z', displayName: null }, { id: UID, displayName: 'Me' },
-        ]);
-    };
-    const three = [sitting(1, 'x', 8), sitting(2, 'y', 8, { timeTakenSecs: 500 }), sitting(3, 'z', 6)];
-
-    it('hidden until you sit it: refuses the rows, not just hides them', async () => {
-        open(three);
-        const res = await get('/exams/e1');
-        expect(res.status).toBe(403);
-        expect(res.body).toEqual({ error: 'Sit it to see the ranking.' });
-    });
-
-    it('a closed set is visible to everyone', async () => {
-        open(three, exam('e1', { closesAt: new Date('2026-12-10T00:00:00Z') }));
-        const res = await get('/exams/e1');
-        expect(res.status).toBe(200);
-        expect(res.body.me).toBeNull();
-    });
-
-    it('is 404 for an unknown or unpublished set', async () => {
-        open(three, null);
-        expect((await get('/exams/nope')).status).toBe(404);
-        open(three, exam('e1', { status: 'draft' }));
+describe('exam rankings', () => {
+    it('are not served to learners', async () => {
+        expect((await get('/exams')).status).toBe(404);
         expect((await get('/exams/e1')).status).toBe(404);
-    });
-
-    it('exam rows order by score, then time, then when finished', async () => {
-        open([...three, sitting(4, UID, 8, { timeTakenSecs: 500, createdAt: new Date('2026-12-03T00:00:00Z') })]);
-        const res = await get('/exams/e1');
-        expect(res.status).toBe(200);
-        expect(res.body.exam).toEqual({ id: 'e1', title: 'Exam e1' });
-        expect(res.body.items.map((i) => [i.rank, i.uid, i.score, i.timeSecs])).toEqual([
-            [1, 'y', 80, 500], [2, UID, 80, 500], [3, 'x', 80, 600], [4, 'z', 60, 600],
-        ]);
-        expect(res.body.items[0]).toMatchObject({ displayName: 'Y', presence: null });
-        expect(res.body.items[0].finishedAt).toBeTruthy();
-        expect(res.body.stats).toEqual({ takers: 4, average: 75, median: 80, top: 80 });
-        expect(res.body.me).toMatchObject({ rank: 2, of: 4, score: 80 });
-    });
-
-    it('a time of 0 or none is unknown: null, and after every known time', async () => {
-        open([
-            sitting(1, 'x', 8, { timeTakenSecs: 0 }), sitting(2, 'y', 8, { timeTakenSecs: null }),
-            sitting(3, 'z', 8, { timeTakenSecs: 900 }), sitting(4, UID, 6),
-        ]);
-        const res = await get('/exams/e1');
-        expect(res.body.items.map((i) => [i.uid, i.timeSecs])).toEqual([['z', 900], ['x', null], ['y', null], [UID, 600]]);
-    });
-
-    it('a deleted first try lets the next one count', async () => {
-        // The hidden first sitting (score 2) is already excluded by sittingsFor.
-        open([
-            sitting(1, 'x', 5), sitting(2, 'y', 6), sitting(3, 'z', 7),
-            sitting(5, UID, 9, { createdAt: new Date('2026-12-04T00:00:00Z') }),
-        ]);
-        const res = await get('/exams/e1');
-        expect(res.body.items.find((i) => i.uid === UID)).toMatchObject({ score: 90 });
-        const sql = String(prisma.$queryRaw.mock.calls[0][0].join(' '));
-        expect(sql).toContain('hiddenFromHistory');
-        expect(sql).toContain('timeTakenSecs');
     });
 });

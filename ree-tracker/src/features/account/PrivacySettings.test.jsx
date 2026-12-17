@@ -26,7 +26,7 @@ describe('PrivacySettings', () => {
     const s = await sw();
     await waitFor(() => expect(s).toHaveAttribute('aria-checked', 'false'));
     expect(s).toBeEnabled();
-    expect(s).toHaveAccessibleDescription(/you still appear in rankings/);
+    expect(s).toHaveAccessibleDescription(/you still appear in This week and Overall/);
   });
 
   it('a profile without the field reads on', async () => {

@@ -44,12 +44,8 @@ function Overall({ s }) {
 export default function StandingCard({ standing, tab }) {
   if (!standing) return null;
   if (tab === 'overall') return <Overall s={standing} />;
-  if (tab === 'week') {
-    if (standing.rank == null) return <Lines title="No answers yet this week" lines={[]} />;
-    return <Lines title={`#${standing.rank} of ${standing.of} this week · ${standing.answers} answers`} lines={[]} />;
-  }
-  if (tab === 'exams') {
-    return <Lines title={`#${standing.rank} of ${standing.of} · ${standing.score}%`} lines={[]} />;
-  }
-  return null;
+  const when = tab === 'today' ? 'today' : 'this week';
+  if (standing.rank == null) return <Lines title={`Not on the list ${when} yet`} lines={['Get one question right to join it.']} />;
+  const gap = standing.gapToNext > 0 ? ` · ${standing.gapToNext} behind #${standing.rank - 1}` : '';
+  return <Lines title={`#${standing.rank} of ${standing.of} ${when}`} lines={[`${standing.right} ${standing.right === 1 ? 'question' : 'questions'} right${gap}`]} />;
 }

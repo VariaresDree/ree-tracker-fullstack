@@ -2,19 +2,18 @@
 //
 // Every timed test in one place: mock boards (one subject, a mixed paper, the
 // full three-section board, or a custom set), the Gauntlet ladder, battles
-// with friends, and your past sittings, with a quiet link to the Rankings page
-// (/rankings) under the tabs. These were split between a "Board Simulator"
+// with friends, and your past sittings. These were split between a "Board Simulator"
 // nav item behind a confirm modal and an "Arena" whose label said leaderboards
 // but which opened on battles, with the Gauntlet hidden inside it.
 // The exam runners keep their own URLs (/simulator, /gauntlet/:level,
 // /battle/:id) and light Exams in the nav.
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { lazy } from '../utils/lazyWithRetry';
 import useTabParam from '../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
 import ModeGuide from '../features/exams/ModeGuide';
-import { Zap, Shield, Swords, Trophy, History, ScanLine, FileText, ChevronRight } from '../components/ui/icons';
+import { Zap, Shield, Swords, History, ScanLine, FileText } from '../components/ui/icons';
 import { badgeSeenAt, listAssignedBoard, markAssignedSeen } from '../features/assigned-exams/assignedExamsApi';
 import { newExams } from '../features/assigned-exams/examMath';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -31,9 +30,8 @@ const MockBoardAnalytics = lazy(() => import('../components/MockBoardAnalytics')
 // Mock boards printed on paper, their scanned answer sheets and results.
 const PaperSetsTab = lazy(() => import('../features/paper-sets/PaperSetsTab'));
 
-// Rankings is not a tab: a tab that navigated away moved focus to another page
-// on an arrow key (WCAG 3.2.1). It is a link under the tabs instead, and an old
-// ?tab=rankings link still lands on /rankings.
+// Rankings is its own page in the nav, not a tab here; an old ?tab=rankings
+// link still lands on /rankings.
 const TABS = [
   { id: 'mock', label: 'Mock board', icon: Zap },
   { id: 'assigned', label: 'Assigned', icon: FileText },
@@ -75,20 +73,6 @@ function useNewAssigned(active) {
   return count;
 }
 
-// The way to the Rankings page, where its tab used to be: one quiet line.
-function RankingsLink() {
-  return (
-    <Link
-      to="/rankings"
-      className="self-start inline-flex items-center gap-2 min-h-11 px-3 rounded-[var(--radius-default)] border border-border2 text-sm text-muted2 hover:bg-surface2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-    >
-      <Trophy size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-      <span><span className="font-semibold text-textMain">Rankings</span> · Exams, overall and this week</span>
-      <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-    </Link>
-  );
-}
-
 export default function Exams() {
   const [params] = useSearchParams();
   const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'mock');
@@ -103,7 +87,6 @@ export default function Exams() {
       <PageHeader title="Exams" />
       <ModeGuide folded here={GUIDE_HERE[tab]} />
       <Tabs id="exams" label="Exam types" active={tab} onChange={setTab} tabs={tabs} />
-      <RankingsLink />
 
       <TabPanel id="exams" active={tab}>
       {tab === 'mock' ? (
