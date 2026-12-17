@@ -1,5 +1,5 @@
 // src/features/board-simulator/battleGrades.js
-import { gradeBoardExam, toDisplaySubject, WEAK_TOPIC_ACCURACY, TIME_SINK_MS } from '@ree/shared';
+import { gradeBoardExam, mainSubject, toDisplaySubject, WEAK_TOPIC_ACCURACY, TIME_SINK_MS } from '@ree/shared';
 
 /**
  * The topics of one sitting under the weak mark, from its per-topic tallies
@@ -9,6 +9,12 @@ export const weakTopicsOf = (topicBreakdown) => Object.entries(topicBreakdown ||
   .filter(([, d]) => d.t > 0 && (d.c / d.t) < WEAK_TOPIC_ACCURACY)
   .map(([topic]) => topic);
 
+/**
+ * An assigned exam's per-subject scores: the whole score under its one subject.
+ * The server records it the same way (examHistory.underOneSubject).
+ */
+export const oneSubjectScores = (questions, score) => ({ Math: null, ESAS: null, EE: null, [toDisplaySubject(mainSubject(questions))]: score });
+
 // Post-battle grading: battles run with sanitized questions (no answer keys),
 // so the full diagnostics can only be computed once the server reveals the
 // key at battle-complete. Pure function — unit-tested without React.
@@ -16,8 +22,9 @@ export const weakTopicsOf = (topicBreakdown) => Object.entries(topicBreakdown ||
 // `questions` are the session's mapped questions (userAnswer/userConf baked in
 // at submit). `answerKey` is { [questionId]: answer } and `explanationKey` is
 // { [questionId]: fixedExplanation }, both revealed by the server at
-// battle-complete (sanitization strips them during play).
-export function computeBattleDiagnostics({ questions, answerKey, explanationKey = {}, timeSpentPerQuestion = {}, timeTakenSecs = 0 }) {
+// battle-complete (sanitization strips them during play). `oneSubject`: a
+// battle on an assigned exam.
+export function computeBattleDiagnostics({ questions, answerKey, explanationKey = {}, timeSpentPerQuestion = {}, timeTakenSecs = 0, oneSubject = false }) {
   let correct = 0;
   const subjBreakdown = { Math: { c: 0, t: 0 }, ESAS: { c: 0, t: 0 }, EE: { c: 0, t: 0 } };
   const topicBreakdown = {};
@@ -50,11 +57,13 @@ export function computeBattleDiagnostics({ questions, answerKey, explanationKey 
   const totalItems = mappedQuestions.length;
   const score = totalItems > 0 ? Math.round((correct / totalItems) * 100) : 0;
 
-  const subjectScores = {
+  const spread = {
     Math: subjBreakdown.Math.t > 0 ? Math.round((subjBreakdown.Math.c / subjBreakdown.Math.t) * 100) : null,
     ESAS: subjBreakdown.ESAS.t > 0 ? Math.round((subjBreakdown.ESAS.c / subjBreakdown.ESAS.t) * 100) : null,
     EE: subjBreakdown.EE.t > 0 ? Math.round((subjBreakdown.EE.c / subjBreakdown.EE.t) * 100) : null,
   };
+
+  const subjectScores = oneSubject ? oneSubjectScores(mappedQuestions, score) : spread;
 
   // ONE definition, shared with the API (@ree/shared): the WEIGHTED general
   // average plus the subject floor. `score` stays the raw share correct.

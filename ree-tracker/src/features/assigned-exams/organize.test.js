@@ -30,14 +30,14 @@ const EE = [
 ];
 
 describe('subjects', () => {
-  it('puts a set under its own subject, or Mixed', () => {
+  it('puts every set under one of the three subjects, by most of its questions when an old list says Mixed', () => {
     expect(subjectOf({ subject: 'Math' })).toBe('Mathematics');
-    expect(subjectOf({ subject: 'Mixed' })).toBe('Mixed');
-    expect(subjectOf({})).toBe('Mixed');
+    expect(subjectOf({ subject: 'Mixed', topics: [{ subject: 'EE', topic: 'Electronics', count: 4 }, { subject: 'ESAS', topic: 'Fluids', count: 3 }, { subject: 'ESAS', topic: 'Physics', count: 3 }] })).toBe('ESAS');
+    expect(subjectOf({})).toBe('Mathematics');
   });
   it('lists the subjects present in board order, with counts', () => {
-    const tabs = subjectTabs([{ subject: 'EE' }, { subject: 'Mixed' }, { subject: 'Mathematics' }, { subject: 'EE' }]);
-    expect(tabs.map((x) => [x.value, x.label, x.count])).toEqual([['Mathematics', 'Math', 1], ['EE', 'EE', 2], ['Mixed', 'Mixed', 1]]);
+    const tabs = subjectTabs([{ subject: 'EE' }, { subject: 'Mathematics' }, { subject: 'Mixed', topics: [{ subject: 'EE', count: 1 }] }]);
+    expect(tabs.map((x) => [x.value, x.label, x.count])).toEqual([['Mathematics', 'Math', 1], ['EE', 'EE', 2]]);
   });
 });
 
@@ -126,6 +126,6 @@ describe('the rest', () => {
 
   it('offers Whole subject, then the subject’s topics in order', () => {
     expect(topicChoices('EE', SYLLABUS).map((o) => o.label)).toEqual(['Whole subject', 'Electric Circuits 1', 'Power System Analysis', 'Power System Protection']);
-    expect(topicChoices('Mixed', SYLLABUS).map((o) => o.label).slice(0, 2)).toEqual(['Whole subject', 'Algebra (Math)']);
+    expect(topicChoices(null, SYLLABUS).map((o) => o.label).slice(0, 2)).toEqual(['Whole subject', 'Algebra (Math)']);
   });
 });

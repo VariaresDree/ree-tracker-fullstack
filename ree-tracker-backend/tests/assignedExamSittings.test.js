@@ -182,6 +182,16 @@ describe('finalize tags a sitting with its assigned exam', () => {
         expect(prisma.questionAttempt.findMany.mock.calls[0][0].where).toEqual({ userId: 'ana', sessionId: 's1' });
     });
 
+    it('grades it as one subject: a missed question filed under another doesn’t fail it', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ sessionId: 's1', subject: 'ESAS', total: 149, correct: 120 }, { sessionId: 's1', subject: 'EE', total: 1, correct: 0 }]);
+        const res = await finalize({ kind: 'assigned', assignedExamId: 'x1' });
+        expect(res.body).toMatchObject({ verdict: 'PASSED', generalAverage: 80, subjectScores: { ESAS: 80 } });
+        expect(stored().subjectScores).toEqual({ ESAS: 80 });
+        // Any other mock keeps the board's floor on each subject.
+        answered = ['other'];
+        expect((await finalize({ kind: 'custom' })).body.verdict).not.toBe('PASSED');
+    });
+
     it('not when the sitting holds another question', async () => {
         answered = ['q1', 'other'];
         await finalize({ kind: 'assigned', assignedExamId: 'x1' });

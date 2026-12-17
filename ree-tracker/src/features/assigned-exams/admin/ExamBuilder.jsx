@@ -12,7 +12,7 @@
 // section from its title, the topic from the one 70% of its items share.
 import { useEffect, useId, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { mainSubject, toDisplaySubject } from '@ree/shared';
 import { useStore } from '../../../store/useStore';
 import {
   Badge, Button, Card, EmptyState, FormField, Input, SectionHeader, SegmentedControl, Select, Skeleton,
@@ -35,11 +35,6 @@ const editSignature = (form, picked, place) => JSON.stringify([form, picked.map(
 // Left to the server (a new set): the section from the title, the topic from the items.
 const AUTO = 'auto';
 const NEW_PLACE = { sectionId: AUTO, topicId: AUTO };
-/** The picked questions' one subject, or Mixed (its Topic field then lists every subject's). */
-const subjectOfPicked = (picked) => {
-  const subjects = new Set(picked.map((q) => normalizeSubject(q.subject)));
-  return subjects.size === 1 ? [...subjects][0] : 'Mixed';
-};
 
 const RANDOM_SIZES = [10, 25, 50, 100];
 const letter = (i) => String.fromCharCode(65 + i);
@@ -77,7 +72,7 @@ function QuestionMeta({ q }) {
   const diff = difficultyOf(q);
   return (
     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-      <Badge tone="signal">{toDisplaySubject(normalizeSubject(q.subject))}</Badge>
+      <Badge tone="signal">{toDisplaySubject(q.subject)}</Badge>
       <span className="text-xs font-bold text-textMain truncate max-w-full">{q.subtopic || 'Uncategorized'}</span>
       <StatusPill dot={false} tone={difficultyTone(diff)}>{diff.toLowerCase()}</StatusPill>
       {q.isFlagged && <StatusPill tone="danger">Reported</StatusPill>}
@@ -301,7 +296,7 @@ export default function ExamBuilder({ examId = null, onDone }) {
   }, [dirty]);
   const back = () => (dirty && !saving ? setLeaving(true) : onDone(null));
 
-  const pickedSubject = subjectOfPicked(picked);
+  const pickedSubject = mainSubject(picked);
   const chosenSection = context.sections.find((x) => x.id === place.sectionId);
   const sectionHint = place.sectionId === AUTO ? 'Read off the title: Preboard, Topic Check, Practice Problems, …'
     : chosenSection ? (chosenSection.mode === 'practice' ? 'Learners start it as untimed practice.' : 'Learners start it timed.') : undefined;

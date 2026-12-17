@@ -12,7 +12,7 @@
 'use strict';
 
 const prisma = require('../config/db');
-const { normalizeSubject, fallbackDisplayName, matchOption } = require('@ree/shared');
+const { normalizeSubject, mainSubject, fallbackDisplayName, matchOption } = require('@ree/shared');
 const { explanationProblems } = require('../schemas/modulePackSchemas');
 const questionPool = require('./questionPool');
 const { lockedQuestionIds } = require('./answerGate');
@@ -80,12 +80,6 @@ const RUN_SELECT = {
 // with two, each could work out the other's score.
 const CLASS_MIN = 3;
 const PASS = 70;
-
-/** One subject when every question shares it, else 'Mixed'. */
-function subjectOf(questions) {
-    const subjects = new Set((questions || []).map((q) => normalizeSubject(q.subject)));
-    return subjects.size === 1 ? [...subjects][0] : 'Mixed';
-}
 
 /**
  * Pure: an exam's question ids and the bank's rows ({id, subject, subtopic})
@@ -227,7 +221,8 @@ async function prepare(input, prior = null, client = prisma) {
             : `Only ${questions.length} of those questions are still in the bank. Pick at least ${MIN_ITEMS}.`);
     }
     const publishing = input.status === 'published';
-    const subject = subjectOf(questions);
+    // Most of its questions' subject: a paper may reuse a few filed under another.
+    const subject = mainSubject(questions) || questions[0].subject;
     const place = await placement(input, prior, questions, subject, client);
     return {
         title: input.title,
@@ -251,8 +246,8 @@ const given = (value, prior, key) => (value !== undefined ? value : prior && pri
 async function checkedTopic(topicId, subject, client = prisma) {
     const topic = await client.topic.findUnique({ where: { id: topicId }, select: { id: true, subject: true, name: true, active: true } });
     if (!topic || !topic.active) throw new AssignedExamError(422, 'That topic isn’t in the syllabus any more. Pick another.');
-    if (subject !== 'Mixed' && normalizeSubject(topic.subject) !== subject) {
-        throw new AssignedExamError(422, `${topic.name} is under ${normalizeSubject(topic.subject)}; this set's questions are ${subject}.`);
+    if (normalizeSubject(topic.subject) !== subject) {
+        throw new AssignedExamError(422, `${topic.name} is under ${normalizeSubject(topic.subject)}; most of this set's questions are ${subject}.`);
     }
     return topic;
 }
@@ -671,7 +666,7 @@ async function proof(id) {
 }
 
 module.exports = {
-    AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, sittingsFor, subjectOf, topicsOf, summarize, rankFirsts, listForAdmin, getForAdmin, create, update, setStatus, remove,
+    AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, sittingsFor, topicsOf, summarize, rankFirsts, listForAdmin, getForAdmin, create, update, setStatus, remove,
     listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
     arrange, listContext, checkedTopic, seenAtFor, markSeen,
 };

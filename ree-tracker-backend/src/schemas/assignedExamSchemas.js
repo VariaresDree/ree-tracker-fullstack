@@ -1,7 +1,7 @@
 const { z } = require('zod');
 
-// Admin › Assigned exams. The subject isn't sent: the server reads it off the
-// questions (services/assignedExams.subjectOf).
+// Admin › Assigned exams. The subject isn't sent: the server takes the one
+// most of its questions have (@ree/shared mainSubject).
 // Any size the admin likes, up to a full PRC board's worth (3 × 100), and any
 // time up to a day: a 300-item EE paper at the board's pace is 18 hours.
 const MIN_ITEMS = 1;

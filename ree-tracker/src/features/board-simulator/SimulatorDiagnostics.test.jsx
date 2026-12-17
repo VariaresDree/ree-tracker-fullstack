@@ -53,6 +53,17 @@ describe('what comes next', () => {
     expect(listAssignedExams).toHaveBeenCalledWith({ fresh: true });
   });
 
+  it('an ESAS exam that reuses an EE question still reads as one subject, and practises only ESAS topics', () => {
+    const q = (id, subject, subtopic, userAnswer) => ({ ...QS[0], id, subject, subtopic, answer: 'A', userAnswer });
+    const qs = [q('a', 'ESAS', 'Fluid Mechanics', 'A'), q('b', 'ESAS', 'Fluid Mechanics', 'B'), q('c', 'ESAS', 'Thermodynamics', 'A'), q('d', 'EE', 'Electromagnetism', 'B')];
+    const e = { ...engine(), config: { retake: { kind: 'assigned', assignedExamId: 'x1', title: 'ESAS Weekly Exam 2 (ESAS) CG2026A' } } };
+    render(<MemoryRouter><SimulatorDiagnostics session={{ ...session({ verdict: 'FAILED', score: 50, generalAverage: 50, sessionId: 's1' }), questions: qs }} engine={e} /></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'By topic' })).toBeInTheDocument();
+    expect(screen.queryByText('Not asked')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Practise your weakest topic' })).toBeInTheDocument();
+    expect(screen.getByText('20 questions from the bank on Fluid Mechanics.')).toBeInTheDocument();
+  });
+
   it('a one-subject assigned set reads as a score against the pass mark, by subtopic, with its own ways on', async () => {
     const e = { ...engine(), config: { retake: { kind: 'assigned', assignedExamId: 'x1', title: 'Circuits - Test (EE)', timeLimitSecs: 3600 } } };
     const qs = QS.map((q, i) => ({ ...q, subtopic: 'Electric Circuits 1', subtopicName: i === 0 ? 'Nodal Analysis' : 'Ohm’s Law' }));

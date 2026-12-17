@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { toDisplaySubject } from '@ree/shared';
 import { Badge, Button, FormField, Select, StatusPill } from '../../../components/ui';
 import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Trash2 } from '../../../components/ui/icons';
 import { topicsLine, whenLabel } from '../examMath';
@@ -17,10 +16,9 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
   const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const published = exam.status === 'published';
-  const subject = exam.subject === 'Mixed' ? 'Mixed subjects' : toDisplaySubject(exam.subject);
   const moreId = `more-${exam.id}`;
   const section = ctx.sectionOf(exam);
-  const chips = [...(exam.subject === 'Mixed' ? [subject] : []), ...rowChips(exam, { practice: section.mode === 'practice' })];
+  const chips = rowChips(exam, { practice: section.mode === 'practice' });
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

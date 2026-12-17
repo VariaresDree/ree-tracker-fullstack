@@ -33,6 +33,13 @@ describe('computeBattleDiagnostics', () => {
     expect(diagnostics.timeTakenSecs).toBe(300);
   });
 
+  it('a battle on an assigned exam is graded as its one subject, with no floor for a question from another', () => {
+    const esas = [1, 2, 3, 4].map((n) => ({ id: `e${n}`, subject: 'ESAS', subtopic: 'Fluids', userAnswer: 'A' }));
+    const set = { questions: [...esas, { id: 'x', subject: 'EE', subtopic: 'Waves', userAnswer: 'A' }], answerKey: { e1: 'A', e2: 'A', e3: 'A', e4: 'A', x: 'B' } };
+    expect(computeBattleDiagnostics({ ...set, oneSubject: true }).diagnostics).toMatchObject({ score: 80, generalAverage: 80, verdict: 'PASSED', subjectScores: { Math: null, ESAS: 80, EE: null } });
+    expect(computeBattleDiagnostics(set).diagnostics.verdict).not.toBe('PASSED');
+  });
+
   it('patches the real answers into the questions for the review screen', () => {
     const { mappedQuestions } = computeBattleDiagnostics({ questions, answerKey });
     expect(mappedQuestions.map((q) => q.answer)).toEqual(['4', '20 Ω', 'C', 'B']);

@@ -592,7 +592,7 @@ model AssignedExam {
   id            String    @id @default(uuid())
   title         String
   description   String?
-  // 'Mathematics' | 'ESAS' | 'EE', or 'Mixed' when the questions span several.
+  // 'Mathematics' | 'ESAS' | 'EE': the one most of its questions have.
   subject       String
   questionIds   String[]
   timeLimitSecs Int

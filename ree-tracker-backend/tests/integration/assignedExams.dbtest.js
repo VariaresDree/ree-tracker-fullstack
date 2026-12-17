@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Assigned exams against a real Postgres: a finalised sitting is tagged only
 // when its answers are the exam's, and the JSON-path reads behind the learner's
@@ -122,5 +124,20 @@ describe('sections and arranging, against the migrated tables', () => {
         expect(await sections.remove(added.id, 'quizzes')).toEqual({ moved: 1 });
         const back = await prisma.assignedExam.findUnique({ where: { id: examId }, select: { sectionId: true, kind: true } });
         expect(back).toEqual({ sectionId: 'quizzes', kind: 'quiz' });
+    });
+});
+
+describe('migration 20270119000000: no set is Mixed', () => {
+    it('puts a Mixed set under the subject most of its questions have, and leaves the rest', async () => {
+        const sql = fs.readFileSync(path.join(__dirname, '../../prisma/migrations/20270119000000_assigned_exam_main_subject/migration.sql'), 'utf8');
+        const rows = [['m1', 'ESAS'], ['m2', 'ESAS'], ['m3', 'EE'], ['m4', 'Math']];
+        await prisma.question.createMany({ data: rows.map(([n, subject]) => ({ id: Q(n), subject, subtopic: 'T', text: `Q${n}`, options: ['a', 'b'], answer: 'a' })) });
+        const set = (title, questionIds, subject) => ({ title: `${RUN} ${title}`, subject, questionIds, timeLimitSecs: 600, createdBy: U(1) });
+        await prisma.assignedExam.createMany({ data: [
+            set('most', [Q('m3'), Q('m1'), Q('m2')], 'Mixed'), set('tie', [Q('m3'), Q('m4')], 'Mixed'), set('own', [Q('m1')], 'EE'),
+        ] });
+        await prisma.$executeRawUnsafe(sql);
+        const now = await prisma.assignedExam.findMany({ where: { title: { in: ['most', 'tie', 'own'].map((t) => `${RUN} ${t}`) } }, select: { title: true, subject: true } });
+        expect(Object.fromEntries(now.map((e) => [e.title.slice(RUN.length + 1), e.subject]))).toEqual({ most: 'ESAS', tie: 'Mathematics', own: 'EE' });
     });
 });

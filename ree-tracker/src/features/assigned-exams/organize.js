@@ -14,29 +14,29 @@
 //     grouped by topic, in syllabus order.
 // Inside a group, sets go by their stored place (sortOrder; Arrange), then by
 // series ("… 1", "… 2") and title.
-import { normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { CANONICAL_SUBJECTS, mainSubject, normalizeSubject, toDisplaySubject } from '@ree/shared';
 
 export const WHOLE = 'whole';
 export const UNSORTED = 'unsorted';
 const LAST = Number.MAX_SAFE_INTEGER;
 
-const SUBJECT_ORDER = ['Mathematics', 'ESAS', 'EE', 'Mixed'];
-const subjectLabel = (s) => (s === 'Mixed' ? 'Mixed' : toDisplaySubject(s));
-
-/** The subject tab a set sits under: its own subject, or Mixed. */
+/**
+ * The subject tab a set sits under, always one of the board's three: the
+ * server's word, or, for a list kept on the device from when a set could be
+ * "Mixed", the subject most of its questions have.
+ */
 export function subjectOf(exam) {
-  const s = exam.subject && exam.subject !== 'Mixed' ? normalizeSubject(exam.subject) : null;
-  return SUBJECT_ORDER.includes(s) ? s : 'Mixed';
+  return mainSubject([exam]) || mainSubject(exam.topics) || CANONICAL_SUBJECTS[0];
 }
 
 /** "EE", "Math": a set's subject as a tab names it. */
-export const subjectName = (exam) => subjectLabel(subjectOf(exam));
+export const subjectName = (exam) => toDisplaySubject(subjectOf(exam));
 
 /** The subjects in `items`, in board order, each with how many sets. */
 export function subjectTabs(items) {
   const n = {};
   for (const e of items || []) { const s = subjectOf(e); n[s] = (n[s] || 0) + 1; }
-  return SUBJECT_ORDER.filter((s) => n[s]).map((value) => ({ value, label: subjectLabel(value), count: n[value] }));
+  return CANONICAL_SUBJECTS.filter((s) => n[s]).map((value) => ({ value, label: toDisplaySubject(value), count: n[value] }));
 }
 
 const unsorted = { id: UNSORTED, name: 'Unsorted', mode: 'timed', sortOrder: LAST };
@@ -63,7 +63,7 @@ export const bySetOrder = (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
   || seriesOf(a.title).localeCompare(seriesOf(b.title), undefined, { numeric: true })
   || String(a.title).localeCompare(String(b.title), undefined, { numeric: true });
 
-const subjectRank = (s) => { const i = SUBJECT_ORDER.indexOf(s); return i < 0 ? LAST : i; };
+const subjectRank = (s) => { const i = CANONICAL_SUBJECTS.indexOf(s); return i < 0 ? LAST : i; };
 const topicKey = (t) => t.key || `topic:${t.id}`;
 
 function groupInto(exams, keyOf, metaOf) {
@@ -122,7 +122,7 @@ export function bySection(exams, context) {
     // groups would all read "Whole subject", so each names its subject.
     const manySubjects = new Set(topics.map((t) => t.subject)).size > 1;
     b.groups = topics.map((t) => ({
-      key: `${b.key}|${t.key}`, name: manySubjects && t.kind === WHOLE ? `Whole ${subjectLabel(t.subject)}` : t.name,
+      key: `${b.key}|${t.key}`, name: manySubjects && t.kind === WHOLE ? `Whole ${toDisplaySubject(t.subject)}` : t.name,
       topic: t.topic, subject: t.subject, exams: t.exams.slice().sort(bySetOrder),
     }));
     b.exams = b.groups.flatMap((g) => g.exams);
@@ -162,9 +162,9 @@ export const cardId = (key) => `card-${String(key).replace(/[^a-z0-9]+/gi, '-')}
 /** A list with more cards than this opens with them folded to one line each. */
 export const FOLD_ABOVE = 3;
 
-/** The subject's topics, for a Topic field: Whole subject (null) first. */
+/** The subject's topics, for a Topic field: Whole subject (null) first. No subject yet (a new set with nothing picked): every subject's, named. */
 export function topicChoices(subject, syllabus) {
-  const own = (syllabus || []).filter((t) => subject === 'Mixed' || normalizeSubject(t.subject) === subject)
+  const own = (syllabus || []).filter((t) => !subject || normalizeSubject(t.subject) === subject)
     .sort((a, b) => subjectRank(normalizeSubject(a.subject)) - subjectRank(normalizeSubject(b.subject)) || (a.sortOrder ?? LAST) - (b.sortOrder ?? LAST));
-  return [{ value: '', label: 'Whole subject' }, ...own.map((t) => ({ value: t.id, label: subject === 'Mixed' ? `${t.name} (${subjectLabel(normalizeSubject(t.subject))})` : t.name }))];
+  return [{ value: '', label: 'Whole subject' }, ...own.map((t) => ({ value: t.id, label: subject ? t.name : `${t.name} (${toDisplaySubject(t.subject)})` }))];
 }

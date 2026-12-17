@@ -59,6 +59,21 @@ function normalizeSubject(s) {
 }
 
 /**
+ * The board subject most of `rows` have ({ subject, count? }; count 1 when left
+ * out), or null when none has one. A set is under one of the three subjects even
+ * when a few of its questions are filed under another; a tie goes to board order.
+ */
+function mainSubject(rows) {
+    const n = Object.fromEntries(CANONICAL_SUBJECTS.map((s) => [s, 0]));
+    for (const r of rows || []) {
+        const s = normalizeSubject(r.subject);
+        if (s in n) n[s] += r.count ?? 1;
+    }
+    const top = CANONICAL_SUBJECTS.reduce((a, b) => (n[b] > n[a] ? b : a));
+    return n[top] > 0 ? top : null;
+}
+
+/**
  * Short display label. Use this instead of `s === 'Mathematics' ? 'Math' : s`,
  * which was written out by hand in five different components.
  */
@@ -81,6 +96,7 @@ function getSubjectFilter(subjectStr) {
 
 module.exports = {
     normalizeSubject,
+    mainSubject,
     toDisplaySubject,
     getSubjectFilter,
     SUBJECT_CANONICAL,

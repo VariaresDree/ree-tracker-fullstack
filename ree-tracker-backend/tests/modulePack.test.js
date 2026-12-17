@@ -446,6 +446,17 @@ describe('POST /import-pack', () => {
     });
 });
 
+describe('a question the bank has under two subjects', () => {
+    it('takes the copy in the pack’s subject, and the other one only when it is alone', async () => {
+        live.set(stemKey('Find $x$ in item 1.'), ['ee-older', 'math-newer']);
+        live.set(stemKey('Find $x$ in item 2.'), ['ee-alone']);
+        prisma.question.findMany.mockImplementation(async ({ where }) => where.id.in.map((id) => ({ id, subject: id.startsWith('ee') ? 'EE' : 'Mathematics', options: ['1', '2', '3', '4'], answer: '3' })));
+        const res = await send(pack());
+        expect(res.body).toMatchObject({ ok: true, preview: { questions: { reused: 2, new: 2 } } });
+        expect(examCreate.mock.calls[0][0].data.questionIds).toEqual(['math-newer', 'ee-alone']);
+    });
+});
+
 describe('pictures in a pack', () => {
     const pictures = require('./helpers/pictures');
     const withPicture = (over = {}) => pack({
