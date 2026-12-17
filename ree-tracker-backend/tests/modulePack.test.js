@@ -51,7 +51,7 @@ beforeEach(() => {
     invalidateTopicCache();
     live = new Map();
     vi.spyOn(prisma, '$queryRaw').mockImplementation(async (strings, keys) => (
-        Array.isArray(keys) ? keys.filter((k) => live.has(k)).map((k) => ({ id: live.get(k), k })) : []
+        Array.isArray(keys) ? keys.flatMap((k) => [live.get(k) ?? []].flat().map((id) => ({ id, k }))) : []
     ));
     created = [];
     vi.spyOn(prisma.question, 'createMany').mockImplementation(async ({ data }) => { created.push(...data); return { count: data.length }; });
@@ -128,6 +128,19 @@ describe('POST /import-pack', () => {
         expect(examCreate.mock.calls[0][0].data.questionIds).toEqual([created[0].id, 'live-2', created[1].id]);
     });
 
+    it('keeps every question that shares its text with another but not its choices', async () => {
+        const text = 'Which of the following statements is FALSE?';
+        const res = await send(pack({
+            questions: [q(1, { text }), q(2, { text, options: ['5', '6', '3', '7'] }), q(3, { text, options: ['4', '3', '2', '1'], answer: '3' })],
+            sets: [{ title: 'ESAS Weekly Exam 3', timeLimitMins: 30, items: [1, 2, 3] }],
+        }));
+        expect(res.body.preview.sets[0]).toMatchObject({ items: 2, listed: 3 });
+        // Item 3 is item 1 with its choices in another order: the one real repeat.
+        expect(res.body).toMatchObject({ ok: true, created: 2, preview: { questions: { new: 2, repeats: 1 } } });
+        expect(res.body.warnings).toEqual(['"ESAS Weekly Exam 3": item 3 repeats an earlier item, so it\'s left out once.']);
+        expect(examCreate.mock.calls[0][0].data.questionIds).toEqual([created[0].id, created[1].id]);
+    });
+
     it('refuses the whole pack, listing every problem, and writes nothing', async () => {
         vi.mocked(prisma.assignedExam.findMany).mockResolvedValue([{ title: 'algebra - test' }]);
         const res = await send(pack({
@@ -175,6 +188,16 @@ describe('POST /import-pack', () => {
             expect(res.body.warnings).toEqual(["Item 1: an older bank question has this text with different choices, so the pack's version is added as a new question."]);
             expect(created.map((r) => r.text)).toEqual([q(1).text, q(2).text]);
             expect(examCreate.mock.calls[0][0].data.questionIds).toEqual([created[0].id, created[1].id]);
+        });
+
+        it('is found among several copies of the same text', async () => {
+            live.set(stemKey(q(1).text), ['old-copy', 'exact']);
+            vi.mocked(prisma.question.findMany).mockImplementation(async ({ where, select }) => where.id.in.map((id) => (
+                select?.options ? { id, options: id === 'exact' ? ['4', '3', '2', '1'] : ['7', '8', '9', '3'], answer: '3' } : { id, subject: 'Mathematics' }
+            )));
+            const res = await send(pack({ questions: [q(1)], sets: [{ title: 'S', timeLimitMins: 5, items: [1] }] }));
+            expect(res.body).toMatchObject({ ok: true, created: 0, warnings: [], preview: { questions: { new: 0, reused: 1 } } });
+            expect(examCreate.mock.calls[0][0].data.questionIds).toEqual(['exact']);
         });
 
         it('is not reused when only the key differs', async () => {
@@ -447,6 +470,12 @@ describe('scripts/check-module-pack', () => {
         ] }));
         expect(out.warnings).toEqual([`"T": item 1 repeats an earlier item, so it's left out once.`]);
         expect(out.problems).toEqual(['Two sets are named "t".']);
+    });
+
+    it('sees a repeat by its text, choices and key, not by its text alone', () => {
+        const text = 'Which is FALSE?';
+        const out = checkPack(pack({ questions: [q(1, { text }), q(2, { text, options: ['5', '6', '3', '7'] }), q(3, { text })], sets: [{ title: 'T', timeLimitMins: 5, items: [1, 2, 3] }] }));
+        expect(out.warnings).toEqual([`"T": item 3 repeats an earlier item, so it's left out once.`]);
     });
 
     it('knows the default sections, and only warns on another (an admin may have added it)', () => {

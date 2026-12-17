@@ -9,8 +9,9 @@
 // a topic outside the subject, a set naming a missing item or an existing
 // title, unless the pack marks that set to replace it) refuses the whole pack,
 // with every problem listed. A question whose
-// stem is already live is reused, not copied, so importing the same pack
-// twice adds nothing twice; a repeat inside the pack points at its first.
+// text, choices and key are already live is reused, not copied, so importing
+// the same pack twice adds nothing twice; a repeat inside the pack points at
+// its first.
 
 'use strict';
 
@@ -19,7 +20,7 @@ const { hasUnbalancedMath, normalizeSubject } = require('@ree/shared');
 const prisma = require('../config/db');
 const { resolveQuestionTopic } = require('./topicResolver');
 const { buildQuestionCreateData, storageOrder } = require('./reviewService');
-const { answerOf, explanationProblems, duplicateTitles, repeatInSet } = require('../schemas/modulePackSchemas');
+const { answerOf, choicesKey, explanationProblems, duplicateTitles, repeatInSet } = require('../schemas/modulePackSchemas');
 const { SUBJECT_VARIANTS } = require('../utils/subject');
 const questionBankCache = require('./questionBankCache');
 const assignedExams = require('./assignedExams');
@@ -30,17 +31,16 @@ const WHOLE_SUBJECT = 'whole subject';
 
 const CREATE_CHUNK = 100;
 
-/** A choice compared loosely: no spaces, no `$` or `\(`/`\)` math markers, any case. */
-const choiceKey = (s) => String(s ?? '').replace(/\\\(|\\\)/g, '').replace(/[\s$]/g, '').toLowerCase();
-
-/** The live questions whose stems are among `keys`: Map stem → id. */
+/** The live questions whose stems are among `keys`: Map stem → ids, oldest first. */
 async function liveStems(keys) {
     if (keys.length === 0) return new Map();
     const rows = await prisma.$queryRaw`
-        SELECT DISTINCT ON (k) "id", k FROM (
+        SELECT "id", k FROM (
             SELECT "id", lower(regexp_replace("text", '[[:space:]$]', '', 'g')) AS k, "createdAt" FROM "Question"
         ) q WHERE k = ANY(${keys}::text[]) ORDER BY k, "createdAt" ASC`;
-    return new Map(rows.map((r) => [r.k, r.id]));
+    const out = new Map();
+    for (const r of rows) out.set(r.k, [...(out.get(r.k) || []), r.id]);
+    return out;
 }
 
 /** Each distinct topic the pack names, resolved in its subject; unknown ones become problems. */
@@ -142,7 +142,7 @@ async function importPack(pack, userId) {
         if (new Set(q.options).size !== q.options.length) problems.push(`${label}: two choices read the same.`);
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
         for (const p of explanationProblems(q.explanation, answer)) problems.push(`${label}: ${p}.`);
-        byRef.set(String(q.ref), { q, answer, key: stemKey(q.text) });
+        byRef.set(String(q.ref), { q, answer, key: stemKey(q.text), same: choicesKey(q.options, answer) });
     }
 
     // An item may name a subtopic of its topic; the import tags its question with it.
@@ -170,35 +170,35 @@ async function importPack(pack, userId) {
 
     const live = await liveStems([...new Set([...byRef.values()].filter((x) => !x.named).map((x) => x.key))]);
 
-    // A new-question pack reuses a live question only when it is the same
-    // question: same choices and key, not just the same stem. An older bank
-    // copy with other choices would otherwise stand in for the handout's.
-    // (An explanation pack keeps reusing it; its key check below decides.)
-    const sameAsLive = new Map();
-    if (!pack.updateExplanations && live.size) {
-        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set(live.values())] } }, select: { id: true, options: true, answer: true } });
-        for (const r of rows) sameAsLive.set(r.id, r);
+    // A live question is reused only when it is the same question: same choices
+    // and key, not just the same stem, whichever of the bank's copies that is.
+    // Another question under the same stem would otherwise stand in for the
+    // handout's. (An explanation pack falls back to the oldest copy; its key
+    // check below decides.)
+    const liveKey = new Map();
+    if (live.size) {
+        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set([...live.values()].flat())] } }, select: { id: true, options: true, answer: true } });
+        for (const r of rows) liveKey.set(r.id, choicesKey(r.options, r.answer));
     }
-    const differsFromLive = (x, id) => {
-        if (pack.updateExplanations) return false;
-        const row = sameAsLive.get(id);
-        if (!row) return false;
-        const choices = (opts) => (opts || []).map(choiceKey).sort().join('|');
-        return choices(row.options) !== choices(x.q.options) || choiceKey(row.answer) !== choiceKey(x.answer);
+    const liveFor = (x) => {
+        const ids = live.get(x.key) || [];
+        return ids.find((id) => liveKey.get(id) === x.same) ?? (pack.updateExplanations ? ids[0] : undefined);
     };
 
-    const firstOfStem = new Map();
+    const firstOf = new Map(); // a new question's text, choices and key → its first item
     let reused = 0;
     let repeats = 0;
     for (const [ref, x] of byRef) {
         if (x.named) { x.id = x.named; reused += 1; continue; }
-        if (live.has(x.key) && differsFromLive(x, live.get(x.key))) {
-            warnings.push(`Item ${ref}: an older bank question has this text with different choices, so the pack's version is added as a new question.`);
-        } else if (live.has(x.key)) { x.id = live.get(x.key); reused += 1; continue; }
-        if (firstOfStem.has(x.key)) { x.id = firstOfStem.get(x.key).id; x.repeatOf = firstOfStem.get(x.key).ref; repeats += 1; continue; }
+        const liveId = liveFor(x);
+        if (liveId) { x.id = liveId; reused += 1; continue; }
+        const itself = `${x.key}>${x.same}`;
+        const first = firstOf.get(itself);
+        if (first) { x.id = first.id; x.repeatOf = first.ref; repeats += 1; continue; }
+        if (live.has(x.key)) warnings.push(`Item ${ref}: an older bank question has this text with different choices, so the pack's version is added as a new question.`);
         x.id = randomUUID();
         x.isNew = true;
-        firstOfStem.set(x.key, { id: x.id, ref });
+        firstOf.set(itself, { id: x.id, ref });
     }
 
     // A reused question takes the item's subtopic only when it has none yet, and
@@ -262,9 +262,11 @@ async function importPack(pack, userId) {
     const preview = {
         subject,
         topic: topics.get(pack.topic)?.name || pack.topic,
-        questions: { total: pack.questions.length, new: firstOfStem.size, reused, repeats, updated: updates.length, tagged: tags.length },
+        questions: { total: pack.questions.length, new: firstOf.size, reused, repeats, updated: updates.length, tagged: tags.length },
         sets: sets.map((s) => ({
             title: s.title, kind: s.kind, items: s.ids.length, minutes: s.timeLimitMins,
+            // How many the pack lists, when some are left out as repeats.
+            ...(s.items.length !== s.ids.length ? { listed: s.items.length } : {}),
             // A replaced set keeps its place unless the pack names one (null: kept).
             section: s.replaces && s.section === undefined ? null : s.sectionName ?? null,
             topic: s.replaces && s.topic === undefined ? null : s.topicName ?? null,

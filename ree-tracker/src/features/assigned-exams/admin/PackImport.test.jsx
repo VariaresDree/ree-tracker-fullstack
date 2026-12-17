@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { apiRequest } from '../../../services/dbQueries';
 import PackImport from './PackImport';
-import { groupProblems, importLabel, keyOf } from '../examMath';
+import { groupProblems, groupWarnings, importLabel, keyOf, packItems } from '../examMath';
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
@@ -26,6 +26,21 @@ beforeEach(() => {
   apiRequest.mockImplementation(async (url, method, body) => (body.dryRun
     ? { ok: true, problems: [], warnings: [], preview }
     : { ok: true, problems: [], warnings: [], preview, created: 340, sets: [{ id: 'x1', title: 'Algebra - Test', items: 50, status: body.publish ? 'published' : 'draft' }] }));
+});
+
+describe('groupWarnings and packItems', () => {
+  it('says a repeated note once for all its items, and what was left out first', () => {
+    const older = "an older bank question has this text with different choices, so the pack's version is added as a new question.";
+    expect(groupWarnings([`Item 1: ${older}`, `Item 38: ${older}`, '"ESAS 3 (ESAS)": item 48 repeats an earlier item, so it\'s left out once.', 'Something else.'])).toEqual([
+      'Item 48: left out, because the set already has the same question with the same choices.', `Items 1, 38: ${older}`, 'Something else.',
+    ]);
+    expect(groupWarnings(undefined)).toEqual([]);
+  });
+
+  it('shows how many of the pack’s items a set keeps', () => {
+    expect(packItems({ items: 145, listed: 149 })).toBe('145 of 149 items');
+    expect(packItems({ items: 100 })).toBe('100 items');
+  });
 });
 
 describe('PackImport', () => {
