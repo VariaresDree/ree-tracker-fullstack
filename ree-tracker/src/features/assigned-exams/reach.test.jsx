@@ -54,8 +54,8 @@ describe('results as CSV', () => {
   const data = {
     exam: { title: 'EE prelim, week 3' },
     learners: [
-      { displayName: 'Ana', first: 40, best: 100, attempts: 3, last: '2026-11-23T06:05:00Z', firstMode: 'BOARD_SIM' },
-      { displayName: '=cmd', first: 90, best: 90, attempts: 1, last: '2026-11-21T00:00:00Z', firstMode: 'BATTLE' },
+      { rank: 2, displayName: 'Ana', first: 40, firstTimeSecs: 5400, best: 100, attempts: 3, last: '2026-11-23T06:05:00Z', firstMode: 'BOARD_SIM' },
+      { rank: 1, displayName: '=cmd', first: 90, firstTimeSecs: null, best: 90, attempts: 1, last: '2026-11-21T00:00:00Z', firstMode: 'BATTLE' },
     ],
     items: [
       { questionId: 'q5', pct: 0, correct: 0, answered: 3, question: { text: 'Slip, "s", of a motor', subject: 'EE', subtopic: 'Machinery 1' } },
@@ -66,10 +66,10 @@ describe('results as CSV', () => {
   it('lists the learners, then the questions hardest first, quoted and formula-safe', () => {
     const lines = examResultsCsv(data).split('\r\n');
     expect(lines[0]).toBe('"EE prelim, week 3"');
-    expect(lines[1]).toBe('Learner,First try %,Best %,Tries,Last taken (Manila),First taken');
-    expect(lines[2]).toBe('Ana,40,100,3,2026-11-23 14:05,Alone');
+    expect(lines[1]).toBe('Place,Learner,First try %,Time (min),Best %,Tries,Last taken (Manila),First taken');
+    expect(lines[2]).toBe('2,Ana,40,90,100,3,2026-11-23 14:05,Alone');
     // A name a spreadsheet would run as a formula is kept as text.
-    expect(lines[3]).toBe("'=cmd,90,90,1,2026-11-21 08:00,In a battle");
+    expect(lines[3]).toBe("1,'=cmd,90,,90,1,2026-11-21 08:00,In a battle");
     expect(lines[4]).toBe('');
     expect(lines[6]).toBe('"Slip, ""s"", of a motor",EE,Machinery 1,0,0,3,q5');
     expect(lines[7]).toBe('(deleted from the bank),,,100,1,1,q9');

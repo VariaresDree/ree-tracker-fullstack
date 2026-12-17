@@ -180,6 +180,23 @@ function summarize(rows) {
     return out;
 }
 
+// A time of 0 or none is unknown (an older sitting, or a clock that never ran): it sorts after every known time.
+const knownTime = (secs) => (Number.isFinite(secs) && secs > 0 ? secs : null);
+const byTime = (a, b) => (knownTime(a) ?? Infinity) - (knownTime(b) ?? Infinity) || 0;
+
+/**
+ * Pure: a set's learners (summarize) in ranking order, each with `rank`: first
+ * try's score, then its time, then who finished first.
+ */
+function rankFirsts(learners) {
+    return [...learners]
+        .sort((a, b) => b.first - a.first
+            || byTime(a.firstTimeSecs, b.firstTimeSecs)
+            || new Date(a.firstAt) - new Date(b.firstAt)
+            || (a.userId < b.userId ? -1 : 1))
+        .map((l, i) => ({ ...l, rank: i + 1 }));
+}
+
 async function listForAdmin() {
     const exams = await prisma.assignedExam.findMany({ orderBy: { updatedAt: 'desc' }, select: LIST_SELECT });
     const [rows, topics] = await Promise.all([sittingsFor(exams.map((e) => e.id)), topicsByExam(exams)]);
@@ -493,7 +510,8 @@ async function listForLearner(userId) {
             mine: me ? { attempts: me.attempts, best: me.best, first: me.first, lastSessionId: me.lastSessionId, lastAt: me.last } : null,
             // Answered in any mode (untimed practice included), each item by its latest answer.
             practised: mineHere.length ? { answered: mineHere.length, right: mineHere.filter((id) => latest.get(id)).length } : null,
-            class: me && s.takers >= CLASS_MIN ? { average: s.average, takers: s.takers } : null,
+            // Their own place only: the whole list is the reviewer's (results).
+            class: me && s.takers >= CLASS_MIN ? { average: s.average, takers: s.takers, rank: rankFirsts(s.learners).find((l) => l.userId === userId).rank } : null,
         };
     });
 }
@@ -621,9 +639,8 @@ async function results(id) {
         takers: s.takers,
         average: s.takers ? s.average : null,
         passed: s.passed,
-        learners: s.learners
-            .map(({ firstSessionId: _first, ...l }) => ({ ...l, displayName: nameOf.get(l.userId) || fallbackDisplayName(l.userId) }))
-            .sort((a, b) => b.first - a.first),
+        learners: rankFirsts(s.learners)
+            .map(({ firstSessionId: _first, ...l }) => ({ ...l, firstTimeSecs: knownTime(l.firstTimeSecs), displayName: nameOf.get(l.userId) || fallbackDisplayName(l.userId) })),
         items,
         notTaken,
     };
@@ -654,7 +671,7 @@ async function proof(id) {
 }
 
 module.exports = {
-    AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, sittingsFor, subjectOf, topicsOf, summarize, listForAdmin, getForAdmin, create, update, setStatus, remove,
+    AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, sittingsFor, subjectOf, topicsOf, summarize, rankFirsts, listForAdmin, getForAdmin, create, update, setStatus, remove,
     listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
     arrange, listContext, checkedTopic, seenAtFor, markSeen,
 };

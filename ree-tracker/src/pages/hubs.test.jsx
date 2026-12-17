@@ -118,14 +118,10 @@ describe('Exams', () => {
         expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
     });
 
-    it('Rankings is a link to its page, not a tab', () => {
+    it('Rankings is in the nav only: no tab and no link on the Exams page', () => {
         at('/exams', Exams);
         expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /rankings/i })).toBeNull();
-        const link = screen.getByRole('link', { name: /Rankings · Exams, overall and this week/ });
-        expect(link).toHaveAttribute('href', '/rankings');
-        expect(link).toHaveClass('min-h-11');
-        fireEvent.click(link);
-        expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
+        expect(screen.queryByRole('link', { name: /rankings/i })).toBeNull();
     });
 
     it('arrow keys along the tabs never leave the page', () => {

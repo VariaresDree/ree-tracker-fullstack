@@ -25,7 +25,7 @@ export const PRIMARY_NAV = [
   { id: 'exams', to: '/exams', label: 'Exams', icon: Zap, desc: 'Mock boards, Gauntlet, battles', segments: ['exams', 'simulator', 'gauntlet', 'battle', 'arena'] },
   { id: 'progress', to: '/progress', label: 'Progress', icon: TrendingUp, desc: 'Forecast, topics, study plan', segments: ['progress'] },
   // Reached from the sidebar and the phone header's trophy; the phone's bottom bar keeps its five (`bar: false`).
-  { id: 'rankings', to: '/rankings', label: 'Rankings', icon: Trophy, desc: 'Exams, overall and this week', segments: ['rankings'], bar: false },
+  { id: 'rankings', to: '/rankings', label: 'Rankings', icon: Trophy, desc: 'Today, this week and overall', segments: ['rankings'], bar: false },
   { id: 'library', to: '/library', label: 'Library', icon: Library, desc: 'Handouts, formula cards, notebook', segments: ['library', 'materials'] },
 ];
 

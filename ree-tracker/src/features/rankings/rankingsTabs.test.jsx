@@ -3,96 +3,87 @@ import { render, screen, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-const api = { fetchOverall: vi.fn(), fetchWeek: vi.fn(), fetchExamPicker: vi.fn(), fetchExamRanking: vi.fn() };
-vi.mock('./rankingsApi', () => ({
-  fetchOverall: (...a) => api.fetchOverall(...a),
-  fetchWeek: (...a) => api.fetchWeek(...a),
-  fetchExamPicker: (...a) => api.fetchExamPicker(...a),
-  fetchExamRanking: (...a) => api.fetchExamRanking(...a),
-}));
+const api = { fetchOverall: vi.fn(), fetchPeriod: vi.fn() };
+vi.mock('./rankingsApi', () => ({ fetchOverall: (...a) => api.fetchOverall(...a), fetchPeriod: (...a) => api.fetchPeriod(...a) }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me' } }) }));
 
 const { default: OverallTab } = await import('./OverallTab');
-const { default: WeekTab } = await import('./WeekTab');
-const { default: ExamsTab } = await import('./ExamsTab');
+const { default: PeriodTab } = await import('./PeriodTab');
 const { default: StandingCard } = await import('./StandingCard');
-const { default: HowRankingsWork } = await import('./HowRankingsWork');
 const { RankRow } = await import('./RankRow');
 const { default: useOwnRowPin } = await import('./useOwnRowPin');
 
 const subj = { Mathematics: 70, ESAS: 66, EE: 61 };
 const item = (rank, uid, over = {}) => ({ rank, uid, displayName: `Name ${uid}`, score: 90 - rank, subjects: subj, change: null, presence: null, ...over });
 const overallReply = (over = {}) => ({
-  items: [item(1, 'a', { change: 2 }), item(2, 'b', { change: -1 }), item(3, 'me'), item(4, 'd', { subjects: { Mathematics: 'few', ESAS: 60, EE: 50 } })],
-  nextCursor: null, me: { rank: 3, of: 23, topPercent: 30, gapToNext: 3, change: 2, score: 58, provisional: false, needed: 0 },
+  items: [item(1, 'a', { change: 2 }), item(2, 'b', { change: -1 }), item(3, 'c'), item(4, 'me', { subjects: { Mathematics: 'few', ESAS: 60, EE: 50 } }), item(5, 'd')],
+  nextCursor: null, me: { rank: 4, of: 23, topPercent: 30, gapToNext: 3, change: 2, score: 58, provisional: false, needed: 0 },
   provisional: [], presence: { online: 1, today: 2 }, ...over,
 });
 const ui = (el) => render(<MemoryRouter>{el}</MemoryRouter>);
+const li = (name) => screen.getByText(name).closest('li');
 
 beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()); });
 
 describe('OverallTab', () => {
-  it('shows rank, name, score and subject line', async () => {
+  it('puts the top three on the podium, read in order, and the rest in rows from 4', async () => {
     api.fetchOverall.mockResolvedValue(overallReply());
     ui(<OverallTab />);
-    const row = (await screen.findByText('Name a')).closest('li');
-    expect(row).toHaveTextContent('1');
-    expect(row).toHaveTextContent('89');
-    expect(row).toHaveTextContent('EE 61 · ESAS 66 · Math 70');
+    const podium = await screen.findByRole('list', { name: 'Top three' });
+    expect(within(podium).getAllByRole('listitem').map((l) => l.dataset.podium)).toEqual(['1', '2', '3']);
+    expect(within(podium).getByText('Name a').closest('li')).toHaveTextContent('89');
+    const rest = screen.getByRole('list', { name: '4th place and below' });
+    expect(rest).toHaveAttribute('start', '4');
+    expect(within(rest).getAllByRole('listitem').map((l) => l.textContent)).toEqual([expect.stringMatching(/^4.*Name me.*86/), expect.stringMatching(/^5.*Name d.*85/)]);
   });
 
-  it('top three get medal colours', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply());
+  it('works with fewer than three ranked', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a')] }));
+    ui(<OverallTab />);
+    expect(within(await screen.findByRole('list', { name: 'Top three' })).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByRole('list', { name: '4th place and below' })).toBeNull();
+  });
+
+  it('change arrows read up or down since last week', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ me: null }));
     ui(<OverallTab />);
     await screen.findByText('Name a');
-    const medals = document.querySelectorAll('[data-medal]');
-    expect([...medals].map((m) => m.dataset.medal)).toEqual(['1', '2', '3']);
-    expect(medals[0].style.color).toContain('--rank-gold');
-    expect(medals[2].style.color).toContain('--rank-bronze');
+    expect(within(li('Name a')).getByText('up 2 since last week')).toBeInTheDocument();
+    expect(within(li('Name b')).getByText('down 1 since last week')).toBeInTheDocument();
   });
 
-  it('change arrows read up/down since last week', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply());
+  it('a tap on a podium place or a row opens that learner’s numbers', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { streak: 12, activeDays: 14, answered: 1820, accuracy: 71 }), item(2, 'b'), item(3, 'c'), item(4, 'me', { subjects: { Mathematics: 'few', ESAS: 60, EE: 50 } })] }));
     ui(<OverallTab />);
-    const a = (await screen.findByText('Name a')).closest('li');
-    expect(within(a).getByText('up 2 since last week')).toBeInTheDocument();
-    expect(screen.getByText('down 1 since last week')).toBeInTheDocument();
-  });
-
-  it('a thin subject reads few answers', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply());
-    ui(<OverallTab />);
-    expect(await screen.findByText(/Math: few answers/)).toBeInTheDocument();
-  });
-
-  it('the detail line wraps on a phone instead of cutting off the last subject', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply());
-    ui(<OverallTab />);
-    const line = await screen.findByText(/Math: few answers/);
-    expect(line).toHaveAttribute('data-detail');
-    expect(line).not.toHaveClass('truncate');
-    expect(line).toHaveClass('break-words');
+    await screen.findByText('Name a');
+    await userEvent.click(within(li('Name a')).getByRole('button'));
+    let sheet = screen.getByRole('dialog', { name: 'Name a' });
+    expect(sheet).toHaveTextContent('#1 · 89 score');
+    expect(sheet).toHaveTextContent('EE61');
+    for (const t of ['Streak12 days', 'Active days14', 'Answers1,820', 'Accuracy71%']) expect(sheet).toHaveTextContent(t);
+    await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    await userEvent.click(within(li('Name me')).getByRole('button'));
+    sheet = screen.getByRole('dialog', { name: 'Name me (you)' });
+    expect(sheet).toHaveTextContent('MathToo few answers yet');
+    expect(sheet).toHaveTextContent('StreakNone now');
   });
 
   it('rows show the streak, grey with a legend when not yet extended today', async () => {
     api.fetchOverall.mockResolvedValue(overallReply({ items: [
-      item(1, 'a', { streak: 12, studiedToday: true }),
-      item(2, 'b', { streak: 5, studiedToday: false }),
-      item(3, 'c', { streak: 0, studiedToday: false }),
-      item(4, 'd', { streak: 3 }),
+      item(4, 'a', { streak: 12, studiedToday: true }),
+      item(5, 'b', { streak: 5, studiedToday: false }),
+      item(6, 'c', { streak: 0, studiedToday: false }),
+      item(7, 'd', { streak: 3 }),
     ] }));
     ui(<OverallTab />);
-    const a = (await screen.findByText('Name a')).closest('li');
-    const hot = within(a).getByText(/12-day streak/);
-    expect(hot.style.color).toContain('--color-reeAmber-text');
-    const b = screen.getByText('Name b').closest('li');
-    const resting = within(b).getByText(/5-day streak/);
-    expect(resting).toHaveClass('text-muted');
-    expect(within(b).getByText(', no answers yet today')).toHaveClass('sr-only');
+    await screen.findByText('Name a');
+    expect(within(li('Name a')).getByText(/12-day streak/).style.color).toContain('--color-reeAmber-text');
+    expect(within(li('Name b')).getByText(/5-day streak/)).toHaveClass('text-muted2');
+    expect(within(li('Name b')).getByText(', no answers yet today')).toHaveClass('sr-only');
     expect(screen.getByText(/A grey flame means no answers yet today/)).toBeInTheDocument();
     // No streak, no line; no word from the server is not a no.
-    expect(screen.getByText('Name c').closest('li').querySelector('[data-streak]')).toBeNull();
-    expect(within(screen.getByText('Name d').closest('li')).getByText(/3-day streak/)).not.toHaveClass('text-muted');
+    expect(li('Name c').querySelector('[data-streak]')).toBeNull();
+    expect(within(li('Name d')).getByText(/3-day streak/)).not.toHaveClass('text-muted2');
   });
 
   it('no grey flame, no legend', async () => {
@@ -100,21 +91,6 @@ describe('OverallTab', () => {
     ui(<OverallTab />);
     await screen.findByText('Name a');
     expect(screen.queryByText(/A grey flame/)).toBeNull();
-  });
-
-  it('a Details button per row shows active days, answered and accuracy', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { activeDays: 14, answered: 820, accuracy: 71 })] }));
-    ui(<OverallTab />);
-    const row = (await screen.findByText('Name a')).closest('li');
-    const btn = within(row).getByRole('button', { name: 'Details for Name a' });
-    expect(btn).toHaveAttribute('aria-expanded', 'false');
-    expect(btn).toHaveClass('min-h-11', 'min-w-11');
-    expect(within(row).getByText('Active days 14 · Answered 820 · Accuracy 71%')).not.toBeVisible();
-    await userEvent.click(btn);
-    expect(btn).toHaveAttribute('aria-expanded', 'true');
-    expect(within(row).getByText('Active days 14 · Answered 820 · Accuracy 71%')).toBeVisible();
-    expect(document.getElementById(btn.getAttribute('aria-controls'))).toHaveTextContent('Answered 820');
-    expect(row.tagName).toBe('LI');
   });
 
   it('offline, it says so and offers Retry', async () => {
@@ -127,7 +103,7 @@ describe('OverallTab', () => {
 
   it('Show more loads the next page with the cursor', async () => {
     api.fetchOverall.mockResolvedValueOnce(overallReply({ nextCursor: 'c1' }))
-      .mockResolvedValueOnce({ items: [item(5, 'e')], nextCursor: null, presence: { online: 1, today: 2 } });
+      .mockResolvedValueOnce({ items: [item(6, 'e')], nextCursor: null, presence: { online: 1, today: 2 } });
     ui(<OverallTab />);
     await userEvent.click(await screen.findByRole('button', { name: 'Show more' }));
     expect(await screen.findByText('Name e')).toBeInTheDocument();
@@ -154,133 +130,73 @@ describe('OverallTab', () => {
     expect(await screen.findByText('Rankings updated')).toBeInTheDocument();
   });
 
-  it('provisional learners are listed with what they need', async () => {
+  it('learners with no place yet are listed with how far they are, and nothing to tap', async () => {
     api.fetchOverall.mockResolvedValue(overallReply({ provisional: [{ uid: 'p', displayName: 'Pat', items: 64, needed: 36, presence: null }] }));
     ui(<OverallTab />);
-    expect(await screen.findByText('Provisional (not ranked yet)')).toBeInTheDocument();
-    const pat = screen.getByText('Pat').closest('li');
-    expect(pat).toHaveTextContent('64 of 100 questions');
+    expect(await screen.findByRole('heading', { name: 'Not ranked yet' })).toBeInTheDocument();
+    expect(li('Pat')).toHaveTextContent('64 of 100');
+    expect(within(li('Pat')).queryByRole('button')).toBeNull();
   });
 
-  it('your own row is highlighted', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply());
-    ui(<OverallTab />);
+  it('your own place is marked, on the podium or in a row', async () => {
+    api.fetchOverall.mockResolvedValueOnce(overallReply()).mockResolvedValueOnce(overallReply({ items: [item(1, 'me')] }));
+    const { unmount } = ui(<OverallTab />);
     await screen.findByText('Name a');
-    expect(screen.getByText('Name me').closest('li')).toHaveAttribute('data-me', 'true');
-    expect(screen.getByText('Name a').closest('li')).not.toHaveAttribute('data-me');
+    expect(li('Name me')).toHaveAttribute('data-me', 'true');
+    expect(li('Name a')).not.toHaveAttribute('data-me');
+    unmount();
+    ui(<OverallTab />);
+    await screen.findByText('Name me');
+    expect(li('Name me')).toHaveAttribute('data-podium', '1');
+    expect(within(li('Name me')).getByText('You')).toBeInTheDocument();
   });
 
-  it('reports presence and shows a Retry on error', async () => {
+  it('reports presence and shows your standing', async () => {
     const onPresence = vi.fn();
-    api.fetchOverall.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(overallReply());
+    api.fetchOverall.mockResolvedValue(overallReply());
     ui(<OverallTab onPresence={onPresence} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Name a')).toBeInTheDocument();
+    expect(await screen.findByText('#4 of 23 · Top 30%')).toBeInTheDocument();
+    expect(screen.getByText('Score 58 · 3 behind #3')).toBeInTheDocument();
     expect(onPresence).toHaveBeenCalledWith({ online: 1, today: 2 });
   });
-
-  it('the standing card shows the Overall standing', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply());
-    ui(<OverallTab />);
-    expect(await screen.findByText('#3 of 23 · Top 30%')).toBeInTheDocument();
-    expect(screen.getByText('Score 58 · 3 behind #2')).toBeInTheDocument();
-  });
 });
 
-describe('WeekTab', () => {
-  it('shows answers, accuracy and days', async () => {
-    api.fetchWeek.mockResolvedValue({
-      items: [{ rank: 1, uid: 'a', displayName: 'Ann', answers: 120, accuracy: 82, days: 4, presence: null }],
-      me: { rank: 3, of: 15, answers: 120, gapToNext: 2 }, presence: { online: 0, today: 1 },
-    });
-    ui(<WeekTab />);
-    const row = (await screen.findByText('Ann')).closest('li');
-    expect(row).toHaveTextContent('120 answers');
-    expect(row).toHaveTextContent('82% right · 4 days');
-    expect(row.textContent).not.toMatch(/[▲▼]/);
-    expect(screen.getByText('#3 of 15 this week · 120 answers')).toBeInTheDocument();
+describe('PeriodTab', () => {
+  const ann = { rank: 1, uid: 'a', displayName: 'Ann', right: 98, answers: 120, accuracy: 82, days: 4, presence: null };
+
+  it('ranks by questions got right, with the rest in the sheet', async () => {
+    api.fetchPeriod.mockResolvedValue({ items: [ann, { ...ann, rank: 4, uid: 'b', displayName: 'Bo', right: 40, days: 1 }], me: { rank: 5, of: 15, right: 38, answers: 60, gapToNext: 2 }, presence: { online: 0, today: 1 } });
+    ui(<PeriodTab period="week" />);
+    expect((await screen.findByText('Ann')).closest('li')).toHaveTextContent('98right');
+    expect(li('Bo')).toHaveTextContent('82% accuracy · 1 day');
+    expect(screen.getByText('#5 of 15 this week')).toBeInTheDocument();
+    expect(screen.getByText('38 questions right · 2 behind #4')).toBeInTheDocument();
+    await userEvent.click(within(li('Ann')).getByRole('button'));
+    const sheet = screen.getByRole('dialog', { name: 'Ann' });
+    for (const t of ['Questions right98', 'Answers120', 'Accuracy82%', 'Days studied4']) expect(sheet).toHaveTextContent(t);
   });
 
-  it('one answer reads singular, and offline says so', async () => {
-    api.fetchWeek.mockResolvedValueOnce({ items: [{ rank: 1, uid: 'a', displayName: 'Ann', answers: 1, accuracy: 100, days: 1, presence: null }], me: null });
-    const { unmount } = ui(<WeekTab />);
-    const one = (await screen.findByText('Ann')).closest('li');
-    expect(one).toHaveTextContent(/1 answer$/);
-    unmount();
-    api.fetchWeek.mockRejectedValueOnce(new Error('[OFFLINE]'));
-    ui(<WeekTab />);
+  it('an empty day invites you to take first place', async () => {
+    api.fetchPeriod.mockResolvedValue({ items: [], me: { rank: null, of: 0, right: 0, answers: 0, gapToNext: null } });
+    ui(<PeriodTab period="today" />);
+    expect(await screen.findByText('No one is on today’s list yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Practise now' })).toBeInTheDocument();
+  });
+
+  it('offline says so', async () => {
+    api.fetchPeriod.mockRejectedValueOnce(new Error('[OFFLINE]'));
+    ui(<PeriodTab period="week" />);
     expect(await screen.findByText("You're offline. Reconnect to see the rankings.")).toBeInTheDocument();
-  });
-
-  it('says so when you have no answers this week', async () => {
-    api.fetchWeek.mockResolvedValue({ items: [], me: { rank: null, of: 15, answers: 0, gapToNext: null } });
-    ui(<WeekTab />);
-    expect(await screen.findAllByText('No answers yet this week')).not.toHaveLength(0);
-  });
-});
-
-const picker = { items: [
-  { id: 'h', title: 'Hidden - Test (EE) CG2026A', sectionName: 'S', takers: 5, visible: false, closed: false },
-  { id: 'v1', title: 'Algebra - Test (MATH) CG2026A', sectionName: 'S', takers: 9, visible: true, closed: false },
-  { id: 'v2', title: 'Older - Test (MATH) CG2026B', sectionName: 'S', takers: 4, visible: true, closed: false },
-] };
-
-describe('ExamsTab', () => {
-  it('picker defaults to the newest visible set', async () => {
-    api.fetchExamPicker.mockResolvedValue(picker);
-    api.fetchExamRanking.mockResolvedValue({ exam: { id: 'v1', title: 'x' }, stats: { takers: 1, average: 1, median: 1, top: 1 }, items: [], me: null });
-    ui(<ExamsTab />);
-    const select = await screen.findByRole('combobox');
-    expect(select).toHaveValue('v1');
-    expect(api.fetchExamRanking).toHaveBeenCalledWith('v1');
-    // A short suffix, so the label isn't cut off at 375 px.
-    expect(within(select).getByRole('option', { name: /Hidden.* · not taken yet$/ })).toBeInTheDocument();
-  });
-
-  it('a hidden set says Sit it to see the ranking and shows no names', async () => {
-    api.fetchExamPicker.mockResolvedValue(picker);
-    api.fetchExamRanking.mockImplementation(async (id) => (id === 'h' ? { hidden: true } : { exam: {}, stats: null, items: [{ rank: 1, uid: 'z', displayName: 'Zed', score: 90, timeSecs: 60, presence: null }], me: null }));
-    ui(<ExamsTab />);
-    await screen.findByText('Zed');
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'h');
-    expect(await screen.findByText('Sit it to see the ranking.')).toBeInTheDocument();
-    expect(screen.getByText('Your first timed try counts.')).toBeInTheDocument();
-    expect(screen.queryByText('Zed')).toBeNull();
-  });
-
-  it('exam rows show score and time, the header line the stats, the card your standing', async () => {
-    api.fetchExamPicker.mockResolvedValue(picker);
-    api.fetchExamRanking.mockResolvedValue({
-      exam: { id: 'v1', title: 'x' }, stats: { takers: 12, average: 64, median: 66, top: 92 },
-      items: [{ rank: 1, uid: 'z', displayName: 'Zed', score: 78, timeSecs: 4320, presence: null }],
-      me: { rank: 4, of: 12, score: 78, timeSecs: 4320 },
-    });
-    ui(<ExamsTab />);
-    const row = (await screen.findByText('Zed')).closest('li');
-    expect(row).toHaveTextContent('78%');
-    expect(row).toHaveTextContent('1 h 12 min');
-    expect(screen.getByText('12 took it · average 64% · median 66% · top 92%')).toBeInTheDocument();
-    expect(screen.getByText('#4 of 12 · 78%')).toBeInTheDocument();
-  });
-
-  it('an unknown time reads as a dash', async () => {
-    api.fetchExamPicker.mockResolvedValue(picker);
-    api.fetchExamRanking.mockResolvedValue({
-      exam: { id: 'v1', title: 'x' }, stats: null, me: null,
-      items: [{ rank: 1, uid: 'z', displayName: 'Zed', score: 78, timeSecs: null, presence: null }, { rank: 2, uid: 'y', displayName: 'Yan', score: 70, timeSecs: 0, presence: null }],
-    });
-    ui(<ExamsTab />);
-    expect((await screen.findByText('Zed')).closest('li')).toHaveTextContent('Zed—');
-    expect(screen.getByText('Yan').closest('li')).toHaveTextContent('Yan—');
   });
 });
 
 describe('StandingCard', () => {
   it('follows the tab', () => {
-    const { rerender } = render(<StandingCard tab="week" standing={{ rank: 3, of: 15, answers: 120 }} />);
-    expect(screen.getByText('#3 of 15 this week · 120 answers')).toBeInTheDocument();
-    rerender(<StandingCard tab="exams" standing={{ rank: 4, of: 12, score: 78 }} />);
-    expect(screen.getByText('#4 of 12 · 78%')).toBeInTheDocument();
+    const { rerender } = render(<StandingCard tab="today" standing={{ rank: 1, of: 6, right: 1, gapToNext: null }} />);
+    expect(screen.getByText('#1 of 6 today')).toBeInTheDocument();
+    expect(screen.getByText('1 question right')).toBeInTheDocument();
+    rerender(<StandingCard tab="week" standing={{ rank: null, of: 15, right: 0, gapToNext: null }} />);
+    expect(screen.getByText('Not on the list this week yet')).toBeInTheDocument();
     rerender(<StandingCard tab="overall" standing={{ rank: null, provisional: true, needed: 36, score: 40 }} />);
     expect(screen.getByText('Not ranked yet · 64 of 100 questions')).toBeInTheDocument();
     expect(screen.getByText('Answer 36 more to get a rank')).toBeInTheDocument();
@@ -302,6 +218,12 @@ describe('RankRow', () => {
     expect(screen.getByText('online')).toHaveClass('sr-only');
     expect(screen.getByText('active today')).toHaveClass('sr-only');
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('the pinned copy of your row is hidden from screen readers and holds no button', () => {
+    const { container } = render(<ul><RankRow uid="me" rank={9} name="Me" main="30" me pinned onOpen={vi.fn()} /></ul>);
+    expect(container.querySelector('li')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('button')).toBeNull();
   });
 });
 
@@ -329,17 +251,5 @@ describe('useOwnRowPin', () => {
     expect(own).toHaveAttribute('data-pinned', 'no');
     act(() => fire([{ isIntersecting: false, boundingClientRect: { top: -200, bottom: -150 } }]));
     expect(own).toHaveAttribute('data-pinned', 'no');
-  });
-});
-
-describe('HowRankingsWork', () => {
-  it('opens and closes', async () => {
-    render(<HowRankingsWork />);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'How rankings work' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('EE 45%, ESAS 30%, Math 25%');
-    expect(screen.getByRole('dialog')).toHaveTextContent('Each subject score on a row is that careful estimate too');
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

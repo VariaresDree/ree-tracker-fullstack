@@ -159,7 +159,7 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
   };
 
   const note = {
-    timed: `${length} on the clock; when it runs out, your answers are submitted. Answers and explanations show after you submit. ${exam.mine ? 'Your first timed try is the one your reviewer and this set’s ranking count; this one counts toward your best.' : 'Your first timed try counts for your reviewer and in this set’s ranking, so take it when you’re ready.'}`,
+    timed: `${length} on the clock; when it runs out, your answers are submitted. Answers and explanations show after you submit. ${exam.mine ? 'Your first timed try is the one that sets your place and your reviewer’s results; this one counts toward your best.' : 'Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.'}`,
     practice: 'No time limit. Each answer and its explanation show as you go, in the same order. It goes into your own review and mistakes, not your reviewer’s results.',
     battle: `Race friends on the same ${exam.itemCount} items with the same ${length}. Ranked: your rating moves. You get a code to share in the lobby.`,
   }[mode];

@@ -55,7 +55,7 @@ beforeEach(() => {
   __resetAssignedExamList();
   vi.clearAllMocks();
   localStorage.clear();
-  items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'Mixed', mine: { attempts: 2, best: 78, first: 64 }, class: { average: 66, takers: 5 } })];
+  items = [exam(), exam({ id: 'x2', title: 'Mixed mock', subject: 'Mixed', mine: { attempts: 2, best: 78, first: 64 }, class: { average: 66, takers: 5, rank: 2 } })];
   apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? run : { items, sections: SECTIONS, syllabus: SYLLABUS }));
 });
 
@@ -80,7 +80,7 @@ describe('Exams › Assigned', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Mixed/ }));
     const sat = screen.getByRole('article', { name: 'Mixed mock' });
     expect(within(sat).getByText('Best 78% · 2 tries')).toBeInTheDocument();
-    expect(within(sat).getByText('Class average 66% · 5 took it')).toBeInTheDocument();
+    expect(within(sat).getByText('Your place: #2 of 5 · Class average 66%')).toBeInTheDocument();
     expect(within(sat).getByRole('button', { name: 'Take again: Mixed mock' })).toBeInTheDocument();
   });
 
@@ -212,7 +212,7 @@ describe('Exams › Assigned', () => {
   it('the start sheet says the first timed try counts in the ranking', async () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
-    expect(screen.getByRole('dialog', { name: 'EE prelim, week 3' })).toHaveTextContent('Your first timed try counts for your reviewer and in this set’s ranking, so take it when you’re ready.');
+    expect(screen.getByRole('dialog', { name: 'EE prelim, week 3' })).toHaveTextContent('Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.');
   });
 
   it('runs it timed in the simulator with its own time', async () => {
@@ -220,7 +220,7 @@ describe('Exams › Assigned', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
     const sheet = screen.getByRole('dialog', { name: 'EE prelim, week 3' });
     expect(sheet).toHaveTextContent('40 items, numbered as your reviewer set them. Pass mark 70%');
-    expect(sheet).toHaveTextContent('Your first timed try counts for your reviewer and in this set’s ranking');
+    expect(sheet).toHaveTextContent('Your first timed try sets your place in this set');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Start timed' }));
     expect(await screen.findByTestId('simulator-state')).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/api/assigned-exams/x1/questions', 'GET', null, expect.anything());

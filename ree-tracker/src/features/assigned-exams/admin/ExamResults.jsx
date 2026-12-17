@@ -15,6 +15,7 @@ import { fetchQuestionById, updateQuestionInBank } from '../../../services/dbQue
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { getAdminExamResults } from '../assignedExamsApi';
 import { PASS } from '../examMath';
+import { formatDuration } from '../../../utils/time';
 import { canDownloadFiles, copyText, downloadBlob } from '../../exam-export/deliver';
 import { examResultsCsv, resultsFileName } from './resultsCsv';
 
@@ -22,9 +23,14 @@ const HARD = 30;
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const tone = (pct) => (pct >= PASS ? 'success' : pct >= 50 ? 'amber' : 'danger');
 
+// A time of 0 or none is unknown (the server sends null).
+const timeOf = (secs) => (secs ? formatDuration(secs) : '–');
+
 const COLUMNS = [
+  { key: 'rank', label: 'Place', align: 'right', sortable: true, render: (r) => `#${r.rank}` },
   { key: 'displayName', label: 'Learner', sortable: true },
   { key: 'first', label: 'First try', align: 'right', sortable: true, render: (r) => <StatusPill tone={tone(r.first)}>{r.first}%</StatusPill> },
+  { key: 'firstTimeSecs', label: 'Time', align: 'right', sortable: true, render: (r) => timeOf(r.firstTimeSecs) },
   { key: 'best', label: 'Best', align: 'right', sortable: true, render: (r) => `${r.best}%` },
   { key: 'attempts', label: 'Tries', align: 'right', sortable: true },
   { key: 'last', label: 'Last taken', align: 'right', sortable: true, render: (r) => day(r.last) },
@@ -149,7 +155,7 @@ export default function ExamResults({ examId, onBack }) {
     <div className="flex flex-col gap-5">
       <SectionHeader
         title={exam.title}
-        description={`Results · ${exam.itemCount} items. Each learner’s first try counts; best and tries are beside it.`}
+        description={`Results · ${exam.itemCount} items. Places go by each learner’s first try: score, then time. Learners see only their own place.`}
         actions={(
           <>
             {takers > 0 && (
@@ -176,7 +182,7 @@ export default function ExamResults({ examId, onBack }) {
           </Grid>
           <section aria-labelledby="results-learners" className="flex flex-col gap-3">
             <h3 id="results-learners" className="text-eyebrow text-muted2">Learners</h3>
-            <DataTable columns={COLUMNS} rows={learners} rowKey={(r) => r.userId} initialSort={{ key: 'first', dir: 'desc' }} />
+            <DataTable columns={COLUMNS} rows={learners} rowKey={(r) => r.userId} initialSort={{ key: 'rank', dir: 'asc' }} />
           </section>
           <section aria-labelledby="results-items" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,8 +1,10 @@
 // src/routes/rankingsRoutes.js
 //
 // The Rankings page's three lists: Overall (the leaderboard snapshot, ordered
-// by the ranking score), This week (answers since Monday, Manila) and Exams
-// (each assigned exam's first sittings).
+// by the ranking score), and Today and This week (right answers since midnight
+// or Monday, Manila). An assigned exam has no list here: a learner sees only
+// their own place in it (services/assignedExams.listForLearner) and the
+// reviewer sees everyone's (its results), the owner's decision of 2026-12-17.
 //
 // Percent convention: every score here is an integer 0-100 (the engine's
 // toPercent(theta), (theta + 4) / 8 rounded). Subjects show the same cautious
@@ -11,7 +13,8 @@
 // tries in it.
 //
 // Privacy: presence is 'online' | 'today' | null (services/presence.js), never
-// a time. An exam's rows are refused (403) until the requester has sat it.
+// a time. A learner who turned presence off is left out of Today for everyone
+// else: a row there says they studied today.
 //
 // Every request here notes leaderboard demand, so the demand-gated rebuild
 // (services/leaderboardService.js) keeps running while people browse.
@@ -21,7 +24,7 @@
 const express = require('express');
 const { Prisma } = require('@prisma/client');
 const prisma = require('../config/db');
-const { manilaDaySql } = require('../utils/manilaDate');
+const { manilaDaySql, manilaMidnight } = require('../utils/manilaDate');
 const logger = require('../utils/logger');
 const authMiddleware = require('../middlewares/authMiddleware');
 const leaderboardService = require('../services/leaderboardService');
@@ -29,8 +32,6 @@ const { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayI
 const presence = require('../services/presence');
 const { manilaWeekStart } = require('../services/rankScores');
 const { toPercent, RANKED_MIN_ITEMS } = require('../engine/rankScore');
-const { sittingsFor, summarize, availabilityOf, CLASS_MIN } = require('../services/assignedExams');
-const { SECTION } = require('../services/examPlacement');
 const { fallbackDisplayName, effectiveStreak, dayBefore, manilaDateOf } = require('@ree/shared');
 
 const router = express.Router();
@@ -44,7 +45,8 @@ const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 const SUBJECT_MIN_N = 10;
 const ACTIVE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const PROVISIONAL_MAX = 50;
-const WEEK_CACHE_MS = 45_000;
+const PERIOD_CACHE_MS = 45_000;
+const PERIOD_MAX = 100; // rows sent; `me` is worked out from everyone
 
 const pct = toPercent; // already an integer 0-100
 const nameOf = (id, displayName) => displayName || fallbackDisplayName(id);
@@ -284,42 +286,54 @@ router.get('/overall', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// This week
+// Today and This week
 // ---------------------------------------------------------------------------
 
-let weekCache = null; // { weekStart, at, rows } one shared copy
+// Since when each list counts: a Manila day (YYYY-MM-DD).
+const PERIOD_START = { today: (now) => manilaDateOf(new Date(now)), week: (now) => manilaWeekStart(new Date(now)) };
+const periodCache = new Map(); // period → { start, at, rows }: one shared copy each
 
-async function weekRows(now) {
-    const weekStart = manilaWeekStart(new Date(now));
-    if (weekCache && weekCache.weekStart === weekStart && now - weekCache.at < WEEK_CACHE_MS) return weekCache.rows;
-    const since = new Date(`${weekStart}T00:00:00+08:00`);
+/**
+ * Everyone who answered since the period began, best first: most questions got
+ * right (each question once, so repeating an easy one adds nothing), then
+ * accuracy. Total answers ranked fast guessing above careful work (until
+ * 2026-12-17).
+ */
+async function periodRows(period, now) {
+    const start = PERIOD_START[period](now);
+    const was = periodCache.get(period);
+    if (was && was.start === start && now - was.at < PERIOD_CACHE_MS) return was.rows;
     const raw = await prisma.$queryRaw`
-        SELECT qa."userId", u."displayName",
+        SELECT qa."userId", u."displayName", u."showPresence",
                COUNT(*)::int AS "answers",
                COUNT(*) FILTER (WHERE qa."isCorrect")::int AS "correct",
+               COUNT(DISTINCT qa."questionId") FILTER (WHERE qa."isCorrect")::int AS "right",
                COUNT(DISTINCT ${manilaDaySql(Prisma.sql`COALESCE(qa."answeredAt", qa."createdAt")`)})::int AS "days"
         FROM "QuestionAttempt" qa
         JOIN "User" u ON u."id" = qa."userId"
-        WHERE COALESCE(qa."answeredAt", qa."createdAt") >= ${since}
+        WHERE COALESCE(qa."answeredAt", qa."createdAt") >= ${manilaMidnight(start)}
           AND (qa."serverGraded" = true
                OR (qa."selectedAnswer" IS NOT NULL AND qa."selectedAnswer" <> ''))
-        GROUP BY qa."userId", u."displayName"`;
+        GROUP BY qa."userId", u."displayName", u."showPresence"`;
     const rows = raw
         .map((r) => ({ ...r, accuracy: r.answers > 0 ? r.correct / r.answers : 0 }))
-        .sort((a, b) => b.answers - a.answers || b.accuracy - a.accuracy || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
-    weekCache = { weekStart, at: now, rows };
+        .sort((a, b) => b.right - a.right || b.accuracy - a.accuracy || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
+    periodCache.set(period, { start, at: now, rows });
     return rows;
 }
 
-router.get('/week', async (req, res) => {
+const periodList = (period) => async (req, res) => {
     try {
         const now = Date.now();
-        const rows = await weekRows(now);
-        const [dots, counts] = await Promise.all([presence.presenceFor(rows.map((r) => r.userId), new Date(now)), presence.presenceCounts(new Date(now))]);
-        const items = rows.map((r, i) => ({
+        const all = await periodRows(period, now);
+        const rows = period === 'today' ? all.filter((r) => r.showPresence !== false || r.userId === req.user.id) : all;
+        const shown = rows.slice(0, PERIOD_MAX);
+        const [dots, counts] = await Promise.all([presence.presenceFor(shown.map((r) => r.userId), new Date(now)), presence.presenceCounts(new Date(now))]);
+        const items = shown.map((r, i) => ({
             rank: i + 1,
             uid: r.userId,
             displayName: nameOf(r.userId, r.displayName),
+            right: r.right,
             answers: r.answers,
             accuracy: Math.round(r.accuracy * 100),
             days: r.days,
@@ -327,108 +341,17 @@ router.get('/week', async (req, res) => {
         }));
         const at = rows.findIndex((r) => r.userId === req.user.id);
         const me = at >= 0
-            ? { rank: at + 1, of: rows.length, answers: rows[at].answers, gapToNext: at > 0 ? rows[at - 1].answers - rows[at].answers : null }
-            : { rank: null, of: rows.length, answers: 0, gapToNext: null };
+            ? { rank: at + 1, of: rows.length, right: rows[at].right, answers: rows[at].answers, gapToNext: at > 0 ? rows[at - 1].right - rows[at].right : null }
+            : { rank: null, of: rows.length, right: 0, answers: 0, gapToNext: null };
         return res.status(200).json({ items, me, presence: counts });
     } catch (error) {
-        logger.error('rankings/week error', { error: error.message });
-        return res.status(500).json({ error: 'Failed to fetch this week.' });
+        logger.error(`rankings/${period} error`, { error: error.message });
+        return res.status(500).json({ error: 'Failed to fetch the rankings.' });
     }
-});
-
-// ---------------------------------------------------------------------------
-// Exams
-// ---------------------------------------------------------------------------
-
-const EXAM_SELECT = {
-    id: true, title: true, status: true, publishedAt: true, opensAt: true, closesAt: true, locked: true,
-    sectionId: true, section: { select: { name: true, mode: true } },
 };
-const FIRST_SECTIONS = new Set([SECTION.preboard, SECTION.weekly]);
 
-const isRankable = (e) => e && e.status === 'published' && e.section?.mode === 'timed';
-const newest = (a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0);
-
-router.get('/exams', async (req, res) => {
-    try {
-        const exams = await prisma.assignedExam.findMany({
-            where: { status: 'published', section: { mode: 'timed' } },
-            select: EXAM_SELECT,
-        });
-        const stats = summarize(await sittingsFor(exams.map((e) => e.id)));
-        const items = exams
-            .filter((e) => (stats[e.id]?.takers || 0) >= CLASS_MIN)
-            .sort((a, b) => Number(FIRST_SECTIONS.has(b.sectionId)) - Number(FIRST_SECTIONS.has(a.sectionId)) || newest(a, b))
-            .map((e) => {
-                const closed = availabilityOf(e) === 'closed';
-                return {
-                    id: e.id,
-                    title: e.title,
-                    sectionName: e.section.name,
-                    takers: stats[e.id].takers,
-                    visible: closed || stats[e.id].learners.some((l) => l.userId === req.user.id),
-                    closed,
-                };
-            });
-        return res.status(200).json({ items });
-    } catch (error) {
-        logger.error('rankings/exams error', { error: error.message });
-        return res.status(500).json({ error: 'Failed to fetch exams.' });
-    }
-});
-
-// A time of 0 or none is unknown (an older sitting, or a clock that never
-// ran): it sorts after every known time and goes out as null.
-const knownTime = (secs) => (Number.isFinite(secs) && secs > 0 ? secs : null);
-const byTime = (a, b) => (knownTime(a) ?? Infinity) - (knownTime(b) ?? Infinity) || 0;
-
-router.get('/exams/:id', async (req, res) => {
-    try {
-        const exam = await prisma.assignedExam.findUnique({ where: { id: req.params.id }, select: EXAM_SELECT });
-        if (!isRankable(exam)) return res.status(404).json({ error: 'That exam isn’t there.' });
-
-        const stat = summarize(await sittingsFor([exam.id]))[exam.id];
-        const learners = stat?.learners || [];
-        // Same bar as the class average: with fewer takers, scores would identify people.
-        if (learners.length < CLASS_MIN) return res.status(404).json({ error: 'That exam isn’t there.' });
-        const visible = availabilityOf(exam) === 'closed' || learners.some((l) => l.userId === req.user.id);
-        if (!visible) return res.status(403).json({ error: 'Sit it to see the ranking.' });
-
-        const sorted = [...learners].sort((a, b) =>
-            b.first - a.first
-            || byTime(a.firstTimeSecs, b.firstTimeSecs)
-            || new Date(a.firstAt) - new Date(b.firstAt)
-            || (a.userId < b.userId ? -1 : 1));
-        const [users, dots] = await Promise.all([
-            prisma.user.findMany({ where: { id: { in: sorted.map((l) => l.userId) } }, select: { id: true, displayName: true } }),
-            presence.presenceFor(sorted.map((l) => l.userId), new Date()),
-        ]);
-        const names = new Map(users.map((u) => [u.id, u.displayName]));
-        const items = sorted.map((l, i) => ({
-            rank: i + 1,
-            uid: l.userId,
-            displayName: nameOf(l.userId, names.get(l.userId)),
-            score: l.first,
-            timeSecs: knownTime(l.firstTimeSecs),
-            finishedAt: l.firstAt,
-            presence: dots.get(l.userId) ?? null,
-        }));
-
-        const scores = sorted.map((l) => l.first);
-        const mid = Math.floor(scores.length / 2);
-        const median = scores.length % 2 ? scores[mid] : Math.round((scores[mid - 1] + scores[mid]) / 2);
-        const mine = items.find((i) => i.uid === req.user.id);
-        return res.status(200).json({
-            exam: { id: exam.id, title: exam.title },
-            stats: { takers: stat.takers, average: stat.average, median, top: scores[0] },
-            items,
-            me: mine ? { rank: mine.rank, of: items.length, score: mine.score, timeSecs: mine.timeSecs } : null,
-        });
-    } catch (error) {
-        logger.error('rankings/exams/:id error', { error: error.message });
-        return res.status(500).json({ error: 'Failed to fetch the ranking.' });
-    }
-});
+router.get('/today', periodList('today'));
+router.get('/week', periodList('week'));
 
 module.exports = router;
-module.exports._resetWeekCache = () => { weekCache = null; };
+module.exports._resetPeriodCache = () => periodCache.clear();

@@ -15,7 +15,7 @@ const { mockPlacement } = require('./helpers/placementMocks');
 const learnerRoutes = require('../src/routes/assignedExamRoutes');
 const adminRoutes = require('../src/routes/adminAssignedExamRoutes');
 const examRoutes = require('../src/routes/examRoutes');
-const { summarize, CLASS_MIN } = require('../src/services/assignedExams');
+const { rankFirsts, summarize, CLASS_MIN } = require('../src/services/assignedExams');
 
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
 const at = (n) => new Date(Date.UTC(2026, 10, 20, n));
@@ -55,6 +55,14 @@ describe('summarize', () => {
     });
 });
 
+describe('rankFirsts', () => {
+    it('orders by first score, then time (0 or none is unknown, so last), then who finished first', () => {
+        const one = (id, first, over = {}) => ({ userId: id, first, firstTimeSecs: 600, firstAt: at(1), ...over });
+        const ranked = rankFirsts([one('slow', 80), one('none', 80, { firstTimeSecs: 0 }), one('later', 80, { firstTimeSecs: 500, firstAt: at(5) }), one('fast', 80, { firstTimeSecs: 500 }), one('low', 60, { firstTimeSecs: 10 })]);
+        expect(ranked.map((l) => [l.rank, l.userId])).toEqual([[1, 'fast'], [2, 'later'], [3, 'slow'], [4, 'none'], [5, 'low']]);
+    });
+});
+
 describe('GET /api/assigned-exams (learner)', () => {
     beforeEach(() => {
         vi.spyOn(prisma.question, 'findMany').mockResolvedValue([]);
@@ -83,7 +91,8 @@ describe('GET /api/assigned-exams (learner)', () => {
         raw.mockResolvedValue([sitting('a1', 'ana', 6, 1), sitting('b1', 'ben', 8, 2), sitting('c1', 'cy', 7, 3)]);
         res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
         expect(CLASS_MIN).toBe(3);
-        expect(res.body.items[0].class).toEqual({ average: 70, takers: 3 });
+        expect(res.body.items[0].class).toEqual({ average: 70, takers: 3, rank: 3 }); // their own place, and no one else's row
+        expect(JSON.stringify(res.body)).not.toMatch(/"(ben|cy)"/);
 
         res = await request(makeApp()).get('/api/assigned-exams').set(as('dee'));
         expect(res.body.items[0]).toMatchObject({ mine: null, class: null });
@@ -215,6 +224,7 @@ describe('GET /api/admin/assigned-exams/:id/results', () => {
         expect(res.body).toMatchObject({ takers: 2, average: 70, passed: 1 });
         expect(res.body.learners.map((l) => [l.displayName === 'Ana' ? 'Ana' : 'fallback', l.first, l.best, l.attempts, l.firstMode]))
             .toEqual([['fallback', 90, 90, 1, 'BATTLE'], ['Ana', 50, 100, 2, 'BOARD_SIM']]);
+        expect(res.body.learners.map((l) => l.rank)).toEqual([1, 2]);
         expect(res.body.learners[0].firstSessionId).toBeUndefined();
         // The per-question read is over first sittings only (a1, b1), not the retake.
         const perItemSql = prisma.$queryRaw.mock.calls[1];

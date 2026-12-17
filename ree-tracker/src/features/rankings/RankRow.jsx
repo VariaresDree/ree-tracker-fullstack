@@ -1,25 +1,10 @@
-// src/features/rankings/RankRow.jsx
-//
-// One line of a ranking: rank, name, a main figure, a detail line that wraps
-// (a thin subject's "few answers" must not push the rest off a phone), an
-// optional second line (Overall's streak) and an optional Details disclosure
-// (its own 44 px button, never the whole row). A list item, not a button. Colours: the rank number of 1-3 is the podium hue mixed
-// toward the text colour (45%, as the old list did at 55%: gold needed more ink to reach 4.5:1 on the light card), and the arrows use the
-// status tokens, which the theme-contrast test holds to 4.5:1 as text. The
-// online dot is decoration; the words ("online", "active today") are the signal.
-import { memo, useId, useState } from 'react';
-import { ChevronDown, ChevronUp } from '../../components/ui/icons';
-
-const RANK_HUE = ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'];
-const medalStyle = (rank) => {
-  const hue = RANK_HUE[rank - 1];
-  if (!hue) return undefined;
-  return {
-    background: `color-mix(in srgb, ${hue} 18%, transparent)`,
-    borderColor: hue,
-    color: `color-mix(in srgb, ${hue} 45%, var(--text-main))`,
-  };
-};
+// One line of a ranking: place, initial, name, a small line under it, the
+// change since last week and the main figure. With `onOpen` the whole row is a
+// button that opens the learner's details; without it (a learner with no place
+// yet, and the pinned copy of your row, which screen readers skip) it is plain.
+// The online dot is decoration: the words ("online", "active today") carry it.
+import { memo } from 'react';
+import Avatar from '../../components/Avatar';
 
 /** "▲2" or "▼1" with a spoken label, or nothing when there is no change. */
 export function ChangeMark({ change, className = '' }) {
@@ -34,7 +19,7 @@ export function ChangeMark({ change, className = '' }) {
   );
 }
 
-function PresenceDot({ presence }) {
+export function PresenceDot({ presence }) {
   if (presence !== 'online' && presence !== 'today') return null;
   const online = presence === 'online';
   return (
@@ -52,59 +37,41 @@ function PresenceDot({ presence }) {
   );
 }
 
-export const RankRow = memo(function RankRow({ rank, name, main, detail, extra, details, change, presence, me = false, pinned = false, rowRef }) {
-  const medal = rank >= 1 && rank <= 3;
-  const [open, setOpen] = useState(false);
-  const detailsId = useId();
-  // The pinned copy is hidden from screen readers, so it holds no control.
-  const disclosure = details && !pinned;
+export const RankRow = memo(function RankRow({ uid, rank, name, main, unit, detail, change, presence, me = false, pinned = false, rowRef, onOpen }) {
+  const open = onOpen && !pinned;
+  const Line = open ? 'button' : 'div';
   return (
     <li
       ref={rowRef}
       aria-hidden={pinned || undefined}
       data-me={me || undefined}
       data-pinned={pinned || undefined}
-      className={`flex flex-col p-3 min-h-11 rounded-[var(--radius-default)] border ${
-        me ? 'bg-[color-mix(in_srgb,var(--accent)_10%,var(--bg-surface))] border-[color-mix(in_srgb,var(--accent)_35%,transparent)]' : 'border-transparent'
-      } ${pinned ? 'sticky bottom-[calc(var(--bottom-bar-h,0px)+0.5rem)] z-10 shadow-lg bg-surface border-border2' : ''}`}
+      className={`rounded-[var(--radius-default)] border ${
+        me ? 'bg-[color-mix(in_srgb,var(--accent)_10%,var(--bg-surface))] border-[color-mix(in_srgb,var(--accent)_35%,transparent)]' : 'bg-surface border-border'
+      } ${pinned ? 'sticky bottom-[calc(var(--bottom-bar-h,0px)+0.5rem)] z-10 shadow-lg' : ''}`}
     >
-      <div className="flex items-center gap-3">
-        <span
-          className={`shrink-0 w-8 h-8 rounded-full border flex items-center justify-center text-xs font-bold tabular-nums ${medal ? '' : 'bg-surface2 border-border2 text-muted'}`}
-          style={medal ? medalStyle(rank) : undefined}
-          data-medal={medal ? rank : undefined}
-        >
-          {rank ?? '—'}
-        </span>
+      <Line
+        {...(open ? { type: 'button', onClick: () => onOpen(uid), 'aria-haspopup': 'dialog' } : {})}
+        className={`w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left rounded-[inherit] ${open ? 'cursor-pointer hover:bg-surface2' : ''}`}
+      >
+        <span className="shrink-0 w-6 text-center text-sm font-semibold tabular-nums text-muted2">{rank ?? '–'}</span>
+        <Avatar user={{ displayName: name }} className="!w-8 !h-8 !text-xs" />
         <span className="flex-1 min-w-0 flex flex-col">
-          <span className={`flex items-center gap-2 min-w-0 text-sm font-bold ${me ? 'text-[var(--accent-text)]' : 'text-textMain'}`}>
+          <span className={`flex items-center gap-2 min-w-0 text-sm font-semibold ${me ? 'text-[var(--accent-text)]' : 'text-textMain'}`}>
             <span className="truncate" title={name}>{name}</span>
-            {me && <span className="text-micro uppercase shrink-0">You</span>}
+            {me && <span className="text-micro shrink-0">You</span>}
             <PresenceDot presence={presence} />
           </span>
-          {detail && <span data-detail className="text-micro text-muted2 tabular-nums break-words">{detail}</span>}
-          {extra}
+          {detail && <span className="text-micro text-muted2 tabular-nums break-words">{detail}</span>}
         </span>
         <ChangeMark change={change} className="shrink-0" />
-        <span className="shrink-0 text-sm font-bold tabular-nums text-textMain">{main}</span>
-        {disclosure && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            aria-label={`Details for ${name}`}
-            onClick={() => setOpen((o) => !o)}
-            className="shrink-0 -my-2 -mr-2 inline-flex items-center justify-center gap-0.5 min-h-11 min-w-11 px-1 rounded-[var(--radius-default)] text-micro text-muted2 hover:bg-surface2"
-          >
-            {/* On a phone the chevron alone (the label names it), so the subject line keeps its width. */}
-            <span className="hidden sm:inline">Details</span>
-            {open ? <ChevronUp size={14} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />}
-          </button>
+        {main != null && (
+          <span className="shrink-0 text-right tabular-nums text-textMain">
+            <span className="text-base font-bold">{main}</span>
+            {unit && <span className="text-micro text-muted2"> {unit}</span>}
+          </span>
         )}
-      </div>
-      {disclosure && (
-        <p id={detailsId} hidden={!open} className="pl-11 pt-1 text-micro text-muted2 tabular-nums">{details}</p>
-      )}
+      </Line>
     </li>
   );
 });

@@ -41,8 +41,8 @@ export function triesLine(mine) {
   return `Best ${mine.best}% · ${mine.attempts} ${mine.attempts === 1 ? 'try' : 'tries'}`;
 }
 
-/** "Class average 64% · 12 took it". The server sends it only once the learner has sat it and 3 have. */
-export const classLine = (c) => (c ? `Class average ${c.average}% · ${c.takers} took it` : null);
+/** "Your place: #3 of 12 · Class average 64%", by first tries. The server sends it only once the learner has sat it and 3 have. */
+export const classLine = (c) => (c ? [Number.isFinite(c.rank) ? `Your place: #${c.rank} of ${c.takers}` : null, `Class average ${c.average}%`, Number.isFinite(c.rank) ? null : `${c.takers} took it`].filter(Boolean).join(' · ') : null);
 
 /** "Fri, Nov 28, 8:00 AM", in this device's time. */
 export const whenLabel = (at) => new Date(at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
