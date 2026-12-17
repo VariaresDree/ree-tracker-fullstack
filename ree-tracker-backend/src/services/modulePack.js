@@ -24,6 +24,8 @@ const { answerOf, choicesKey, explanationProblems, duplicateTitles, repeatInSet 
 const { SUBJECT_VARIANTS } = require('../utils/subject');
 const questionBankCache = require('./questionBankCache');
 const assignedExams = require('./assignedExams');
+const { placeFigures } = require('../utils/figures');
+const { saveFigures } = require('./figures');
 const { stemKey, TX_OPTS } = require('./questionImport');
 const { sectionForTitle, sectionKey, homeTopic, titlePrefix } = require('./examPlacement');
 
@@ -41,6 +43,19 @@ async function liveStems(keys) {
     const out = new Map();
     for (const r of rows) out.set(r.k, [...(out.get(r.k) || []), r.id]);
     return out;
+}
+
+/** The pack with its pictures' addresses in the text, and the pictures to save; an address already in the text must be one the app has. */
+async function placePackFigures(pack, problems, warnings) {
+    const placed = placeFigures(pack);
+    problems.push(...placed.problems);
+    warnings.push(...placed.warnings);
+    if (placed.linked.size) {
+        const rows = await prisma.figure.findMany({ where: { id: { in: [...placed.linked.keys()] } }, select: { id: true } });
+        const have = new Set(rows.map((r) => r.id));
+        for (const [id, ref] of placed.linked) if (!have.has(id)) problems.push(`Item ${ref}: its picture isn't in the app. Put the picture in the pack's figures.`);
+    }
+    return { pack: placed.pack, files: placed.files };
 }
 
 /** Each distinct topic the pack names, resolved in its subject; unknown ones become problems. */
@@ -122,9 +137,11 @@ async function placeSets(sets, pack, byRef, topics, problems) {
  * Check a pack (already schema-valid) and, unless it is a dry run or has
  * problems, write it. Returns { ok, problems, warnings, preview, created?, sets? }.
  */
-async function importPack(pack, userId) {
+async function importPack(given, userId) {
     const problems = [];
     const warnings = [];
+    // First, so the items are compared with the bank's by their final text.
+    const { pack, files } = await placePackFigures(given, problems, warnings);
     const subject = normalizeSubject(pack.subject);
     if (!SUBJECT_VARIANTS[subject]) problems.push(`"${pack.subject}" isn't a subject. Use Mathematics, ESAS or EE.`);
 
@@ -273,6 +290,7 @@ async function importPack(pack, userId) {
             ...(s.replaces ? { replaces: true } : {}),
         })),
         publish: pack.publish,
+        ...(files.length ? { pictures: files.length } : {}),
     };
     if (problems.length || pack.dryRun) return { ok: problems.length === 0, problems, warnings, preview };
 
@@ -296,6 +314,7 @@ async function importPack(pack, userId) {
     // One transaction for the questions, the explanations and the sets: a set
     // that can't be made (a title another import just took) leaves nothing behind.
     const made = await prisma.$transaction(async (tx) => {
+        if (files.length) await saveFigures(files, tx);
         for (let i = 0; i < rows.length; i += CREATE_CHUNK) await tx.question.createMany({ data: rows.slice(i, i + CREATE_CHUNK) });
         if (updates.length) {
             // One statement for every explanation, and the old text kept in QuestionVersion.

@@ -13,9 +13,10 @@ import { useMemo, useState } from 'react';
 import LatexRenderer from '../../components/LatexRenderer';
 import ExplanationBody from '../quiz/ExplanationBody';
 import { useStore } from '../../store/useStore';
-import { Button, Modal, FormField, Select, Input, Textarea } from '../../components/ui';
+import { Button, Modal, FormField, Select, Input } from '../../components/ui';
 import { Pencil, Copy, Check, CircleAlert } from '../../components/ui/icons';
 import { editIssues } from './editIssues';
+import PictureTextarea from './PictureTextarea';
 import { answerSlotOf, distractorSlots, slotCount, slotsOf, withAnswer, withDistractor } from './editSlots';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -149,9 +150,9 @@ export default function QuestionEditModal({ question, onChange, onClose, onSave,
           </div>
 
           <FormField label="Question text" hint="Wrap math in $…$, for example $V = IR$.">
-            <Textarea
+            <PictureTextarea
               value={question.text}
-              onChange={(e) => onChange({ ...question, text: e.target.value })}
+              onText={(text) => onChange({ ...question, text })}
               className="min-h-[100px] leading-relaxed custom-scrollbar"
               placeholder="Write the full question…"
             />
@@ -185,9 +186,9 @@ export default function QuestionEditModal({ question, onChange, onClose, onSave,
           </FormField>
 
           <FormField label="Solution / explanation" hint="Shown as the offline solution after answering.">
-            <Textarea
+            <PictureTextarea
               value={question.fixedExplanation || ''}
-              onChange={(e) => onChange({ ...question, fixedExplanation: e.target.value })}
+              onText={(fixedExplanation) => onChange({ ...question, fixedExplanation })}
               className="min-h-[100px] leading-relaxed custom-scrollbar"
               placeholder="Step-by-step derivation…"
             />

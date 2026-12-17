@@ -19,7 +19,8 @@
     "./subtopicTagPrompt": "./src/subtopicTagPrompt.js",
     "./boardItems": "./src/boardItems.js",
     "./units": "./src/units.js",
-    "./srs": "./src/srs.js"
+    "./srs": "./src/srs.js",
+    "./figures": "./src/figures.js"
   },
   "files": [
     "src"

@@ -1,10 +1,11 @@
 // src/components/LatexRenderer.jsx
 import React, { memo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { normalizeMathDelimiters, pesoInMath, PESO_MACRO } from '../utils/mathDelimiters';
 import remarkPipeTables from '../utils/remarkPipeTables';
+import Figure, { isFigureSrc } from './Figure';
 import 'katex/dist/katex.min.css'; // CRITICAL: The stylesheet that makes the math render beautifully
 
 // Fallback boundary: if KaTeX/markdown throws while rendering a malformed
@@ -60,6 +61,12 @@ const InlineP = ({ node, ...props }) => <span {...props} />;
 // eslint-disable-next-line no-unused-vars
 const Table = ({ node, ...props }) => <div className="math-table"><table {...props} /></div>;
 
+// Only our own pictures are shown (components/Figure); an image from another
+// site, in imported text say, shows its description instead.
+const Picture = ({ src, alt }) => <Figure src={src} alt={alt} />;
+const StillPicture = ({ src, alt }) => <Figure src={src} alt={alt} zoomable={false} />;
+const keepFigures = (url) => (isFigureSrc(url) ? url : defaultUrlTransform(url));
+
 /**
  * Renders markdown + LaTeX as ONE flowing piece of text.
  *
@@ -69,11 +76,13 @@ const Table = ({ node, ...props }) => <div className="math-table"><table {...pro
  *   A Markdown pipe table renders as a <table> (utils/remarkPipeTables).
  * - `inline`: a `span`, for an answer or value that sits inside a sentence.
  * - `compact`: kept for the formula-card variable rows; same as default.
+ * - `still`: pictures don't open when tapped, for text inside a button (a
+ *   choice on the answer card). `inline` text is always so.
  * - `rehypePlugins` / `components`: extra hast passes run after KaTeX (used by
  *   SmartText to add glossary tooltips to the plain text). Pass stable
  *   references; they take part in the memo comparison.
  */
-const LatexRenderer = ({ content, className = "", compact = false, inline = false, rehypePlugins, components }) => {
+const LatexRenderer = ({ content, className = "", compact = false, inline = false, still = false, rehypePlugins, components }) => {
     if (content === null || content === undefined || content === '') return null;
 
     const Tag = inline ? 'span' : 'div';
@@ -84,7 +93,8 @@ const LatexRenderer = ({ content, className = "", compact = false, inline = fals
                 <ReactMarkdown
                     remarkPlugins={inline ? INLINE_REMARK_PLUGINS : REMARK_PLUGINS}
                     rehypePlugins={rehypePlugins ? [KATEX, ...rehypePlugins] : [KATEX]}
-                    components={{ p: inline ? InlineP : BlockP, table: Table, ...components }}
+                    urlTransform={keepFigures}
+                    components={{ p: inline ? InlineP : BlockP, table: Table, img: inline || still ? StillPicture : Picture, ...components }}
                 >
                     {pesoInMath(normalizeMathDelimiters(content))}
                 </ReactMarkdown>
@@ -103,6 +113,7 @@ export default memo(
         && prevProps.className === nextProps.className
         && prevProps.compact === nextProps.compact
         && prevProps.inline === nextProps.inline
+        && prevProps.still === nextProps.still
         && prevProps.rehypePlugins === nextProps.rehypePlugins
         && prevProps.components === nextProps.components,
 );

@@ -367,7 +367,7 @@ function OptionRow({ opt, letter, isSelected, isCorrectAnswer, isReviewing, onCl
         {letter}<span className="sr-only">.</span>
       </span>
       <div className={`flex-1 min-w-0 flex items-center overflow-x-auto math-scroll-mobile !pb-0 [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0 ${innerClass}`}>
-        {plainText ? <div className="whitespace-pre-wrap break-words">{opt}</div> : <LatexRenderer content={opt} />}
+        {plainText ? <div className="whitespace-pre-wrap break-words">{opt}</div> : <LatexRenderer content={opt} still />}
       </div>
       {srState && <span className="sr-only">{srState}</span>}
       {icon && <div className={`ml-4 ${!reduceMotion ? 'animate-in zoom-in duration-200' : ''}`}>{icon}</div>}

@@ -10,6 +10,7 @@
 // see scripts/recomputeTheta.js.
 const { Prisma } = require('@prisma/client');
 const { hasUnbalancedMath, questionContentHash, replacePlan } = require('@ree/shared');
+const { MD_IMAGE } = require('@ree/shared/figures');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { allOpenBattleQuestionIds } = require('./answerGate');
@@ -68,6 +69,9 @@ async function replacePreview(ids) {
     });
 }
 
+/** The pictures a question shows (@ree/shared/figures), in any of its text. */
+const picturesIn = (q) => [...[q.text, ...(q.options || []), q.fixedExplanation].join('\n').matchAll(MD_IMAGE)].map((m) => m[2]);
+
 /** Why an item can't be applied, or null. */
 function refusalFor(row, item, plan, open) {
     if (!row) return 'not-found';
@@ -76,6 +80,7 @@ function refusalFor(row, item, plan, open) {
     if (plan.keyChanged && !item.confirmKeyChange) return 'needs-key-confirmation';
     if (!String(item.fixedExplanation ?? '').trim()) return 'missing-explanation';
     if ([item.text, ...item.options, item.fixedExplanation].some(hasUnbalancedMath)) return 'unbalanced-math';
+    if (picturesIn(row).some((src) => !picturesIn(item).includes(src))) return 'missing-picture';
     return null;
 }
 

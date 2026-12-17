@@ -4,7 +4,8 @@
 // The server's own checks that need no database: the format, every key a
 // choice, an explanation in the app's layout whose Answer line gives the key,
 // no two choices the same, no unmatched $, unique refs, every set's
-// items in the pack and no two sets with one title. A repeat inside a set (the
+// items in the pack, every picture readable and in the pack, and no two sets
+// with one title. A repeat inside a set (the
 // same item, or one with the same text, choices and key) is a warning, as on
 // the server (it is left out once). Topic and subtopic names,
 // "already in the bank" and the sets a pack replaces are checked by the app's
@@ -15,6 +16,7 @@
 const fs = require('fs');
 const { hasUnbalancedMath } = require('@ree/shared');
 const { modulePackSchema, answerOf, choicesKey, explanationProblems, duplicateTitles, repeatInSet } = require('../src/schemas/modulePackSchemas');
+const { placeFigures } = require('../src/utils/figures');
 const { sectionKey } = require('../src/services/examPlacement');
 
 // The sections every database starts with (migration 20270115000000_assigned_exam_sections).
@@ -27,7 +29,9 @@ function checkPack(raw) {
     if (!parsed.success) {
         return { problems: parsed.error.issues.map((i) => `${i.path.join('.') || 'pack'}: ${i.message}`), warnings, summary: null };
     }
-    const pack = parsed.data;
+    const { pack, files, problems: badFigures, warnings: figureWarnings } = placeFigures(parsed.data);
+    problems.push(...badFigures);
+    warnings.push(...figureWarnings);
     const refs = new Set();
     const itself = new Map(); // ref → its text, choices and key
     for (const q of pack.questions) {
@@ -54,7 +58,7 @@ function checkPack(raw) {
         }
     }
     problems.push(...duplicateTitles(pack.sets));
-    const summary = `${pack.subject} · ${pack.topic}: ${pack.questions.length} questions; ${pack.sets.map((s) => `${s.title} (${s.items.length} items, ${s.timeLimitMins} min${s.section ? `, ${s.section}` : ''}${s.topic ? `, ${s.topic}` : ''})`).join('; ') || 'no sets'}`;
+    const summary = `${pack.subject} · ${pack.topic}: ${pack.questions.length} questions${files.length ? `, ${files.length} pictures` : ''}; ${pack.sets.map((s) => `${s.title} (${s.items.length} items, ${s.timeLimitMins} min${s.section ? `, ${s.section}` : ''}${s.topic ? `, ${s.topic}` : ''})`).join('; ') || 'no sets'}`;
     return { problems, warnings, summary };
 }
 

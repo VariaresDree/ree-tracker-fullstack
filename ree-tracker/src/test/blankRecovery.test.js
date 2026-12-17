@@ -114,7 +114,7 @@ describe('the server’s headers', () => {
 describe('the server’s rewrite', () => {
   it('a missing asset is a 404, never the app page with a 200', () => {
     const vercel = JSON.parse(readFileSync(resolve(root, '..', 'vercel.json'), 'utf8'));
-    const pattern = new RegExp(`^${vercel.rewrites[0].source}$`);
+    const pattern = new RegExp(`^${vercel.rewrites.find((r) => r.destination === '/index.html').source}$`);
     expect(pattern.test('/assets/useStore-BfpPgbBH.js')).toBe(false);
     expect(pattern.test('/progress')).toBe(true);
     expect(pattern.test('/print/formulas')).toBe(true);

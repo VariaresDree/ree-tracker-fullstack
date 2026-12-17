@@ -238,6 +238,10 @@
   justify-content: center;
   font-size: 8pt;
 }
+/* A question's own picture (components/Figure): no frame, and short enough to
+   leave the column its other items. */
+.ree-sheet-type .figure { max-height: 60mm; margin: 1mm 0; padding: 0; border: 0; overflow: hidden; }
+.ree-sheet-type .figure img { max-height: 60mm; object-fit: contain; object-position: left top; }
 .ree-options { display: grid; grid-auto-flow: column; column-gap: 3mm; row-gap: 0.6mm; }
 .ree-opt { display: grid; grid-template-columns: 6.5mm minmax(0, 1fr); min-width: 0; }
 
