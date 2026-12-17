@@ -79,6 +79,17 @@ describe('what comes next', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('?tab=assigned');
   });
 
+  it('a whole-subject set reads by topic, weakest first, each opening to its subtopics', () => {
+    const e = { ...engine(), config: { retake: { kind: 'assigned', assignedExamId: 'x1', title: 'EE Weekly Exam 1 (EE)', timeLimitSecs: 3600 } } };
+    const item = (id, subtopic, subtopicName, right) => ({ id, subject: 'EE', subtopic, subtopicName, answer: 'A', userAnswer: right ? 'A' : 'B' });
+    const qs = [item('1', 'Machines', 'Slip', true), item('2', 'Machines', 'Starting', true), item('3', 'Circuits', 'Nodal', false), item('4', 'Circuits', 'Mesh', true)];
+    render(<MemoryRouter><SimulatorDiagnostics session={{ ...session({ verdict: 'PASSED', score: 75, generalAverage: 75, sessionId: 's1' }), questions: qs }} engine={e} /></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'By topic' })).toBeInTheDocument();
+    const topics = [...document.querySelectorAll('summary')];
+    expect(topics.map((t) => t.textContent)).toEqual(['Circuits1 of 2', 'Machines2 of 2']);
+    expect(screen.getByRole('list', { name: 'Circuits, by subtopic', hidden: true })).toHaveTextContent('Nodal0 of 1Mesh1 of 1');
+  });
+
   it('takes another from setup', () => {
     const e = engine();
     results(e);

@@ -31,6 +31,8 @@ vi.mock('../../services/dbQueries', () => ({
   fetchReadinessHistory: () => Promise.resolve({ items: historyItems }),
   fetchPlannerTasks: () => Promise.resolve({ items: plannerItems }),
 }));
+let assignedItems = [];
+vi.mock('../assigned-exams/assignedExamsApi', () => ({ listAssignedBoard: () => Promise.resolve({ items: assignedItems }) }));
 vi.mock('../../utils/manilaDate', () => ({ todayManila: () => '2026-10-08' }));
 
 const { default: TodayPanel } = await import('./TodayPanel');
@@ -65,6 +67,7 @@ beforeEach(() => {
   lastState = null;
   placement = { status: { status: 'completed' }, result: null, plan: null, dismissed: false, dismiss: vi.fn(), isNew: false, settled: true };
   plannerItems = [];
+  assignedItems = [];
   srs = { due: 6, overdue: 0 };
   forecast = {
     loading: false,
@@ -397,6 +400,18 @@ describe('date and plan nudges', () => {
     // Placed, dated, planned and practised: nothing left, so no card.
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+  });
+});
+
+describe('an exam on Today', () => {
+  it('offers the reviewer’s next whole-subject exam, from the neglected subject', async () => {
+    const set = (id, subject) => ({ id, title: `${subject} Weekly Exam 1 (${subject}) CG2026A`, subject, sectionId: 'weekly-exam', topicId: null, itemCount: 99, timeLimitSecs: 21600, availability: 'open', mine: null });
+    assignedItems = [set('m1', 'Mathematics'), set('e1', 'EE')];
+    renderPanel({ readiness: null, stats: { dailyTarget: 50, microTopics: { a: { subject: 'Mathematics', attempts: 300 }, b: { subject: 'ESAS', attempts: 100 }, c: { subject: 'EE', attempts: 4 } } } });
+    const rows = (await actionRows()).join('|');
+    expect(rows).toMatch(/Give EE some time/);
+    expect(rows).toMatch(/Sit EE Weekly Exam 1/);
+    expect(screen.getByRole('link', { name: /Open/ })).toHaveAttribute('href', '/exams?tab=assigned&start=e1');
   });
 });
 

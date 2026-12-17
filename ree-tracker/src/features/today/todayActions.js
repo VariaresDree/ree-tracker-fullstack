@@ -4,11 +4,13 @@
 // than JSX order. Each action carries either a review `preset` or a route `to`.
 
 import { PRC_FORMAT_SUMMARY } from '../../config/examStandards';
-import { toDisplaySubject, SUBJECT_FLOOR, PLAN_CARRY_DAYS } from '@ree/shared';
+import { toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, SUBJECT_FLOOR, PLAN_CARRY_DAYS } from '@ree/shared';
 import { adaptivePreset, drillPreset, dueReviewPreset, quickReviewPreset, todayLoopPreset } from '../active-recall/presets';
 import { isTaskDone, taskLaunch } from '../profile/plannerTasks';
 import { dailyCountsToday } from '../../services/analyticsSync';
 import { NEW_LEARNER_MAX } from '../exams/startingPlan';
+import { examLength, RESUME } from '../assigned-exams/examMath';
+import { labelText, setLabel } from '../assigned-exams/setLabel';
 
 const MAX_ACTIONS = 4;
 const DEFAULT_TARGET = 50;
@@ -79,6 +81,29 @@ export function pickPlanTask(tasks, today) {
   return missed ? { ...missed, carried: true } : null;
 }
 
+// Under this many answers the shares say little; a set on the subject today is enough.
+const BALANCE_MIN_ANSWERS = 100;
+const BALANCE_SET = 20;
+const DAILY_KEY = { Mathematics: 'dailyMath', ESAS: 'dailyESAS', EE: 'dailyEE' };
+
+/**
+ * The subject the learner has neglected most against the board's weights, from
+ * every answer so far (`microTopics`): one with under half its share. Null with
+ * none, or under BALANCE_MIN_ANSWERS answers. (2026-12-17: 97% of a month's
+ * answers were Math, which is 25% of the board.)
+ * @returns {{ subject: string, share: number, weight: number } | null} percents
+ */
+export function neglectedSubject(microTopics) {
+  const counts = { Mathematics: 0, ESAS: 0, EE: 0 };
+  for (const t of Object.values(microTopics || {})) if (t?.subject in counts) counts[t.subject] += t.attempts || 0;
+  const total = counts.Mathematics + counts.ESAS + counts.EE;
+  if (total < BALANCE_MIN_ANSWERS) return null;
+  const [worst] = Object.keys(counts)
+    .map((subject) => ({ subject, share: (counts[subject] / total) * 100, weight: Math.round(DEFAULT_SYLLABUS_WEIGHTS[subject] * 100) }))
+    .sort((a, b) => a.share / a.weight - b.share / b.weight);
+  return worst.share < worst.weight / 2 ? { ...worst, share: Math.round(worst.share) } : null;
+}
+
 const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
 /**
@@ -101,10 +126,16 @@ const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === Str
  *   today on the learner's own calendar (Study plan › Key dates): a rest day,
  *   or a preboard. A preboard leads with logging its score; a rest day leads
  *   with saying so, its one button a secondary "Practise anyway".
+ * @param {{ title: string|null, summary: string }|null} [input.unfinished]
+ *   the timed sitting left on this device (savedSitting). Its clock keeps
+ *   running, so it goes before everything but the calendar
+ * @param {object|null} [input.exam]  the reviewer's whole-subject exam to sit next
+ *   (assigned-exams/nextExam); it takes the mock's place
+ * @param {{ subject, share, weight }|null} [input.neglected]  from neglectedSubject
  *
  * Order: today's loop (due reviews and open mistakes in one session; it
- * replaces the due-review action), due reviews (questions, then formula cards), today's plan task, the forecast's top fix, today's
- * target, a mock. A plan task replaces the action it duplicates: a drill on
+ * replaces the due-review action), due reviews (questions, then formula cards), today's plan task, a set on a
+ * neglected subject, the forecast's top fix, today's target, a mock or the reviewer's next exam. A plan task replaces the action it duplicates: a drill on
  * the same topic as the fix, a review for the target, a mock for the mock.
  *
  * A new learner (under NEW_LEARNER_MAX answers) gets the placement plan's
@@ -118,7 +149,7 @@ const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === Str
  * on its own, gets an adaptive set on that subject right after the loop.
  * Nothing is added while every subject clears the floor.
  */
-export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily, examInDays, start = null, floor = null, answered = Infinity, calendar = null, offline = false } = {}) {
+export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily, examInDays, start = null, floor = null, answered = Infinity, calendar = null, offline = false, unfinished = null, exam = null, neglected = null } = {}) {
   const actions = [];
 
   const inLoop = loop?.items?.length || 0;
@@ -192,6 +223,19 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
     });
   }
 
+  // Once today's answers include a set on it, the nudge has done its job.
+  const floorHere = answered >= NEW_LEARNER_MAX && floor?.reason === 'floor' && floor.subject === neglected?.subject;
+  if (neglected && !floorHere && (daily?.counts?.[DAILY_KEY[neglected.subject]] ?? 0) < BALANCE_SET) {
+    const name = toDisplaySubject(neglected.subject);
+    actions.push({
+      key: 'balance',
+      title: `Give ${name} some time`,
+      detail: `${name} is ${neglected.weight}% of the board but ${neglected.share < 1 ? 'under 1' : neglected.share}% of your answers. An adaptive set on ${name}, picked to match your level.`,
+      cta: 'Start',
+      preset: adaptivePreset({ subject: neglected.subject, count: BALANCE_SET }),
+    });
+  }
+
   const fix = (forecast?.recommendedActions || []).find((a) => a.type === 'BLIND_SPOT' || a.type === 'DRILL');
   const fixDuplicated = planTask?.kind === 'drill' && sameTopic(planTask.topic, fix?.payload?.topic);
   if (fix?.payload?.topic && !fixDuplicated) {
@@ -220,7 +264,13 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
   }
 
   if (planTask?.kind !== 'mock' && !isBoardDay(examInDays)) {
-    actions.push({
+    actions.push(exam ? {
+      key: 'mock',
+      title: `Sit ${labelText(setLabel(exam.title))}`,
+      detail: `${exam.itemCount} items in ${examLength(exam.timeLimitSecs)}, from your reviewer. Your first timed try sets your place, so keep the time free.`,
+      cta: 'Open',
+      to: `/exams?tab=assigned&start=${encodeURIComponent(exam.id)}`,
+    } : {
       key: 'mock',
       title: 'Sit a timed mock board',
       detail: examInDays != null && examInDays >= 0
@@ -233,8 +283,21 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
 
   if (answered < NEW_LEARNER_MAX) followPlacement(actions, start);
   else liftFloor(actions, floor);
+  if (unfinished) {
+    actions.unshift({
+      key: 'resume',
+      title: `Finish ${unfinished.title ? labelText(setLabel(unfinished.title)) : 'your timed exam'}`,
+      detail: `${unfinished.summary}. Its clock keeps running while you’re away.`,
+      cta: 'Resume',
+      to: '/simulator',
+      state: RESUME,
+    });
+  }
   onTheCalendar(actions, calendar);
-  return actions.slice(0, MAX_ACTIONS);
+  // The target is only shown when it leads (its tile says the rest), so past
+  // the cap it gives its place up to something that is.
+  const shown = actions.length > MAX_ACTIONS ? actions.filter((a, i) => a.key !== 'target' || i === 0) : actions;
+  return shown.slice(0, MAX_ACTIONS);
 }
 
 // Today on the learner's own calendar goes first: a preboard's score to log,

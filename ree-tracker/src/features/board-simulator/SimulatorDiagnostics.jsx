@@ -15,7 +15,7 @@ import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR } from '@ree/shared';
 import LatexRenderer from '../../components/LatexRenderer';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import { Badge, Button, Card, EmptyState, Grid, PageHeader, ProgressIndicator, StatusPill } from '../../components/ui';
-import { Shield, TriangleAlert, ClipboardList, Clock, Play, RotateCcw, Swords } from '../../components/ui/icons';
+import { ChevronDown, Shield, TriangleAlert, ClipboardList, Clock, Play, RotateCcw, Swords } from '../../components/ui/icons';
 import ItemActions from '../../components/exam/ItemActions';
 import ResultsCard from '../../components/exam/ResultsCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -36,7 +36,7 @@ import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { classLine } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
 import { scoreTone } from '../../utils/scoreTone';
-import { bySubtopic } from './bySubtopic';
+import { bySubtopic, byTopic } from './bySubtopic';
 
 const VERDICT_TONE = { [VERDICT.PASSED]: 'success', [VERDICT.CONDITIONAL]: 'amber', [VERDICT.FAILED]: 'danger' };
 
@@ -59,6 +59,22 @@ function useSittingChange(sessionId, enabled) {
     return () => { live = false; };
   }, [sessionId, enabled]);
   return loaded && loaded.sessionId === sessionId && enabled ? sittingChange(loaded.history, sessionId) : null;
+}
+
+// A topic's or subtopic's line: its name, "7 of 10" and a bar.
+function GroupScore({ g, foldable = false }) {
+  return (
+    <>
+      <span className="flex justify-between gap-x-2 text-sm">
+        <span className="text-textMain font-medium min-w-0 break-words">{g.name}</span>
+        <span className="tabular-nums text-textMain shrink-0 inline-flex items-center gap-1">
+          {g.right} of {g.total}
+          {foldable && <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" className="text-muted2 group-open:rotate-180" />}
+        </span>
+      </span>
+      <ProgressIndicator value={g.pct} tone={scoreTone(g.pct)} size="sm" ariaLabel={`${g.name}: ${g.right} of ${g.total} right`} />
+    </>
+  );
 }
 
 // An assigned exam's class average (the learner has just sat it), once the
@@ -122,6 +138,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   // score against the pass mark, by subtopic: the board's weighted average,
   // its subject floor and "Not asked" rows mean nothing for it.
   const oneSubjectSet = !!assigned && !isBattle && new Set((session.questions || []).map((q) => q.subject)).size === 1;
+  const topics = oneSubjectSet ? byTopic(session.questions) : null;
   const passedSet = oneSubjectSet && diagnostics.score >= GENERAL_AVERAGE;
 
   // A retake or another mock, from the results of an ordinary one. A battle has its
@@ -205,16 +222,22 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         <>
           {oneSubjectSet ? (
             <Card padding="md" className="flex flex-col gap-4">
-              <Section className="text-base font-semibold text-textMain">By subtopic</Section>
+              <Section className="text-base font-semibold text-textMain">{topics ? 'By topic' : 'By subtopic'}</Section>
               {classAverage && <p className="text-sm text-muted2">{classAverage}.</p>}
+              {topics && <p className="text-sm text-muted2">Weakest first. Open a topic to see its subtopics.</p>}
               <ul className="flex flex-col gap-3">
-                {bySubtopic(session.questions).map((g) => (
-                  <li key={g.name} className="flex flex-col gap-1.5 min-w-0">
-                    <div className="flex flex-wrap justify-between gap-x-2 text-sm">
-                      <span className="text-textMain font-medium min-w-0 break-words">{g.name}</span>
-                      <span className="tabular-nums text-textMain">{g.right} of {g.total}</span>
-                    </div>
-                    <ProgressIndicator value={g.pct} tone={scoreTone(g.pct)} size="sm" ariaLabel={`${g.name}: ${g.right} of ${g.total} right`} />
+                {(topics || bySubtopic(session.questions)).map((g) => (
+                  <li key={g.name} className="min-w-0">
+                    {g.subtopics ? (
+                      <details className="group">
+                        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden min-h-11 flex flex-col justify-center gap-1.5 rounded-[var(--radius-sm)] hover:bg-surface2">
+                          <GroupScore g={g} foldable />
+                        </summary>
+                        <ul aria-label={`${g.name}, by subtopic`} className="flex flex-col gap-3 mt-2 mb-1 pl-4 border-l border-border">
+                          {g.subtopics.map((x) => <li key={x.name} className="flex flex-col gap-1.5 min-w-0"><GroupScore g={x} /></li>)}
+                        </ul>
+                      </details>
+                    ) : <div className="flex flex-col gap-1.5"><GroupScore g={g} /></div>}
                   </li>
                 ))}
               </ul>

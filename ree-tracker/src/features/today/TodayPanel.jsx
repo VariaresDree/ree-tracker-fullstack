@@ -35,7 +35,10 @@ import { forecastPlan } from '../exams/startingPlan';
 const FirstRunTour = lazy(() => import('../onboarding/FirstRunTour'));
 
 const withSource = (plan, source) => (plan ? { ...plan, source } : null);
-import { buildTodayActions, dailyProgress, daysToExam, readinessTrend } from './todayActions';
+import { buildTodayActions, dailyProgress, daysToExam, neglectedSubject, readinessTrend } from './todayActions';
+import { useAssignedItems } from './useAssignedItems';
+import { nextExam } from '../assigned-exams/nextExam';
+import { savedSitting } from '../exams/savedRuns';
 import { usePlanToday } from './usePlanToday';
 import { usePlanCalendar } from '../study-plan/usePlanCalendar';
 import { todayManila } from '../../utils/manilaDate';
@@ -209,7 +212,7 @@ function TargetTile({ daily, leading }) {
 }
 
 // The hero's corner icon, by what the lead action is.
-const LEAD_ICON = { preboard: ClipboardList, rest: Pause, loop: RotateCcw, srs: RotateCcw, cards: Layers, plan: CalendarCheck, fix: Crosshair, floor: Shield, start: Compass, target: Target, mock: Timer };
+const LEAD_ICON = { preboard: ClipboardList, rest: Pause, resume: Timer, balance: Compass, loop: RotateCcw, srs: RotateCcw, cards: Layers, plan: CalendarCheck, fix: Crosshair, floor: Shield, start: Compass, target: Target, mock: Timer };
 
 // How long the lead waits for a slow source before showing what it has. The
 // backend wakes slowly on its free tier; a late reorder beats a blank hero.
@@ -220,7 +223,7 @@ const LEAD_WAIT_MS = 1500;
 function ActionButton({ action, navigate, primary = false, size = 'sm', className }) {
   const variant = primary ? 'primary' : 'secondary';
   return action.to ? (
-    <Button size={size} variant={variant} as={Link} to={action.to} className={className}>{action.cta}</Button>
+    <Button size={size} variant={variant} as={Link} to={action.to} state={action.state} className={className}>{action.cta}</Button>
   ) : (
     <Button size={size} variant={variant} className={className} onClick={() => launchPractice(navigate, action.preset)}>{action.cta}</Button>
   );
@@ -232,7 +235,7 @@ const ROW_ACTION = 'shrink-0 inline-flex items-center gap-1 pointer-coarse:min-h
 function RowAction({ action, navigate }) {
   const label = <>{action.cta} <ArrowRight size={14} strokeWidth={2} aria-hidden="true" /></>;
   return action.to
-    ? <Link to={action.to} className={ROW_ACTION}>{label}</Link>
+    ? <Link to={action.to} state={action.state} className={ROW_ACTION}>{label}</Link>
     : <button type="button" className={ROW_ACTION} onClick={() => launchPractice(navigate, action.preset)}>{label}</button>;
 }
 
@@ -302,7 +305,14 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   const placementCard = !!placement.status && placement.status.status !== 'completed' && !placement.dismissed
     && (placement.status.status === 'in_progress' || placement.isNew);
 
+  const assigned = useAssignedItems({ enabled: isOnline });
+  const [unfinished] = useState(() => savedSitting());
+  const neglected = neglectedSubject(stats?.microTopics);
+
   const actions = buildTodayActions({
+    unfinished,
+    neglected,
+    exam: nextExam(assigned, neglected?.subject),
     loop,
     srs,
     cards,
@@ -327,11 +337,12 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   // formula cards, the plan task, the forecast (a fix, a floor), the
   // placement plan and the learner's calendar (a rest day, a preboard).
   // Undefined (null for the calendar) means still loading.
-  // Nothing outranks the loop but the calendar, so once both are in and the
+  // Nothing outranks the loop but the calendar and an exam left unfinished on
+  // this device (known at once), so once both are in and the
   // loop has questions (or, offline, the device's own set), the lead is known.
-  const loopLeads = todayOnCalendar !== null && (loop?.items?.length > 0 || !isOnline);
+  const loopLeads = todayOnCalendar !== null && (loop?.items?.length > 0 || !isOnline || !!unfinished);
   const settled = waitedOut || loopLeads || (
-    loop !== undefined && cards !== undefined && planTask !== undefined && todayOnCalendar !== null
+    loop !== undefined && cards !== undefined && planTask !== undefined && todayOnCalendar !== null && assigned !== undefined
     && !srsLoading && !loading && placement.settled !== false
   );
   const [lead, ...rest] = actions;

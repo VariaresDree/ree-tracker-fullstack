@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { todayManila, dayBefore } from '@ree/shared';
-import { buildTodayActions, dailyProgress, daysToExam, isBoardDay, pickPlanTask, readinessTrend } from './todayActions';
+import { buildTodayActions, dailyProgress, daysToExam, isBoardDay, neglectedSubject, pickPlanTask, readinessTrend } from './todayActions';
 
 // "What should I do next?" — one ordered shortlist assembled from the review
 // queue, the forecast's prescription, today's target and the exam calendar.
@@ -172,7 +172,7 @@ describe('today’s study-plan task', () => {
       forecast: forecast([{ type: 'DRILL', payload: { topic: 'Calculus', subject: 'Mathematics' } }]),
       daily: { done: 0, target: 50 },
     });
-    expect(actions.map((a) => a.key)).toEqual(['srs', 'plan', 'fix', 'target']);
+    expect(actions.map((a) => a.key)).toEqual(['srs', 'plan', 'fix', 'mock']);
     expect(actions[1]).toMatchObject({ title: 'Drill Protection — 15 questions', cta: 'Start', preset: expect.objectContaining({ drillTopic: 'Protection' }) });
   });
 
@@ -294,5 +294,56 @@ describe('today on the learner’s calendar (key dates and rest days)', () => {
   it('a preboard on a rest day is still the preboard; no calendar changes nothing', () => {
     expect(buildTodayActions({ daily, calendar: { rest: true, preboard: { id: 'k', title: 'PB' } } })[0].key).toBe('preboard');
     expect(buildTodayActions({ daily })).toEqual(buildTodayActions({ daily, calendar: { rest: false, preboard: null } }));
+  });
+});
+
+describe('the reviewer’s next exam, and one left unfinished', () => {
+  const exam = { id: 'e 1', title: 'EE Weekly Exam 1 (EE) CG2026A', itemCount: 99, timeLimitSecs: 21600 };
+
+  it('takes the mock’s place, and opens its Start sheet', () => {
+    const actions = buildTodayActions({ daily: { done: 10, target: 50 }, exam });
+    expect(actions.map((a) => a.key)).toEqual(['target', 'mock']);
+    expect(actions[1]).toMatchObject({ title: 'Sit EE Weekly Exam 1', to: '/exams?tab=assigned&start=e%201', cta: 'Open' });
+    expect(actions[1].detail).toMatch(/^99 items in 6 h, from your reviewer/);
+    expect(buildTodayActions({ exam, examInDays: 0 }).some((a) => a.key === 'mock')).toBe(false);
+  });
+
+  it('an unfinished one leads, since its clock is running', () => {
+    const loop = { items: [{ id: 'q1' }], counts: { due: 1 } };
+    const [first, second] = buildTodayActions({ loop, unfinished: { title: exam.title, summary: '12 of 99 answered · 3h 20m left' } });
+    expect(first).toMatchObject({ key: 'resume', title: 'Finish EE Weekly Exam 1', to: '/simulator', state: { resumeDraft: true } });
+    expect(second.key).toBe('loop');
+    expect(buildTodayActions({ unfinished: { title: null, summary: 's' } })[0].title).toBe('Finish your timed exam');
+  });
+
+  it('past four, the target gives its place to one that shows', () => {
+    const keys = buildTodayActions({
+      srs: { due: 3 }, cards: { due: 2 }, daily: { done: 0, target: 50 }, exam,
+      forecast: forecast([{ type: 'DRILL', payload: { topic: 'Calculus', subject: 'Mathematics' } }]),
+    }).map((a) => a.key);
+    expect(keys).toEqual(['srs', 'cards', 'fix', 'mock']);
+  });
+});
+
+describe('a neglected subject', () => {
+  const topics = (math, esas, ee) => ({ a: { subject: 'Mathematics', attempts: math }, b: { subject: 'ESAS', attempts: esas }, c: { subject: 'EE', attempts: ee } });
+
+  it('is the one furthest under its board share, once there are enough answers', () => {
+    expect(neglectedSubject(topics(970, 20, 10))).toEqual({ subject: 'EE', share: 1, weight: 45 });
+    expect(neglectedSubject(topics(250, 300, 450))).toBeNull();
+    expect(neglectedSubject(topics(200, 40, 260))).toEqual({ subject: 'ESAS', share: 8, weight: 30 });
+    expect(neglectedSubject(topics(60, 0, 0))).toBeNull();
+    expect(neglectedSubject(undefined)).toBeNull();
+  });
+
+  it('gets an adaptive set until today’s answers include one, and not on top of the floor’s', () => {
+    const neglected = { subject: 'EE', share: 0, weight: 45 };
+    const [, action] = buildTodayActions({ srs: { due: 1 }, neglected });
+    expect(action).toMatchObject({ key: 'balance', title: 'Give EE some time', preset: expect.objectContaining({ source: 'adaptive', subject: 'EE', count: 20 }) });
+    expect(action.detail).toMatch(/^EE is 45% of the board but under 1% of your answers\./);
+    const done = buildTodayActions({ neglected, daily: { done: 20, target: 50, counts: { dailyMath: 0, dailyESAS: 0, dailyEE: 20 } } });
+    expect(done.some((a) => a.key === 'balance')).toBe(false);
+    const floored = buildTodayActions({ neglected, answered: 200, floor: { mode: 'practice', subject: 'EE', reason: 'floor', expected: 40 } });
+    expect(floored.map((a) => a.key)).toEqual(['floor', 'mock']);
   });
 });
