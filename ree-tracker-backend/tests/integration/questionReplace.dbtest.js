@@ -41,7 +41,8 @@ afterAll(async () => {
 describe('replaceQuestions', () => {
     it('refuses a reply that dropped the picture, and takes one that kept it', async () => {
         const picture = `![Circuit](/figures/${'a'.repeat(32)}-40x24.png)`;
-        const row = await prisma.question.create({ data: base(9, { text: `${RUN} stem 9?\n\n${picture}` }) });
+        // Its own topic: questionsForChecking below counts the ones in TOPIC.
+        const row = await prisma.question.create({ data: base(9, { subtopic: `${TOPIC} pictures`, text: `${RUN} stem 9?\n\n${picture}` }) });
         expect((await replaceQuestions([fix(row, { text: `${RUN} stem nine?` })], U)).skipped).toEqual([{ id: Q(9), reason: 'missing-picture' }]);
         expect((await replaceQuestions([fix(row, { text: `${RUN} stem nine?\n\n${picture}` })], U)).skipped).toEqual([]);
     });
