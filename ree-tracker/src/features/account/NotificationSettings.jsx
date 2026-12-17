@@ -18,17 +18,14 @@
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Capacitor } from '@capacitor/core';
-import { serverRemindsAt, SERVER_REMINDER_FIRST_HOUR, SERVER_REMINDER_LAST_HOUR } from '@ree/shared';
+import { SERVER_REMINDER_FIRST_HOUR, SERVER_REMINDER_LAST_HOUR } from '@ree/shared';
 import { useNotificationSlice } from '../../store/slices';
 import { applyDailyReminder, saveReminderHour } from '../../services/reminderPrefs';
-import { disableWebPush, enableWebPush, isPushServiceError, webFailureText, webPushOn, webPushSupport } from '../../services/webPush';
-import { reportError } from '../../services/appHealth';
+import { disableWebPush, webPushOn, webPushSupport } from '../../services/webPush';
+import { formatHour, turnOnWebReminder } from '../../services/webReminder';
 import { FormField, Select, SegmentedControl } from '../../components/ui';
 import { BellOff } from '../../components/ui/icons';
 
-// 24h hour → "7:00 PM" for the reminder-time picker.
-const formatHour = (h) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
-const DEFAULT_HOUR = 19;
 const ALL_HOURS = Array.from({ length: 24 }, (_, h) => h);
 // The hours the server sends at (Manila): the browser's only sender.
 const SERVER_HOURS = ALL_HOURS.filter((h) => h >= SERVER_REMINDER_FIRST_HOUR && h <= SERVER_REMINDER_LAST_HOUR);
@@ -43,11 +40,6 @@ const WEB_NOTE = {
   // the reminder is then only the phone app's.
   unconfigured: 'Only in the REE.ai phone app for now.',
 };
-const WEB_REFUSED = {
-  blocked: 'Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.',
-  unsupported: 'This browser can’t show reminders. Try Chrome or Edge.',
-};
-
 export default function NotificationSettings() {
   const { notifications, setNotificationPrefs } = useNotificationSlice();
   const isNative = Capacitor.isNativePlatform();
@@ -84,25 +76,14 @@ export default function NotificationSettings() {
       setNotificationPrefs({ dailyReminderEnabled: false });
       return;
     }
-    const hour = serverRemindsAt(notifications.reminderHour) ? notifications.reminderHour : DEFAULT_HOUR;
     // A sleeping server can take most of a minute to answer.
     const waiting = toast.loading('Turning the reminder on…');
-    try {
-      const { ok, reason } = await enableWebPush();
-      toast.dismiss(waiting);
-      setPushHelp(false);
-      if (!ok) { toast(WEB_REFUSED[reason] || WEB_REFUSED.unsupported); return; }
-    } catch (err) {
-      toast.dismiss(waiting);
-      // Admin › App health shows what really failed.
-      reportError(err instanceof Error ? err : new Error(String(err)));
-      setPushHelp(isPushServiceError(err));
-      toast.error(webFailureText(err));
-      return;
-    }
-    await saveReminderHour(hour);
+    const { ok, refused, hour, message, pushHelp: help } = await turnOnWebReminder(notifications.reminderHour);
+    toast.dismiss(waiting);
+    setPushHelp(!!help);
+    if (!ok) { (refused ? toast : toast.error)(message); return; }
     setNotificationPrefs({ dailyReminderEnabled: true, reminderHour: hour });
-    toast.success(`Daily reminder set for ${formatHour(hour)}. It says what’s due that day.`);
+    toast.success(message);
   };
 
   const setDailyReminder = async (on) => {

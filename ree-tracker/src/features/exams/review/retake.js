@@ -36,7 +36,7 @@ export function reviewItemToQuestion(item, opts) {
   };
 }
 
-const RETAKE_KINDS = ['retake', 'mistakes', 'assigned'];
+const RETAKE_KINDS = ['retake', 'mistakes', 'assigned', 'part'];
 
 /**
  * The simulator config for running `questions` as a timed sitting, from the
@@ -44,7 +44,8 @@ const RETAKE_KINDS = ['retake', 'mistakes', 'assigned'];
  * names it in the history: 'retake' (a sitting's misses), 'mistakes' (the
  * Notebook's Mistakes mock) or 'assigned' (an exam the reviewer posted, with
  * `assigned`: its id, title, time (which replaces the board's pace) and
- * section name, when it has one).
+ * section name, when it has one). 'part' is some of that exam's items: it has
+ * the title, time and section but not the id, so it never counts as a try.
  */
 export function retakeConfig(base, { questions, sourceSessionId = null, kind = 'retake', assigned = null }) {
   const subjects = new Set(questions.map((q) => q.subject));
@@ -59,8 +60,8 @@ export function retakeConfig(base, { questions, sourceSessionId = null, kind = '
     retake: {
       sourceSessionId,
       kind: RETAKE_KINDS.includes(kind) ? kind : 'retake',
-      ...(kind === 'assigned' && assigned?.id ? {
-        assignedExamId: assigned.id, title: assigned.title, timeLimitSecs: assigned.timeLimitSecs,
+      ...((kind === 'assigned' || kind === 'part') && assigned?.id ? {
+        ...(kind === 'assigned' ? { assignedExamId: assigned.id } : {}), title: assigned.title, timeLimitSecs: assigned.timeLimitSecs,
         // Its section ("Preboard"), named above the exam while it is taken.
         ...(assigned.section ? { section: assigned.section } : {}),
       } : {}),

@@ -4,6 +4,7 @@
 // preset) goes to /practice with { state: { preset } }, and Practice
 // auto-starts it. Stated once — Today, Progress, the planner and the
 // placement result each used to spell these objects (and the route) by hand.
+import { topicFields } from '../syllabus/topicPick';
 
 /** Start a practice session from anywhere. */
 export const launchPractice = (navigate, preset) => navigate('/practice', { state: { preset } });
@@ -13,7 +14,9 @@ const BASE = {
   studyMode: 'interleaved',
   subject: 'All',
   subtopic: 'All',
-  // Presets merge into Practice's saved form, so each clears a subtopic drill's pick.
+  // Presets merge into Practice's saved form, so each clears the last session's
+  // pick: its topics, and a subtopic drill's subtopic.
+  topics: undefined,
   subtopicId: null,
   subtopicName: null,
   cognitiveFocus: 'mixed',
@@ -61,6 +64,12 @@ export const subtopicDrillPreset = ({ subject, topic, subtopicId, subtopicName, 
  * (adaptiveFallback.js). `subject` scopes it; 'All' spans the board.
  */
 export const adaptivePreset = ({ subject = 'All', count = 20 } = {}) => ({ ...BASE, subject, count, source: 'adaptive' });
+
+/** A set on several of a subject's topics, drawn evenly across them (syllabus/topicPick). */
+export const topicsPreset = ({ subject, topics, count = 20 }) => {
+  const fields = topicFields(topics);
+  return { ...BASE, studyMode: fields.topics ? 'subject' : 'subtopic', subject, ...fields, count, source: 'library' };
+};
 
 /**
  * Today's loop (GET /api/user/today-loop): due reviews and open mistakes in

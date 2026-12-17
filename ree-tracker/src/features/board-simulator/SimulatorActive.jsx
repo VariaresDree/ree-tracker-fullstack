@@ -118,7 +118,7 @@ export default function SimulatorActive({ engine, onExitReview, onLeave, isOnlin
   const isLast = currentIndex === totalQuestions - 1;
   // An assigned set (Exams › Assigned) is named while it is taken, and can be
   // left: its deadline is absolute, and its card offers Resume.
-  const assignedTitle = engine.config?.retake?.kind === 'assigned' ? labelText(setLabel(engine.config.retake.title)) : null;
+  const assignedTitle = ['assigned', 'part'].includes(engine.config?.retake?.kind) ? labelText(setLabel(engine.config.retake.title)) : null;
   const assignedSection = assignedTitle ? engine.config.retake.section : null;
 
   return (

@@ -88,6 +88,21 @@ describe('what comes next', () => {
     const topics = [...document.querySelectorAll('summary')];
     expect(topics.map((t) => t.textContent)).toEqual(['Circuits1 of 2', 'Machines2 of 2']);
     expect(screen.getByRole('list', { name: 'Circuits, by subtopic', hidden: true })).toHaveTextContent('Nodal0 of 1Mesh1 of 1');
+    // Circuits is under the pass mark: more questions on it, one tap away.
+    expect(screen.getByText('20 questions from the bank on Circuits.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Practise your weakest topic' })).toBeInTheDocument();
+  });
+
+  it('a part of an exam is named, says it is no try, and is taken again as a part', () => {
+    const e = { ...engine(), config: { retake: { kind: 'part', title: 'EE Refresher 3 · items 1–50', timeLimitSecs: 3600 } } };
+    const qs = QS.map((q) => ({ ...q, subtopic: 'Electric Circuits 1' }));
+    render(<MemoryRouter><SimulatorDiagnostics session={{ ...session({ verdict: 'PASSED', score: 80, generalAverage: 80, sessionId: 's1' }), questions: qs }} engine={e} /></MemoryRouter>);
+    expect(screen.getByRole('heading', { level: 1, name: 'EE Refresher 3 · items 1–50' })).toBeInTheDocument();
+    expect(screen.getByText(/doesn’t set your place or count for your reviewer/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Take it again' }));
+    const cfg = e.startSimulation.mock.calls[0][0];
+    expect(cfg.retake).toMatchObject({ kind: 'part', title: 'EE Refresher 3 · items 1–50', timeLimitSecs: 3600 });
+    expect(cfg.retake.assignedExamId).toBeUndefined();
   });
 
   it('takes another from setup', () => {
