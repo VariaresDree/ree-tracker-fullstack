@@ -15,6 +15,7 @@
 // Inside a group, sets go by their stored place (sortOrder; Arrange), then by
 // series ("… 1", "… 2") and title.
 import { CANONICAL_SUBJECTS, mainSubject, normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { sourceOf } from './source';
 
 export const WHOLE = 'whole';
 export const UNSORTED = 'unsorted';
@@ -138,7 +139,7 @@ export function emptyTopics(exams, subject, syllabus) {
 }
 
 /**
- * Does a set match a search? Every word must be in its title, its section,
+ * Does a set match a search? Every word must be in its title, its review center, its section,
  * its topic or a topic its items cover: "fault" finds Fault Analysis under
  * Power System Analysis, "preboard ee" the EE preboards.
  */
@@ -147,7 +148,7 @@ export function matchesSearch(exam, words, context) {
   if (!parts.length) return true;
   const ix = context?.sectionOf ? context : placeIndex(context);
   const hay = [
-    exam.title, ix.sectionOf(exam).name, ix.topicOf(exam).name, subjectName(exam),
+    exam.title, sourceOf(exam.title).name, ix.sectionOf(exam).name, ix.topicOf(exam).name, subjectName(exam),
     ...(exam.topics || []).map((t) => t.topic),
   ].join('\n').toLowerCase();
   return parts.every((p) => hay.includes(p));

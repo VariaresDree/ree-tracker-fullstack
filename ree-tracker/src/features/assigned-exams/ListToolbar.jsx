@@ -1,14 +1,16 @@
 import { FormField, Input, SegmentedControl, Select } from '../../components/ui';
 
 // The top of an assigned-exam list, shared by Exams › Assigned and Admin ›
-// Assigned exams: subject tabs, By topic / By section, Search (every
+// Assigned exams: subject tabs, By topic / By section, the review center
+// (Coach G, Powerline, …, Own sets; shown once there are two), Search (every
 // subject) and the picker for one topic or section. `pickLabel(block)` words
 // each picker entry (the learner's progress, the admin's set count);
 // `children` are the page's own filters, beside the search.
 const VIEWS = [{ value: 'topic', label: 'By topic' }, { value: 'section', label: 'By section' }];
 
 export default function ListToolbar({ list, pickLabel, compact = false, searchLabel = 'Find a set', children }) {
-  const { tabs, subject, setSubject, view, setView, pickable, focus, setFocus, search, setSearch, searching } = list;
+  const { tabs, subject, setSubject, view, setView, pickable, focus, setFocus, search, setSearch, searching, centers = [], center = 'all', setCenter } = list;
+  const total = centers.reduce((n, c) => n + c.count, 0);
   const noun = view === 'section' ? 'Section' : 'Topic';
   return (
     <div className="flex flex-col gap-3">
@@ -22,7 +24,17 @@ export default function ListToolbar({ list, pickLabel, compact = false, searchLa
             className="sm:max-w-md"
           />
         )}
-        <SegmentedControl label="Arrange by" size="sm" value={view} onChange={setView} options={VIEWS} className="sm:max-w-xs" />
+        <div className="flex flex-wrap items-end gap-3">
+          {centers.length > 1 && setCenter && (
+            <FormField label="Review center" className="min-w-[12rem]">
+              <Select value={center} onChange={(e) => setCenter(e.target.value)}>
+                <option value="all">All centers · {total}</option>
+                {centers.map((c) => <option key={c.key} value={c.key}>{c.name} · {c.count}</option>)}
+              </Select>
+            </FormField>
+          )}
+          <SegmentedControl label="Arrange by" size="sm" value={view} onChange={setView} options={VIEWS} className="sm:max-w-xs" />
+        </div>
       </div>
       {!compact && (
         <div role="search" aria-label={searchLabel} className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)_auto]">
