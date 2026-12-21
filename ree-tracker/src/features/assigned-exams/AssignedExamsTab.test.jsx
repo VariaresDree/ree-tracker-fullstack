@@ -472,7 +472,7 @@ describe('Exams › Assigned, set names', () => {
     items = ALG();
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
-    expect(within(row).getByText('Coach G · 2026')).toBeInTheDocument();
+    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
     expect(screen.queryByText('Test CG2026A')).toBeNull();
   });
 
@@ -485,10 +485,10 @@ describe('Exams › Assigned, set names', () => {
     ];
     open();
     expect(await screen.findByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
-    expect(screen.getByText('Powerline · Sept 2026')).toBeInTheDocument();
+    expect(screen.getByText('PSept2026L')).toBeInTheDocument();
     const picker = screen.getByRole('combobox', { name: 'Review center' });
-    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'Coach G · 5', 'Powerline · 1', 'Own sets · 1']);
-    fireEvent.change(picker, { target: { value: 'powerline' } });
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['All · 7', 'CG2026A · 5', 'PSept2026L · 1', 'Own sets · 1']);
+    fireEvent.change(picker, { target: { value: 'PSept2026L' } });
     expect(screen.getByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Algebra · Test' })).toBeNull();
     expect(screen.queryByRole('article', { name: 'Algebra · Topic Check' })).toBeNull();

@@ -1,38 +1,32 @@
 import { describe, it, expect } from 'vitest'
-import { parseCode, seriesText, sourceChoices, sourceOf } from './source.js'
+import { centerOf, codeChoices, codeOf, OWN } from './source.js'
 
-describe('review center codes', () => {
+describe('review-center codes', () => {
   it.each([
-    ['CG2026A', 'coach-g', 'Coach G', '2026'],
-    ['PSept2026L', 'powerline', 'Powerline', 'Sept 2026'],
-    ['P2026L', 'powerline', 'Powerline', '2026'],
-    ['D2026F', 'dreamforce', 'Dreamforce', '2026'],
-    ['DDec2026F', 'dreamforce', 'Dreamforce', 'Dec 2026'],
-    ['RMay2027X', 'r-x', 'R…X', 'May 2027'],
-  ])('%s', (code, key, name, season) => {
-    expect(parseCode(code)).toEqual({ key, name, season, code })
+    ['Electromagnetism - Review Problems (EE) PSept2026L', 'PSept2026L', 'Powerline'],
+    ['Algebra - Test (MATH) CG2026A', 'CG2026A', 'Coach G'],
+    ['P2026L Math 01 Evaluation Exam', 'P2026L', 'Powerline'],
+    ['D2026F Quiz No.1', 'D2026F', 'Dreamforce'],
+    ['Topic - Test (EE) RMay2027X', 'RMay2027X', null],
+  ])('%s', (title, code, center) => {
+    expect(codeOf(title)).toBe(code)
+    expect(centerOf(code)).toBe(center)
   })
 
-  it('a month series or no series is not a code', () => {
-    expect(parseCode('August 2024')).toBeNull()
-    expect(parseCode(null)).toBeNull()
-    expect(seriesText('August 2024')).toBe('August 2024')
+  it('a month series or no series is no code', () => {
+    expect(codeOf('EE Refresher 1 (EE) August 2024')).toBeNull()
+    expect(codeOf('Algebra - Topic Check (MATH)')).toBeNull()
   })
 
-  it('reads the code at either end of a title', () => {
-    expect(sourceOf('Electromagnetics - Review Problems (EE) PSept2026L').name).toBe('Powerline')
-    expect(sourceOf('P2026L Math 01 Evaluation Exam').name).toBe('Powerline')
-    expect(sourceOf('Algebra - Topic Check (MATH)').key).toBe('own')
-    expect(seriesText('PSept2026L')).toBe('Powerline · Sept 2026')
-  })
-
-  it('lists centers known first, own sets last, with counts', () => {
-    const items = ['A - Test (MATH) CG2026A', 'B - Test (EE) PSept2026L', 'C - Topic Check (EE)', 'D - Test (EE) CG2026A']
+  it('lists codes by center, newest season first, then other codes, then sets with no code', () => {
+    const items = ['A (MATH) CG2026A', 'B (EE) PSept2026L', 'C - Topic Check (EE)', 'D (EE) CG2026A', 'P2025L Quiz 1', 'F (EE) Z2026Q']
       .map((title) => ({ title }))
-    expect(sourceChoices(items)).toEqual([
-      { key: 'coach-g', name: 'Coach G', count: 2 },
-      { key: 'powerline', name: 'Powerline', count: 1 },
-      { key: 'own', name: 'Own sets', count: 1 },
+    expect(codeChoices(items)).toEqual([
+      { key: 'CG2026A', count: 2 },
+      { key: 'PSept2026L', count: 1 },
+      { key: 'P2025L', count: 1 },
+      { key: 'Z2026Q', count: 1 },
+      { key: OWN, count: 1 },
     ])
   })
 })

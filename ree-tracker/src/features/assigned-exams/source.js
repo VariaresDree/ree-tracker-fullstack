@@ -1,52 +1,51 @@
-// Which review center a set comes from, read off the code in its title. Pure.
+// A set's review-center code, read off its title. Pure.
 // A code is <center letters><season><center letter>: CG2026A is Coach G 2026,
-// PSept2026L Powerline September 2026, DDec2026F Dreamforce. Sets with no code
-// are the admin's own. A center not listed here still groups by its letters.
+// PSept2026L Powerline September 2026, D2026F Dreamforce. The lists show and
+// filter by the code itself; the center's name only helps Search. Sets with no
+// code are the admin's own.
 import { setLabel } from './setLabel';
 
-// shortcut: centers are listed in code; a new review center is one line here.
+// shortcut: centers are listed in code; a new review center is one line here (only Search needs it).
 export const CENTERS = [
-  { prefix: 'CG', suffix: 'A', key: 'coach-g', name: 'Coach G' },
-  { prefix: 'P', suffix: 'L', key: 'powerline', name: 'Powerline' },
-  { prefix: 'D', suffix: 'F', key: 'dreamforce', name: 'Dreamforce' },
+  { prefix: 'CG', suffix: 'A', name: 'Coach G' },
+  { prefix: 'P', suffix: 'L', name: 'Powerline' },
+  { prefix: 'D', suffix: 'F', name: 'Dreamforce' },
 ];
 
-export const OWN = { key: 'own', name: 'Own sets' };
+export const OWN = 'own';
 
 const CODE_RE = /^([A-Z]{1,3}?)((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6})?(\d{4})([A-Z])$/;
 
-/** A code's center and season: { key, name, season, code }, or null when `code` isn't one. */
-export function parseCode(code) {
+/** The review-center code in a title ("PSept2026L"), or null. A refresher's month ("August 2024") isn't one. */
+export function codeOf(title) {
+  const series = setLabel(title).series;
+  return series && CODE_RE.test(series) ? series : null;
+}
+
+/** The center a code names ("Powerline"), or null for letters not listed. */
+export function centerOf(code) {
   const m = String(code ?? '').match(CODE_RE);
-  if (!m) return null;
-  const [, prefix, month, year, suffix] = m;
-  const known = CENTERS.find((c) => c.prefix === prefix && c.suffix === suffix);
-  return {
-    key: known ? known.key : `${prefix}-${suffix}`.toLowerCase(),
-    name: known ? known.name : `${prefix}…${suffix}`,
-    season: month ? `${month} ${year}` : year,
-    code,
-  };
+  return m ? CENTERS.find((c) => c.prefix === m[1] && c.suffix === m[4])?.name ?? null : null;
 }
 
-/** A set's review center (OWN when its title has no code). */
-export const sourceOf = (title) => parseCode(setLabel(title).series) || OWN;
-
-/** A series chip's words: "Powerline · Sept 2026"; a month series ("August 2024") as it is. */
-export function seriesText(series) {
-  const c = parseCode(series);
-  return c ? `${c.name} · ${c.season}` : series;
-}
-
-/** The centers among `items`, known ones first, Own sets last, each with how many sets. */
-export function sourceChoices(items) {
+/**
+ * The codes among `items` for the picker, each with how many sets: listed
+ * centers in their order, newest season first, then other codes, then the
+ * sets with no code (key OWN).
+ */
+export function codeChoices(items) {
   const n = new Map();
   for (const e of items || []) {
-    const s = sourceOf(e.title);
-    const cur = n.get(s.key) || { key: s.key, name: s.name, count: 0 };
-    cur.count += 1;
-    n.set(s.key, cur);
+    const key = codeOf(e.title) || OWN;
+    n.set(key, (n.get(key) || 0) + 1);
   }
-  const rank = (k) => (k === OWN.key ? 1e9 : (CENTERS.findIndex((c) => c.key === k) + 1) || 1e8);
-  return [...n.values()].sort((a, b) => rank(a.key) - rank(b.key) || a.name.localeCompare(b.name));
+  const rank = (code) => {
+    if (code === OWN) return 1e9;
+    const m = code.match(CODE_RE);
+    const i = CENTERS.findIndex((c) => c.prefix === m[1] && c.suffix === m[4]);
+    return i < 0 ? 1e8 : i;
+  };
+  const year = (code) => Number(code.match(/\d{4}/)?.[0] || 0);
+  return [...n].map(([key, count]) => ({ key, count }))
+    .sort((a, b) => rank(a.key) - rank(b.key) || year(b.key) - year(a.key) || a.key.localeCompare(b.key));
 }

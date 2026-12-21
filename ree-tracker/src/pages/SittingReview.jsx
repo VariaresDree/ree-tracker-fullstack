@@ -43,7 +43,6 @@ import TopicCardsLink from '../features/reference/TopicCardsLink';
 import BattlePicks from '../features/exams/BattlePicks';
 import { ordinal } from '../features/exams/battleModes';
 import { labelText, setLabel } from '../features/assigned-exams/setLabel';
-import { seriesText } from '../features/assigned-exams/source';
 import { letterIn } from '../features/quiz/examCopy';
 import ItemActions from '../components/exam/ItemActions';
 import { useItemTools } from '../features/quiz/useItemTools';
@@ -215,7 +214,7 @@ export default function SittingReview() {
         subtitle={[date, `${items.length} items`, session.timeTakenSecs ? `${formatDuration(session.timeTakenSecs)} used` : null].filter(Boolean).join(' · ')}
         meta={(setName?.series || session.verdict) ? (
           <>
-            {setName?.series && <Badge tone="neutral">{seriesText(setName.series)}</Badge>}
+            {setName?.series && <Badge tone="neutral">{setName.series}</Badge>}
             {session.verdict && <Badge tone={VERDICT_TONE[session.verdict] || 'neutral'}>{session.verdict}</Badge>}
           </>
         ) : null}

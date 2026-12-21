@@ -191,9 +191,9 @@ export default function AssignedExamsAdmin() {
     </div>
   );
   const filtering = searching || status !== 'all' || focus !== 'all';
-  const clear = () => { list.setSearch(''); setStatus('all'); list.setFocus('all'); list.setCenter('all'); };
+  const clear = () => { list.setSearch(''); setStatus('all'); list.setFocus('all'); list.setCode('all'); };
   // Every syllabus topic of the subject shows: the ones with no set yet, in a line.
-  const gaps = !searching && focus === 'all' && view === 'topic' && status === 'all' && list.center === 'all' ? emptyTopics(list.inSubject, subject, ctx.syllabus) : [];
+  const gaps = !searching && focus === 'all' && view === 'topic' && status === 'all' && list.code === 'all' ? emptyTopics(list.inSubject, subject, ctx.syllabus) : [];
   const pickLabel = (b) => `${b.kind === WHOLE ? 'Whole subject' : b.name} · ${b.exams.length} ${b.exams.length === 1 ? 'set' : 'sets'}`;
 
   return (

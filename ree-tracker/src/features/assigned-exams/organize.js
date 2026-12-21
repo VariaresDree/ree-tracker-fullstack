@@ -15,7 +15,7 @@
 // Inside a group, sets go by their stored place (sortOrder; Arrange), then by
 // series ("… 1", "… 2") and title.
 import { CANONICAL_SUBJECTS, mainSubject, normalizeSubject, toDisplaySubject } from '@ree/shared';
-import { sourceOf } from './source';
+import { centerOf, codeOf } from './source';
 
 export const WHOLE = 'whole';
 export const UNSORTED = 'unsorted';
@@ -148,7 +148,7 @@ export function matchesSearch(exam, words, context) {
   if (!parts.length) return true;
   const ix = context?.sectionOf ? context : placeIndex(context);
   const hay = [
-    exam.title, sourceOf(exam.title).name, ix.sectionOf(exam).name, ix.topicOf(exam).name, subjectName(exam),
+    exam.title, centerOf(codeOf(exam.title)) || '', ix.sectionOf(exam).name, ix.topicOf(exam).name, subjectName(exam),
     ...(exam.topics || []).map((t) => t.topic),
   ].join('\n').toLowerCase();
   return parts.every((p) => hay.includes(p));
