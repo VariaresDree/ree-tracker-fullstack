@@ -84,7 +84,7 @@ describe('SittingReview', () => {
     fetchSittingReview.mockResolvedValue({ ...REVIEW, session: { ...REVIEW.session, kind: 'assigned', title: 'Algebra - Test (MATH) CG2026A' } });
     renderAt();
     expect(await screen.findByRole('heading', { level: 1, name: 'Algebra · Test' })).toBeInTheDocument();
-    expect(screen.getByText('Coach G · 2026')).toBeInTheDocument();
+    expect(screen.getByText('CG2026A')).toBeInTheDocument();
   });
 
   it('an older sitting says its choices are in the stored order; one shown in the seeded order lists them as seen', async () => {

@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { byTopic, bySection, FOLD_ABOVE, matchesSearch, placeIndex, subjectOf, subjectTabs } from './organize';
 import { useListPlace, useModuleFolds } from './listPlace';
-import { sourceChoices, sourceOf } from './source';
+import { codeChoices, codeOf, OWN } from './source';
 
 /** A card's value in the address: a topic id ("whole" for the whole subject) or a section id. */
 export const focusOf = (block) => (block.kind === 'section' ? block.section.id : block.topic?.id ?? 'whole');
@@ -19,10 +19,10 @@ export function useAssignedList(data, { filter, firstSubject } = {}) {
   const place = useListPlace();
   const [search, setSearch] = useState('');
   const all = data?.items;
-  // The review centers, counted over every set; picking one narrows everything below.
-  const centers = useMemo(() => sourceChoices(all), [all]);
-  const center = centers.some((c) => c.key === place.center) ? place.center : 'all';
-  const items = useMemo(() => (center === 'all' ? all : (all || []).filter((e) => sourceOf(e.title).key === center)), [all, center]);
+  // The review-center codes, counted over every set; picking one narrows everything below.
+  const codes = useMemo(() => codeChoices(all), [all]);
+  const code = codes.some((c) => c.key === place.code) ? place.code : 'all';
+  const items = useMemo(() => (code === 'all' ? all : (all || []).filter((e) => (codeOf(e.title) || OWN) === code)), [all, code]);
   const context = useMemo(() => placeIndex(data || {}), [data]);
   const tabs = useMemo(() => subjectTabs(items), [items]);
   const subject = tabs.some((t) => t.value === place.subject) ? place.subject : (firstSubject?.(tabs, items || []) ?? tabs[0]?.value);
@@ -44,9 +44,9 @@ export function useAssignedList(data, { filter, firstSubject } = {}) {
   return {
     items: all || [],
     context,
-    centers,
-    center,
-    setCenter: (value) => { place.setCenter(value); setSearch(''); },
+    codes,
+    code,
+    setCode: (value) => { place.setCode(value); setSearch(''); },
     tabs,
     subject,
     setSubject: (value) => { place.setSubject(value); setSearch(''); },

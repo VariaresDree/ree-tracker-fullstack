@@ -233,7 +233,7 @@ describe('AssignedExamsAdmin', () => {
     items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
     renderAt();
     const row = (await screen.findByText('Algebra · Test')).closest('li');
-    expect(within(row).getByText('Coach G · 2026')).toBeInTheDocument();
+    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
     expect(screen.queryByText('Test CG2026A')).toBeNull();
   });
 
