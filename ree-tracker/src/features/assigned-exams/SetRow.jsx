@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, StatusPill } from '../../components/ui';
 import { Play, RotateCcw } from '../../components/ui/icons';
 import SetTitle from './SetTitle';
+import { setLabel } from './setLabel';
 import { availabilityLine, classLine, practisedLine, RESUME, topicsLine } from './examMath';
 import { rowChips, rowPills } from './rowFacts';
 
@@ -29,12 +30,14 @@ export default function SetRow({ exam, practice, next, fresh, saved, onStart }) 
   const when = availabilityLine(exam);
   const titleId = `exam-${exam.id}`;
   const covers = topicsLine(exam.topics);
+  // The review-center code leads the facts line, so every row has it in one place.
+  const series = setLabel(exam.title).series;
   const pills = rowPills(exam, { resuming, next, fresh });
   return (
     <li className="min-w-0 py-3 first:pt-0 last:pb-0">
       <article aria-labelledby={titleId} className="relative -mx-2 -my-1 flex min-h-11 flex-col gap-1 rounded-[var(--radius-default)] px-2 py-1 has-[button:hover]:bg-surface2">
         <div data-row-line className="flex items-start justify-between gap-3">
-          <SetTitle id={titleId} title={exam.title} className="font-semibold text-textMain" />
+          <SetTitle id={titleId} title={exam.title} series={false} className="font-semibold text-textMain" />
           {pills.length > 0 && (
             <div className="flex shrink-0 flex-col items-end gap-1">
               {pills.map((p) => <StatusPill key={p.label} tone={p.tone}>{p.label}</StatusPill>)}
@@ -42,6 +45,7 @@ export default function SetRow({ exam, practice, next, fresh, saved, onStart }) 
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {series && <Badge tone="velocity">{series}</Badge>}
           {rowChips(exam, { practice }).map((c) => <Badge key={c} tone="neutral">{c}</Badge>)}
         </div>
         {covers && exam.topics.length > 1 && <p className="text-sm text-muted2 break-words">Covers {covers}</p>}

@@ -6,6 +6,7 @@ import { shareText } from '../../../utils/shareText';
 import { shareMessage, topicsLine, whenLabel } from '../examMath';
 import { rowChips } from '../rowFacts';
 import SetTitle from '../SetTitle';
+import { setLabel } from '../setLabel';
 import { subjectOf, topicChoices, UNSORTED } from '../organize';
 
 // One set in an Admin › Assigned exams card: what it is and how it went, with
@@ -28,6 +29,7 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
     if (done === 'failed') toast.error('Couldn’t copy the link. Try again.');
   };
   const chips = rowChips(exam, { practice: section.mode === 'practice' });
+  const series = setLabel(exam.title).series;
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -38,9 +40,10 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
             {exam.locked && <StatusPill tone="amber">Locked</StatusPill>}
             {!exam.locked && exam.availability === 'upcoming' && <StatusPill tone="velocity">Scheduled</StatusPill>}
             {!exam.locked && exam.availability === 'closed' && <StatusPill tone="neutral">Closed</StatusPill>}
-            <SetTitle title={exam.title} className="font-semibold text-textMain" />
+            <SetTitle title={exam.title} series={false} className="font-semibold text-textMain" />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {series && <Badge tone="velocity">{series}</Badge>}
             {chips.map((c) => <Badge key={c} tone="neutral">{c}</Badge>)}
             <span className="text-sm text-muted2">{published ? `posted ${day(exam.publishedAt)}` : `saved ${day(exam.updatedAt)}`}</span>
           </div>
