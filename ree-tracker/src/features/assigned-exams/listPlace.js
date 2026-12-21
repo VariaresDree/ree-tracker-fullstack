@@ -1,8 +1,8 @@
 // Where a reader is in a long list of assigned sets, shared by Exams › Assigned
 // and Admin › Assigned exams.
 //
-// useListPlace: the subject tab, the view (by topic, or ?view=section) and the
-// one topic or section picked, kept in the address (?subject=EE&topic=<id>,
+// useListPlace: the subject tab, the view (by topic, or ?view=section), the
+// review center (?center=powerline) and the one topic or section picked, kept in the address (?subject=EE&topic=<id>,
 // or ?view=section&section=<id>), so coming back from a set's review,
 // Proofread or Results lands on the same card. Changes replace the history
 // entry, as tabs do.
@@ -33,6 +33,9 @@ export function useListPlace() {
     setSubject: useCallback((subject) => put({ subject, topic: null, section: null }), [put]),
     setView: useCallback((next) => put({ view: next === 'section' ? 'section' : null, topic: null, section: null }), [put]),
     setFocus: useCallback((value) => put({ [view]: value === 'all' ? null : value }), [put, view]),
+    // The review center picked (source.js key; null: every center).
+    center: params.get('center'),
+    setCenter: useCallback((value) => put({ center: value === 'all' ? null : value, topic: null, section: null }), [put]),
   };
 }
 

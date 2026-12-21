@@ -472,8 +472,29 @@ describe('Exams › Assigned, set names', () => {
     items = ALG();
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
-    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
+    expect(within(row).getByText('Coach G · 2026')).toBeInTheDocument();
     expect(screen.queryByText('Test CG2026A')).toBeNull();
+  });
+
+  it('the review center filter keeps one center’s sets, and Own sets the ones with no code', async () => {
+    items = [
+      ...ALG(),
+      exam({ id: 'p1', title: 'Trigonometry - Review Problems (MATH) PSept2026L', subject: 'Mathematics', topicId: 'trig' }),
+      exam({ id: 'o1', title: 'Algebra - Topic Check (MATH)', subject: 'Mathematics', topicId: 'alg' }),
+      ...['b', 'c', 'd', 'e'].map((id) => exam({ id, title: `Algebra drill ${id} (MATH) CG2026A`, subject: 'Mathematics', topicId: 'alg' })),
+    ];
+    open();
+    expect(await screen.findByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
+    expect(screen.getByText('Powerline · Sept 2026')).toBeInTheDocument();
+    const picker = screen.getByRole('combobox', { name: 'Review center' });
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'Coach G · 5', 'Powerline · 1', 'Own sets · 1']);
+    fireEvent.change(picker, { target: { value: 'powerline' } });
+    expect(screen.getByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Algebra · Test' })).toBeNull();
+    expect(screen.queryByRole('article', { name: 'Algebra · Topic Check' })).toBeNull();
+    fireEvent.change(picker, { target: { value: 'own' } });
+    expect(screen.getByRole('article', { name: 'Algebra · Topic Check' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Trigonometry · Review Problems' })).toBeNull();
   });
 
   it('the start sheet’s heading is the set’s name', async () => {

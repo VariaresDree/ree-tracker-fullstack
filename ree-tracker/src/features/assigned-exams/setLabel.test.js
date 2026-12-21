@@ -9,8 +9,10 @@ const rows = [
   ['EE Preboard 1 (EE) CG2026A', 'EE Preboard 1', null, 'CG2026A', 'EE'],
   ['Math Weekly Exam 1 (MATH) CG2026A', 'Math Weekly Exam 1', null, 'CG2026A', 'MATH'],
   ['Quantities/units/constants (EE) - Topic Check (EE)', 'Quantities/units/constants (EE)', 'Topic Check', null, 'EE'],
-  ['D2026F Quiz No.1', 'D2026F Quiz No.1', null, null, null],
-  ['P2026L Math 01 Evaluation Exam', 'P2026L Math 01 Evaluation Exam', null, null, null],
+  ['D2026F Quiz No.1', 'Quiz No.1', null, 'D2026F', null],
+  ['P2026L Math 01 Evaluation Exam', 'Math 01 Evaluation Exam', null, 'P2026L', null],
+  ['Electromagnetics - Review Problems (EE) PSept2026L', 'Electromagnetics', 'Review Problems', 'PSept2026L', 'EE'],
+  ['AC 3-Phase - Test (EE) CG2026A', 'AC 3-Phase', 'Test', 'CG2026A', 'EE'],
   ['Fault Analysis – Test (EE) CG2026A', 'Fault Analysis', 'Test', 'CG2026A', 'EE'],
   ['Algebra - Test (math) CG2026A', 'Algebra', 'Test', 'CG2026A', 'MATH'],
 ]
