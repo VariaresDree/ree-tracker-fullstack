@@ -95,6 +95,9 @@ export default function LessonsTab() {
         if (next[k]) p.set(k, next[k]);
         else p.delete(k);
       }
+      // A page or layout of the topic left behind.
+      p.delete('at');
+      p.delete('view');
       return p;
     });
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {

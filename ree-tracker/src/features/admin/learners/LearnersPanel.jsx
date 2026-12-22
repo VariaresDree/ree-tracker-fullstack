@@ -86,6 +86,12 @@ export default function LearnersPanel() {
         <KpiTile compact label="Not started" value={by.new.length} />
         <KpiTile compact label="EE share of answers" value={split ? split.EE : '—'} suffix={split ? '%' : ''} hint="45% of the board" />
       </Grid>
+      {/* An API from before 2026-12-22 doesn't send it. */}
+      {data.lessons && (
+        <p className="text-sm text-muted2">
+          Lessons, last {data.lessons.days} days: {data.lessons.learners === 0 ? 'no one has ticked a subtopic yet.' : `${data.lessons.learners} ${data.lessons.learners === 1 ? 'learner' : 'learners'} ticked ${data.lessons.subtopics} ${data.lessons.subtopics === 1 ? 'subtopic' : 'subtopics'} as read.`}
+        </p>
+      )}
       <Card padding="md" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="Show learners" size="sm" value={group} onChange={setGroup} options={GROUPS.map(([value, label]) => ({ value, label: `${label} · ${by[value].length}` }))} />

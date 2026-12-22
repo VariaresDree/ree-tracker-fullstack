@@ -41,6 +41,12 @@ describe('Admin › Learners', () => {
     expect((await axe(container)).violations).toEqual([]);
   });
 
+  it('says how far the lessons are used, once the server sends it', async () => {
+    apiRequest.mockResolvedValue({ asOf: NOW, learners: LEARNERS, lessons: { days: 30, learners: 1, subtopics: 6 } });
+    render(<LearnersPanel />);
+    expect(await screen.findByText('Lessons, last 30 days: 1 learner ticked 6 subtopics as read.')).toBeInTheDocument();
+  });
+
   it('copies the names of the group shown', async () => {
     render(<LearnersPanel />);
     fireEvent.click(await screen.findByRole('button', { name: 'Copy names' }));

@@ -18,7 +18,8 @@ Six phases, approved by the owner on 2026-12-22:
 [`2026-12-22-improvement-list-and-phases.md`](superpowers/specs/2026-12-22-improvement-list-and-phases.md). Each phase
 gets a short design, then its own pull request. Phase 1, navigation and status, is
 [merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/451). Phase 2, the Progress page, is
-[designed here](superpowers/specs/2026-12-22-progress-page-design.md). Battle nights are queued for after it.
+[merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/452). Phase 3, lessons one subtopic at a time, is
+[designed here](superpowers/specs/2026-12-22-lessons-step-by-step-design.md). Battle nights are queued for after it.
 
 ## 0n. Handoff, trustworthy forecast round of 2026-12-22
 

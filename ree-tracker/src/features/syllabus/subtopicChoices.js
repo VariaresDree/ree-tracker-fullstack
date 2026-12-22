@@ -25,7 +25,14 @@ export function loadSubtopicChoices() {
   pending ??= import('../../services/dbQueries')
     .then(({ apiRequest }) => apiRequest('/api/config/subtopics'))
     .then((res) => res?.items || [])
-    .catch(() => { pending = null; return []; });
+    // Offline: the syllabus keeps the same list on this device.
+    .catch(async () => {
+      pending = null;
+      try {
+        const [{ auth }, { readUserCache }] = await Promise.all([import('../../config/firebaseDb'), import('../../services/userCache')]);
+        return (await readUserCache(auth.currentUser?.uid, 'premadeSubtopics')) || [];
+      } catch { return []; }
+    });
   return pending;
 }
 /** Tests only. */
@@ -46,30 +53,32 @@ export function useSubtopicChoices(subject, topicName) {
 
 /**
  * A topic's subtopics that can be drilled (at least MIN_TAGGED questions), as
- * id -> questions, and this learner's answers in each, as id -> { answered,
+ * id -> questions, every subtopic with any (`tagged`, for a lesson's quick
+ * check), and this learner's answers in each, as id -> { answered,
  * correct }. Counted on the server; nothing while loading or offline.
  */
 export function useTopicDrills(topicId) {
-  const [state, setState] = useState({ topicId: null, counts: EMPTY, accuracy: EMPTY });
+  const [state, setState] = useState({ topicId: null, counts: EMPTY, tagged: EMPTY, accuracy: EMPTY });
   useEffect(() => {
     if (!topicId) return undefined;
     let live = true;
     (async () => {
       const items = await loadSubtopicChoices();
-      const counts = new Map(items.filter((s) => s.topicId === topicId && s.active && (s.questions || 0) >= MIN_TAGGED).map((s) => [s.id, s.questions]));
+      const tagged = new Map(items.filter((s) => s.topicId === topicId && s.active && s.questions > 0).map((s) => [s.id, s.questions]));
+      const counts = new Map([...tagged].filter(([, n]) => n >= MIN_TAGGED));
       if (!live) return;
-      setState({ topicId, counts, accuracy: EMPTY });
+      setState({ topicId, counts, tagged, accuracy: EMPTY });
       if (counts.size === 0) return;
       try {
         const { apiRequest } = await import('../../services/dbQueries');
         const res = await apiRequest(`/api/user/syllabus-subtopics/accuracy?topicId=${encodeURIComponent(topicId)}`);
         const accuracy = new Map((res?.items || []).map((r) => [r.subtopicId, { answered: r.answered, correct: r.correct }]));
-        if (live) setState({ topicId, counts, accuracy });
+        if (live) setState({ topicId, counts, tagged, accuracy });
       } catch { /* the counts still show */ }
     })();
     return () => { live = false; };
   }, [topicId]);
-  return state.topicId === topicId ? state : { counts: EMPTY, accuracy: EMPTY };
+  return state.topicId === topicId ? state : { counts: EMPTY, tagged: EMPTY, accuracy: EMPTY };
 }
 const EMPTY = new Map();
 

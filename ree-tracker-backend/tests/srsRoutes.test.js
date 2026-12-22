@@ -111,3 +111,60 @@ describe('foldSummaryRows', () => {
         expect(foldSummaryRows([])).toEqual({ due: 0, overdue: 0, total: 0, bySubject: {}, nextDueAt: null });
     });
 });
+
+// Library › Lessons: a quick check after a subtopic. Its answers are never
+// recorded; every question shown gets a review card, because its solution was.
+describe('POST /api/srs/lesson-check', () => {
+    const post = (items) => request(makeApp()).post('/api/srs/lesson-check').set(as(UID)).send({ items });
+    let cardSql;
+    // Each card statement, as its text and its values.
+    const written = () => cardSql.mock.calls.map(([strings, ...values]) => ({ sql: strings.join('?'), values: JSON.stringify(values) }));
+    beforeEach(() => {
+        vi.spyOn(prisma.question, 'findMany').mockResolvedValue([
+            { id: 'q1', answer: 'A', options: ['A', 'B'] },
+            { id: 'q2', answer: 'C', options: ['C', 'D'] },
+        ]);
+        vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
+        cardSql = vi.fn(async () => 1);
+        vi.spyOn(prisma, '$transaction').mockImplementation((fn) => fn({
+            $queryRaw: vi.fn(async () => [{}]),
+            $executeRaw: cardSql,
+            sRSCard: { findMany: vi.fn(async () => []) },
+        }));
+    });
+
+    it('a miss comes back tomorrow, a right answer in a month, and no attempt is recorded', async () => {
+        const attempts = vi.spyOn(prisma.questionAttempt, 'createMany');
+        const res = await post([{ questionId: 'q1', userAnswer: 'B' }, { questionId: 'q2', userAnswer: 'C' }]);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ success: true });
+        const [miss, right] = written();
+        expect(miss.values).toContain('q1');
+        expect(miss.values).not.toContain('q2');
+        expect(miss.sql).toMatch(/DO UPDATE/);
+        expect(right.values).toContain('q2');
+        // A card it already has keeps its own schedule.
+        expect(right.sql).toMatch(/ON CONFLICT .*DO NOTHING/s);
+        expect(attempts).not.toHaveBeenCalled();
+    });
+
+    // A card appears for a wrong pick one way and a right one another, so a
+    // player could read a live battle's key off their own review counts.
+    it('leaves out a question in a battle the learner is still playing', async () => {
+        prisma.battleParticipant.findMany.mockResolvedValue([{ battle: { id: 'b', questions: [{ id: 'q1' }], startedAt: new Date(), timeLimitSecs: 600, createdAt: new Date() } }]);
+        const res = await post([{ questionId: 'q1', userAnswer: 'B' }]);
+        expect(res.body).toEqual({ success: true });
+        expect(cardSql).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing for a question that is gone', async () => {
+        expect((await post([{ questionId: 'gone', userAnswer: 'x' }])).body).toEqual({ success: true });
+        expect(cardSql).not.toHaveBeenCalled();
+    });
+
+    it('refuses a body that isn’t a short list of answers', async () => {
+        expect((await post([])).status).toBe(400);
+        expect((await post(Array(11).fill({ questionId: 'q1', userAnswer: 'B' }))).status).toBe(400);
+        expect((await post([{ questionId: 'q1' }])).status).toBe(400);
+    });
+});
