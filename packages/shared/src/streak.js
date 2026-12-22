@@ -1,8 +1,8 @@
 // The study streak as it stands TODAY — the single read-side definition.
 //
 // User.globalStreak is only written when answers are recorded
-// (telemetryService.recordAttempts): +1 on the first answer of a Manila day
-// that follows a day with answers, otherwise reset to 1. Nothing ever lowered
+// (telemetryService.recordAttempts), as the run of study days ending on the
+// latest one (currentRun below). Nothing ever lowered
 // it on read, so an account that stopped on 2026-10-05 still showed
 // "3-day streak" on 2026-10-08, until its next answer finally reset it to 1.
 //
@@ -108,4 +108,22 @@ function longestStreak(calendar) {
     return best;
 }
 
-module.exports = { effectiveStreak, longestStreak, lastStudyDay, dayBefore, dayAfter };
+/**
+ * The run of consecutive days ending on the latest one: what the stored streak
+ * is worked out from when a save adds a study day. Order and repeats don't
+ * matter; anything that isn't a YYYY-MM-DD day is ignored.
+ * @param {string[]} days  Manila days with answers
+ * @returns {number}
+ */
+function currentRun(days) {
+    const studied = new Set((days || []).filter((d) => typeof d === 'string' && DAY_RE.test(d)));
+    let day = [...studied].sort().pop();
+    let run = 0;
+    while (day && studied.has(day)) {
+        run += 1;
+        day = dayBefore(day);
+    }
+    return run;
+}
+
+module.exports = { effectiveStreak, longestStreak, currentRun, lastStudyDay, dayBefore, dayAfter };

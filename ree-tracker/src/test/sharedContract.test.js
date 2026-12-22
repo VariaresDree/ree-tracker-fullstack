@@ -15,7 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import * as shared from '@ree/shared';
 import { MAX_MINUTES as POMODORO_MAX_MINUTES } from '../utils/pomodoroLogic';
-import { deriveVerdict, isPassingVerdict, GENERAL_AVERAGE, SUBJECT_FLOOR, normalizeSubject, toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, weightedAverage, todayManila, manilaDateOf, withMathDelimiters, stripChoicePrefix, sanitizeGeneratedQuestion, WEAK_TOPIC_ACCURACY, TIME_SINK_MS, TELEMETRY_BATCH_MAX, PRC_EXAM_FORMAT, prcSectionSeconds, gradeBoardExam, apportionItems, MASTERY_BANDS, masteryBand, storableTimeMs, fallbackDisplayName, effectiveStreak, longestStreak, dayBefore, lastStudyDay, nextManilaMidnight, DISPLAY_NAME_MAX, clampDisplayName, dayAfter, isIsoDay, AUTO_DRILL_ANSWERS, AUTO_DRILL_MIN_ANSWERS, SYLLABUS_SUBJECTS, SYLLABUS_NOTE_MAX, isAutoDrilled, isTopicDrilled, isTopicCovered, syllabusCoverage, syllabusProgressErrors } from '@ree/shared';
+import { deriveVerdict, isPassingVerdict, GENERAL_AVERAGE, SUBJECT_FLOOR, normalizeSubject, toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, weightedAverage, todayManila, manilaDateOf, withMathDelimiters, stripChoicePrefix, sanitizeGeneratedQuestion, WEAK_TOPIC_ACCURACY, TIME_SINK_MS, TELEMETRY_BATCH_MAX, PRC_EXAM_FORMAT, prcSectionSeconds, gradeBoardExam, apportionItems, MASTERY_BANDS, masteryBand, storableTimeMs, fallbackDisplayName, effectiveStreak, longestStreak, currentRun, dayBefore, lastStudyDay, nextManilaMidnight, DISPLAY_NAME_MAX, clampDisplayName, dayAfter, isIsoDay, AUTO_DRILL_ANSWERS, AUTO_DRILL_MIN_ANSWERS, SYLLABUS_SUBJECTS, SYLLABUS_NOTE_MAX, isAutoDrilled, isTopicDrilled, isTopicCovered, syllabusCoverage, syllabusProgressErrors } from '@ree/shared';
 import { OUTSIDE_SCORE_SUBJECTS, OUTSIDE_SCORE_LIMITS, normalizeOutsideSubject, outsideScoreErrors, outsideScorePercent, outsideScoreSummary, retestDelta } from '@ree/shared/outsideScores';
 
 describe('@ree/shared resolves from the client bundle', () => {
@@ -293,6 +293,20 @@ describe('longestStreak — the best run in a study calendar', () => {
         expect(longestStreak(null)).toBe(0);
         expect(longestStreak({ total: 9, '2026-10-01': 1 })).toBe(1);
     });
+});
+
+describe('currentRun — the run of study days ending on the latest one', () => {
+  it('counts back from the newest day, in any order, each day once', () => {
+    expect(currentRun(['2026-12-22', '2026-12-20', '2026-12-21', '2026-12-21'])).toBe(3);
+    expect(currentRun(['2026-12-22', '2026-12-20'])).toBe(1);
+    expect(currentRun(['2026-12-31', '2027-01-01'])).toBe(2);
+  });
+
+  it('is 0 with no days, and ignores malformed ones', () => {
+    expect(currentRun([])).toBe(0);
+    expect(currentRun(null)).toBe(0);
+    expect(currentRun(['2026-12-22', 'total', null])).toBe(1);
+  });
 });
 
 describe('lastStudyDay — the newest day with answers', () => {

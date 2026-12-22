@@ -134,7 +134,7 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
     /**
      * Write one chunk. Ordering is load-bearing: the `SELECT ... FOR UPDATE` on
      * User is taken FIRST, before the ActivityLog read that decides
-     * `firstToday` (saveActivity), so a concurrent writer observes this one's
+     * `addedDay` (saveActivity), so a concurrent writer observes this one's
      * committed ActivityLog row instead of racing it.
      */
     const runChunk = async (db, rows) => {
@@ -185,10 +185,10 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
         writtenCount += insertedCount;
 
         // 4 to 6. Everything counted from the new rows (services/telemetrySteps).
-        const { firstToday } = await saveActivity(db, { userId, rows: attemptsData, insertedCount, today });
+        const { addedDay } = await saveActivity(db, { userId, rows: attemptsData, insertedCount });
         await saveTopics(db, { userId, rows: newOnly, topicIdByKey });
         await saveReviewCards(db, { userId, rows: newOnly });
-        const streak = await nextStreak(db, { userId, user, firstToday });
+        const streak = await nextStreak(db, { userId, user, addedDay });
         const ability = await saveAbility(db, { userId, user, rows: newOnly, streak, today });
         updatedTheta = ability.theta;
     };
