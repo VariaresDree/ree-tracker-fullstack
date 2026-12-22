@@ -330,7 +330,6 @@ async function bootstrap() {
     app.use('/api/user', require('./src/routes/keyDateRoutes'));
     app.use('/api/user', require('./src/routes/dataExportRoutes'));
     app.use('/api/user', require('./src/routes/drawPrefsRoutes'));
-    app.use('/api/user', require('./src/routes/practiceSetRoutes'));
     app.use('/api/user', require('./src/routes/userLinkRoutes'));
     app.use('/api/user', require('./src/routes/syllabusRoutes'));
     app.use('/api/user', require('./src/routes/userSubtopicRoutes'));

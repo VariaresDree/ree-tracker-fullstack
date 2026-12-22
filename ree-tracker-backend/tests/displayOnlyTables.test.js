@@ -35,8 +35,7 @@ const DISPLAY_ONLY = {
     // own printouts, marked from photos, never θ, readiness or the rankings.
     // Key dates and rest days shape the study plan's days, and nothing else.
     keyDate: ['routes/keyDateRoutes.js', 'services/planCalendar.js', EXPORT],
-    // Sets to finish and personal links (CELE round): display only, every way.
-    practiceSet: ['routes/practiceSetRoutes.js', EXPORT],
+    // Personal links (CELE round): display only, every way.
     userLink: ['routes/userLinkRoutes.js', EXPORT],
     // A User column, not a table: how a learner's mocks are picked, and no more.
     drawPrefs: ['routes/drawPrefsRoutes.js'],

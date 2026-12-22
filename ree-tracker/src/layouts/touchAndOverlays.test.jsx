@@ -85,10 +85,15 @@ describe('Study calendar', () => {
 
     it('says how many of the last twelve weeks\u2019 days were studied', () => {
         cal();
-        expect(screen.getByText(/You studied on/)).toHaveTextContent(/^You studied on [12] of \d+ days\.$/);
-        const days = document.querySelectorAll('[data-week-day]').length;
-        expect(days).toBeGreaterThan(77);
-        expect(days).toBeLessThanOrEqual(84);
+        expect(screen.getByText(/You studied on/)).toHaveTextContent(/^You studied on [12] of \d+ days\. Your best week had [12]\.$/);
+        // A column a week, each with its number of days.
+        const weeks = [...document.querySelectorAll('[data-week]')].map((w) => Number(w.textContent));
+        expect(weeks).toHaveLength(12);
+        expect(weeks.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+        // And in words, for a screen reader.
+        const said = within(screen.getByRole('list', { name: 'Days studied each week' })).getAllByRole('listitem');
+        expect(said).toHaveLength(12);
+        expect(said[11]).toHaveTextContent(/^This week: [12] days?$/);
     });
 
     it('is one tab stop, and the arrow keys move between days', () => {

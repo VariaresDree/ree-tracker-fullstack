@@ -2,9 +2,9 @@
 //
 // How you're doing, in one place, one question per tab:
 //   Overview    — am I on track? The forecast, the totals, the trend, the journey
-//   Topics      — which topics? Results, the syllabus checklist, the sets
+//   Topics      — which topics? Results, the syllabus checklist
 //   Weak spots  — what to fix first, and whether confidence matches accuracy
-//   Habits      — study calendar, study time, time per question
+//   Habits      — how regularly, how long and how fast you study
 //   Study plan  — the planner
 // Five tabs, not seven (2026-12-22): a phone showed three of the seven. Syllabus
 // went into Topics and Confidence into Weak spots, each one switch away in
@@ -41,7 +41,7 @@ const TABS = [
 const VIEWS = {
   topics: {
     label: 'Topics view',
-    options: [{ value: 'results', label: 'Results' }, { value: 'syllabus', label: 'Syllabus' }, { value: 'sets', label: 'Sets' }],
+    options: [{ value: 'results', label: 'Results' }, { value: 'syllabus', label: 'Syllabus' }],
     waits: ['results'],
   },
   'weak-spots': {
@@ -67,7 +67,7 @@ function TabBody({ tab, view, stats, kpi, today, currentUser }) {
   switch (tab) {
     case 'topics': return <TopicsTab view={view} stats={stats} />;
     case 'weak-spots': return view === 'confidence' ? <ConfidenceTab stats={stats} /> : <WeakSpotFixes />;
-    case 'habits': return <HabitsTab stats={stats} />;
+    case 'habits': return <HabitsTab stats={stats} streak={kpi.streak} today={today} />;
     case 'plan': return <StrategicPlannerTab currentUser={currentUser} />;
     default: return <OverviewTab stats={stats} kpi={kpi} today={today} />;
   }
@@ -87,7 +87,7 @@ export default function Progress() {
   if (MOVED[old]) {
     const to = new URLSearchParams(params);
     to.set('tab', MOVED[old]);
-    if (!(old === 'syllabus' && params.get('view') === 'sets')) to.set('view', old);
+    to.set('view', old);
     return <Navigate to={{ search: `?${to}` }} state={location.state} replace />;
   }
 

@@ -1,41 +1,46 @@
 // src/features/profile/ActivityCalendar.jsx
 //
-// Progress › Habits: the last twelve weeks as a small grid (is it a habit?),
-// beside a month whose days can be read one by one. The month was as wide as
-// the page, so on a desktop it filled the screen by itself.
+// Progress › Habits: how many days you studied in each of the last twelve weeks
+// (is it a habit?), beside a month whose days can be read one by one.
 import { useRef, useState } from 'react';
 import { Button, Panel } from '../../components/ui';
 import { CalendarDays, ChevronLeft, ChevronRight } from '../../components/ui/icons';
-import { todayManila } from '../../utils/manilaDate';
+import { shortDay, todayManila } from '../../utils/manilaDate';
 import { calendarLevel, legendRanges, levelFill } from './calendarLevels';
 import { studyWeeks } from './studyWeeks';
 
 const pad = (n) => String(n).padStart(2, '0');
 const questions = (n) => `${n} ${n === 1 ? 'question' : 'questions'}`;
 
-// The twelve weeks: a picture, with its finding in words above it.
-function Weeks({ activityCalendar, today, targetQuota }) {
+// The twelve weeks: a column each, as high as the days studied in it. It was a
+// second small calendar of the same days the month beside it shows.
+function Weeks({ activityCalendar, today }) {
   const { weeks, studied, days } = studyWeeks(activityCalendar, today);
+  const perWeek = weeks.map((week) => ({ from: week[0].date, days: week.filter((d) => d?.count > 0).length }));
+  const best = Math.max(...perWeek.map((w) => w.days));
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <div>
-        <h3 className="text-eyebrow">Last 12 weeks</h3>
-        <p className="mt-1 text-sm text-textMain">You studied on <strong className="font-semibold tabular-nums">{studied} of {days} days</strong>.</p>
+        <h3 className="text-sm font-semibold text-textMain">Days studied each week</h3>
+        <p className="mt-1 text-sm text-muted2">You studied on <strong className="font-semibold text-textMain tabular-nums">{studied} of {days} days</strong>{best > 0 && <>. Your best week had <strong className="font-semibold text-textMain tabular-nums">{best}</strong></>}.</p>
       </div>
-      <div aria-hidden="true" className="grid grid-flow-col grid-rows-7 auto-cols-fr gap-1">
-        {weeks.flatMap((week, w) => week.map((day, d) => {
-          const level = day && calendarLevel(day.count, targetQuota);
-          return (
-            <span
-              key={`${w}-${d}`}
-              data-week-day={day ? '' : undefined}
-              className={`h-4 @3xl:h-7 rounded-[3px] ${day ? 'border border-border2/60 bg-surface2' : ''} ${day?.date === today ? 'ring-2 ring-[var(--accent)]' : ''}`}
-              style={level ? { background: levelFill(level.share) } : undefined}
-            />
-          );
-        }))}
+      <div aria-hidden="true">
+        <div className="grid grid-cols-12 gap-1 @sm:gap-2 h-28 @3xl:h-56">
+          {perWeek.map((w, i) => (
+            <span key={w.from} className="flex flex-col justify-end items-center gap-1.5 min-w-0">
+              <span data-week className={`text-xs tabular-nums ${w.days > 0 ? 'font-semibold text-textMain' : 'text-muted2'}`}>{w.days}</span>
+              <span
+                className={`w-full max-w-9 rounded-[var(--radius-sm)] ${w.days > 0 ? '' : 'bg-surface3'}`}
+                style={{ height: `${Math.max(3, (w.days / 7) * 85)}%`, ...(w.days > 0 ? { background: i === 11 ? 'var(--accent)' : levelFill(85) } : {}) }}
+              />
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 flex justify-between text-xs text-muted2"><span>12 weeks ago</span><span>This week</span></p>
       </div>
-      <p aria-hidden="true" className="flex justify-between text-micro text-muted2"><span>12 weeks ago</span><span>This week</span></p>
+      <ol className="sr-only" aria-label="Days studied each week">
+        {perWeek.map((w, i) => <li key={w.from}>{i === 11 ? 'This week' : `Week of ${shortDay(w.from)}`}: {w.days} {w.days === 1 ? 'day' : 'days'}</li>)}
+      </ol>
     </div>
   );
 }
@@ -100,14 +105,13 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
   return (
     <Panel
       icon={CalendarDays}
-      eyebrow="Study days"
       title="Study calendar"
       bodyClassName="flex flex-col gap-5"
       action={<span className="text-xs text-muted2 tabular-nums">{grandTotal.toLocaleString()} answered in all</span>}
     >
       <div className="@container">
       <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @3xl:gap-10 items-start">
-      <Weeks activityCalendar={activityCalendar} today={manilaToday} targetQuota={targetQuota} />
+      <Weeks activityCalendar={activityCalendar} today={manilaToday} />
 
       <div className="min-w-0 w-full max-w-sm @3xl:max-w-none">
         <div className="flex items-center justify-between gap-2 mb-2">

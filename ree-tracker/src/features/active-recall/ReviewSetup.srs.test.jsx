@@ -42,6 +42,13 @@ describe('ReviewSetup — due for review', () => {
     expect(props.startSession).toHaveBeenCalledWith(expect.objectContaining({ source: 'srs-due', count: 30, subject: 'All' }));
   });
 
+  it('an info button beside the title says what each way to study is for', () => {
+    fetchSrsSummary.mockResolvedValue({ due: 0, overdue: 0, total: 0, bySubject: {}, nextDueAt: null });
+    render(<MemoryRouter><ReviewSetup {...baseProps()} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Ways to study' }));
+    expect(screen.getByRole('dialog', { name: 'Ways to study' })).toHaveTextContent('You’re here');
+  });
+
   it('asks for 30 a day and says how many wait for later days', async () => {
     fetchSrsSummary.mockResolvedValue({ due: 30, later: 139, overdue: 160, total: 200, bySubject: {}, nextDueAt: null });
     render(<MemoryRouter><ReviewSetup {...baseProps()} /></MemoryRouter>);

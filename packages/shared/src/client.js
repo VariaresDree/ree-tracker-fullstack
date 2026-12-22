@@ -45,6 +45,6 @@ module.exports = {
     ...require('./optionOrder'),
     ...require('./boardRating'),
     ...require('./keyDates'),
-    ...require('./setsAndLinks'),
+    ...require('./userLinks'),
     ...require('./reviewPhase'),
 };

@@ -1333,7 +1333,8 @@ model KeyDate {
   @@index([userId, startsOn])
 }
 
-// Sets to finish (Progress › Syllabus › Sets): papers the learner means to get
+// No longer used: the app dropped Sets on 2026-12-23. The empty table stays
+// until the owner says to drop it. Was: sets to finish, papers the learner means to get
 // through — past boards, a review center's numbered sets — ticked off, and
 // optionally pointing at the outside score they were logged as (a plain id,
 // like ScannedSheet.outsideScoreId: deleting the score leaves the set). The

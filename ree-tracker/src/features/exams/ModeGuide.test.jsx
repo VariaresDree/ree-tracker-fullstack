@@ -2,22 +2,15 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import ModeGuide from './ModeGuide';
+import ModeGuide, { AboutModes } from './ModeGuide';
 import { MODES, startingMode } from './modes';
 
 const renderGuide = (props) => render(<MemoryRouter><ModeGuide {...props} /></MemoryRouter>);
 
 describe('ModeGuide', () => {
-  it('the page’s own mode is marked, not a link back to the same page', () => {
-    renderGuide({ folded: true, here: 'practice' });
-    expect(screen.queryByRole('link', { name: /^Practice/ })).toBeNull();
-    expect(screen.getByText("You're here")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Mock board/ })).toHaveAttribute('href', '/exams?tab=mock');
-  });
-
   it('lists the four modes, each linking to where it starts', () => {
     renderGuide({ start: 'mock' });
-    expect(screen.getByRole('heading', { level: 2, name: 'Which mode do I use?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ways to study' })).toBeInTheDocument();
     const links = screen.getAllByRole('link');
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/practice', '/exams?tab=mock', '/exams?tab=gauntlet', '/exams?tab=battles']);
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(MODES.map((m) => m.name));
@@ -30,16 +23,26 @@ describe('ModeGuide', () => {
     expect(within(mock).getByText('Start here')).toBeInTheDocument();
     expect(screen.getAllByText('Start here')).toHaveLength(1);
   });
+});
 
-  it('folded, it is a disclosure that opens on tap', () => {
-    renderGuide({ folded: true });
-    const summary = screen.getByText('Which mode do I use?');
-    const details = summary.closest('details');
-    expect(details.open).toBe(false);
-    fireEvent.click(summary);
-    expect(details.open).toBe(true);
-    // The summary isn't a heading, so the modes are h2 under the page's h1.
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(4);
+// It was a folded "Which mode do I use?" bar on Practice and Exams.
+describe('AboutModes', () => {
+  const open = (here) => {
+    render(<MemoryRouter><AboutModes here={here} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Ways to study' }));
+    return within(screen.getByRole('dialog', { name: 'Ways to study' }));
+  };
+
+  it('opens a sheet with the four, the one you’re on marked and not a link to itself', () => {
+    const sheet = open('practice');
+    expect(sheet.getByText(/Once a week or so, sit a mock board/)).toBeInTheDocument();
+    expect(sheet.getByText('You’re here')).toBeInTheDocument();
+    expect(sheet.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/exams?tab=mock', '/exams?tab=gauntlet', '/exams?tab=battles']);
+  });
+
+  it('closes when you go to one', () => {
+    fireEvent.click(open('mock').getByRole('link', { name: /Gauntlet/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

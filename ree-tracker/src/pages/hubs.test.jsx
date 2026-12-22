@@ -137,6 +137,14 @@ describe('Exams', () => {
         expect(await screen.findByText('past-sittings')).toBeInTheDocument();
     });
 
+    it('an info button beside the title says what each way to study is for', () => {
+        at('/exams?tab=gauntlet', Exams);
+        fireEvent.click(screen.getByRole('button', { name: 'Ways to study' }));
+        const sheet = within(screen.getByRole('dialog', { name: 'Ways to study' }));
+        expect(sheet.queryByRole('link', { name: /Gauntlet/ })).toBeNull(); // here already
+        expect(sheet.getByRole('link', { name: /^Practice/ })).toBeInTheDocument();
+    });
+
     it('paper sets (printed mock boards, their scanned sheets and results) is its own tab', async () => {
         at('/exams?tab=paper', Exams);
         expect(screen.getByRole('tab', { name: /paper sets/i })).toHaveAttribute('aria-selected', 'true');

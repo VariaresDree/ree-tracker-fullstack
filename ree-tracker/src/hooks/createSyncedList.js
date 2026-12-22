@@ -1,8 +1,8 @@
 // src/hooks/createSyncedList.js
 //
 // A per-user list the learner edits by hand, offline-first, built on
-// useSyncedUserData: the sets to finish and the personal links (CELE round,
-// 2026-10) are both this shape — ids made on the device, POST to add, PUT the
+// useSyncedUserData: the learner's own subtopics and the personal links
+// are both this shape — ids made on the device, POST to add, PUT the
 // whole entry to change it, DELETE to remove it — so they share one copy of
 // the overlay and the optimistic-change rules instead of a third and fourth
 // near-copy of useOutsideScores.

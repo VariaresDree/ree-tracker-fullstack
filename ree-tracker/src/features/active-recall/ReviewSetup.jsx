@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardWatermark, Button, EmptyState, FormField, Grid, IconChip, Modal, Select, SegmentedControl, Skeleton, Page, PageHeader, cn } from '../../components/ui';
-import ModeGuide from '../exams/ModeGuide';
+import { AboutModes } from '../exams/ModeGuide';
 import { Shuffle, Crosshair, Gauge, Layers, Bookmark, ClipboardList, RotateCcw, ChevronRight, Settings2 } from '../../components/ui/icons';
 import { SYLLABUS_SUBJECTS, toDisplaySubject } from '@ree/shared';
 import { useSrsSummary } from '../../hooks/useSrsSummary';
@@ -173,7 +173,7 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
 
   return (
     <Page>
-      <PageHeader title="Practice" />
+      <PageHeader title="Practice" about={<AboutModes here="practice" />} />
 
       {/* A start with nothing to practise says so here, with a way on. */}
       {session.emptyMessage && (
@@ -388,14 +388,10 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
         </div>
       </Modal>
 
-      {/* Where to turn when unsure: one quiet block under the sessions. */}
-      <div className="flex flex-col gap-2">
-        <ModeGuide folded here="practice" />
-        <p className="text-sm text-muted2">
-          Not sure where to start?{' '}
-          <Link to="/diagnostic" className="text-[var(--accent-text)] underline underline-offset-2 inline-flex items-center pointer-coarse:min-h-11">Take the placement test</Link>
-        </p>
-      </div>
+      <p className="text-sm text-muted2">
+        Not sure where to start?{' '}
+        <Link to="/diagnostic" className="text-[var(--accent-text)] underline underline-offset-2 inline-flex items-center pointer-coarse:min-h-11">Take the placement test</Link>
+      </p>
     </Page>
   );
 }

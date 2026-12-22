@@ -15,7 +15,8 @@ const { manilaDateOf, manilaHourSql } = require('../utils/manilaDate');
 const { summarizeTimeOfDay, BAND_WINDOW_DAYS } = require('../services/timeOfDay');
 const { Prisma } = require('@prisma/client');
 
-// GET /api/analytics/deep/time-analysis — time-per-question by topic.
+// GET /api/analytics/deep/time-analysis — time-per-question by topic. Only app
+// versions from before 2026-12-23 ask for it; it can go once none are left.
 // Excludes corrupt timing rows (0ms/inflated) so the averages are truthful.
 // Attempts attribute through Question→Topic (Phase 3.3), falling back to the
 // attempt's stored label for unmapped rows, so a topic's timing never splits
