@@ -11,7 +11,7 @@ const { getSubjectFilter, normalizeSubject } = require('../utils/subject');
 const { recordAttempts } = require('../services/telemetryService');
 const { translateStaleAnswers } = require('../services/questionReplace');
 const { gradeAttempts, buildDiagnostics } = require('../services/examService');
-const { lockedQuestionIds, openBattleQuestionIds } = require('../services/answerGate');
+const { lockedQuestionIds, openBattleQuestionIds, withoutLocked } = require('../services/answerGate');
 const { updateTheta, itemParams, fisherInfo, PRIOR_SE } = require('../engine/irt');
 const { pickCatItem, topicKey } = require('../engine/cat');
 const catCandidatesModule = require('../services/catCandidates');
@@ -187,7 +187,8 @@ router.post('/submit', authMiddleware, validate(examSubmitSchema), idempotency()
         // the client's (>= 50 here vs >= 60 there) for long enough to ship.
         const answered = await translateStaleAnswers(attempts, qMap);
         const { correctCount, parsedAttempts, subjectPerformance } =
-            gradeAttempts(answered, qMap, req.user.id);
+            // Questions in a battle still being played are neither scored nor saved.
+            gradeAttempts(await withoutLocked(req.user.id, answered), qMap, req.user.id);
 
         const diagnostics = buildDiagnostics({
             attempts: answered,

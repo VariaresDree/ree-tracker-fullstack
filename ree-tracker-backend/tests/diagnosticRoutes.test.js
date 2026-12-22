@@ -75,6 +75,7 @@ beforeEach(() => {
         const q = Object.values(bank).flat().find((x) => x.id === where.id);
         return q ? { ...q, answer: 'A' } : null;
     });
+    vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
     vi.spyOn(prisma.questionAttempt, 'count').mockImplementation(async () => priorAttempts);
     vi.spyOn(prisma.userAbility, 'upsert').mockImplementation((args) => ({ op: 'ability', args }));
     vi.spyOn(prisma.user, 'update').mockImplementation((args) => ({ op: 'user', args }));
@@ -226,5 +227,16 @@ describe('buildResult', () => {
         expect(r.subjects.Mathematics).toMatchObject({ expected: 60, band: 'developing' });
         expect(r.subjects).not.toHaveProperty('ESAS');
         expect(r.projectedGWA).toBe(60);
+    });
+});
+
+describe('a battle still being played', () => {
+    it('keeps its questions out of the test', async () => {
+        prisma.battleParticipant.findMany.mockResolvedValue([{ battle: { id: 'LIVE', questions: [{ id: 'EE-3' }], startedAt: new Date(), timeLimitSecs: 600, createdAt: new Date() } }]);
+        catCandidatesModule.catCandidates.mockClear();
+        await sitWholeTest(makeApp());
+        const asked = catCandidatesModule.catCandidates.mock.calls;
+        expect(asked.length).toBeGreaterThan(10);
+        expect(asked.every(([o]) => o.excludeIds.includes('EE-3'))).toBe(true);
     });
 });
