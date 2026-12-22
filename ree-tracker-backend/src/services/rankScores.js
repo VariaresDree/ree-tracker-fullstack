@@ -51,8 +51,10 @@ async function firstTries(userId, now = new Date()) {
  * Rows → { Mathematics: [...], ESAS: [...], EE: [...] } of weighted responses
  * for rankScoreFor. De-duplicates by question (earliest wins) as a guard on top
  * of the SQL, and drops anything older than the window.
+ * `params` maps a question to its 3PL parameters: the shared rule for Rankings,
+ * the forecast's own scale for the forecast (engine/forecast).
  */
-function toResponses(rows, now = new Date()) {
+function toResponses(rows, now = new Date(), params = itemParams) {
     const nowMs = now.getTime();
     const cutoffMs = nowMs - WINDOW_DAYS * DAY_MS;
     const sorted = (rows || [])
@@ -69,8 +71,8 @@ function toResponses(rows, now = new Date()) {
         if (!bySubject[subject]) continue;
         const calibrated = (r.calibrationN ?? 0) >= MIN_CALIBRATION_N;
         const { a, b, c } = calibrated
-            ? itemParams({ irtA: r.irtA, irtB: r.irtB, irtC: r.irtC, difficulty: r.difficulty })
-            : itemParams({ difficulty: r.difficulty });
+            ? params({ irtA: r.irtA, irtB: r.irtB, irtC: r.irtC, difficulty: r.difficulty })
+            : params({ difficulty: r.difficulty });
         bySubject[subject].push({
             correct: !!r.isCorrect,
             a, b, c,

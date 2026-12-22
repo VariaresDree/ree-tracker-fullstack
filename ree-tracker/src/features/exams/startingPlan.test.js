@@ -41,6 +41,26 @@ describe('forecastPlan', () => {
     expect(forecastPlan(forecast(74, { Mathematics: 70, ESAS: 72, EE: 78 }))).toMatchObject({ mode: 'gauntlet', reason: 'average' });
   });
 
+  it('a subject with under 10 first tries is not called failing: one miss would do it', () => {
+    const plan = (answered) => {
+      const f = forecast(60, { Mathematics: 66, ESAS: 58, EE: 47 });
+      f.subjects.EE.answered = answered;
+      return forecastPlan(f);
+    };
+    expect(plan(1)).toMatchObject({ mode: 'mock', subject: null, reason: 'average' });
+    expect(plan(9).reason).toBe('average');
+    expect(plan(10)).toMatchObject({ subject: 'EE', reason: 'floor', expected: 47 });
+    // An older server sends no count: as before.
+    expect(plan(undefined)).toMatchObject({ subject: 'EE', reason: 'floor' });
+  });
+
+  it('still names another subject under the floor that has the answers behind it', () => {
+    const f = forecast(50, { Mathematics: 48, ESAS: 58, EE: 40 });
+    Object.assign(f.subjects.EE, { answered: 2 });
+    Object.assign(f.subjects.Mathematics, { answered: 200 });
+    expect(forecastPlan(f)).toMatchObject({ subject: 'Mathematics', reason: 'floor' });
+  });
+
   it('no forecast, or one with no subjects, no plan', () => {
     expect(forecastPlan(null)).toBeNull();
     expect(forecastPlan({ projectedGWA: { mean: 70 }, subjects: {} })).toBeNull();

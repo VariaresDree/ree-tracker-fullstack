@@ -14,7 +14,7 @@
 //      SERVED irtA/irtB get the author blend (w = n/(n+30), per the roadmap
 //      spec: shrink toward the author estimate when n < 30),
 //   4. person estimates upsert UserAbility(userId, subject) — per-subject
-//      ability that the forecast prefers over its hit-rate fallback.
+//      ability, which adaptive practice starts from.
 const prisma = require('../config/db');
 const { jmleCalibrate, authorB, PRIOR_SE } = require('../engine/irt');
 const { getSubjectFilter } = require('../utils/subject');

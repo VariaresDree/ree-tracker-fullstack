@@ -4,11 +4,11 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { buildForecast, MODEL_VERSION } = require('../engine/forecast');
-const { PRIOR_SE } = require('../engine/irt');
 const { loadTopicSignals } = require('../services/topicSignals');
-const { getTccBySubject } = require('../services/referenceFormCache');
+const { getForecastCurves } = require('../services/referenceFormCache');
 const { getSyllabusWeights } = require('../services/questionPool');
-const { normalizeSubject } = require('@ree/shared');
+const { firstTries } = require('../services/rankScores');
+const { forecastAbility } = require('../services/forecastAbility');
 const forecastCache = require('../services/forecastCache');
 const { recordDailyForecast, dailyPassChance } = require('../services/forecastSnapshots');
 
@@ -90,31 +90,25 @@ router.post('/recompute', authMiddleware, async (req, res) => {
 
 async function computeForUser(userId, opts = {}) {
     const now = new Date();
-    const [user, abilityRows, topicSignals, srsDue, weights, tccBySubject] = await Promise.all([
-        prisma.user.findUnique({ where: { id: userId }, select: { thetaRating: true, standardError: true } }),
-        prisma.userAbility.findMany({ where: { userId } }),
+    const [tries, topicSignals, srsDue, weights, tccBySubject] = await Promise.all([
+        firstTries(userId, now),
         // Every topic with history, with decayed mastery, confident misses and
         // median time (services/topicSignals — shared with the analytics
         // registry of blind spots and time sinks).
         loadTopicSignals(userId, now),
         prisma.sRSCard.count({ where: { userId, nextReviewDate: { lte: now }, question: { isFlagged: false } } }),
         getSyllabusWeights(),
-        getTccBySubject(),
+        getForecastCurves(),
     ]);
 
-    const subjectAbilities = {};
-    for (const a of abilityRows || []) {
-        subjectAbilities[normalizeSubject(a.subject)] = { theta: a.theta, se: a.se };
-    }
-
+    const { ability, subjects } = forecastAbility(tries, now, weights);
     const payload = buildForecast({
-        ability: { theta: user?.thetaRating ?? 0, se: user?.standardError ?? PRIOR_SE },
-        subjectAbilities,
+        ability,
+        subjectAbilities: subjects,
         tccBySubject,
         weights,
         topicSignals,
         srsDue,
-        priorSe: PRIOR_SE,
     });
 
     if (opts.persist) {

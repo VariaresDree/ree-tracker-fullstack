@@ -9,8 +9,10 @@ const {
   rankWeakTopics,
   buildPrescription,
   buildForecast,
+  forecastItemParams,
   _internals,
 } = require('../src/engine/forecast');
+const { itemParams } = require('../src/engine/irt');
 
 // v2: the pass probability models the PRC rule itself — a 70% general WEIGHTED
 // average (Math 25 / ESAS 30 / EE 45) AND no subject below 50% — instead of
@@ -54,8 +56,32 @@ describe('test characteristic curve', () => {
     expect(tccAt(form, 0.025)).toBeLessThan(tccAt(form, 0.05));
   });
 
+  it('an item can stand for many alike questions', () => {
+    const [easy, hard] = [{ a: 1, b: -1, c: 0.2 }, { a: 1, b: 1, c: 0.2 }];
+    const oneByOne = buildTccGrid([easy, easy, easy, hard]);
+    buildTccGrid([{ ...easy, n: 3 }, { ...hard, n: 1 }]).forEach((v, i) => expect(v).toBeCloseTo(oneByOne[i], 12));
+  });
+
   it('falls back to an average item when a subject has no bank', () => {
     expect(tccAt(buildTccGrid([]), 0)).toBeCloseTo(0.6, 6);
+  });
+});
+
+describe('forecastItemParams: the forecast’s own difficulty scale', () => {
+  it('easy, core and complex sit close together, as the class’s first tries do', () => {
+    expect([1, 2, 3].map((difficulty) => forecastItemParams({ difficulty }).b)).toEqual([-0.1, 0, 0.3]);
+  });
+
+  it('a stored difficulty wins', () => {
+    expect(forecastItemParams({ difficulty: 1, irtA: 1.2, irtB: 0.7, irtC: 0.25 })).toEqual({ a: 1.2, b: 0.7, c: 0.25 });
+  });
+
+  it('anything that is not 1, 2 or 3 follows the shared rule', () => {
+    for (const difficulty of [null, undefined, 0, 0.5, 9]) expect(forecastItemParams({ difficulty })).toEqual(itemParams({ difficulty }));
+  });
+
+  it('leaves the shared scale alone: Rankings, placement and practice still use it', () => {
+    expect([1, 2, 3].map((difficulty) => itemParams({ difficulty }).b)).toEqual([-1, 0, 1]);
   });
 });
 
@@ -193,6 +219,11 @@ describe('buildForecast — end to end', () => {
   it('a subject with no ability row falls back to the global θ with a wide prior', () => {
     const out = buildForecast({ ability: { theta: 0.3, se: 0.35 }, subjectAbilities: {}, tccBySubject: tcc, topicSignals: [], srsDue: 0 });
     expect(out.subjectForecasts.subjects.Mathematics.low).toBeLessThan(out.subjectForecasts.subjects.Mathematics.expected - 5);
+  });
+
+  it('leaves `answered` out when the caller has no count', () => {
+    const out = buildForecast({ ability: { theta: 0, se: 1 }, subjectAbilities: { EE: { theta: 0, se: 1 } }, tccBySubject: tcc, topicSignals: [], srsDue: 0 });
+    expect(out.subjectForecasts.subjects.EE).not.toHaveProperty('answered');
   });
 
   it('survives a non-finite ability', () => {

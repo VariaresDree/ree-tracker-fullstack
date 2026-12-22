@@ -7,7 +7,9 @@
 
 'use strict';
 
-const { p3pl, THETA_MIN, THETA_MAX } = require('./irt');
+const irt = require('./irt');
+
+const { THETA_MIN, THETA_MAX } = irt;
 
 const HALF_LIFE_DAYS = 60;
 const WINDOW_DAYS = 180;
@@ -41,14 +43,23 @@ function eapEstimate(responses) {
   const n = responses ? responses.length : 0;
   if (n === 0) return { ...PRIOR };
 
-  // Log posterior, built in log space so hundreds of answers do not underflow.
-  const logPost = LOG_PRIOR.slice();
+  // Answers to alike items with the same result pull θ the same way, so their
+  // weights are added up first: hundreds of answers become a handful of groups.
+  const groups = new Map();
   for (const r of responses) {
     const w = Number.isFinite(r.weight) ? r.weight : 1;
-    const item = { a: r.a, b: r.b, c: r.c };
+    const key = `${r.a}|${r.b}|${r.c}|${r.correct ? 1 : 0}`;
+    const group = groups.get(key);
+    if (group) group.weight += w;
+    else groups.set(key, { item: { a: r.a, b: r.b, c: r.c }, correct: r.correct, weight: w });
+  }
+
+  // Log posterior, built in log space so hundreds of answers do not underflow.
+  const logPost = LOG_PRIOR.slice();
+  for (const { item, correct, weight } of groups.values()) {
     for (let g = 0; g < GRID.length; g++) {
-      const p = p3pl(GRID[g], item);
-      logPost[g] += w * Math.log(Math.max(LOG_FLOOR, r.correct ? p : 1 - p));
+      const p = irt.p3pl(GRID[g], item);
+      logPost[g] += weight * Math.log(Math.max(LOG_FLOOR, correct ? p : 1 - p));
     }
   }
 

@@ -17,13 +17,17 @@
 //      precompiled form of the gradeBoardExam the results screen and exam
 //      history use (a contract test holds the two to identical output).
 //
+// v3 changed what goes in, not the sitting: ability from graded first tries
+// (services/forecastAbility), on the difficulty scale below, and a TCC of every
+// live question instead of a random sample.
+//
 // Pure: callers supply abilities, TCC grids and weights; nothing here touches
 // the database.
 
 'use strict';
 
 const { erf } = require('./math');
-const { p3pl, THETA_MIN, THETA_MAX } = require('./irt');
+const { itemParams, p3pl, THETA_MIN, THETA_MAX } = require('./irt');
 const {
     createBoardGrader,
     DEFAULT_SYLLABUS_WEIGHTS,
@@ -35,7 +39,7 @@ const {
 } = require('@ree/shared');
 const { DEFAULT_BKT } = require('../config/bktParams');
 
-const MODEL_VERSION = 'v2-prc';
+const MODEL_VERSION = 'v3-first-tries';
 const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 const TOPNOTCHER_CUTOFF_THETA = 1.5;
 
@@ -75,23 +79,42 @@ function probabilities(ability, opts = {}) {
     return { topnotcherProbability: clamp01(probAboveCutoff(ability.theta, ability.se, topCutoff)) };
 }
 
+// ── Difficulty, as the forecast sees it ─────────────────────────────────────
+
+// Easy, core and complex on the θ scale, for the forecast only. The shared
+// scale (irt.ORDINAL_TO_B, −1/0/+1) puts them far apart, but the class answers
+// 65%, 64% and 54% of them right on a first try. Chosen from 8,031 first
+// answers (2026-12-22); check it again once ESAS and EE have 1,000 each, and
+// before running scripts/calibrate.js: it stores irtB blended toward the shared
+// scale, so calibrated and uncalibrated questions would sit on different ones.
+const FORECAST_B = Object.freeze({ 1: -0.1, 2: 0, 3: 0.3 });
+
+/** irt.itemParams on the forecast's difficulty scale. A stored irtB still wins. */
+function forecastItemParams(q) {
+    const params = itemParams(q);
+    if (Number.isFinite(q?.irtB)) return params;
+    return { ...params, b: FORECAST_B[q?.difficulty] ?? params.b };
+}
+
 // ── Test characteristic curve ───────────────────────────────────────────────
 
 /**
  * Tabulate a subject's TCC: the mean P(correct) across its items at each grid
  * θ. An empty bank falls back to one average item (a=1, b=0, c=0.2).
  *
- * @param {Array<{a:number,b:number,c:number}>} items
+ * @param {Array<{a:number,b:number,c:number,n?:number}>} items  `n`: how many
+ *   alike questions the item stands for (default 1)
  * @returns {number[]} GRID_N values
  */
 function buildTccGrid(items) {
     const form = Array.isArray(items) && items.length > 0 ? items : [{ a: 1, b: 0, c: 0.2 }];
+    const total = form.reduce((sum, item) => sum + (item.n ?? 1), 0);
     const out = new Array(GRID_N);
     for (let i = 0; i < GRID_N; i++) {
         const theta = GRID_MIN + i * GRID_STEP;
         let sum = 0;
-        for (const item of form) sum += p3pl(theta, item);
-        out[i] = sum / form.length;
+        for (const item of form) sum += (item.n ?? 1) * p3pl(theta, item);
+        out[i] = sum / total;
     }
     return out;
 }
@@ -324,7 +347,8 @@ function buildPrescription({ weakTopics = [], srsDue = 0 }) {
 /**
  * @param {object} input
  * @param {{theta:number, se:number}} input.ability            global posterior
- * @param {Record<string,{theta:number,se:number}>} input.subjectAbilities per-subject posteriors
+ * @param {Record<string,{theta:number,se:number,answered?:number}>} input.subjectAbilities per-subject
+ *   posteriors; `answered` (answers behind one) is passed on to the projection when given
  * @param {Record<string,number[]>} input.tccBySubject          TCC grids
  * @param {object} [input.weights]
  * @param {Array} [input.topicSignals]                          per-topic rows for rankWeakTopics
@@ -351,6 +375,10 @@ function buildForecast({ ability, subjectAbilities = {}, tccBySubject = {}, weig
     }
 
     const sim = simulateBoard({ subjects, weights });
+    for (const s of SUBJECTS) {
+        const answered = subjectAbilities[s]?.answered;
+        if (Number.isFinite(answered)) sim.subjects[s].answered = answered;
+    }
     const weakTopics = rankWeakTopics(topicSignals, weights);
     return {
         passProbability: clamp01(sim.passProbability),
@@ -377,6 +405,7 @@ module.exports = {
     MODEL_VERSION,
     SUBJECTS,
     probabilities,
+    forecastItemParams,
     buildTccGrid,
     tccAt,
     simulateBoard,
