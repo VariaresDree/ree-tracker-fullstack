@@ -123,11 +123,17 @@ export default function Practice() {
   }
 
   if (!session.isActive && lastSummary) {
+      // A problem set (its items in order) stopped partway: the ones not reached.
+      const { source, keepOrder, items: setItems = [] } = lastSummary.config || {};
+      const reached = new Set(lastSummary.items.map((i) => i.question.id));
+      const rest = source === 'items' && keepOrder ? setItems.filter((q) => !reached.has(q.id)) : [];
       return (
         <SessionSummary
           summary={lastSummary}
           loading={session.loading}
           onAgain={() => startSession(lastSummary.config)}
+          restCount={rest.length}
+          onRest={() => startSession(itemsPreset(rest, { keepOrder: true }))}
           onRetry={() => startSession(itemsPreset(lastSummary.items.filter((i) => !i.isCorrect).map((i) => i.question)))}
           onDrill={(t) => startSession(drillPreset({ topic: t.topic, subject: t.subject }))}
           onDone={clearSummary}

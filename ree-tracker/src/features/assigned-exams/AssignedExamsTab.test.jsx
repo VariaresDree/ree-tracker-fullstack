@@ -233,6 +233,25 @@ describe('Exams › Assigned', () => {
     expect(retake.questions.map((q) => q.id)).toEqual(questions.slice(50).map((q) => q.id));
   });
 
+  it('a problem set half done continues with the items not answered yet', async () => {
+    const questions = Array.from({ length: 5 }, (_, i) => ({ id: `q${i + 1}`, text: `Q${i + 1}`, subject: 'EE', subtopic: 'Circuits' }));
+    items = [exam({ id: 'p1', title: 'Fault Analysis - Practice Problems', itemCount: 5, sectionId: 'practice-problems', topicId: 'psa', practised: { answered: 2, right: 1 } })];
+    apiRequest.mockImplementation(async (url) => (url.endsWith('/questions') ? { id: 'p1', title: 'Fault Analysis', timeLimitSecs: 600, questions, answeredIds: ['q1', 'q3'] } : { items, sections: SECTIONS, syllabus: SYLLABUS }));
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue: Fault Analysis - Practice Problems' }));
+    const sheet = screen.getByRole('dialog');
+    const pick = within(sheet).getByLabelText('How much of it?');
+    expect(pick).toHaveDisplayValue('What’s left · 3 items');
+    // Timed is on the whole set: there's nothing to pick.
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Timed' }));
+    expect(within(sheet).queryByLabelText('How much of it?')).toBeNull();
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Practice' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Start practice' }));
+    await screen.findByTestId('simulator-state');
+    expect(simulatorState().preset).toMatchObject({ keepOrder: true, count: 3 });
+    expect(simulatorState().preset.items.map((q) => q.id)).toEqual(['q2', 'q4', 'q5']);
+  });
+
   it('?start=<id> (Today’s link) opens that set’s Start sheet; closing it leaves the list', async () => {
     renderTab('/exams?tab=assigned&start=x1');
     const sheet = await screen.findByRole('dialog', { name: 'EE prelim, week 3' });
