@@ -150,6 +150,7 @@ describe('PATCH /arrange', () => {
 
 describe('both lists', () => {
     it('come with the sections in order and the active syllabus, each subject spelled one way', async () => {
+        vi.spyOn(prisma.assignedExam, 'aggregate').mockResolvedValue({ _count: 0, _max: { updatedAt: null } });
         exam.findMany.mockResolvedValue([]);
         for (const url of [URL, '/api/assigned-exams']) {
             const res = await request(app).get(url).set(as(url === URL ? 'admin' : 'learner'));
