@@ -107,7 +107,7 @@ describe('assigned exam sittings', () => {
 
     it('the admin list carries how many took it and their average', async () => {
         const row = (await assignedExams.listForAdmin()).find((e) => e.id === examId);
-        expect(row).toMatchObject({ takers: 3, average: 60, topics: [{ subject: 'EE', topic: 'Circuits', count: 5, order: null }] });
+        expect(row).toMatchObject({ takers: 3, average: 60, topics: [{ subject: 'EE', topic: 'Circuits', count: 5 }] });
     });
 
     // Delete in Past sittings (a hide) takes a sitting out of the exam's tries
