@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Grid, KpiTile, SegmentedControl } from '../../../components/ui';
 import { useDeepAnalytics } from '../useDeepAnalytics';
 import { DeepStatus, SectionCard } from './shared';
-import { formatDuration as fmtDuration } from '../../../utils/time';
+import { formatMinutes } from '../../../utils/time';
 import { manilaDateOf } from '@ree/shared';
 
 // 'YYYY-MM-DD' (Manila-keyed by the server) → 'Jul 3' without a timezone
@@ -150,10 +150,10 @@ export default function StudyTime() {
           <p className="text-sm text-muted2">Finish a practice session or a mock board to start tracking study time.</p>
         ) : (
           <div className="flex flex-col gap-6">
-            <Grid kind="tiles" gap="sm">
+            <Grid kind="trio" gap="sm">
               <KpiTile compact label="Active days (last 14)" value={`${activeDays} / 14`} />
-              <KpiTile compact label="Time (last 14 days)" value={fmtDuration(windowSecs)} hint={`All time: ${Math.round(allSecs / 3600)}h`} />
-              <KpiTile compact label="Average per active day" value={activeDays > 0 ? `${Math.round(windowSecs / 60 / activeDays)}min` : '—'} />
+              <KpiTile compact label="Time (last 14 days)" value={formatMinutes(windowSecs / 60)} hint={`All time: ${Math.round(allSecs / 3600)}h`} />
+              <KpiTile compact label="Average per active day" value={activeDays > 0 ? formatMinutes(windowSecs / 60 / activeDays) : '—'} />
             </Grid>
             <div className="flex flex-col gap-2">
               <h3 className="text-eyebrow">Minutes per day, last 14 days</h3>

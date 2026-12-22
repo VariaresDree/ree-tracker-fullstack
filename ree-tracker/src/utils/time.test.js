@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatClock, formatDuration } from './time';
+import { formatClock, formatDuration, formatMinutes } from './time';
 
 describe('formatClock', () => {
   it('reads like a clock, padded for the exam timer', () => {
@@ -17,5 +17,13 @@ describe('formatDuration', () => {
     expect(formatDuration(125)).toBe('2m 05s');
     expect(formatDuration(3725)).toBe('1h 02m');
     expect(formatDuration(undefined)).toBe('0s');
+  });
+});
+
+describe('formatMinutes', () => {
+  it('reads as a length of study time, none included', () => {
+    expect(formatMinutes(0)).toBe('0 min');
+    expect(formatMinutes(23.4)).toBe('23 min');
+    expect(formatMinutes(62)).toBe('1h 02m');
   });
 });

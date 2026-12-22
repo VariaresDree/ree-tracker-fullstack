@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Button, Card, CardTitle } from '../../components/ui';
 import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { todayManila } from '../../utils/manilaDate';
-import { CALENDAR_LEVELS, calendarLevel, levelFill } from './calendarLevels';
+import { calendarLevel, legendRanges, levelFill } from './calendarLevels';
 
 const pad = (n) => String(n).padStart(2, '0');
 const questions = (n) => `${n} ${n === 1 ? 'question' : 'questions'}`;
@@ -62,15 +62,6 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
   // KPI and the store's totalAnswered (the backend returns every day uncapped and
   // analyticsSync reconciles them to one server-authoritative number).
   const grandTotal = Object.values(activityCalendar).reduce((sum, n) => sum + (Number(n) || 0), 0);
-
-  // Legend ranges, in the same order as CALENDAR_LEVELS.
-  const at = (share) => (targetQuota * share).toFixed(0);
-  const legend = [
-    `1-${at(0.3)} Qs`,
-    `${at(0.3)}-${at(0.7)} Qs`,
-    `${at(0.7)}-${targetQuota - 1} Qs`,
-    `${targetQuota}+ Qs`,
-  ];
 
   return (
     // A Card like the rest of the page (it was a solid hand-made frame), and
@@ -162,11 +153,11 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
       <div className="w-full flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mt-4 pt-4 border-t border-border2 text-xs text-muted uppercase font-bold tracking-widest">
         <span className="shrink-0 text-textMain">Questions a day</span>
         <div className="flex items-center gap-x-3 gap-y-2 md:gap-x-4 flex-wrap">
-            <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-surface2 border border-border2"></div> <span className="text-micro">0 Qs</span></div>
-            {CALENDAR_LEVELS.map((l, i) => (
+            <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-surface2 border border-border2"></div> <span className="text-micro">0</span></div>
+            {legendRanges(targetQuota).map(({ level: l, label }) => (
               <div key={l.share} className="flex items-center gap-1.5">
                 <div className="w-4 h-4 rounded border border-border2" style={{ background: levelFill(l.share) }}></div>
-                <span className="text-micro">{legend[i]}</span>
+                <span className="text-micro">{label}</span>
               </div>
             ))}
         </div>

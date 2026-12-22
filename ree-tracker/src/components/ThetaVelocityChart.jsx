@@ -93,7 +93,7 @@ export default function ThetaVelocityChart({ history = NO_HISTORY, range = 'day'
              (minTickGap), so it fits the card at 360px. */
           <div className="absolute inset-0" role="img" aria-label={chartSummary}>
             <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                <AreaChart data={chartData} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
                     <defs>
                         <linearGradient id="colorTheta" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="var(--accent-signal)" stopOpacity={0.4} />
@@ -112,8 +112,8 @@ export default function ThetaVelocityChart({ history = NO_HISTORY, range = 'day'
                         interval="preserveStartEnd"
                         tick={{ fill: 'var(--text-muted)', fontWeight: 600 }}
                     />
-                    {/* The percent Today shows (utils/ability), not raw θ. -25
-                        clipped labels like "-1.5"; percents are shorter. */}
+                    {/* The percent Today shows (utils/ability), not raw θ. No
+                        negative left margin: at -12 "88%" lost its first digit. */}
                     <YAxis
                         domain={yDomain}
                         tickFormatter={(v) => `${abilityPercent(v)}%`}
@@ -141,6 +141,8 @@ export default function ThetaVelocityChart({ history = NO_HISTORY, range = 'day'
                     <Area
                         type="monotone"
                         dataKey="theta"
+                        // Down to the foot of the chart: by default the fill stops at θ 0.
+                        baseValue={yDomain[0]}
                         stroke="var(--accent-signal)"
                         strokeWidth={3}
                         fill="url(#colorTheta)"

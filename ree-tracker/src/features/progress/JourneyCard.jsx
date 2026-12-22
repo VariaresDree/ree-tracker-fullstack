@@ -34,13 +34,13 @@ function changeLine(trend, { weekly }) {
 
 function Tile({ label, trend, unit = '', weekly = false, needs }) {
   return (
-    <Card as="li" variant="inset" className="flex flex-col gap-1.5 min-w-0">
+    <Card as="li" variant="inset" padding="sm" className="flex flex-col gap-1.5 min-w-0">
       <p className="text-eyebrow">{label}</p>
       {trend ? (
         <>
           <div className="flex items-end justify-between gap-2">
             <p className="text-h2 text-textMain tabular-nums">{trend.latest}{unit}</p>
-            <Sparkline scores={trend.values} width={72} height={24} />
+            <Sparkline scores={trend.values} width={60} height={24} />
           </div>
           <p className="text-xs text-muted2">{changeLine(trend, { weekly })}</p>
         </>
@@ -81,7 +81,7 @@ export default function JourneyCard({ today }) {
   return (
     <Panel icon={TrendingUp} eyebrow="Over time" title="Your journey" bodyClassName="@container flex flex-col gap-4">
       {line && <p className="text-sm text-textMain">{line}</p>}
-      <ul className="grid grid-cols-2 @2xl:grid-cols-5 gap-3">
+      <ul className="grid grid-cols-2 @2xl:grid-cols-5 gap-3 @max-2xl:[&>:last-child]:col-span-2">
         <Tile label="Readiness" trend={readiness} needs="Shows once you have studied on a day." />
         <Tile label="Pass chance" trend={pass} unit="%" needs="Shows after your forecast is worked out on a day." />
         {subjects.map((s) => (

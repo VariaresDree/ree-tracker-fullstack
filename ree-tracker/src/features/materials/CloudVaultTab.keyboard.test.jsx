@@ -8,13 +8,14 @@ import { render, screen, fireEvent } from '@testing-library/react';
 
 const navigateToFolder = vi.fn();
 const reload = vi.fn();
+const crumbs = [{ id: 'root', name: 'Handouts' }];
 let hookState = {};
 vi.mock('./useFileManager', () => ({
   useFileManager: () => ({
     folders: [{ id: 'f1', name: 'Power Systems notes', parentId: 'root' }],
     materials: [],
     currentFolderId: 'root',
-    breadcrumbs: [{ id: 'root', name: 'Handouts' }],
+    breadcrumbs: crumbs,
     isUploading: false,
     dragOverFolderId: null,
     navigateToFolder,
@@ -53,9 +54,14 @@ describe('Handouts folders', () => {
     expect(navigateToFolder).toHaveBeenCalledTimes(2);
   });
 
-  it('the folder path’s buttons are touch-sized', () => {
-    render(<CloudVaultTab currentUser={{ uid: 'u1' }} isAdmin={false} onViewMaterial={vi.fn()} />);
+  it('inside a folder the path shows, with touch-sized buttons; at the top there is nowhere to go back to', () => {
+    const tab = <CloudVaultTab currentUser={{ uid: 'u1' }} isAdmin={false} onViewMaterial={vi.fn()} />;
+    const { rerender } = render(tab);
+    expect(screen.queryByRole('button', { name: 'Handouts' })).not.toBeInTheDocument();
+    crumbs.push({ id: 'f1', name: 'Power Systems notes' });
+    rerender(<CloudVaultTab currentUser={{ uid: 'u1' }} isAdmin={false} onViewMaterial={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Handouts' }).className).toMatch(/pointer-coarse:min-h-11/);
+    crumbs.pop();
   });
 });
 

@@ -26,6 +26,12 @@ export function formatTimeOfDay(at) {
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
+/** Minutes of study: 0 → "0 min", 23 → "23 min", 62 → "1h 02m". */
+export function formatMinutes(minutes) {
+  const m = Math.max(0, Math.round(minutes || 0));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+}
+
 /** 42 → "42s", 125 → "2m 05s", 3725 → "1h 02m". */
 export function formatDuration(secs) {
   const s = Math.max(0, Math.round(secs || 0));

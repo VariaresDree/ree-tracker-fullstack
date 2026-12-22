@@ -49,6 +49,9 @@ export function dateRange(entry) {
   return `${fmt(entry.startsOn, { month: 'short', day: 'numeric' })} – ${fmt(entry.endsOn, { month: 'short', day: 'numeric' })}`;
 }
 
+/** "April 1, 2027". */
+export const fullDate = (ymd) => fmt(ymd, { month: 'long', day: 'numeric', year: 'numeric' });
+
 /** "today", "tomorrow", "in 5 days". */
 export function inDaysLabel(n) {
   if (n <= 0) return 'today';

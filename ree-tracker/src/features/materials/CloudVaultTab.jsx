@@ -307,30 +307,35 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
               <EyeOff size={12} strokeWidth={1.75} aria-hidden="true" /> {plural(hiddenCount, 'item')} hidden from learners
             </p>
           )}
-          <div className="flex items-center gap-2 mt-3 font-mono text-xs text-muted2 flex-wrap">
-            {breadcrumbs.map((crumb, idx) => (
-              <React.Fragment key={crumb.id}>
-                <button onClick={() => navigateToBreadcrumb(idx)} onDragOver={(e) => handleDragOver(e, crumb.id)} onDragLeave={handleDragLeave} onDrop={(e) => handleDrop(e, crumb.id)} className={`inline-flex items-center px-2 py-1 pointer-coarse:min-h-11 rounded-[var(--radius-sm)] transition-colors cursor-pointer ${idx === breadcrumbs.length - 1 ? 'text-reeBlue-text font-bold bg-reeBlue/10' : 'hover:bg-surface2 hover:text-textMain'} ${dragOverFolderId === crumb.id ? 'bg-reeBlue/30 border border-reeBlue shadow-lg scale-105' : 'border border-transparent'}`}>
-                  {crumb.name}
-                </button>
-                {idx < breadcrumbs.length - 1 && <span className="select-none">/</span>}
-              </React.Fragment>
-            ))}
-          </div>
+          {/* At the top there is nowhere to go back to. */}
+          {breadcrumbs.length > 1 && (
+            <div className="flex items-center gap-2 mt-3 font-mono text-xs text-muted2 flex-wrap">
+              {breadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={crumb.id}>
+                  <button onClick={() => navigateToBreadcrumb(idx)} onDragOver={(e) => handleDragOver(e, crumb.id)} onDragLeave={handleDragLeave} onDrop={(e) => handleDrop(e, crumb.id)} className={`inline-flex items-center px-2 py-1 pointer-coarse:min-h-11 rounded-[var(--radius-sm)] transition-colors cursor-pointer ${idx === breadcrumbs.length - 1 ? 'text-reeBlue-text font-bold bg-reeBlue/10' : 'hover:bg-surface2 hover:text-textMain'} ${dragOverFolderId === crumb.id ? 'bg-reeBlue/30 border border-reeBlue shadow-lg scale-105' : 'border border-transparent'}`}>
+                    {crumb.name}
+                  </button>
+                  {idx < breadcrumbs.length - 1 && <span className="select-none">/</span>}
+                </React.Fragment>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-3 items-end">
-          <FormField label="Search" className="w-full sm:w-56">
-            <div className="relative">
-              <Search size={15} strokeWidth={1.75} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Titles and folders" className="!pl-9" aria-label="Search handouts" />
-            </div>
-          </FormField>
-          <FormField label="Sort files" className="w-40">
-            <Select value={sortBy} onChange={(e) => { setSortBy(e.target.value); writeSort(e.target.value); }}>
-              <option value="name">Name (A–Z)</option>
-              <option value="date">Newest first</option>
-            </Select>
-          </FormField>
+          <div className="flex gap-3 items-end w-full sm:w-auto">
+            <FormField label="Search" quietLabel className="flex-1 min-w-0 sm:flex-none sm:w-56">
+              <div className="relative">
+                <Search size={15} strokeWidth={1.75} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search handouts" className="!pl-9" aria-label="Search handouts" />
+              </div>
+            </FormField>
+            <FormField label="Sort files" quietLabel className="w-36 sm:w-40 shrink-0">
+              <Select value={sortBy} onChange={(e) => { setSortBy(e.target.value); writeSort(e.target.value); }}>
+                <option value="name">Name (A–Z)</option>
+                <option value="date">Newest first</option>
+              </Select>
+            </FormField>
+          </div>
           {isAdmin && (
             <Button variant={asLearner ? 'outline' : 'secondary'} aria-pressed={asLearner} onClick={() => { setAsLearner((v) => !v); stopSelecting(); }}>
               <Eye size={16} strokeWidth={1.75} aria-hidden="true" /> View as a learner

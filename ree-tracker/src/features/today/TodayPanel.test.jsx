@@ -88,7 +88,8 @@ describe('TodayPanel', () => {
     expect(screen.queryByText('placement-prompt')).not.toBeInTheDocument();
     expect(screen.queryByText('first-run-card')).not.toBeInTheDocument();
     // Up next still leads underneath: nothing is covered.
-    expect(await screen.findByText('Up next')).toBeInTheDocument();
+    const lead = await screen.findByText('Up next');
+    expect(screen.getByRole('heading', { name: 'Getting started' }).compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
     expect(localStorage.getItem('ree_tour_seen:u1')).toBe('1');
@@ -98,6 +99,9 @@ describe('TodayPanel', () => {
     localStorage.removeItem('ree_tour_seen:u1');
     renderPanel({ readiness: null, stats: { dailyTarget: 50, tourDoneAt: null }, answered: 12 });
     expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
+    // Underway, so what to do next leads and the rest of the set-up follows.
+    const lead = await screen.findByText('Up next');
+    expect(lead.compareDocumentPosition(screen.getByRole('heading', { name: 'Getting started' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Placed (the default here) and practised.
     expect(screen.getByText(/^2 of 3 done/)).toBeInTheDocument();
   });

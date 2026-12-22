@@ -32,6 +32,18 @@ const relativeDay = (iso) => {
   return days === 1 ? 'tomorrow' : `in ${days} days`;
 };
 
+// A start tile's icon, name and line. On a phone the line runs under both:
+// beside the icon, half a phone's width broke "Problem / sets" in two.
+function TileBody({ icon, name, detail }) {
+  return (
+    <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 @lg:gap-x-3 @lg:gap-y-0">
+      <IconChip icon={icon} size="sm" className="@lg:row-span-2" />
+      <span className="text-sm font-semibold text-textMain @lg:self-end">{name}</span>
+      <span className="text-xs text-muted2 @max-lg:col-span-2 @lg:self-start">{detail}</span>
+    </span>
+  );
+}
+
 // One-tap presets cover the common sessions. "Weak spots" is the one learner
 // entry to the adaptive drill. It used to be offered three ways: this preset, a
 // "Weak points" scope, and a "Smart drill" source that silently ignored the
@@ -243,17 +255,12 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
           on a wide screen, so no gap is left; with four, two by two, then four across. */}
       <Grid kind={tiles === 4 ? 'kpi' : 'tiles'} gap="sm" className="stagger-fade-in">
         {isOnline && (
-          <Card as={Link} to={PROBLEM_SETS} variant="interactive" padding="sm" className={cn('flex items-center gap-3 min-w-0', wide)}>
-            <IconChip icon={ClipboardList} size="sm" />
-            <span className="min-w-0 flex flex-col">
-              <span className="text-sm font-semibold text-textMain">Problem sets</span>
-              <span className="text-xs text-muted2">By topic, from your reviewer</span>
-            </span>
+          <Card as={Link} to={PROBLEM_SETS} variant="interactive" padding="sm" className={cn('min-w-0', wide)}>
+            <TileBody icon={ClipboardList} name="Problem sets" detail="By topic, from your reviewer" />
           </Card>
         )}
         {gridPresets.map((preset, i) => {
           const starting = session.loading && launchingPreset === preset.id;
-          const Icon = preset.icon;
           return (
             <Card
               key={preset.id}
@@ -266,15 +273,11 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
               disabled={session.loading}
               onClick={() => launchPreset(preset)}
               className={cn(
-                'flex items-center gap-3 min-w-0 text-left cursor-pointer disabled:cursor-default disabled:opacity-60',
+                'min-w-0 text-left cursor-pointer disabled:cursor-default disabled:opacity-60',
                 !isOnline && i === 0 && wide,
               )}
             >
-              <IconChip icon={Icon} size="sm" />
-              <span className="min-w-0 flex flex-col">
-                <span className="text-sm font-semibold text-textMain">{preset.name}</span>
-                <span className="text-xs text-muted2">{starting ? 'Starting…' : preset.short}</span>
-              </span>
+              <TileBody icon={preset.icon} name={preset.name} detail={starting ? 'Starting…' : preset.short} />
             </Card>
           );
         })}

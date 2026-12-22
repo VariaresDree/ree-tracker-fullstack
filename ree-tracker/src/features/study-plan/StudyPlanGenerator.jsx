@@ -30,7 +30,7 @@ import { TOS_WEIGHTS } from '../../utils/tosWeights';
 import { manilaDateOf, todayManila } from '../../utils/manilaDate';
 import { daysToExam } from '../today/todayActions';
 import { planSummary } from '../profile/plannerTasks';
-import { dayLabel } from './keyDateLabels';
+import { dayLabel, fullDate } from './keyDateLabels';
 import { Badge, Button, Card, CardTitle, Modal, cn } from '../../components/ui';
 import { CalendarDays, Check, TriangleAlert } from '../../components/ui/icons';
 
@@ -161,7 +161,7 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
       <div>
         <p className="text-eyebrow mb-2">Board exam date</p>
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-sm font-semibold text-textMain tabular-nums">{examDate || 'Not set'}</span>
+          <span className="text-sm font-semibold text-textMain tabular-nums">{examDate ? fullDate(examDate) : 'Not set'}</span>
           {daysTone && <Badge tone={daysTone} className="tabular-nums">{daysUntilExam === 1 ? '1 day' : `${daysUntilExam} days`}</Badge>}
           <Link to="/account#exam-plan" className="text-sm text-[var(--accent-text)] hover:underline touch-target inline-flex items-center">
             {examDate ? 'Change' : 'Set your exam date'}

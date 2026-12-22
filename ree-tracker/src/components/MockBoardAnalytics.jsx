@@ -71,6 +71,12 @@ function ScoreTooltip({ active, payload }) {
   return null;
 }
 
+const SUBJECT_LINES = [
+  { key: 'math', name: 'Math', stroke: 'var(--color-reeCyan)' },
+  { key: 'esas', name: 'ESAS', stroke: 'var(--color-reePurple)' },
+  { key: 'ee', name: 'EE', stroke: 'var(--color-reeAmber)' },
+];
+
 // A headline figure: the shared compact KpiTile, its value in the verdict's
 // tone when it has one.
 function MiniStat({ label, value, tone }) {
@@ -194,7 +200,7 @@ export default function MockBoardAnalytics() {
       sortAccessor: (r) => new Date(r.date).getTime(),
       render: (r) => (
         <span className="text-muted2 whitespace-nowrap">
-          {new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
+          {new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
         </span>
       ),
     },
@@ -274,7 +280,7 @@ export default function MockBoardAnalytics() {
             the first list arrives they are placeholders: they used to read
             "0", "0%" and "0 of 0" while it loaded. */}
         {!nothingYet && (
-          <Grid kind="tiles" gap="sm">
+          <Grid kind="trio" gap="sm">
             {loading && history.length === 0 ? (
               [0, 1, 2].map((i) => <Skeleton key={i} className="h-[5.5rem] rounded-[var(--radius-lg)]" />)
             ) : (
@@ -321,8 +327,9 @@ export default function MockBoardAnalytics() {
                   strokeWidth={1.5}
                   label={{ position: 'insideTopRight', value: '70% pass line', fill: 'var(--accent-danger)', fontSize: 12, fontWeight: 600 }}
                 />
-                {/* maxBarSize, not a fixed size: twenty 38px bars overflowed a phone. */}
-                <Bar dataKey="overall" name="Overall" maxBarSize={38} radius={[4, 4, 0, 0]}>
+                {/* `fill` is the key's dot; each bar takes its verdict's colour.
+                    maxBarSize, not a fixed size: twenty 38px bars overflowed a phone. */}
+                <Bar dataKey="overall" name="Overall" fill="var(--text-muted)" maxBarSize={38} radius={[4, 4, 0, 0]}>
                   {chartData.map((entry, index) => (
                     <Cell
                       key={`cell-${index}`}
@@ -330,9 +337,10 @@ export default function MockBoardAnalytics() {
                     />
                   ))}
                 </Bar>
-                <Line type="monotone" dataKey="math" name="Math" stroke="var(--color-reeCyan)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
-                <Line type="monotone" dataKey="esas" name="ESAS" stroke="var(--color-reePurple)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
-                <Line type="monotone" dataKey="ee" name="EE" stroke="var(--color-reeAmber)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
+                {/* Only the subjects with a score here, so the key names no empty line. */}
+                {SUBJECT_LINES.filter((l) => chartData.some((d) => d[l.key] != null)).map((l) => (
+                  <Line key={l.key} type="monotone" dataKey={l.key} name={l.name} stroke={l.stroke} strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
+                ))}
               </ComposedChart>
             </ResponsiveContainer>
           </div>

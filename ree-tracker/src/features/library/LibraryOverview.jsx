@@ -54,7 +54,7 @@ export default function LibraryOverview({ serverStats, vaultMetadata, resyncVaul
             className="p-4 text-center min-w-0"
             style={{ borderColor: s.accent ? `color-mix(in srgb, ${s.accent} 20%, transparent)` : 'var(--border-light)' }}
           >
-            <div className="text-display text-3xl tabular-nums" style={{ color: s.accent || 'var(--text-main)' }}>{s.value}</div>
+            <div className="text-display text-3xl tabular-nums" style={{ color: s.accent || 'var(--text-main)' }}>{s.value.toLocaleString()}</div>
             <div className="text-eyebrow mt-1">{s.label}</div>
           </Card>
         ))}
@@ -83,7 +83,7 @@ export default function LibraryOverview({ serverStats, vaultMetadata, resyncVaul
                         style={count > 0
                           ? { color: accent, background: `color-mix(in srgb, ${accent} 10%, transparent)`, borderColor: `color-mix(in srgb, ${accent} 30%, transparent)`, fontWeight: 700 }
                           : { opacity: 0.3 }}
-                      >{count}</span>
+                      >{count.toLocaleString()}</span>
                     </div>
                   );
                 })}

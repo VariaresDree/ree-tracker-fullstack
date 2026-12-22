@@ -4,7 +4,7 @@
 // two tabs, Syllabus and Study plan, are checked in their own test files
 // (SyllabusTab.test.jsx, StrategicPlannerTab.test.jsx), which mock their data.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../../test/headings';
 
@@ -70,6 +70,7 @@ describe('Progress tabs', () => {
     const hero = screen.getByRole('region', { name: 'Your review so far' });
     expect(hero).toHaveTextContent('Questions answered');
     expect(hero).toHaveTextContent('30 this week · 0 last week');
+    expect(within(hero).queryByText('days')).not.toBeInTheDocument(); // "Day streak" says it
     expect(hero).toContainElement(screen.getByRole('button', { name: /AI board report/ }));
     const trend = screen.getByRole('heading', { level: 2, name: 'Ability trend' });
     // Beside the forecast, the trend card stretches to the row's height (it

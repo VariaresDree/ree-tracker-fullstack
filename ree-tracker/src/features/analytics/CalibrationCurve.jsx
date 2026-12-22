@@ -82,7 +82,7 @@ export function CalibrationCurve({ attempts = [], buckets = null }) {
               <YAxis
                 domain={[0, 100]}
                 tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
-                label={{ value: 'Observed accuracy (%)', angle: -90, position: 'insideLeft', fill: 'var(--text-muted)', fontSize: 12 }}
+                label={{ value: 'Observed accuracy (%)', angle: -90, position: 'insideLeft', fill: 'var(--text-muted)', fontSize: 12, style: { textAnchor: 'middle' } }}
               />
               <Tooltip
                 contentStyle={{ background: 'var(--bg-surface2)', border: '1px solid var(--border-light)', borderRadius: 8, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
