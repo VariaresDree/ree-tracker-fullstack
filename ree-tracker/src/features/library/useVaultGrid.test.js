@@ -65,4 +65,31 @@ describe('useVaultGrid', () => {
     expect(result.current.questions).toEqual([]);
     expect(result.current.hasMore).toBe(false);
   });
+
+  it('Refresh counts clears them on the server, then shows the new ones', async () => {
+    const { fetchServerStats, fetchVaultMetadata, resyncVaultMetadata } = await import('../../services/dbQueries');
+    fetchPaginatedQuestions.mockResolvedValue({ items: [{ id: 'q1' }], nextOffset: 1 });
+    const { result } = renderHook(() => useVaultGrid('EE', 'All'));
+    await waitFor(() => expect(result.current.isFetchingVault).toBe(false));
+    const order = [];
+    resyncVaultMetadata.mockImplementationOnce(async () => { order.push('cleared'); });
+    fetchServerStats.mockImplementationOnce(async () => { order.push('totals'); return { total: 9, math: 4, esas: 2, ee: 3 }; });
+    fetchVaultMetadata.mockImplementationOnce(async () => { order.push('summary'); return { EE_Machines: 3 }; });
+    await act(() => result.current.resyncVaultMetadata());
+    expect(order[0]).toBe('cleared');
+    expect(result.current.serverStats).toEqual({ total: 9, math: 4, esas: 2, ee: 3 });
+    expect(result.current.vaultMetadata).toEqual({ EE_Machines: 3 });
+    // Only the numbers: the list and the place in it stay.
+    expect(fetchPaginatedQuestions).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refresh that fails says so to its caller and keeps the numbers on screen', async () => {
+    const { resyncVaultMetadata } = await import('../../services/dbQueries');
+    fetchPaginatedQuestions.mockResolvedValue({ items: [{ id: 'q1' }], nextOffset: 1 });
+    const { result } = renderHook(() => useVaultGrid('EE', 'All'));
+    await waitFor(() => expect(result.current.isFetchingVault).toBe(false));
+    resyncVaultMetadata.mockRejectedValueOnce(new Error('[OFFLINE]'));
+    await expect(act(() => result.current.resyncVaultMetadata())).rejects.toThrow('[OFFLINE]');
+    expect(result.current.serverStats.total).toBe(2);
+  });
 });

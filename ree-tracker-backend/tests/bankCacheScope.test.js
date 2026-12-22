@@ -16,6 +16,7 @@ const questionBankCache = require('../src/services/questionBankCache');
 const { invalidateRole } = require('../src/middlewares/roleMiddleware');
 const questionRoutes = require('../src/routes/questionRoutes');
 const readinessRoutes = require('../src/routes/readinessRoutes');
+const metadataRoutes = require('../src/routes/metadataRoutes');
 
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
 // The middleware clears the cache once the response has finished.
@@ -26,6 +27,7 @@ function makeApp() {
     app.use(express.json());
     app.use('/api/questions', questionRoutes);
     app.use('/api/readiness', readinessRoutes);
+    app.use('/api/metadata', metadataRoutes);
     return app;
 }
 
@@ -54,6 +56,20 @@ describe('the question bank cache', () => {
         await settled();
         expect(write.status).toBe(200);
         expect(questionBankCache.get('pack-manifest')).toBeNull();
+    });
+
+    it('"Refresh counts" clears it, for admins only', async () => {
+        const role = vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' });
+        questionBankCache.set('counts', { old: true });
+        const refresh = () => request(makeApp()).post('/api/metadata/vault/resync').set(as('uid-admin'));
+
+        expect((await refresh()).status).toBe(403);
+        expect(questionBankCache.get('counts')).toEqual({ old: true });
+
+        invalidateRole('uid-admin');
+        role.mockResolvedValue({ role: 'ADMIN' });
+        expect((await refresh()).status).toBe(200);
+        expect(questionBankCache.get('counts')).toBeNull();
     });
 
     it("holds the bank's topic count, so readiness reads it from the bank once", async () => {

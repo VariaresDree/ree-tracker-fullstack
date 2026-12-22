@@ -94,6 +94,16 @@ export const useVaultGrid = (filterSubject, filterSubtopic, search = '') => {
     return () => { live = false; };
   }, [filterSubject, filterSubtopic, sort, search]);
 
+  // "Refresh counts", and after a review: clear the server's counts, then show
+  // the new ones. The list stays where it is. Throws when it couldn't.
+  const refreshCounts = async () => {
+    await resyncVaultMetadata();
+    const [stats, meta] = await Promise.all([fetchServerStats(), fetchVaultMetadata()]);
+    if (!stats || !meta) throw new Error('[OFFLINE]');
+    setServerStats(stats);
+    setVaultMetadata(meta);
+  };
+
   // Confirmation lives in VaultDataGrid's Modal — this just executes.
   const handleDelete = async (id) => {
     try {
@@ -126,7 +136,7 @@ export const useVaultGrid = (filterSubject, filterSubtopic, search = '') => {
   const closeEditor = () => { setEditingQ(null); setSaveState({ saving: false, error: '' }); };
 
   return {
-    questions, serverStats, vaultMetadata, resyncVaultMetadata,
+    questions, serverStats, vaultMetadata, resyncVaultMetadata: refreshCounts,
     isFetchingVault: isFetchingVault || loadedKey !== queryKey, hasMore, isLoadingMore, loadMoreQuestions,
     editingQ, setEditingQ, handleDelete, handleUpdateSubmit, saveState, closeEditor,
     initializeVault, sortOrder, setSortOrder

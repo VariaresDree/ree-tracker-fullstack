@@ -12,6 +12,7 @@ so scale-up work is deliberate instead of reactive.
 |---|---|---|
 | Battle lobbies + answer keys | `src/sockets/battleSocket.js` (`battleLobbies` Map) | Process restart mid-battle, or >1 instance |
 | Dashboard cache (30s TTL) | `src/routes/analyticsRoutes.js` (`dashboardCache`) | >1 instance (stale reads per instance) |
+| Question bank counts (30 min TTL) | `src/services/questionBankCache.js` | >1 instance (an edit clears only the instance it ran on) |
 | Idempotency store (10min LRU) | `src/middlewares/idempotency.js` | >1 instance (replays land on the other instance) |
 | Admin-role cache | `src/middlewares/adminMiddleware.js` | >1 instance (role revocation lag) |
 | Rate-limiter counters | `express-rate-limit` default MemoryStore | >1 instance (limits multiply per instance) |
