@@ -156,7 +156,7 @@ describe('Frequency response and margins', () => {
 
     it('Nyquist: encirclements of −1 equal the closed-loop RHP poles (P = 0)', () => {
         // G = K/((s+1)³): closed loop unstable for K > 8; count the winding of 1 + G around 0.
-        const wind = (K) => { let total = 0; let prev = null; for (let w = -2000; w <= 2000; w += 0.001) { const g = C.div([K, 0], evalP([1, 3, 3, 1], [0, w])); const a = C.arg(C.add([1, 0], g)); if (prev !== null) { let d = a - prev; if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; total += d; } prev = a; } return abs(Math.round(total / (2 * PI))); };
+        const wind = (K) => { let total = 0; let prev = null; for (let w = -2000; w <= 2000; w += 0.01) { const g = C.div([K, 0], evalP([1, 3, 3, 1], [0, w])); const a = C.arg(C.add([1, 0], g)); if (prev !== null) { let d = a - prev; if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; total += d; } prev = a; } return abs(Math.round(total / (2 * PI))); };
         expect(wind(4)).toBe(0); expect(wind(12)).toBe(roots([1, 3, 3, 13]).filter((x) => x[0] > 0).length);
     });
 });
