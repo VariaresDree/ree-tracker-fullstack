@@ -67,6 +67,13 @@ describe('useConnectionNotice', () => {
     expect(result.current.notice).toBeNull();
   });
 
+  it('held answers whose save is failing are waiting', () => {
+    state = { ...state, syncQueue: items(4), practiceHold: true, syncStatus: 'error' };
+    const { result } = renderHook(() => useConnectionNotice());
+    act(() => { vi.advanceTimersByTime(15_500); });
+    expect(result.current.notice.label).toBe('4 waiting to sync');
+  });
+
   it('always has the state in a word, for a screen reader', () => {
     expect(renderHook(() => useConnectionNotice()).result.current.state).toBe('Online');
     online = false;

@@ -50,5 +50,9 @@ describe('useOfflinePack', () => {
     await act(async () => { setAuto(true); });
     expect(auto).toBe(true);
     expect(refreshOfflinePack).toHaveBeenCalledTimes(1);
+    // Off and on again in one visit: what's saved is still old, so it asks again.
+    await act(async () => { setAuto(false); });
+    await act(async () => { setAuto(true); });
+    expect(refreshOfflinePack).toHaveBeenCalledTimes(2);
   });
 });

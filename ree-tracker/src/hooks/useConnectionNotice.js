@@ -18,13 +18,13 @@ const STUCK_MS = 15_000;
 /**
  * Answers and changes not yet uploaded. Answers practice holds on purpose
  * aren't waiting for anything while online. Offline they are, and so is a
- * group that should have gone. A count, not the queues, so a write replaced by
+ * group that should have gone or whose save is failing. A count, not the queues, so a write replaced by
  * a newer one doesn't re-render.
  */
 export function usePendingCount(isOnline) {
   return useStore((s) => {
     const answers = s.syncQueue?.length || 0;
-    const held = isOnline && s.practiceHold && answers < PRACTICE_BATCH_SIZE;
+    const held = isOnline && s.practiceHold && s.syncStatus !== 'error' && answers < PRACTICE_BATCH_SIZE;
     return (held ? 0 : answers) + (s.pendingWrites?.length || 0);
   });
 }

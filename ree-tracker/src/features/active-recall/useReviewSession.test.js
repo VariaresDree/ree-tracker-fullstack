@@ -27,6 +27,8 @@ vi.mock('../../services/dbQueries', () => ({
   saveBookmark: vi.fn(),
   removeBookmark: vi.fn(),
 }));
+const loadSrsSummaryOnce = vi.fn(() => Promise.resolve({ due: 0 }));
+vi.mock('../../hooks/useSrsSummary', () => ({ loadSrsSummaryOnce: () => loadSrsSummaryOnce() }));
 const syncDashboardStats = vi.fn(() => Promise.resolve(null));
 vi.mock('../../services/analyticsSync', () => ({ syncDashboardStats: (...a) => syncDashboardStats(...a) }));
 const forgetAssignedExams = vi.fn();
@@ -530,6 +532,20 @@ describe('adaptive set', () => {
     await act(async () => { result.current.loadNextQuestion(); });
     expect(toast).toHaveBeenCalledWith("That's every question for this set right now.");
     expect(result.current.session.isActive).toBe(false);
+  });
+});
+
+describe('the reviews due beside Practice', () => {
+  // It said "12 reviews due" beside the results of the 12 just done.
+  it('are counted again once a finished session is saved', async () => {
+    fetchVaultQuestions.mockResolvedValue([q('only', 'EE', 'Machines')]);
+    const { result } = setup();
+    await act(() => result.current.startSession(adaptivePreset({ subject: 'EE', count: 1 })));
+    act(() => result.current.setSession((st) => ({ ...st, confidence: 'HIGH' })));
+    act(() => result.current.handleAnswerSelection('A'));
+    loadSrsSummaryOnce.mockClear();
+    await act(() => result.current.endSession());
+    expect(loadSrsSummaryOnce).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -221,6 +221,17 @@ describe('theme contrast (WCAG AA)', () => {
         });
     }
 
+    // The ink is only measured on the 88% fill above. On the bare accent it read
+    // 4.35:1, which is how the sidebar's counts first shipped to review.
+    it('nothing puts the accent ink on the bare accent', () => {
+        const src = new URL('../', import.meta.url);
+        const bare = fs.readdirSync(src, { recursive: true })
+            .filter((f) => /\.jsx$/.test(f) && !/\.test\./.test(f))
+            .filter((f) => fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').split('\n')
+                .some((l) => l.includes('text-[var(--on-accent)]') && l.includes('bg-[var(--accent)]')));
+        expect(bare).toEqual([]);
+    });
+
     it('measures every Button tone, each with an ink and a label colour', () => {
         expect(Object.keys(TONE_VAR).sort()).toEqual(['accent', 'amber', 'danger', 'signal', 'success']);
         expect(Object.keys(TONE_INK).sort()).toEqual(Object.keys(TONE_VAR).sort());

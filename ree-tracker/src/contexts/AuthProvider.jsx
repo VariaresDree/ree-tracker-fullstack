@@ -70,12 +70,17 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const stallTimer = setTimeout(() => setAuthStalled(true), AUTH_STALL_MS);
+    let lastUid;
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       clearTimeout(stallTimer);
       setAuthStalled(false);
       // Before the exam screens can mount and read a draft.
       claimDraftsFor(user?.uid);
+      // The sidebar's counts are the last account's. Not only in logout(): a deleted
+      // account, an expired session or another tab's sign-out only comes here.
+      if (lastUid !== undefined && lastUid !== user?.uid) clearNavCounts();
+      lastUid = user?.uid ?? null;
       setCurrentUser(user);
       // onAuthStateChanged IS the authority on "resolved" — the moment it
       // fires (with a user OR null), loading ends. Everything below (admin
@@ -258,8 +263,6 @@ export const AuthProvider = ({ children }) => {
     try { await (await import('../services/webPush')).disableWebPush(); } catch { /* best-effort */ }
     // The assigned-exams list and seen stamp are per account, not per tab.
     try { (await import('../features/assigned-exams/assignedExamsApi')).resetAssignedExamsCache(); } catch { /* best-effort */ }
-    // Nor the sidebar's counts.
-    clearNavCounts();
     // Clear the display-name mirror guard so the next user to sign in on this
     // tab re-mirrors their own name (the flag is per-session, not per-user).
     try { sessionStorage.removeItem('dn_mirrored'); } catch { /* ignore */ }

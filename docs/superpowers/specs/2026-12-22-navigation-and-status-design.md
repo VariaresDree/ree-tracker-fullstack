@@ -18,7 +18,7 @@ The 15 seconds matter: every answer waits a moment before it saves, and the noti
 
 **Sync in Account (A2).** The full panel lives only there. New switch: **Download questions automatically** (on by default, kept on the device). Off means the saved questions refresh only when you press Refresh. Answers always sync; there's no switch for that.
 
-**Sidebar (A3).** The status card goes; the notice takes its place when needed. Practice shows how many reviews are due, Exams how many sets are new. The numbers come from what Today, Practice and Exams already load: no new requests.
+**Sidebar (A3).** The status card goes; the notice takes its place when needed. Practice shows how many reviews are due, Exams how many sets are new. The numbers come from what Today, Practice and Exams already load. The one new request counts the reviews due again after a session.
 
 **Phone top bar (A4).** Rankings, timer, account. Once the page's title scrolls away, its name replaces "REE.ai". A notice takes that place while it shows.
 

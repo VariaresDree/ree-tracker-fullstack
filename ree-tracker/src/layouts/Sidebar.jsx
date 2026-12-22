@@ -32,7 +32,7 @@ const IDLE = 'border-l-transparent text-textMain hover:bg-surface2';
 function Count({ n, names, cap = 99, className }) {
   if (!names || n < 1) return null;
   return (
-    <span className={cn('min-w-5 h-5 px-1.5 rounded-full inline-flex items-center justify-center bg-[var(--accent)] text-[var(--on-accent)] text-micro font-semibold tabular-nums', className)}>
+    <span className={cn('min-w-5 h-5 px-1.5 rounded-full inline-flex items-center justify-center bg-[color-mix(in_srgb,var(--accent)_88%,black)] text-[var(--on-accent)] text-micro font-semibold tabular-nums', className)}>
       <span aria-hidden="true">{n > cap ? `${cap}+` : n}</span>
       <span className="sr-only">, {n} {names[n === 1 ? 0 : 1]}</span>
     </span>

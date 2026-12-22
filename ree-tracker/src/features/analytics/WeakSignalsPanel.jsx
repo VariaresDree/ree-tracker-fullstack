@@ -65,7 +65,7 @@ export default function WeakSignalsPanel({ data }) {
             ))}
           </ul>
         )}
-        <Link to="/progress?tab=confidence" className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-[var(--accent-text)] hover:underline underline-offset-2">
+        <Link to="/progress?tab=confidence" onClick={() => window.scrollTo?.(0, 0)} className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-[var(--accent-text)] hover:underline underline-offset-2">
           How sure you were, against how you did <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
         </Link>
       </Card>

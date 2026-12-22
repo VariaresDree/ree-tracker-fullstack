@@ -26,8 +26,8 @@ export default function ConnectionNotice({ status, rail = false, className }) {
           {rail ? (
             <span className="flex flex-col items-center gap-1 text-micro font-medium text-textMain">
               <Icon size={20} strokeWidth={1.75} aria-hidden="true" className={notice.tone === 'danger' ? 'text-danger' : 'text-reeAmber-text'} />
-              <span aria-hidden="true">{notice.short}</span>
-              <span className="sr-only">{notice.label}</span>
+              {notice.short}
+              <span className="sr-only">: {notice.label}</span>
             </span>
           ) : (
             <Badge tone={notice.tone} className="max-w-full">

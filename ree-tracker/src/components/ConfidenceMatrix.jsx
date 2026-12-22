@@ -60,7 +60,7 @@ function ConfidenceMatrix({ stats }) {
         <p className="text-xs text-muted2 leading-relaxed">
           <strong className="text-textMain font-semibold">Blind spots</strong> (high confidence, wrong) hurt your
           predicted score the most.{' '}
-          <Link to="/progress?tab=weak-spots" className="font-medium text-[var(--accent-text)] underline underline-offset-2">Fix them in Weak spots</Link>
+          <Link to="/progress?tab=weak-spots" onClick={() => window.scrollTo?.(0, 0)} className="font-medium text-[var(--accent-text)] underline underline-offset-2">Fix them in Weak spots</Link>
         </p>
       </Card>
     </Panel>

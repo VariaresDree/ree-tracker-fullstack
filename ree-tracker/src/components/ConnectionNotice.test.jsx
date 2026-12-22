@@ -27,8 +27,8 @@ describe('ConnectionNotice', () => {
   });
 
   it('on the narrow rail, shows the short word and names the rest', () => {
-    show({ status: { state: 'Offline', notice }, rail: true });
-    const link = screen.getByRole('link', { name: /Offline · 3 waiting/ });
-    expect(link).toHaveTextContent('Offline');
+    show({ status: { state: 'Online', notice: { ...notice, label: '2 didn’t sync', short: 'Not sent' } }, rail: true });
+    // The words on screen are in the name, so a voice user can say them.
+    expect(screen.getByRole('link', { name: /Not sent.*2 didn’t sync/ })).toBeInTheDocument();
   });
 });
