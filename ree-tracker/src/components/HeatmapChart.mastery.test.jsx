@@ -20,7 +20,7 @@ describe('HeatmapChart — mastery', () => {
     } }} />);
     expect(screen.getByText('60%')).toBeInTheDocument();
     expect(screen.getByText('Developing · fading (40d)')).toBeInTheDocument();
-    expect(screen.getByText('About 64% right lately · 6 to 70%')).toBeInTheDocument();
+    expect(screen.getByText('About 64% right lately, 6 points short of 70%')).toBeInTheDocument();
   });
 
   it('a recently practised topic shows its stored band with no marker', () => {
@@ -77,7 +77,7 @@ describe('HeatmapChart — speed against the board pace', () => {
     render(<HeatmapChart stats={{ microTopics: {
       Calculus: topic({ mastery: 0.54, masteryEffective: 0.54, daysSincePractice: 0 }),
     } }} />);
-    expect(screen.getByText('About 60% right lately · 10 to 70%')).toBeInTheDocument();
+    expect(screen.getByText('About 60% right lately, 10 points short of 70%')).toBeInTheDocument();
     expect(screen.getByText(/The board’s pass mark is 70% right/)).toBeInTheDocument();
     expect(screen.getByText('Mastery by topic')).toBeInTheDocument();
   });

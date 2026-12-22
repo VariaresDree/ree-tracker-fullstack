@@ -22,5 +22,24 @@ export function calendarLevel(count, target) {
   return CALENDAR_LEVELS.find((l) => pct < l.below);
 }
 
+/**
+ * The legend: each level's own counts at a daily `target`, read off
+ * calendarLevel so the key can't disagree with the days (the ranges used to
+ * share their ends: 1-15, 15-35). A level no count reaches is left out.
+ */
+export function legendRanges(target) {
+  const ranges = [];
+  for (let count = 1; count <= Math.max(1, target); count += 1) {
+    const level = calendarLevel(count, target);
+    const last = ranges.at(-1);
+    if (last?.level === level) last.to = count;
+    else ranges.push({ level, from: count, to: count });
+  }
+  return ranges.map((r, i) => {
+    if (i === ranges.length - 1) return { ...r, to: Infinity, label: `${r.from}+` };
+    return { ...r, label: r.from === r.to ? `${r.from}` : `${r.from}–${r.to}` };
+  });
+}
+
 /** A level's background: the success fill at `share`% over the card. */
 export const levelFill = (share) => (share >= 100 ? SUCCESS_FILL : `color-mix(in srgb, ${SUCCESS_FILL} ${share}%, var(--bg-surface))`);

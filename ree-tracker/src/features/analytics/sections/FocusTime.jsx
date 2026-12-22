@@ -10,7 +10,7 @@ import { toDisplaySubject } from '@ree/shared';
 import { Grid, KpiTile, ProgressIndicator } from '../../../components/ui';
 import { useDeepAnalytics } from '../useDeepAnalytics';
 import { BarList, DeepStatus, SectionCard } from './shared';
-import { formatDuration } from '../../../utils/time';
+import { formatMinutes } from '../../../utils/time';
 import { focusGapLine, pct } from './focusGap';
 import RecentFocusBlocks from './RecentFocusBlocks';
 import FocusGoal from './FocusGoal';
@@ -43,10 +43,10 @@ export default function FocusTime() {
           <div className="flex flex-col gap-6">
             <FocusGoal week={data?.week} goal={data?.goal} shares={shares} onSaved={retry} />
 
-            <Grid kind="tiles" gap="sm">
-              <KpiTile compact label="Focus (last 14 days)" value={formatDuration(total14 * 60)} />
-              <KpiTile compact label="Blocks (last 30 days)" value={String(last30.blocks)} hint={formatDuration(last30.minutes * 60)} />
-              <KpiTile compact label="Average per focus day" value={activeDays > 0 ? `${Math.round(total14 / activeDays)}min` : '—'} />
+            <Grid kind="trio" gap="sm">
+              <KpiTile compact label="Focus (last 14 days)" value={formatMinutes(total14)} />
+              <KpiTile compact label="Blocks (last 30 days)" value={String(last30.blocks)} hint={formatMinutes(last30.minutes)} />
+              <KpiTile compact label="Average per focus day" value={activeDays > 0 ? formatMinutes(total14 / activeDays) : '—'} />
             </Grid>
 
             <div className="flex flex-col gap-2">
@@ -77,7 +77,7 @@ export default function FocusTime() {
                   ))}
                 </ul>
                 {last30.bySubject?.General > 0 && (
-                  <p className="text-xs text-muted2">Plus {formatDuration(last30.bySubject.General * 60)} marked General, not counted in the split.</p>
+                  <p className="text-xs text-muted2">Plus {formatMinutes(last30.bySubject.General)} marked General, not counted in the split.</p>
                 )}
               </div>
             )}

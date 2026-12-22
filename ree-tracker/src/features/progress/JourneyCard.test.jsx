@@ -34,6 +34,10 @@ describe('JourneyCard', () => {
     expect(screen.getByText('Shows after 10 answers in a week.')).toBeInTheDocument();
     expect(screen.getByText('This week: 80 answers, 74% right. ESAS is 30% of the board and 0% of your answers.')).toBeInTheDocument();
     expect(screen.getByText('Accuracy week by week')).toBeInTheDocument();
+    // Five across only once each has room for its trend line; it crossed the border at 672px.
+    expect(screen.getAllByRole('listitem')[0].parentElement.className).toMatch(/@3xl:grid-cols-5/);
+    // Each tile's words keep off its border.
+    for (const tile of screen.getAllByRole('listitem')) expect(tile.className).toMatch(/\bp-4\b/);
   });
 
   it('with no history at all, or when the requests fail, it draws nothing', async () => {

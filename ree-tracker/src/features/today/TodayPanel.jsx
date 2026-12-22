@@ -190,8 +190,8 @@ function TargetTile({ daily, leading }) {
           const cur = daily.counts[key];
           const goal = split[label] || 0;
           return (
-            <div key={label} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
-              <dt className="text-muted2 flex justify-between gap-2 min-w-[5.5rem]">
+            <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
+              <dt className="text-muted2 flex justify-between gap-2">
                 <span>{label}</span>
                 <span className="text-textMain tabular-nums">{cur}/{goal}</span>
               </dt>
@@ -350,27 +350,37 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   // listed only when it leads.
   const also = rest.filter((a) => a.key !== 'target');
 
+  // A new account starts with Getting started. Once they have answered, what to
+  // do next leads: the set-up steps pushed it off the first screen.
+  const underway = answered > 0;
+  // Keyed, so changing places moves the card and keeps a date being typed.
+  const tour = showTour && (
+    <Suspense key="tour" fallback={null}>
+      <FirstRunTour
+        uid={uid}
+        placed={placed}
+        hasDate={!!stats?.examDate}
+        hasPlan={hasPlan}
+        practised={underway}
+        onDone={() => setTourDone(true)}
+      />
+    </Suspense>
+  );
+
+  const leadCard = settled
+    ? lead && <LeadCard key="lead" action={lead} navigate={navigate} />
+    : <LeadSkeleton key="lead-loading" />;
+
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {showTour ? (
-        <Suspense fallback={null}>
-          <FirstRunTour
-            uid={uid}
-            placed={placed}
-            hasDate={!!stats?.examDate}
-            hasPlan={hasPlan}
-            practised={answered > 0}
-            onDone={() => setTourDone(true)}
-          />
-        </Suspense>
-      ) : (
+      {!showTour && (
         <>
           <PlacementPrompt status={placement.status} answered={answered} dismissed={placement.dismissed} onDismiss={placement.dismiss} />
           <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
         </>
       )}
 
-      {!settled ? <LeadSkeleton /> : lead && <LeadCard action={lead} navigate={navigate} />}
+      {underway ? [leadCard, tour] : [tour, leadCard]}
 
       <RematchInvites />
 
@@ -396,7 +406,7 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
               <li key={a.key} className="py-3 last:pb-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-textMain [overflow-wrap:anywhere]">{a.title}</p>
-                  <p className="text-xs text-muted2 line-clamp-2">{a.detail}</p>
+                  <p className="text-xs text-muted2">{a.detail}</p>
                 </div>
                 <RowAction action={a} navigate={navigate} />
               </li>

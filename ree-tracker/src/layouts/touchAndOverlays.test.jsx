@@ -101,7 +101,7 @@ describe('Study calendar', () => {
         const full = screen.getByRole('button', { name: /: 60 questions answered$/ });
         expect(full.style.color).toBe('var(--on-success)');
         expect(full.className).not.toMatch(/text-white/);
-        expect(screen.getByText('50+ Qs').className).not.toMatch(/\bhidden\b/);
+        expect(screen.getByText('50+').className).not.toMatch(/\bhidden\b/);
     });
 });
 

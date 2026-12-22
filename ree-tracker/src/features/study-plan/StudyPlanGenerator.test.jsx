@@ -25,6 +25,11 @@ describe('StudyPlanGenerator', () => {
     expect(generateStudyPlan.mock.calls[0][1][0]).toMatchObject({ subject: 'EE', subtopic: 'Machines' });
   });
 
+  it('writes the exam date in words', () => {
+    render(<MemoryRouter><StudyPlanGenerator /></MemoryRouter>);
+    expect(screen.getByText('January 1, 2099')).toBeInTheDocument();
+  });
+
   it('shows the focus-time gap beside the plan, without feeding it in', () => {
     focus = { boardMinutes: 300, shares: [{ subject: 'ESAS', weight: 0.3, share: 0.08 }, { subject: 'EE', weight: 0.45, share: 0.6 }] };
     render(<MemoryRouter><StudyPlanGenerator /></MemoryRouter>);

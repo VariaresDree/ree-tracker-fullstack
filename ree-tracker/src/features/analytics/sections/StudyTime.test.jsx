@@ -21,6 +21,12 @@ describe('StudyTime', () => {
     expect(rows[13]).toHaveTextContent('(today)');
   });
 
+  it('gives the fortnight and the average active day in minutes', () => {
+    render(<StudyTime />);
+    expect(screen.getByText('Time (last 14 days)').parentElement).toHaveTextContent('30 min');
+    expect(screen.getByText('Average per active day').parentElement).toHaveTextContent('30 min');
+  });
+
   it('draws the days as vertical columns, today solid and tallest, with every figure and the average', () => {
     const { container } = render(<StudyTime />);
     const fills = [...container.querySelectorAll('[data-day-fill]')];

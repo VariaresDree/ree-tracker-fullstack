@@ -156,7 +156,8 @@ function HeatmapChart({ stats, onDrillTopic }) {
               // (2026-11-13: honest mastery read as a verdict with no target).
               const lately = recentAccuracy(masteryVal);
               subLabel = band.label;
-              detail = `About ${lately}% right lately${lately < PASS_MARK ? ` · ${PASS_MARK - lately} to ${PASS_MARK}%` : ''}`;
+              const short = PASS_MARK - lately;
+              detail = `About ${lately}% right lately${short > 0 ? `, ${short} point${short === 1 ? '' : 's'} short of ${PASS_MARK}%` : ''}`;
               const storedBand = masteryBand(storedMastery);
               if (storedBand && storedBand.key !== band.key) {
                 const days = item.data.daysSincePractice;

@@ -88,7 +88,8 @@ describe('TodayPanel', () => {
     expect(screen.queryByText('placement-prompt')).not.toBeInTheDocument();
     expect(screen.queryByText('first-run-card')).not.toBeInTheDocument();
     // Up next still leads underneath: nothing is covered.
-    expect(await screen.findByText('Up next')).toBeInTheDocument();
+    const lead = await screen.findByText('Up next');
+    expect(screen.getByRole('heading', { name: 'Getting started' }).compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
     expect(localStorage.getItem('ree_tour_seen:u1')).toBe('1');
@@ -98,8 +99,22 @@ describe('TodayPanel', () => {
     localStorage.removeItem('ree_tour_seen:u1');
     renderPanel({ readiness: null, stats: { dailyTarget: 50, tourDoneAt: null }, answered: 12 });
     expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
+    // Underway, so what to do next leads and the rest of the set-up follows.
+    const lead = await screen.findByText('Up next');
+    expect(lead.compareDocumentPosition(screen.getByRole('heading', { name: 'Getting started' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Placed (the default here) and practised.
     expect(screen.getByText(/^2 of 3 done/)).toBeInTheDocument();
+  });
+
+  it('keeps a date being typed when the first answers arrive from another device', async () => {
+    localStorage.removeItem('ree_tour_seen:u1');
+    const page = (answered) => (
+      <MemoryRouter><TodayPanel uid="u1" readiness={null} stats={{ dailyTarget: 50, tourDoneAt: null }} answered={answered} /></MemoryRouter>
+    );
+    const { rerender } = render(page(0));
+    fireEvent.change(await screen.findByLabelText('Board exam date'), { target: { value: '2027-04-10' } });
+    rerender(page(12));
+    expect(screen.getByLabelText('Board exam date')).toHaveValue('2027-04-10');
   });
 
   it.each([

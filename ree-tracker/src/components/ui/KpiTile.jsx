@@ -94,15 +94,10 @@ export function KpiTile({
           ambiguity entirely — label and hint each always get the tile's
           full width, deterministically.
 
-          `mt-auto`: only 2 of the 5 dashboard tiles pass a `hint`, so
-          without this the label block sat at inconsistent distances from
-          the card's bottom edge — measured live, 21px on a hinted tile vs.
-          39-42px on the rest, a visibly ragged row (Card is flex-col with no
-          `justify`, so content packs upward and any height difference shows
-          up as bottom-edge drift instead). Pushing this block to the bottom
-          unconditionally means every tile's label sits flush with the card
-          bottom regardless of whether a hint is present. */}
-      <div className="mt-auto flex flex-col gap-0.5">
+          Right under the number, not pushed to the tile's foot: beside a tile
+          with a hint, a short one had a hole between its number and what the
+          number is. Icons, numbers and labels line up across a row. */}
+      <div className="flex flex-col gap-0.5">
         <span className="text-eyebrow">{label}</span>
         {hint && <span className="text-micro text-muted2 tabular-nums">{hint}</span>}
       </div>

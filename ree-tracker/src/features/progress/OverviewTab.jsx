@@ -68,7 +68,7 @@ export default function OverviewTab({ stats, kpi, today }) {
             hint={week ? `${week.thisWeek} this week · ${week.lastWeek} last week` : undefined}
           />
           <KpiTile icon={Timer} tone="signal" label="Average time per question" value={kpi.avgSec} precision={1} suffix="s" />
-          <KpiTile icon={Flame} tone="amber" label="Day streak" value={kpi.streak} hint="days" iconGlow={kpi.streak > 0} />
+          <KpiTile icon={Flame} tone="amber" label="Day streak" value={kpi.streak} iconGlow={kpi.streak > 0} />
         </Grid>
       </Card>
 

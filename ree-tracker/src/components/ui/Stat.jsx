@@ -13,7 +13,7 @@ export function Stat({ value, suffix = '', precision = 0, label, className, coun
         </span>
       )}
       <span className="text-display text-textMain text-4xl leading-none tabular-nums">
-        {live.toFixed(precision)}
+        {live.toLocaleString(undefined, { minimumFractionDigits: precision, maximumFractionDigits: precision })}
         {suffix && (
           <span className="text-muted2 text-2xl ml-1 font-sans">{suffix}</span>
         )}

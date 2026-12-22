@@ -10,7 +10,7 @@ const render = (ui) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 vi.mock('recharts', () => {
   const Stub = ({ children }) => <div>{children}</div>;
   return {
-    ComposedChart: Stub, Line: () => null, Bar: () => null, XAxis: () => null, YAxis: () => null,
+    ComposedChart: Stub, Line: ({ name }) => <i>line {name}</i>, Bar: ({ fill, children }) => <i data-testid="overall" data-fill={fill}>{children}</i>, XAxis: () => null, YAxis: () => null,
     CartesianGrid: () => null, Tooltip: () => null, Legend: () => null, ResponsiveContainer: Stub,
     ReferenceLine: () => null, Cell: () => null,
   };
@@ -54,6 +54,16 @@ beforeEach(() => {
 });
 
 describe('MockBoardAnalytics', () => {
+  it('the trend’s key names only what is drawn, in a colour the theme has, and dates carry the full year', async () => {
+    fetchMockHistory.mockResolvedValue([{ ...ROWS[0], subjectScores: { EE: 64, ESAS: 0 } }]);
+    render(<MockBoardAnalytics />);
+    expect(await screen.findByText('line EE')).toBeInTheDocument();
+    expect(screen.queryByText('line Math')).not.toBeInTheDocument();
+    expect(screen.getByText('line ESAS')).toBeInTheDocument(); // 0% is a score
+    expect(screen.getByTestId('overall').dataset.fill).toMatch(/^var\(--/); // unset, the key's dot was black
+    expect(screen.getAllByText('Oct 1, 2026')[0]).toBeInTheDocument(); // the row, as a table and as a phone card
+  });
+
   it('lists server sittings, headlined by the weighted average, and retires the local ledger', async () => {
     fetchMockHistory.mockResolvedValue(ROWS);
     render(<MockBoardAnalytics />);
