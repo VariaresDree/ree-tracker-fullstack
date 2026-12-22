@@ -36,6 +36,7 @@ beforeEach(() => {
     vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue([]);
     vi.spyOn(prisma.examSession, 'findMany').mockResolvedValue([]);
     vi.spyOn(prisma.examSection, 'findMany').mockResolvedValue([]);
+    vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
     vi.spyOn(prisma.topic, 'findMany').mockResolvedValue([]);
 });
 

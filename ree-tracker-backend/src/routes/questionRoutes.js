@@ -39,19 +39,8 @@ const { openReportCount, openReports, resolveReports } = require('../services/qu
 router.use((req, res, next) => {
     // POST /review draws a session's questions and writes nothing: counted as a
     // write, every Quick review start threw both caches away.
-    if (req.method === 'GET' || req.path === '/review') return next();
-    // As the handler answers, not once the reply is delivered: an app that gave
-    // up waiting (or a phone that closed it) never takes delivery, and the change
-    // is saved all the same. A 500 can come after part of the work was saved.
-    // Only a refusal (4xx) changed nothing.
-    if (typeof res.json === 'function') {
-        const json = res.json.bind(res);
-        res.json = (body) => {
-            if (res.statusCode < 300 || res.statusCode >= 500) questionBankCache.invalidateAll();
-            return json(body);
-        };
-    }
-    next();
+    if (req.path === '/review') return next();
+    return questionBankCache.clearOnWrite(req, res, next);
 });
 
 // 0. FETCH GLOBAL QUESTION STATS 

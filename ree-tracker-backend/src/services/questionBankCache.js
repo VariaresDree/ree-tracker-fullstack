@@ -67,4 +67,24 @@ function invalidateAll() {
     loading.clear(); // a load under way read the bank before this change
 }
 
-module.exports = { get, set, load, invalidateAll, _store: store, TTL_MS };
+/**
+ * Router middleware: any write through the router drops the cached aggregates.
+ * As the handler answers, not once the reply is delivered: an app that gave up
+ * waiting (or a phone that closed it) never takes delivery, and the change is
+ * saved all the same. A 500 can come after part of the work was saved. Only a
+ * refusal (4xx) changed nothing.
+ */
+function clearOnWrite(req, res, next) {
+    if (req.method === 'GET') return next();
+    for (const reply of ['json', 'end']) { // `end` alone for a reply with no body
+        if (typeof res[reply] !== 'function') continue;
+        const send = res[reply].bind(res);
+        res[reply] = (...args) => {
+            if (res.statusCode < 300 || res.statusCode >= 500) invalidateAll();
+            return send(...args);
+        };
+    }
+    return next();
+}
+
+module.exports = { get, set, load, clearOnWrite, invalidateAll, _store: store, TTL_MS };

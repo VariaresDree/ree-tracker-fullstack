@@ -57,6 +57,25 @@ afterAll(async () => {
     await prisma.$disconnect();
 });
 
+describe('what each set covers', () => {
+    it('is counted in the database: per subject and label, leaving out questions gone from the bank', async () => {
+        const topic = await prisma.topic.create({ data: { name: `${RUN} Relays`, subject: 'EE', normKey: `${RUN}relays`, sortOrder: 7 } });
+        await prisma.question.createMany({ data: [
+            { id: Q('t1'), subject: 'EE', subtopic: `${RUN} Relays`, topicId: topic.id, text: 'T1', options: ['a', 'b'], answer: 'a' },
+            { id: Q('t2'), subject: 'EE', subtopic: `${RUN} Relays`, topicId: topic.id, text: 'T2', options: ['a', 'b'], answer: 'a' },
+        ] });
+        const set = await prisma.assignedExam.create({ data: { title: `${RUN} mix`, subject: 'EE', questionIds: [Q('t1'), Q(1), Q('t2'), Q('gone')], timeLimitSecs: 600, status: 'draft' } });
+        const row = (await assignedExams.listForAdmin()).find((e) => e.id === set.id);
+        expect(row.topics).toEqual([
+            { subject: 'EE', topic: `${RUN} Relays`, count: 2, order: 7 },
+            { subject: 'EE', topic: 'Circuits', count: 1, order: null },
+        ]);
+        await prisma.assignedExam.delete({ where: { id: set.id } });
+        await prisma.question.deleteMany({ where: { topicId: topic.id } });
+        await prisma.topic.delete({ where: { id: topic.id } });
+    });
+});
+
 describe('assigned exam sittings', () => {
     it('tags a sitting whose answers are all the exam’s, and not one that holds another question', async () => {
         const tagged = await prisma.examSession.findUnique({ where: { id: S(1) }, select: { config: true } });
