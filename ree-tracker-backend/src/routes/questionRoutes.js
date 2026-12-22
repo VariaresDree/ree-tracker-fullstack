@@ -21,6 +21,7 @@ const { openBattleQuestionIds } = require('../services/answerGate');
 const { resolveTopic } = require('../services/topicResolver');
 const { buildVersionSnapshot, createLiveQuestion, storageOrder, withStorageOrder } = require('../services/reviewService');
 const questionBankCache = require('../services/questionBankCache');
+const { getBankCounts } = require('../services/bankCounts');
 const optionAudit = require('../services/optionAudit');
 const { matchOption } = require('../utils/sanitizeOptions');
 const { importQuestions } = require('../services/questionImport');
@@ -50,14 +51,7 @@ router.use((req, res, next) => {
 // 0. FETCH GLOBAL QUESTION STATS 
 router.get('/stats', authMiddleware, async (req, res) => {
     try {
-        const [total, math, esas, ee] = await Promise.all([
-            prisma.question.count(),
-            prisma.question.count({ where: { subject: { in: ['Math', 'Mathematics'] } } }),
-            prisma.question.count({ where: { subject: { in: ['ESAS', 'Engineering Sciences and Allied Subjects'] } } }),
-            prisma.question.count({ where: { subject: { in: ['EE', 'Electrical Engineering', 'Electrical Engineering Professional Subjects'] } } })
-        ]);
-        
-        return res.status(200).json({ total, math, esas, ee });
+        return res.status(200).json((await getBankCounts()).stats);
     } catch (error) {
         return res.status(500).json({ error: 'Failed to fetch stats.' });
     }

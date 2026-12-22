@@ -58,14 +58,14 @@ describe('the question bank cache', () => {
 
     it("holds the bank's topic count, so readiness reads it from the bank once", async () => {
         vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ thetaRating: 0, standardError: 1 });
-        const raw = vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ n: 7 }]);
+        const raw = vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ subject: 'EE', subtopic: 'Machines', topic: null, isFlagged: false, n: 7 }]);
         // Stop each request right after the two topic counts: nothing is cached
         // per learner, so the second request reaches them again.
         vi.spyOn(prisma.questionAttempt, 'count').mockRejectedValue(new Error('stop here'));
 
         await request(makeApp()).get('/api/readiness').set(as('uid-admin'));
         expect(raw).toHaveBeenCalledTimes(2);
-        expect(questionBankCache.get('topic-count')).toEqual({ n: 7 });
+        expect(questionBankCache.get('counts').topicCount).toBe(1);
 
         await request(makeApp()).get('/api/readiness').set(as('uid-admin'));
         // Only the learner's own count ran again.
