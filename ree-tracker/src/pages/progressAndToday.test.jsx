@@ -22,9 +22,11 @@ vi.mock('../features/today/TodayPanel', async () => {
   return { default: TodayPanelStub };
 });
 vi.mock('../features/progress/OverviewTab', () => ({ default: ({ kpi }) => <p>overview accuracy={kpi.accuracy}</p> }));
-vi.mock('../features/progress/TopicsTab', () => ({ default: () => <p>topics</p> }));
-vi.mock('../features/progress/WeakSpotsTab', () => ({ default: () => <p>weak-spots</p> }));
+vi.mock('../features/progress/TopicResults', () => ({ default: () => <p>results</p> }));
+vi.mock('../features/analytics/sections/SubjectAccuracy', () => ({ default: () => null }));
+vi.mock('../features/progress/WeakSpotFixes', () => ({ default: () => <p>fixes</p> }));
 vi.mock('../features/progress/ConfidenceTab', () => ({ default: () => <p>confidence</p> }));
+vi.mock('../features/sets/SetsPanel', () => ({ default: () => <p>sets</p> }));
 vi.mock('../features/progress/HabitsTab', () => ({ default: () => <p>habits</p> }));
 vi.mock('../features/profile/StrategicPlannerTab', () => ({ default: ({ currentUser }) => <p>planner uid={currentUser.uid}</p> }));
 vi.mock('../features/syllabus/SyllabusTab', () => ({ default: ({ examDate }) => <p>syllabus exam={String(examDate)}</p> }));
@@ -157,22 +159,49 @@ describe('Progress', () => {
     at('/progress', Progress);
     expect(screen.getByRole('heading', { level: 1, name: 'Progress' })).toBeInTheDocument();
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs).toEqual(['Overview', 'Topics', 'Syllabus', 'Confidence', 'Weak spots', 'Habits', 'Study plan']);
+    expect(tabs).toEqual(['Overview', 'Topics', 'Weak spots', 'Habits', 'Study plan']);
     expect(await screen.findByText('overview accuracy=64')).toBeInTheDocument();
   });
 
   it.each([
-    ['topics', 'topics'],
-    ['weak-spots', 'weak-spots'],
-    ['confidence', 'confidence'],
+    ['topics', 'results'],
+    ['topics&view=syllabus', 'syllabus exam=null'],
+    ['topics&view=sets', 'sets'],
+    ['weak-spots', 'fixes'],
+    ['weak-spots&view=confidence', 'confidence'],
     ['habits', 'habits'],
     ['plan', 'planner uid=u1'],
-    ['syllabus', 'syllabus exam=null'],
   ])('?tab=%s opens that tab', async (tab, text) => {
     at(`/progress?tab=${tab}`, Progress);
     // A lazy chunk: under full-suite load the default 1 s isn't enough.
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByRole('tab', { selected: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  // Seven tabs became five. Links from before, saved or shared, still land.
+  it.each([
+    ['?tab=syllabus', 'syllabus exam=null', '?tab=topics&view=syllabus'],
+    ['?tab=syllabus&subject=EE&topic=t-1', 'syllabus exam=null', '?tab=topics&subject=EE&topic=t-1&view=syllabus'],
+    ['?tab=syllabus&view=sets', 'sets', '?tab=topics&view=sets'],
+    ['?tab=confidence', 'confidence', '?tab=weak-spots&view=confidence'],
+  ])('the old %s lands where it moved to', async (old, text, now) => {
+    at(`/progress${old}`, Progress);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(search).toBe(now);
+  });
+
+  it('leaving a tab leaves its own choices behind', async () => {
+    at('/progress?tab=topics&view=syllabus&subject=EE', Progress);
+    fireEvent.click(await screen.findByRole('tab', { name: /Habits/ }));
+    expect(search).toBe('?tab=habits');
+  });
+
+  it('a view that needs no stats opens while they load; one that does waits', async () => {
+    statsState = { ...loaded(), loading: true };
+    at('/progress?tab=topics', Progress);
+    expect(screen.queryByText('results')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Syllabus' }));
+    expect(await screen.findByText('syllabus exam=null')).toBeInTheDocument();
   });
 
   it('an unknown tab falls back to Overview; choosing a tab writes it to the URL', async () => {
@@ -188,6 +217,6 @@ describe('Progress', () => {
     at('/progress', Progress);
     expect(screen.queryByText(/overview/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Weak spots/ }));
-    expect(await screen.findByText('weak-spots')).toBeInTheDocument();
+    expect(await screen.findByText('fixes')).toBeInTheDocument();
   });
 });

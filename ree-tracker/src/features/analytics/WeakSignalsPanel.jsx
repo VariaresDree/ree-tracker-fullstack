@@ -9,7 +9,7 @@
 // Every row ends in an action. The per-exam blind spots and slow items already
 // existed on the results screen; nothing tracked them across sessions.
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card, CardTitle, EmptyState } from '../../components/ui';
+import { Button, Card, EmptyState, Grid, Panel } from '../../components/ui';
 import { ArrowRight, Crosshair } from '../../components/ui/icons';
 import { drillPreset, launchPractice } from '../active-recall/presets';
 import { BLIND_SPOT_MIN_ATTEMPTS, toDisplaySubject, TIME_SINK_MS } from '@ree/shared';
@@ -38,12 +38,10 @@ export default function WeakSignalsPanel({ data }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <Card elevated padding="md" className="flex flex-col gap-3">
-        <div>
-          <CardTitle>Blind spots</CardTitle>
+    <div className="flex flex-col gap-6">
+      <Grid kind="pair" gap="lg">
+      <Panel eyebrow="Sure and wrong" title="Blind spots" bodyClassName="flex flex-col gap-3">
           <p className="text-xs text-muted2">Topics you often answer confidently and get wrong. Fix these first — you don&apos;t know you don&apos;t know them.</p>
-        </div>
         {blindSpots.length === 0 ? (
           <p className="text-sm text-muted2">
             {recent.length > 0
@@ -65,16 +63,13 @@ export default function WeakSignalsPanel({ data }) {
             ))}
           </ul>
         )}
-        <Link to="/progress?tab=confidence" onClick={() => window.scrollTo?.(0, 0)} className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-[var(--accent-text)] hover:underline underline-offset-2">
+        <Link to="/progress?tab=weak-spots&view=confidence" onClick={() => window.scrollTo?.(0, 0)} className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-[var(--accent-text)] hover:underline underline-offset-2">
           How sure you were, against how you did <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
         </Link>
-      </Card>
+      </Panel>
 
-      <Card elevated padding="md" className="flex flex-col gap-3">
-        <div>
-          <CardTitle>Time sinks</CardTitle>
+      <Panel eyebrow="Over the board’s pace" title="Time sinks" bodyClassName="flex flex-col gap-3">
           <p className="text-xs text-muted2">Topics whose median answer runs past the {Math.round(TIME_SINK_MS / 60000)}-minute board pace.</p>
-        </div>
         {timeSinks.length === 0 ? (
           <p className="text-sm text-muted2">None — you&apos;re inside the board pace everywhere.</p>
         ) : (
@@ -95,11 +90,11 @@ export default function WeakSignalsPanel({ data }) {
             ))}
           </ul>
         )}
-      </Card>
+      </Panel>
+      </Grid>
 
       {recent.length > 0 && (
-        <Card elevated padding="md" className="flex flex-col gap-3">
-          <CardTitle>Recently answered confidently wrong</CardTitle>
+        <Panel eyebrow="Latest" title="Recently answered confidently wrong" bodyClassName="flex flex-col gap-3">
           <ul className="flex flex-col gap-2">
             {/* The question renders its maths (it printed the raw "$\\frac{…}$"),
                 and each row ends in an action like the cards above. */}
@@ -117,7 +112,7 @@ export default function WeakSignalsPanel({ data }) {
               </li>
             ))}
           </ul>
-        </Card>
+        </Panel>
       )}
     </div>
   );

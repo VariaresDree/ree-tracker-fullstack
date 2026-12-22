@@ -1,12 +1,44 @@
 // src/features/profile/ActivityCalendar.jsx
+//
+// Progress › Habits: the last twelve weeks as a small grid (is it a habit?),
+// beside a month whose days can be read one by one. The month was as wide as
+// the page, so on a desktop it filled the screen by itself.
 import { useRef, useState } from 'react';
-import { Button, Card, CardTitle } from '../../components/ui';
-import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
+import { Button, Panel } from '../../components/ui';
+import { CalendarDays, ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { todayManila } from '../../utils/manilaDate';
 import { calendarLevel, legendRanges, levelFill } from './calendarLevels';
+import { studyWeeks } from './studyWeeks';
 
 const pad = (n) => String(n).padStart(2, '0');
 const questions = (n) => `${n} ${n === 1 ? 'question' : 'questions'}`;
+
+// The twelve weeks: a picture, with its finding in words above it.
+function Weeks({ activityCalendar, today, targetQuota }) {
+  const { weeks, studied, days } = studyWeeks(activityCalendar, today);
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div>
+        <h3 className="text-eyebrow">Last 12 weeks</h3>
+        <p className="mt-1 text-sm text-textMain">You studied on <strong className="font-semibold tabular-nums">{studied} of {days} days</strong>.</p>
+      </div>
+      <div aria-hidden="true" className="grid grid-flow-col grid-rows-7 auto-cols-fr gap-1">
+        {weeks.flatMap((week, w) => week.map((day, d) => {
+          const level = day && calendarLevel(day.count, targetQuota);
+          return (
+            <span
+              key={`${w}-${d}`}
+              data-week-day={day ? '' : undefined}
+              className={`h-4 @3xl:h-7 rounded-[3px] ${day ? 'border border-border2/60 bg-surface2' : ''} ${day?.date === today ? 'ring-2 ring-[var(--accent)]' : ''}`}
+              style={level ? { background: levelFill(level.share) } : undefined}
+            />
+          );
+        }))}
+      </div>
+      <p aria-hidden="true" className="flex justify-between text-micro text-muted2"><span>12 weeks ago</span><span>This week</span></p>
+    </div>
+  );
+}
 
 export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 50 }) {
   // Every key in activityCalendar is an Asia/Manila YYYY-MM-DD (that's how the
@@ -63,52 +95,43 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
   // analyticsSync reconciles them to one server-authoritative number).
   const grandTotal = Object.values(activityCalendar).reduce((sum, n) => sum + (Number(n) || 0), 0);
 
+  const monthName = `${currentDate.toLocaleString('default', { month: 'long' })} ${currentDate.getFullYear()}`;
+
   return (
-    // A Card like the rest of the page (it was a solid hand-made frame), and
-    // its header goes side by side by the card's own width, not the window's.
-    <Card elevated padding="lg" className="@container w-full flex flex-col">
-      {/* Header */}
-      <div className="w-full flex flex-col @2xl:flex-row @2xl:justify-between @2xl:items-end mb-6 border-b border-border2 pb-4 gap-3">
-        <div>
-          <CardTitle size="lg">Study calendar</CardTitle>
-          <p className="text-sm text-muted mt-1">Questions answered each day, against your daily target of {targetQuota}.</p>
-          <p className="text-eyebrow mt-2 text-textMain">
-            {grandTotal.toLocaleString()} questions answered all-time
-          </p>
+    <Panel
+      icon={CalendarDays}
+      eyebrow="Study days"
+      title="Study calendar"
+      bodyClassName="flex flex-col gap-5"
+      action={<span className="text-xs text-muted2 tabular-nums">{grandTotal.toLocaleString()} answered in all</span>}
+    >
+      <div className="@container">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @3xl:gap-10 items-start">
+      <Weeks activityCalendar={activityCalendar} today={manilaToday} targetQuota={targetQuota} />
+
+      <div className="min-w-0 w-full max-w-sm @3xl:max-w-none">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <Button variant="ghost" size="icon" className="touch-target" onClick={prevMonth} aria-label="Previous month">
+            <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
+          </Button>
+          <h3 className="text-sm font-semibold text-textMain">{monthName}</h3>
+          <Button variant="ghost" size="icon" className="touch-target" onClick={nextMonth} disabled={atCurrentMonth} aria-label="Next month">
+            <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+          </Button>
+        </div>
+        <div className="grid grid-cols-7 text-center text-micro text-muted2 pb-1" aria-hidden="true">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d}>{d}</div>)}
         </div>
 
-        {/* Month Navigation */}
-        <div className="self-start flex items-center gap-2 bg-bg border border-border2 px-1 py-1 rounded-[var(--radius-default)]">
-           <Button variant="ghost" size="icon" className="touch-target" onClick={prevMonth} aria-label="Previous month">
-             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
-           </Button>
-           <div className="w-40 text-center font-bold text-sm uppercase tracking-widest text-textMain">
-              {currentDate.toLocaleString('default', { month: 'long' })} {currentDate.getFullYear()}
-           </div>
-           <Button variant="ghost" size="icon" className="touch-target" onClick={nextMonth} disabled={atCurrentMonth} aria-label="Next month">
-             <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
-           </Button>
-        </div>
-      </div>
-
-      {/* Grid Canvas */}
-      <div className="w-full border-t border-l border-border2 bg-surface2/30 rounded-lg overflow-hidden">
-        {/* Days of Week */}
-        <div className="grid grid-cols-7 text-center text-micro md:text-xs font-black text-muted uppercase tracking-widest bg-surface border-b border-border2" aria-hidden="true">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
-                <div key={d} className="py-2 border-r border-border2 last:border-r-0">{d}</div>
-            ))}
-        </div>
-
-        {/* Calendar Blocks: one tab stop, arrow keys between days. */}
+        {/* One tab stop, arrow keys between days. */}
         <div
-          className="grid grid-cols-7"
+          className="grid grid-cols-7 gap-1"
           role="group"
-          aria-label={`Questions answered each day, ${currentDate.toLocaleString('default', { month: 'long' })} ${currentDate.getFullYear()}`}
+          aria-label={`Questions answered each day, ${monthName}`}
           onKeyDown={onGridKeyDown}
         >
             {blanks.map((_, i) => (
-                <div key={`blank-${i}`} className="aspect-square border-r border-b border-border2/50 bg-bg opacity-50"></div>
+                <div key={`blank-${i}`} aria-hidden="true" />
             ))}
             {days.map(d => {
                 const count = countOf(d);
@@ -127,18 +150,15 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
                       onMouseEnter={pick}
                       aria-current={isToday ? 'date' : undefined}
                       aria-label={`${dayLabel(d)}${isToday ? ', today' : ''}: ${questions(count)} answered`}
-                      className={`block w-full aspect-square border-r border-b border-border2/50 relative cursor-pointer transition-colors focus-visible:outline-offset-[-4px] ${level ? '' : 'bg-surface2 text-muted2'} ${level?.share === 100 ? 'font-black' : ''} ${isToday ? 'ring-2 ring-inset ring-[var(--accent)]' : ''}`}
+                      className={`w-full h-11 flex flex-col items-center justify-center leading-tight rounded-[var(--radius-sm)] cursor-pointer transition-colors ${level ? '' : 'bg-surface2/60 text-muted2'} ${isToday ? 'ring-2 ring-[var(--accent)]' : ''}`}
                       style={level ? { background: levelFill(level.share), color: level.ink } : undefined}
                     >
-                        <span className="absolute top-1 left-1.5 text-micro md:text-sm font-bold">{d}</span>
-                        {count > 0 && (
-                            <span className="absolute bottom-1 right-1.5 text-micro md:text-xs font-mono">{count}</span>
-                        )}
+                        <span className="text-xs font-semibold tabular-nums">{d}</span>
+                        {count > 0 && <span className="text-micro tabular-nums">{count}</span>}
                     </button>
                 );
             })}
         </div>
-      </div>
 
       {/* The picked day, for touch and keyboard (the hover tooltip reached
           neither). Each day's button names its count for a screen reader, so
@@ -148,20 +168,21 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
           ? <>{dayLabel(shownDay)}{shownDay === todayDay ? ' (today)' : ''}: {countOf(shownDay) ? `${questions(countOf(shownDay))} answered` : 'no questions answered'}</>
           : <span className="text-muted2">Tap a day to see how many questions you answered.</span>}
       </p>
-
-      {/* Dynamic Spectrum Legend, labelled on phones too. */}
-      <div className="w-full flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mt-4 pt-4 border-t border-border2 text-xs text-muted uppercase font-bold tracking-widest">
-        <span className="shrink-0 text-textMain">Questions a day</span>
-        <div className="flex items-center gap-x-3 gap-y-2 md:gap-x-4 flex-wrap">
-            <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-surface2 border border-border2"></div> <span className="text-micro">0</span></div>
-            {legendRanges(targetQuota).map(({ level: l, label }) => (
-              <div key={l.share} className="flex items-center gap-1.5">
-                <div className="w-4 h-4 rounded border border-border2" style={{ background: levelFill(l.share) }}></div>
-                <span className="text-micro">{label}</span>
-              </div>
-            ))}
-        </div>
       </div>
-    </Card>
+      </div>
+      </div>
+
+      {/* Labelled on phones too. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs text-muted2">
+        <span className="text-textMain font-medium">Questions a day, against your target of {targetQuota}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-4 rounded-[3px] bg-surface2 border border-border2" />0</span>
+        {legendRanges(targetQuota).map(({ level: l, label }) => (
+          <span key={l.share} className="inline-flex items-center gap-1.5">
+            <span className="size-4 rounded-[3px] border border-border2" style={{ background: levelFill(l.share) }} />
+            <span>{label}</span>
+          </span>
+        ))}
+      </div>
+    </Panel>
   );
 }

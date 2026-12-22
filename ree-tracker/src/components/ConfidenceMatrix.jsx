@@ -1,68 +1,70 @@
 // src/components/ConfidenceMatrix.jsx
+//
+// How often you were right when you were sure, and when you weren't: a bar
+// each, split into right and wrong, with shares as well as counts. It was four
+// bare numbers in a square ("13"), which didn't say out of how many.
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { Card, Panel } from './ui';
-import { Crosshair, CircleAlert } from './ui/icons';
+import { Panel } from './ui';
+import { Crosshair } from './ui/icons';
+import { drillPreset } from '../features/active-recall/presets';
+import { PractiseLink } from '../features/analytics/sections/shared';
 
-const CELLS = [
-  // Plain words (2026-11-13): "Imposter" and "Deficient" judged the learner.
-  { key: 'hc', label: 'Sure and right', sub: 'High confidence · correct', color: 'var(--accent-success)' },
-  { key: 'hw', label: 'Blind spot', sub: 'High confidence · wrong', color: 'var(--accent-danger)' },
-  // The bottom row holds low AND medium: "Not sure", not "Low confidence".
-  { key: 'lc', label: 'Unsure but right', sub: 'Not sure · correct', color: 'var(--color-reeAmber-text)' },
-  { key: 'lw', label: 'Unsure and wrong', sub: 'Not sure · wrong', color: 'var(--text-muted2)' },
+// The unsure row holds low AND medium: "weren't sure", not "low confidence".
+const ROWS = [
+  { title: 'When you were sure', parts: [{ key: 'hc', label: 'Right', fill: 'var(--accent-success)' }, { key: 'hw', label: 'Blind spots', fill: 'var(--accent-danger)' }] },
+  { title: 'When you weren’t sure', parts: [{ key: 'lc', label: 'Right anyway', fill: 'var(--color-reeCyan)' }, { key: 'lw', label: 'Wrong', fill: 'var(--text-muted)' }] },
 ];
 
-function ConfidenceMatrix({ stats }) {
-  const mc = stats?.matrix || { hc: 0, hw: 0, lc: 0, lw: 0 };
-
+function Row({ title, parts, counts }) {
+  const n = parts.map((p) => Number(counts[p.key]) || 0);
+  const total = n[0] + n[1];
+  const first = total > 0 ? Math.round((n[0] / total) * 100) : 0;
+  const pct = [first, 100 - first]; // two parts of one whole: they add to 100
   return (
-    <Panel icon={Crosshair} eyebrow="Calibration" title="Confidence vs accuracy" className="h-full" bodyClassName="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        {CELLS.map((c) => (
-          <Card
-            key={c.key}
-            variant="inset"
-            className="p-4 sm:p-5"
-            style={{ borderColor: `color-mix(in srgb, ${c.color} 22%, var(--border-main))` }}
-          >
-            {/* flex-wrap: at very narrow cell widths (2-col grid on a phone)
-                even a wrapped label can't fit alongside the shrink-0 hero
-                number on the same line — measured live, e.g. "Deficient"
-                still clipped at 45/68px. Safe to add here (unlike KpiTile's
-                row): neither child has flex-basis:0, so flex-wrap's overflow
-                check sees each one's real natural size and wraps correctly. */}
-            <div className="flex flex-wrap justify-between items-center gap-x-2">
-              {/* `truncate` on the sub-label clipped it against the big
-                  shrink-0 number sharing this row — measured live, e.g.
-                  "High confidence · correct" rendered 98px of the 132px it
-                  needed. This column is already min-w-0 inside a plain
-                  (non-flex-basis-0) flex-col, so simply dropping truncate
-                  lets it wrap within its already-allocated width instead of
-                  clipping — nothing on this row has flex:1 1 0%, so this
-                  doesn't hit the same wrap-fit footgun KpiTile's row did. */}
-              <div className="flex flex-col min-w-0 pr-2">
-                <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: c.color }}>
-                  {c.label}
-                </span>
-                <span className="text-micro text-muted mt-0.5">{c.sub}</span>
-              </div>
-              <div className="text-4xl sm:text-5xl text-display tabular-nums shrink-0" style={{ color: c.color }}>
-                {mc[c.key]}
-              </div>
-            </div>
-          </Card>
-        ))}
+    <div role="group" aria-label={title} className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-semibold text-textMain">{title}</h3>
+        <span className="text-xs text-muted2 tabular-nums">{total > 0 ? `${total} ${total === 1 ? 'answer' : 'answers'}` : 'No answers yet'}</span>
       </div>
+      {total > 0 && (
+        <>
+          <div aria-hidden="true" className="flex gap-0.5 h-3">
+            {parts.map((p, i) => n[i] > 0 && (
+              <span key={p.key} className="min-w-1 rounded-[2px] first:rounded-l-full last:rounded-r-full" style={{ flexGrow: n[i], flexBasis: 0, background: p.fill }} />
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {parts.map((p, i) => (
+              <p key={p.key} className={`flex flex-col ${i === 1 ? 'text-right items-end' : ''}`}>
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted2">
+                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: p.fill }} />{p.label}
+                </span>
+                <span className="tabular-nums">
+                  <span className="text-xl font-semibold text-textMain">{pct[i]}%</span>{' '}
+                  <span className="text-xs text-muted2">{n[i]}</span>
+                </span>
+              </p>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
-      <Card variant="inset" className="p-4 flex items-start gap-2.5">
-        <CircleAlert size={16} strokeWidth={2} className="shrink-0 mt-0.5" style={{ color: 'var(--accent-danger)' }} />
-        <p className="text-xs text-muted2 leading-relaxed">
-          <strong className="text-textMain font-semibold">Blind spots</strong> (high confidence, wrong) hurt your
-          predicted score the most.{' '}
-          <Link to="/progress?tab=weak-spots" onClick={() => window.scrollTo?.(0, 0)} className="font-medium text-[var(--accent-text)] underline underline-offset-2">Fix them in Weak spots</Link>
-        </p>
-      </Card>
+function ConfidenceMatrix({ stats }) {
+  const counts = stats?.matrix || {};
+  return (
+    <Panel icon={Crosshair} eyebrow="Confidence" title="Were you right when you were sure?" className="h-full" bodyClassName="flex flex-col gap-6">
+      {ROWS.map((r) => <Row key={r.title} {...r} counts={counts} />)}
+      {counts.hw > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-muted2">
+            <strong className="font-semibold text-textMain">Blind spots</strong>, sure and wrong, cost the most: you don’t know to study them.
+          </p>
+          <PractiseLink preset={drillPreset({ mode: 'blind-spot' })}>Drill your blind spots</PractiseLink>
+        </div>
+      )}
     </Panel>
   );
 }

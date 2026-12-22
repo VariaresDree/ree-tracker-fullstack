@@ -1,20 +1,27 @@
 // src/features/progress/TopicsTab.jsx
 //
-// Progress → Topics: mastery, accuracy and speed per subtopic (each tile
-// starts a drill on that topic), and accuracy per subject.
+// Progress › Topics, three views of the same topics one switch apart:
+//   Results   how often you're right in each, and accuracy per subject
+//   Syllabus  the Read / Watched / Drilled checklist (its own tab until 2026-12-22)
+//   Sets      the papers to get through (the CELE tracker's "Progress check")
+// The switch and its ?view= are the page's (pages/Progress.jsx).
 import { useNavigate } from 'react-router-dom';
-import HeatmapChart from '../../components/HeatmapChart';
+import { lazy } from '../../utils/lazyWithRetry';
 import { drillPreset, launchPractice } from '../active-recall/presets';
-import SubjectAccuracy from '../analytics/sections/SubjectAccuracy';
 
-export default function TopicsTab({ stats }) {
+const TopicResults = lazy(() => import('./TopicResults'));
+const SubjectAccuracy = lazy(() => import('../analytics/sections/SubjectAccuracy'));
+const SyllabusTab = lazy(() => import('../syllabus/SyllabusTab'));
+const SetsPanel = lazy(() => import('../sets/SetsPanel'));
+
+export default function TopicsTab({ view, stats }) {
   const navigate = useNavigate();
+  if (view === 'sets') return <SetsPanel />;
+  // The exam date only feeds the pace line.
+  if (view === 'syllabus') return <SyllabusTab examDate={stats?.examDate ?? null} />;
   return (
     <div className="flex flex-col gap-6">
-      {/* No box of its own to scroll in: the topic list grows with the page
-          (compact rows, then chips for topics with no answers). A fixed-height
-          box left a phone room for four or five topics. */}
-      <HeatmapChart stats={stats} onDrillTopic={(topic, subject) => launchPractice(navigate, drillPreset({ topic, subject }))} />
+      <TopicResults stats={stats} onPractise={(topic, subject) => launchPractice(navigate, drillPreset({ topic, subject }))} />
       <SubjectAccuracy />
     </div>
   );

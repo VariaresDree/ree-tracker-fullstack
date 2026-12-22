@@ -17,7 +17,8 @@ Thermodynamics tools, fluids and mechanics tools, a complex-number calculator mo
 Six phases, approved by the owner on 2026-12-22:
 [`2026-12-22-improvement-list-and-phases.md`](superpowers/specs/2026-12-22-improvement-list-and-phases.md). Each phase
 gets a short design, then its own pull request. Phase 1, navigation and status, is
-[designed here](superpowers/specs/2026-12-22-navigation-and-status-design.md). Battle nights are queued for after it.
+[merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/451). Phase 2, the Progress page, is
+[designed here](superpowers/specs/2026-12-22-progress-page-design.md). Battle nights are queued for after it.
 
 ## 0n. Handoff, trustworthy forecast round of 2026-12-22
 

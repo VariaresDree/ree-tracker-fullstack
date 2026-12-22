@@ -58,7 +58,7 @@ export default function SelfVsData() {
         compact
         icon={Scale}
         title="No topics rated yet"
-        description="In Progress › Syllabus, rate how sure you are of each topic and how much you dread it. This shows where your feeling and your answers disagree."
+        description="In Progress › Topics › Syllabus, rate how sure you are of each topic and how much you dread it. This shows where your feeling and your answers disagree."
       />
     ) : !any ? (
       <p className="text-sm text-muted2">

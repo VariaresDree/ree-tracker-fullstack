@@ -83,6 +83,14 @@ describe('Study calendar', () => {
         expect(line()).not.toHaveTextContent('today');
     });
 
+    it('says how many of the last twelve weeks\u2019 days were studied', () => {
+        cal();
+        expect(screen.getByText(/You studied on/)).toHaveTextContent(/^You studied on [12] of \d+ days\.$/);
+        const days = document.querySelectorAll('[data-week-day]').length;
+        expect(days).toBeGreaterThan(77);
+        expect(days).toBeLessThanOrEqual(84);
+    });
+
     it('is one tab stop, and the arrow keys move between days', () => {
         cal();
         const days = within(screen.getByRole('group', { name: /^Questions answered each day/ })).getAllByRole('button');

@@ -1,10 +1,10 @@
 // Every real Progress tab renders with sample data, and its headings follow
 // the page's h1 without skipping a level (the deep-analytics cards used h3
-// and emoji straight under the h1). Network and charts are mocked. The other
-// two tabs, Syllabus and Study plan, are checked in their own test files
+// and emoji straight under the h1). Network and charts are mocked. The
+// syllabus and the study plan are checked in their own test files
 // (SyllabusTab.test.jsx, StrategicPlannerTab.test.jsx), which mock their data.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../../test/headings';
 
@@ -37,8 +37,9 @@ vi.mock('../../services/dbQueries', () => ({
 }));
 
 const { default: OverviewTab } = await import('./OverviewTab');
-const { default: TopicsTab } = await import('./TopicsTab');
-const { default: WeakSpotsTab } = await import('./WeakSpotsTab');
+const { default: TopicResults } = await import('./TopicResults');
+const { default: SubjectAccuracy } = await import('../analytics/sections/SubjectAccuracy');
+const { default: WeakSpotFixes } = await import('./WeakSpotFixes');
 const { default: ConfidenceTab } = await import('./ConfidenceTab');
 const { default: HabitsTab } = await import('./HabitsTab');
 
@@ -66,19 +67,11 @@ describe('Progress tabs', () => {
 
   it('Overview: KPIs, ability trend, forecast and the AI report', async () => {
     const { container } = renderTab(<OverviewTab stats={stats} kpi={kpi} today="2026-10-08" />);
-    // The figures and the report lead the tab in one hero.
-    const hero = screen.getByRole('region', { name: 'Your review so far' });
-    expect(hero).toHaveTextContent('Questions answered');
-    expect(hero).toHaveTextContent('30 this week · 0 last week');
-    expect(within(hero).queryByText('days')).not.toBeInTheDocument(); // "Day streak" says it
-    expect(hero).toContainElement(screen.getByRole('button', { name: /AI board report/ }));
-    const trend = screen.getByRole('heading', { level: 2, name: 'Ability trend' });
-    // Beside the forecast, the trend card stretches to the row's height (it
-    // stopped ~250px short); stacked, its chart keeps a set height.
-    const row = trend.closest('.grid');
-    expect(row.className).not.toMatch(/items-start/);
-    // A min height (a flex item ignores `height`), the chart filling it.
-    expect(row.querySelector('[class*="@xl:min-h-"]').className).toMatch(/flex flex-col min-h-\[260px\] @xl:min-h-\[300px\] \[&>\*\]:flex-1/);
+    // The question comes first, then the totals behind it, then the trend.
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.slice(0, 3)).toEqual(['Forecast unavailable', 'Your review so far', 'Ability trend']);
+    expect(screen.getByText('Questions answered')).toBeInTheDocument();
+    expect(screen.getByText('30 this week · 0 last week')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /AI board report/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /past mock sittings/ })).toHaveAttribute('href', '/exams?tab=history');
     expect(screen.getByRole('link', { name: /past mock sittings/ }).className).toMatch(/pointer-coarse:min-h-11/);
@@ -86,15 +79,15 @@ describe('Progress tabs', () => {
     expectNoSkippedLevels(container);
   });
 
-  it('Topics: the mastery map and accuracy by subject', async () => {
-    const { container } = renderTab(<TopicsTab stats={stats} />);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Accuracy by subject' })).toBeInTheDocument();
+  it('Topics: the results and accuracy by subject', async () => {
+    const { container } = renderTab(<><TopicResults stats={stats} onPractise={() => {}} /><SubjectAccuracy /></>);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Accuracy by subject, in all' })).toBeInTheDocument();
     expect(await screen.findByText('58%')).toBeInTheDocument();
     expectNoSkippedLevels(container);
   });
 
   it('Weak spots: the drills, blind spots and recommended fixes', async () => {
-    const { container } = renderTab(<WeakSpotsTab />);
+    const { container } = renderTab(<WeakSpotFixes />);
     expect(screen.getByRole('region', { name: 'Fix what’s costing you points' })).toContainElement(screen.getByRole('button', { name: /Weak-spot drill/ }));
     expect(screen.getByRole('button', { name: 'Blind-spot drill' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 2, name: 'Blind spots' })).toBeInTheDocument();
@@ -112,7 +105,7 @@ describe('Progress tabs', () => {
   it('Confidence: before any rated answer, says how the matrix fills instead of four zeros', () => {
     renderTab(<ConfidenceTab stats={{ ...stats, matrix: { hc: 0, hw: 0, lc: 0, lw: 0 } }} />);
     expect(screen.getByRole('region', { name: 'See whether your confidence matches your answers' })).toBeInTheDocument();
-    expect(screen.queryByText('High confidence · correct')).not.toBeInTheDocument();
+    expect(screen.queryByText('When you were sure')).not.toBeInTheDocument();
     // Nor an empty calibration section under it.
     expect(screen.queryByText('Accuracy at each confidence level')).not.toBeInTheDocument();
   });

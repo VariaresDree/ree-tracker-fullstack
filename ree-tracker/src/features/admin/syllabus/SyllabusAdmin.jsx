@@ -88,7 +88,7 @@ function TopicSheet({ topic, list, nameOf, rows, onDraft, onRows, onRow, onRetir
 
         <section aria-labelledby="sheet-subtopics" className="flex flex-col gap-2">
           <h3 id="sheet-subtopics" className="text-sm font-semibold text-textMain">Subtopics</h3>
-          <p className="text-sm text-muted2">The suggested list in Progress › Syllabus. Edits save at once.</p>
+          <p className="text-sm text-muted2">The suggested list in Progress › Topics › Syllabus. Edits save at once.</p>
           <TopicSubtopics topicId={id} rows={rows} onRows={(items) => onRows(id, items)} onRow={onRow} />
         </section>
 
