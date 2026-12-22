@@ -487,7 +487,7 @@ describe('Exams › Assigned, set names', () => {
     expect(await screen.findByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
     expect(screen.getByText('PSept2026L')).toBeInTheDocument();
     const picker = screen.getByRole('combobox', { name: 'Review center' });
-    expect([...picker.options].map((o) => o.textContent)).toEqual(['All · 7', 'CG2026A · 5', 'PSept2026L · 1', 'Own sets · 1']);
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'CG2026A · 5', 'PSept2026L · 1', 'Own sets · 1']);
     fireEvent.change(picker, { target: { value: 'PSept2026L' } });
     expect(screen.getByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Algebra · Test' })).toBeNull();

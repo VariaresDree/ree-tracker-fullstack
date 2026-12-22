@@ -1,6 +1,6 @@
 // src/features/assigned-exams/organize.test.js: subjects, topics and sections.
 import { describe, it, expect } from 'vitest';
-import { byTopic, bySection, emptyTopics, matchesSearch, placeIndex, startsAsPractice, subjectOf, subjectTabs, topicChoices } from './organize';
+import { byTopic, bySection, emptyTopics, matchesSearch, nextSet, placeIndex, startsAsPractice, subjectOf, subjectTabs, topicChoices } from './organize';
 
 const SECTIONS = [
   { id: 'preboard', name: 'Preboard', mode: 'timed' },
@@ -127,5 +127,30 @@ describe('the rest', () => {
   it('offers Whole subject, then the subject’s topics in order', () => {
     expect(topicChoices('EE', SYLLABUS).map((o) => o.label)).toEqual(['Whole subject', 'Electric Circuits 1', 'Power System Analysis', 'Power System Protection']);
     expect(topicChoices(null, SYLLABUS).map((o) => o.label).slice(0, 2)).toEqual(['Whole subject', 'Algebra (Math)']);
+  });
+});
+
+describe('nextSet: a test waits for its own practice problems', () => {
+  const { sectionOf } = placeIndex(ctx);
+  const done = { mine: { attempts: 1, best: 80, first: 80 } };
+  const test = (title, over) => set(title, 'test-or-evaluation', 'alg', over);
+  const practice = (title, over) => set(title, 'practice-problems', 'alg', over);
+  const next = (...exams) => nextSet(exams, sectionOf)?.title;
+
+  it('offers the same name and review center’s problems first, then the test', () => {
+    const cg = 'Algebra - Practice Problems (MATH) CG2026A';
+    const pl = 'Algebra - Review Problems (MATH) PSept2026L';
+    const tests = [test('Algebra - Test (MATH) CG2026A'), test('Algebra - Supplementary Problems (MATH) PSept2026L')];
+    expect(next(...tests, practice(pl), practice(cg))).toBe(cg);
+    expect(next(...tests, practice(pl), practice(cg, done))).toBe('Algebra - Test (MATH) CG2026A');
+    expect(next(test('Algebra - Test (MATH) CG2026A', done), tests[1], practice(pl), practice(cg, done))).toBe(pl);
+  });
+
+  it('matches the number of a numbered test, and leaves a test with no problems alone', () => {
+    const two = 'Calculus 2 - Practice Problems 2 (MATH) CG2026A';
+    expect(next(test('Calculus 2 - Test 2 (MATH) CG2026A'), practice('Calculus 2 - Practice Problems 1 (MATH) CG2026A', done), practice(two))).toBe(two);
+    expect(next(test('Calculus 2 - Test 1 (MATH) CG2026A'), practice(two))).toBe('Calculus 2 - Test 1 (MATH) CG2026A');
+    expect(next(set('Algebra - Topic Check (MATH)', 'topic-check', 'alg'))).toBe('Algebra - Topic Check (MATH)');
+    expect(next(test('Algebra - Test (MATH) CG2026A', done))).toBeUndefined();
   });
 });

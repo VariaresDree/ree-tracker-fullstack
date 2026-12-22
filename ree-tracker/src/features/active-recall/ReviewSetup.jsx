@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardWatermark, Button, EmptyState, FormField, Grid, IconChip, Modal, Select, SegmentedControl, Skeleton, Page, PageHeader, cn } from '../../components/ui';
 import ModeGuide from '../exams/ModeGuide';
-import { Shuffle, Crosshair, Gauge, Layers, Bookmark, RotateCcw, ChevronRight, Settings2 } from '../../components/ui/icons';
+import { Shuffle, Crosshair, Gauge, Layers, Bookmark, ClipboardList, RotateCcw, ChevronRight, Settings2 } from '../../components/ui/icons';
 import { SYLLABUS_SUBJECTS, toDisplaySubject } from '@ree/shared';
 import { useSrsSummary } from '../../hooks/useSrsSummary';
 import { adaptivePreset, bookmarksPreset, drillPreset, dueReviewPreset, quickReviewPreset } from './presets';
@@ -83,6 +83,10 @@ const PRESETS = [
   },
 ];
 
+// The reviewer's Practice Problems sets, by topic (Exams › Assigned). With that
+// section gone, the address opens the whole list.
+const PROBLEM_SETS = '/exams?tab=assigned&view=section&section=practice-problems';
+
 const SUBJECT_OPTIONS = [
   { value: 'All', label: 'All' },
   ...SYLLABUS_SUBJECTS.map((s) => ({ value: s, label: toDisplaySubject(s) })),
@@ -147,6 +151,9 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
   // then leaves the grid so no session is offered twice.
   const leadPreset = dueCount > 0 ? null : PRESETS[0];
   const gridPresets = leadPreset ? PRESETS.slice(1) : PRESETS;
+  // Problem sets come from the server, so offline the tile isn't there.
+  const tiles = gridPresets.length + (isOnline ? 1 : 0);
+  const wide = tiles === 5 && 'col-span-2';
   const startDue = () => {
     setLaunchingPreset('srs-due');
     startSession(dueReviewPreset(Math.min(dueCount, DUE_SESSION_MAX)));
@@ -231,10 +238,19 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
         </Card>
       )}
 
-      {/* The whole tile starts the session. With all five, Quick 20 takes a row of
-          its own on a phone and two of three columns on a wide screen, so no gap
-          is left; with four, two by two, then four across. */}
-      <Grid kind={gridPresets.length === 4 ? 'kpi' : 'tiles'} gap="sm" className="stagger-fade-in">
+      {/* The whole tile starts the session (Problem sets opens the list). With five
+          tiles, the first takes a row of its own on a phone and two of three columns
+          on a wide screen, so no gap is left; with four, two by two, then four across. */}
+      <Grid kind={tiles === 4 ? 'kpi' : 'tiles'} gap="sm" className="stagger-fade-in">
+        {isOnline && (
+          <Card as={Link} to={PROBLEM_SETS} variant="interactive" padding="sm" className={cn('flex items-center gap-3 min-w-0', wide)}>
+            <IconChip icon={ClipboardList} size="sm" />
+            <span className="min-w-0 flex flex-col">
+              <span className="text-sm font-semibold text-textMain">Problem sets</span>
+              <span className="text-xs text-muted2">By topic, from your reviewer</span>
+            </span>
+          </Card>
+        )}
         {gridPresets.map((preset, i) => {
           const starting = session.loading && launchingPreset === preset.id;
           const Icon = preset.icon;
@@ -251,7 +267,7 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
               onClick={() => launchPreset(preset)}
               className={cn(
                 'flex items-center gap-3 min-w-0 text-left cursor-pointer disabled:cursor-default disabled:opacity-60',
-                gridPresets.length === 5 && i === 0 && 'col-span-2',
+                !isOnline && i === 0 && wide,
               )}
             >
               <IconChip icon={Icon} size="sm" />
