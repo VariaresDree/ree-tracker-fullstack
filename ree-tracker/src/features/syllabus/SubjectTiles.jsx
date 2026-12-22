@@ -4,7 +4,9 @@
 // switches the list below it, and that subject's topics by mastery band. Drawn in
 // plain HTML and SVG, so this tab needs no chart library and works offline. Every
 // mark has its number beside it, so colour never carries meaning alone.
+import { MASTERY_BANDS } from '@ree/shared';
 import { Ring, cn } from '../../components/ui';
+import { bandFill } from '../analytics/passBar';
 
 /** @param {{ tiles: Array<{ subject, label, percent, covered, total }> }} props */
 export function SubjectRings({ tiles, active, onPick }) {
@@ -35,10 +37,7 @@ export function SubjectRings({ tiles, active, onPick }) {
 
 // Mastery's own colours, as on Progress › Topics, from Building up.
 const BANDS = [
-  { key: 'mastered', label: 'Mastered', fill: 'var(--color-reeGreen)' },
-  { key: 'proficient', label: 'Proficient', fill: 'var(--color-reeCyan)' },
-  { key: 'developing', label: 'Developing', fill: 'var(--color-reeAmber)' },
-  { key: 'novice', label: 'Building', fill: 'var(--color-reeRed)' },
+  ...MASTERY_BANDS.map(({ key, label }) => ({ key, label, fill: bandFill[key] })),
   { key: 'none', label: 'No answers', fill: 'var(--border-light)' },
 ];
 

@@ -42,6 +42,25 @@ describe('topicResults', () => {
     expect(unanswered).toEqual(['Calculus 2']);
   });
 
+  it('carries each topic’s mastery word, from the faded value', () => {
+    const own = {
+      Algebra: seen({ mastery: 0.9, masteryEffective: 0.6, daysSincePractice: 40 }),
+      Trigonometry: seen({ mastery: 0.9 }),
+      'Calculus 1': seen({ mastery: 0.7, masteryN: 3 }), // too few answers for a word
+    };
+    const band = Object.fromEntries(topicResults(names, own, 'Mathematics', 'lately').answered.map((t) => [t.name, t.band]));
+    expect(band).toEqual({ Algebra: 'developing', Trigonometry: 'mastered', 'Calculus 1': 'started' });
+  });
+
+  // 79.9% rounds to 80%, which the key calls Mastered.
+  it('a figure never rounds up past its own word', () => {
+    const at = (m) => topicResults(['Algebra'], { Algebra: seen({ mastery: m }) }, 'Mathematics', 'lately').answered[0];
+    expect(at(0.849)).toMatchObject({ lately: 79, band: 'proficient' });
+    expect(at(0.85)).toMatchObject({ lately: 80, band: 'mastered' });
+    expect(at(0.649)).toMatchObject({ lately: 66, band: 'developing' });
+    expect(at(0.449)).toMatchObject({ lately: 53, band: 'novice' });
+  });
+
   it('All time is the lowest first, and Speed the slowest', () => {
     const own = {
       Algebra: seen({ correct: 18, totalTime: 200_000, timedAttempts: 2 }),
