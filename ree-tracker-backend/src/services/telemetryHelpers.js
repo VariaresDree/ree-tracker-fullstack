@@ -36,6 +36,9 @@ function clampAnsweredAt(raw, now = new Date()) {
     return d;
 }
 
+/** A recorded answer left blank ('' ; null means the choice wasn't recorded). */
+const isBlank = (row) => row.selectedAnswer === '';
+
 /**
  * Map a raw client attempt batch onto QuestionAttempt rows using the master
  * questions (qMap by id). Server data is canonical throughout: grading uses
@@ -53,7 +56,11 @@ function mapAttemptRows(attempts, qMap, { userId, sessionId = null, mode = 'LEGA
         .filter((a) => a.questionId && qMap[a.questionId])
         .map((a) => {
             const m = qMap[a.questionId];
-            const serverGraded = a.userAnswer != null;
+            // Left blank, however it was sent: a mock and a battle say `blank`,
+            // the Gauntlet sends an empty answer. Never right, and no evidence
+            // of ability, so it isn't graded for θ.
+            const blank = a.userAnswer === '' || (a.blank === true && a.userAnswer == null);
+            const serverGraded = a.userAnswer != null && !blank;
             // Leaderboard integrity (Phase 4.1): the ranked theta estimator must
             // derive EXCLUSIVELY from server-verifiable evidence. The old
             // `a.offline ? false : !!a.isCorrect` fallback only zeroed attempts
@@ -67,7 +74,7 @@ function mapAttemptRows(attempts, qMap, { userId, sessionId = null, mode = 'LEGA
             // can never move thetaRating or the leaderboard.
             const isCorrect = serverGraded
                 ? m.answer === a.userAnswer
-                : !!a.isCorrect;
+                : !blank && !!a.isCorrect;
             // Discrepancy signal: the client sent both a userAnswer (which we
             // re-grade) AND its own isCorrect, and they disagree → the client's
             // (offline) answer key has drifted from the master. The SERVER score
@@ -99,10 +106,7 @@ function mapAttemptRows(attempts, qMap, { userId, sessionId = null, mode = 'LEGA
                 // self-graded flashcard, or a row from before this column).
                 // Attempts used to keep only isCorrect, so a past mock could
                 // never show what was answered.
-                // A blank is sent as `blank: true` with no userAnswer, so it stays
-                // out of the server-graded set that moves θ (as blanks always
-                // have) while the review can still say "left blank".
-                selectedAnswer: a.userAnswer != null ? String(a.userAnswer).slice(0, 500) : (a.blank === true ? '' : null),
+                selectedAnswer: blank ? '' : (a.userAnswer != null ? String(a.userAnswer).slice(0, 500) : null),
                 // Where the item sat in its sitting (0-based), so the review
                 // lists items in the order they were asked.
                 itemIndex: Number.isInteger(a.itemIndex) && a.itemIndex >= 0 && a.itemIndex < 1000 ? a.itemIndex : null,
@@ -165,8 +169,8 @@ function partitionNewAttempts(existingIdSet, mapped) {
  * the UserTopicPerformance.totalTime column).
  *
  * @param {Array<{subject, subtopic, isCorrect, timeSpentMs}>} attempts
- * `lastPracticedAt` is the latest answeredAt in the batch for the topic — the
- * clock mastery decay runs from (engine/bkt.decayedMastery).
+ * `lastPracticedAt` is the latest answeredAt in the batch for the topic, blanks
+ * aside — the clock mastery decay runs from (engine/bkt.decayedMastery).
  *
  * @returns {Array<{subject, topic, attempts, correct, totalTimeSecs, lastPracticedAt}>}
  */
@@ -182,7 +186,7 @@ function aggregateTopicRollups(attempts) {
         agg.attempts += 1;
         if (a.isCorrect) agg.correct += 1;
         agg.totalTimeSecs += Math.floor(plausibleTimeMs(a.timeSpentMs) / 1000);
-        const at = a.answeredAt ? new Date(a.answeredAt) : null;
+        const at = a.answeredAt && !isBlank(a) ? new Date(a.answeredAt) : null;
         if (at && !Number.isNaN(at.getTime()) && (!agg.lastPracticedAt || at > agg.lastPracticedAt)) {
             agg.lastPracticedAt = at;
         }
@@ -246,12 +250,15 @@ function byAnsweredAt(rows) {
  * counts), BKT is sequential — order within the batch must be preserved, so
  * this keeps the attempts in their original array order per topic.
  *
- * @param {Array<{subtopic, subject, isCorrect}>} mapped
+ * A blank is left out: it says nothing about what the learner knows.
+ *
+ * @param {Array<{subtopic, subject, isCorrect, selectedAnswer}>} mapped
  * @returns {Map<string, {subject, observations: boolean[]}>} keyed by topic
  */
 function orderedObservationsByTopic(mapped) {
     const byTopic = new Map();
     for (const m of byAnsweredAt(mapped)) {
+        if (isBlank(m)) continue;
         const topic = m.subtopic || 'General';
         let entry = byTopic.get(topic);
         if (!entry) {
@@ -263,4 +270,4 @@ function orderedObservationsByTopic(mapped) {
     return byTopic;
 }
 
-module.exports = { byAnsweredAt, mapAttemptRows, partitionNewAttempts, aggregateTopicRollups, toEstimatorPair, groupPairsBySubject, orderedObservationsByTopic, clampAnsweredAt, ABILITY_SUBJECTS, MAX_BACKDATE_MS, MAX_CLOCK_SKEW_MS };
+module.exports = { isBlank, byAnsweredAt, mapAttemptRows, partitionNewAttempts, aggregateTopicRollups, toEstimatorPair, groupPairsBySubject, orderedObservationsByTopic, clampAnsweredAt, ABILITY_SUBJECTS, MAX_BACKDATE_MS, MAX_CLOCK_SKEW_MS };

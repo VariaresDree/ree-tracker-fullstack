@@ -79,6 +79,15 @@ describe('orderedObservationsByTopic (BKT fold input)', () => {
     expect(byTopic.get('Algebra')).toMatchObject({ subject: 'Mathematics', observations: [false] });
   });
 
+  it('leaves blanks out: they say nothing about what the learner knows', () => {
+    const a = (over) => ({ subject: 'EE', subtopic: 'Machines', isCorrect: true, selectedAnswer: 'A', ...over });
+    const byTopic = orderedObservationsByTopic([a(), a({ isCorrect: false, selectedAnswer: '' }), a(), a({ subtopic: 'Relays', isCorrect: false, selectedAnswer: '' })]);
+    expect(byTopic.get('Machines').observations).toEqual([true, true]);
+    expect(byTopic.has('Relays')).toBe(false);
+    // Not recorded isn't blank: a self-graded card still counts.
+    expect(orderedObservationsByTopic([a({ selectedAnswer: null })]).get('Machines').observations).toEqual([true]);
+  });
+
   it('defaults a missing subtopic to General and coerces truthiness to boolean', () => {
     const byTopic = orderedObservationsByTopic([{ subject: 'EE', isCorrect: 1 }]);
     expect(byTopic.get('General').observations).toEqual([true]);
@@ -237,5 +246,16 @@ describe('aggregateTopicRollups — last practised', () => {
       { subject: 'EE', subtopic: 'Machines', isCorrect: false, timeSpentMs: 1000, answeredAt: early },
     ]);
     expect(roll.lastPracticedAt).toEqual(late);
+  });
+
+  it('a blank isn’t practice: it doesn’t restart the clock', () => {
+    const early = new Date('2026-09-01T00:00:00Z');
+    const [machines, relays] = aggregateTopicRollups([
+      { subject: 'EE', subtopic: 'Machines', isCorrect: true, selectedAnswer: 'A', timeSpentMs: 1000, answeredAt: early },
+      { subject: 'EE', subtopic: 'Machines', isCorrect: false, selectedAnswer: '', timeSpentMs: 1000, answeredAt: new Date('2026-09-20T00:00:00Z') },
+      { subject: 'EE', subtopic: 'Relays', isCorrect: false, selectedAnswer: '', timeSpentMs: 1000, answeredAt: early },
+    ]);
+    expect(machines).toMatchObject({ attempts: 2, lastPracticedAt: early });
+    expect(relays).toMatchObject({ attempts: 1, lastPracticedAt: null });
   });
 });

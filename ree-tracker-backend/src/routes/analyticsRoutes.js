@@ -153,9 +153,10 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
             // θ-history powers the Readiness Velocity chart. We store one row per
             // Manila day (telemetryService daily-upsert), so the last ~120 rows give
             // ~4 months of daily samples — enough for the Day/Week/Month buckets.
+            // Newest first, so `take` keeps the newest; put back in order below.
             prisma.thetaHistory.findMany({
                 where: { userId: uid },
-                orderBy: { recordedAt: 'asc' },
+                orderBy: { recordedAt: 'desc' },
                 take: 120,
                 select: { theta: true, recordedAt: true },
             }),
@@ -248,7 +249,7 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
         // re-stamps that on every app open.
         const globalStreak = effectiveStreak(user.globalStreak, lastStudyDay({ activityCalendar }, today), today);
 
-        const thetaHistory = thetaRows.map((r) => ({
+        const thetaHistory = [...thetaRows].reverse().map((r) => ({
             date: manilaDateOf(r.recordedAt),
             theta: r.theta,
         }));

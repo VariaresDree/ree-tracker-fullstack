@@ -20,6 +20,12 @@ describe('recomputeTheta.replay', () => {
     expect(a.se).toBe(b.se);
   });
 
+  it('leaves blanks out, as live saving does', () => {
+    const answered = [mk(true, new Date('2026-07-01T02:00:00Z'))];
+    const blank = { ...mk(false, new Date('2026-07-02T02:00:00Z')), selectedAnswer: '' };
+    expect(replay([...answered, blank])).toEqual(replay(answered));
+  });
+
   it('raises theta for all-correct and lowers it for all-wrong', () => {
     const days = Array.from({ length: 20 }, (_, i) => new Date(2026, 0, i + 1));
     const up = replay(days.map((d) => mk(true, d)));

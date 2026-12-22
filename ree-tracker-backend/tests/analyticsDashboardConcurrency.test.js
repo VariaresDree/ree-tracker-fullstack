@@ -152,6 +152,22 @@ describe('GET /analytics/dashboard/:uid query concurrency', () => {
         expect(d.microTopics.Algebra.mastery).toBe(0.42);      // BKT merged on by name
     });
 
+    // It read the OLDEST 120 study days, so a learner past 120 stopped seeing
+    // new ones: the ability chart froze.
+    it('sends the newest 120 ability points, oldest first', async () => {
+        vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+            id: UID, displayName: 'Dash', role: 'USER', globalStreak: 0, thetaRating: 0.5, lastActive: new Date(), examDate: null, dailyTarget: 50, sessions: [],
+        });
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
+        vi.spyOn(prisma.userTopicPerformance, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.questionFlag, 'count').mockResolvedValue(0);
+        const day = (d, theta) => ({ theta, recordedAt: new Date(`2026-12-${d}T04:00:00Z`) });
+        const read = vi.spyOn(prisma.thetaHistory, 'findMany').mockResolvedValue([day(22, 0.3), day(21, 0.2), day(20, 0.1)]);
+        const res = await request(app).get(`/api/analytics/dashboard/${UID}`).set('Authorization', `Bearer ${UID}`);
+        expect(read.mock.calls[0][0]).toMatchObject({ orderBy: { recordedAt: 'desc' }, take: 120 });
+        expect(res.body.data.thetaHistory.map((p) => p.theta)).toEqual([0.1, 0.2, 0.3]);
+    });
+
     // The streak is only written when answers are recorded, so the stored value
     // outlives a missed day. The dashboard serves it as it stands today, judged
     // from the calendar in the same payload: a study day yesterday or today

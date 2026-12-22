@@ -21,6 +21,7 @@
 require('dotenv').config();
 const prisma = require('../src/config/db');
 const { updateTheta, itemParams, PRIOR_SE } = require('../src/engine/irt');
+const { isBlank } = require('../src/services/telemetryHelpers');
 
 const MANILA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' });
 const manilaDate = (d) => MANILA.format(new Date(d));
@@ -40,6 +41,7 @@ function replay(attempts) {
   const dayTheta = new Map();   // manilaDate -> theta
   const dayStamp = new Map();   // manilaDate -> a real timestamp on that day
   for (const a of attempts) {
+    if (isBlank(a)) continue; // not evidence, as live saving has it
     const q = a.question || {};
     // Same fallback rule as the live estimator (engine/irt.itemParams), so a
     // re-run lands every user on the scale the app now serves.
@@ -70,6 +72,7 @@ async function main() {
       orderBy: { createdAt: 'asc' },
       select: {
         isCorrect: true,
+        selectedAnswer: true,
         createdAt: true,
         question: { select: { irtA: true, irtB: true, irtC: true, difficulty: true } },
       },

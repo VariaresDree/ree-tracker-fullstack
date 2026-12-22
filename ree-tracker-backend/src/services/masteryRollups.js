@@ -7,6 +7,7 @@
 const { masterySequence } = require('../engine/bkt');
 const { paramsForTopic } = require('../config/bktParams');
 const { plausibleTimeMs } = require('../config/telemetryBounds');
+const { isBlank } = require('./telemetryHelpers');
 
 // The QuestionAttempt fields the fold and the proof read (order by createdAt).
 const HISTORY_SELECT = {
@@ -15,6 +16,7 @@ const HISTORY_SELECT = {
     subject: true,
     subtopic: true,
     timeSpentMs: true,
+    selectedAnswer: true, // '' = left blank: answered, but not evidence
     answeredAt: true,
     createdAt: true,
     question: { select: { topicId: true, topic: { select: { name: true, subject: true } } } },
@@ -28,7 +30,8 @@ const secondsOf = (a) => Math.floor(plausibleTimeMs(a.timeSpentMs) / 1000);
 
 // Answer order, as live telemetry folds a batch (telemetryHelpers.byAnsweredAt),
 // ties by id. The data migration 20261119000000_mastery_recent_accuracy orders
-// the same way (id COLLATE "C" is this code-unit compare).
+// the same way (id COLLATE "C" is this code-unit compare); it ran before blanks
+// were left out.
 const answerTime = (a) => new Date(a.answeredAt || a.createdAt || 0).getTime();
 const byAnswerOrder = (a, b) => answerTime(a) - answerTime(b) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
 
@@ -43,20 +46,23 @@ function foldUserMastery(attempts) {
         const topic = foldKeyOf(a);
         let entry = byTopic.get(topic);
         if (!entry) {
-            entry = { subject: t?.subject || a.subject || 'General', topicId: a.question?.topicId ?? null, observations: [], correct: 0, totalTime: 0, lastPracticedAt: null };
+            entry = { subject: t?.subject || a.subject || 'General', topicId: a.question?.topicId ?? null, observations: [], attempts: 0, correct: 0, totalTime: 0, lastPracticedAt: null };
             byTopic.set(topic, entry);
         }
-        entry.observations.push(!!a.isCorrect);
+        entry.attempts += 1;
+        const tried = !isBlank(a);
+        if (tried) entry.observations.push(!!a.isCorrect);
         if (a.isCorrect) entry.correct += 1;
         entry.totalTime += secondsOf(a);
         // The clock mastery decay runs from: the latest answer in the topic.
         const at = a.answeredAt || a.createdAt;
-        if (at && (!entry.lastPracticedAt || new Date(at) > entry.lastPracticedAt)) entry.lastPracticedAt = new Date(at);
+        if (tried && at && (!entry.lastPracticedAt || new Date(at) > entry.lastPracticedAt)) entry.lastPracticedAt = new Date(at);
     }
     const out = [];
-    for (const [topic, { subject, topicId, observations, correct, totalTime, lastPracticedAt }] of byTopic) {
+    for (const [topic, { subject, topicId, observations, attempts: answered, correct, totalTime, lastPracticedAt }] of byTopic) {
         const { pMastery, n } = masterySequence(observations, paramsForTopic(topic));
-        out.push({ topic, subject, topicId, pMastery, masteryN: n, lastPracticedAt, attempts: observations.length, correct, totalTime });
+        // Only blanks: no mastery yet, as live saving leaves it.
+        out.push({ topic, subject, topicId, pMastery: n > 0 ? pMastery : null, masteryN: n, lastPracticedAt, attempts: answered, correct, totalTime });
     }
     return out;
 }

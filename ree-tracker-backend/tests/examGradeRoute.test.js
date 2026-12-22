@@ -62,6 +62,15 @@ describe('POST /api/exams/grade', () => {
         expect(recordAttempts).toHaveBeenCalledTimes(1);
     });
 
+    it('still scores a blank as wrong: 9 right and 1 blank is 9 of 10', async () => {
+        recordAttempts.mockResolvedValue({ written: 10 });
+        const ids = Array.from({ length: 10 }, (_, i) => `q${i}`);
+        prisma.question.findMany.mockResolvedValue(ids.map((id) => ({ id, answer: 'A', options: ['A', 'B'], fixedExplanation: null, difficulty: 2 })));
+        const answers = ids.map((questionId, i) => ({ questionId, userAnswer: i === 9 ? '' : 'A', clientAttemptId: `run-1:${questionId}` }));
+        const res = await request(makeApp()).post('/api/exams/grade').set(as(UID)).send({ mode: 'GAUNTLET', answers });
+        expect(res.body.results.filter((r) => r.isCorrect)).toHaveLength(9);
+    });
+
     it('answers 503 — not 200 — when persisting the attempts fails, so the outbox retries', async () => {
         recordAttempts.mockRejectedValue(new Error('connection terminated'));
 

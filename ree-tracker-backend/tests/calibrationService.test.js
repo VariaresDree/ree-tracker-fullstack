@@ -17,6 +17,14 @@ describe('buildResponseMatrix — first attempt per (person, item)', () => {
     ]);
   });
 
+  it('a blank isn’t a response: the first real answer counts', () => {
+    expect(buildResponseMatrix([
+      { userId: 'u1', questionId: 'q1', isCorrect: false, selectedAnswer: '' },
+      { userId: 'u1', questionId: 'q1', isCorrect: true, selectedAnswer: 'A' },
+      { userId: 'u2', questionId: 'q1', isCorrect: false, selectedAnswer: null },
+    ])).toEqual([{ personId: 'u1', itemId: 'q1', correct: true }, { personId: 'u2', itemId: 'q1', correct: false }]);
+  });
+
   it('skips malformed rows and handles empty input', () => {
     expect(buildResponseMatrix([])).toEqual([]);
     expect(buildResponseMatrix(null)).toEqual([]);

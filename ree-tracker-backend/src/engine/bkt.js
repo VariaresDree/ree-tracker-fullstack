@@ -14,7 +14,8 @@
 // Pure and stateless, so the same fold runs online (telemetryService, one
 // batch at a time from the stored estimate) and in batch
 // (services/masteryRollups.js, replaying history), and the data migration
-// 20261119000000_mastery_recent_accuracy is the same arithmetic in SQL.
+// 20261119000000_mastery_recent_accuracy is the same arithmetic in SQL (it
+// counted blanks, which both folds have left out since 2026-12-22).
 
 'use strict';
 
