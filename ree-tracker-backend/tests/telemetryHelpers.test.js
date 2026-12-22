@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 const { byAnsweredAt, partitionNewAttempts, aggregateTopicRollups, orderedObservationsByTopic, mapAttemptRows, groupPairsBySubject, clampAnsweredAt, MAX_BACKDATE_MS, MAX_CLOCK_SKEW_MS } = require('../src/services/telemetryHelpers');
-const { trimBucketsTo } = require('../src/services/telemetryService');
+const { trimBucketsTo } = require('../src/services/telemetrySteps');
 
 describe('partitionNewAttempts', () => {
   it('treats all rows as new when none are already recorded', () => {
