@@ -10,7 +10,7 @@ export const PLAYBOOK = {
     tips: [
       'Concepts first. Follow the lecture or the chapter with your calculator, then solve its problems on your own afterwards.',
       'Write the formulas as you meet them. Your own handwriting is easier to find again than a printout.',
-      'Tick each topic in Progress › Syllabus as you read and drill it, so the gaps show early.',
+      'Tick each topic in Progress › Topics › Syllabus as you read and drill it, so the gaps show early.',
     ],
   },
   practice: {

@@ -8,14 +8,14 @@ import { useDragScroll } from '../../hooks/useDragScroll';
 // tablist semantics with arrow-key movement, 44px touch targets, and
 // horizontal scroll on narrow screens.
 //
-// On a phone the row is wider than the screen (Progress has seven tabs), and
-// nothing showed that it scrolled: the edges now fade where there is more,
+// On a phone the row is wider than the screen, so there the tabs are names
+// alone, closer together, and more of them show. Nothing showed that it scrolled: the edges now fade where there is more,
 // and the active tab is scrolled into view, so a deep link to the last tab
 // doesn't open with it off-screen. Each tab names its panel (`id`, shared
 // with <TabPanel>), so a screen reader can go from the tab to its content.
 //
-// The row hangs 1rem into the page gutter on each side (-mx-4, the tab's own
-// inset), so the first label lines up with the page title above and the
+// The row hangs into the page gutter on each side by the tab's own inset (1rem,
+// 0.75rem on a phone), so the first label lines up with the page title above and the
 // cards below, and on a phone the strip scrolls out to the screen edge. The
 // rule under it stays at the content width.
 // Where to scroll the strip so the tab is clear of the fades, or null if it
@@ -139,9 +139,9 @@ export function Tabs({ tabs, active, onChange, label, className, id: idProp }) {
   };
 
   return (
-    <div className={cn('relative -mx-4', className)}>
+    <div className={cn('relative -mx-3 sm:-mx-4', className)}>
       {/* The rule under the row: a border, so forced colours keep it. */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-0 border-b border-border" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 sm:inset-x-4 bottom-0 border-b border-border" />
       <div
         ref={stripRef}
         role="tablist"
@@ -184,7 +184,7 @@ export function Tabs({ tabs, active, onChange, label, className, id: idProp }) {
               ref={(el) => (refs.current[i] = el)}
               onClick={() => onChange(t.id)}
               className={cn(
-                'shrink-0 inline-flex items-center whitespace-nowrap min-h-11 px-4 text-sm',
+                'shrink-0 inline-flex items-center whitespace-nowrap min-h-11 px-3 sm:px-4 text-sm',
                 // The hover tint is mouse-only (Tailwind's hover: is a
                 // (hover: hover) query), so it doesn't stick after a tap.
                 'rounded-t-[var(--radius-default)] transition-colors border-b-2 border-transparent',
@@ -196,7 +196,7 @@ export function Tabs({ tabs, active, onChange, label, className, id: idProp }) {
               )}
             >
               <span data-tab-label="" className="inline-flex items-center gap-2">
-                {Icon && <Icon size={16} strokeWidth={1.75} aria-hidden="true" />}
+                {Icon && <Icon size={16} strokeWidth={1.75} aria-hidden="true" className="max-sm:hidden" />}
                 {/* The bold active label is as wide as the regular one: a
                     hidden bold copy (generated content with empty alt text,
                     so never part of the tab's name; index.css

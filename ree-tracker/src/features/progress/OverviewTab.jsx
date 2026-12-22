@@ -1,13 +1,10 @@
 // src/features/progress/OverviewTab.jsx
 //
-// Progress → Overview: the headline numbers, the ability trend, the PRC-rule
-// board forecast, and the AI board report. These were the old Dashboard's
-// middle cards.
-//
-// The four figures and the AI report sit in one hero, "Your review so far",
-// with this week against last under the questions answered. They were a
-// floating intro line and button above four separate tiles. No watermark:
-// the report button fills its top corner and the figures its bottom one.
+// Progress › Overview: am I on track? The PRC-rule board forecast leads, with
+// the one next step (TrajectoryCard). Then the totals behind it, this week
+// against last under the questions answered, and the AI report. Then the
+// trends: ability, and the journey. The totals used to lead, and the forecast
+// sat below them.
 //
 // With no answers yet, all of that would read 0%, 0, 0.0s and empty charts, so one
 // card says what will be here and where to begin.
@@ -15,8 +12,8 @@ import { abilityPercent } from '../../utils/ability';
 import { Suspense, useState } from 'react';
 import { lazy } from '../../utils/lazyWithRetry';
 import { Link } from 'react-router-dom';
-import { Badge, Card, Grid, KpiTile, Panel, SegmentedControl } from '../../components/ui';
-import { ArrowRight, AudioWaveform, Flame, Gauge, ListChecks, Timer } from '../../components/ui/icons';
+import { Badge, Grid, KpiTile, Panel, SegmentedControl } from '../../components/ui';
+import { ArrowRight, AudioWaveform } from '../../components/ui/icons';
 import { SkeletonChart } from '../../components/SkeletonLoaders';
 import { TrajectoryCard } from '../analytics/TrajectoryCard';
 import AiBoardReport from './AiBoardReport';
@@ -50,56 +47,39 @@ export default function OverviewTab({ stats, kpi, today }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card as="section" variant="hero" aria-labelledby="overview-lead" className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex flex-col gap-1">
-            <h2 id="overview-lead" className="text-h2 text-textMain">Your review so far</h2>
-            <p className="text-sm text-muted2">Across every practice session and mock board.</p>
-          </div>
-          <AiBoardReport stats={stats} />
-        </div>
-        <Grid kind="kpi" className="stagger-fade-in">
-          <KpiTile icon={Gauge} tone="success" label="Accuracy" value={kpi.accuracy} suffix="%" />
+      <TrajectoryCard answered={stats?.totalAnswered} />
+
+      <Panel title="Your review so far" action={<AiBoardReport stats={stats} />}>
+        <Grid kind="kpi" gap="sm">
+          <KpiTile compact label="Accuracy" value={kpi.accuracy} suffix="%" />
           <KpiTile
-            icon={ListChecks}
-            tone="signal"
+            compact
             label="Questions answered"
-            value={kpi.answered}
+            value={kpi.answered.toLocaleString()}
             hint={week ? `${week.thisWeek} this week · ${week.lastWeek} last week` : undefined}
           />
-          <KpiTile icon={Timer} tone="signal" label="Average time per question" value={kpi.avgSec} precision={1} suffix="s" />
-          <KpiTile icon={Flame} tone="amber" label="Day streak" value={kpi.streak} iconGlow={kpi.streak > 0} />
+          <KpiTile compact label="Average time" value={kpi.avgSec} precision={1} suffix="s" hint="per question" />
+          <KpiTile compact label="Day streak" value={kpi.streak} hint={kpi.streak === 1 ? 'day' : 'days'} />
         </Grid>
-      </Card>
+      </Panel>
 
-      {/* Side by side, the two cards share the row's height: the chart grows
-          to the forecast's height rather than stopping short of it (it was
-          `items-start` with a fixed 300px chart, so the forecast hung ~250px
-          below it). Stacked, the chart keeps a set height. That is a min
-          height, with the chart flexing to fill the body: the body is a flex
-          item (flex-1, basis 0), so a plain `h-[300px]` was ignored and the
-          chart sat at its own 220px floor. */}
-      <Grid kind="split">
-        <Panel
-          icon={AudioWaveform}
-          eyebrow="Ability"
-          title="Ability trend"
-          className="@4xl:col-span-2"
-          bodyClassName="flex flex-col min-h-[260px] @xl:min-h-[300px] [&>*]:flex-1"
-          action={
-            <div className="flex items-center gap-2">
-              {/* The same percent Today shows; on phones too (it was hidden below sm). */}
-              <Badge tone="velocity" className="tabular-nums">Ability {abilityPercent(theta)}%</Badge>
-              <SegmentedControl size="sm" label="Time range" value={range} onChange={setRange} options={RANGES} />
-            </div>
-          }
-        >
-          <Suspense fallback={<SkeletonChart className="h-full" />}>
-            <ThetaVelocityChart history={stats?.thetaHistory} range={range} />
-          </Suspense>
-        </Panel>
-        <TrajectoryCard answered={stats?.totalAnswered} />
-      </Grid>
+      <Panel
+        icon={AudioWaveform}
+        eyebrow="Ability"
+        title="Ability trend"
+        bodyClassName="flex flex-col min-h-[260px] @xl:min-h-[300px] [&>*]:flex-1"
+        action={
+          <div className="flex items-center gap-2">
+            {/* The same percent Today shows; on phones too (it was hidden below sm). */}
+            <Badge tone="velocity" className="tabular-nums">Ability {abilityPercent(theta)}%</Badge>
+            <SegmentedControl size="sm" label="Time range" value={range} onChange={setRange} options={RANGES} />
+          </div>
+        }
+      >
+        <Suspense fallback={<SkeletonChart className="h-full" />}>
+          <ThetaVelocityChart history={stats?.thetaHistory} range={range} />
+        </Suspense>
+      </Panel>
 
       <JourneyCard today={today} />
 

@@ -71,7 +71,7 @@ describe('WeakSignalsPanel', () => {
     renderPanel({ ...DATA, blindSpots: [] });
     expect(screen.queryByText(/holding up/)).toBeNull();
     expect(screen.getByText(/No topic has enough of these yet/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /How sure you were/ })).toHaveAttribute('href', '/progress?tab=confidence');
+    expect(screen.getByRole('link', { name: /How sure you were/ })).toHaveAttribute('href', '/progress?tab=weak-spots&view=confidence');
   });
 
   it('with none at all, says the confident answers are holding up', () => {

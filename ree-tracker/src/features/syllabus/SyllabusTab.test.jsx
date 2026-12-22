@@ -195,7 +195,7 @@ describe('SyllabusCoverageLink (Today)', () => {
   it('uses this device’s copy while it is under 30 minutes old', async () => {
     idbMem.set('ree-user-cache-v1:syllabus', { uid: 'user-A', value: { weights: WEIGHTS, topics: TOPICS }, savedAt: Date.now() - 60_000 });
     renderLink();
-    expect(await screen.findByRole('link', { name: /Syllabus 17.9% covered/ })).toHaveAttribute('href', '/progress?tab=syllabus');
+    expect(await screen.findByRole('link', { name: /Syllabus 17.9% covered/ })).toHaveAttribute('href', '/progress?tab=topics&view=syllabus');
     expect(apiRequest).not.toHaveBeenCalled();
   });
 

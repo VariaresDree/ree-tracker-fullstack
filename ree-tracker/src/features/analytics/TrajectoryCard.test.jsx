@@ -29,10 +29,11 @@ const snapshot = (over = {}) => ({
 });
 
 describe('TrajectoryCard', () => {
-  it('leads with the strict pass probability and the projected weighted average', () => {
+  it('leads with how far the pass mark is, then the average and the chance', () => {
     forecast = { snapshot: snapshot(), loading: false, error: null, recompute: vi.fn() };
     render(<MemoryRouter><TrajectoryCard /></MemoryRouter>);
-    expect(screen.getByText('Pass probability')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Math is under the 50% floor' })).toBeInTheDocument();
+    expect(screen.getByText('Chance of passing')).toBeInTheDocument();
     expect(screen.getByText('71.4%')).toBeInTheDocument();
     expect(screen.getByText('likely 66–77%')).toBeInTheDocument();
   });
@@ -44,10 +45,10 @@ describe('TrajectoryCard', () => {
     expect(screen.getByText(/below the 50% floor/)).toBeInTheDocument();
   });
 
-  it('marks the subject with the most leverage', () => {
+  it('marks the subject with the most to gain, with one button to it', () => {
     forecast = { snapshot: snapshot(), loading: false, error: null, recompute: vi.fn() };
     render(<MemoryRouter><TrajectoryCard /></MemoryRouter>);
-    expect(screen.getByText('Most leverage').parentElement.textContent).toContain('Math');
+    expect(screen.getByText('Most to gain').parentElement.textContent).toContain('Math');
     // And a way there (2026-11-13).
     expect(screen.getByRole('link', { name: /^Practise Math/ })).toHaveAttribute('href', '/practice');
   });
@@ -75,6 +76,16 @@ describe('TrajectoryCard', () => {
   it('says nothing when the server sends no count (an older one)', () => {
     counted({});
     expect(screen.queryByText(NO_TRIES)).toBeNull();
+  });
+
+  it('a subject just under a line isn’t rounded onto it', () => {
+    const base = snapshot();
+    base.subjectForecasts.subjects.Mathematics = { expected: 49.7, low: 44, high: 55 };
+    base.subjectForecasts.subjects.EE = { expected: 69.6, low: 60, high: 78 };
+    forecast = { snapshot: base, loading: false, error: null, recompute: vi.fn() };
+    render(<MemoryRouter><TrajectoryCard /></MemoryRouter>);
+    expect(screen.getByText('49.7%')).toBeInTheDocument();
+    expect(screen.getByText('69.6%')).toBeInTheDocument();
   });
 
   it('explains which answers it counts', () => {

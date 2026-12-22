@@ -19,7 +19,7 @@ export default function SyllabusCoverageLink() {
   const pct = Number.isInteger(overall.percent) ? overall.percent : overall.percent.toFixed(1);
   return (
     <Link
-      to="/progress?tab=syllabus"
+      to="/progress?tab=topics&view=syllabus"
       className="touch-target inline-flex items-center gap-1.5 min-h-8 text-xs text-muted2 hover:text-textMain hover:underline underline-offset-2"
     >
       <ListChecks size={13} strokeWidth={2} aria-hidden="true" />

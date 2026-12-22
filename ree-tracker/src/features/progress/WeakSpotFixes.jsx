@@ -1,8 +1,8 @@
-// src/features/progress/WeakSpotsTab.jsx
+// src/features/progress/WeakSpotFixes.jsx
 //
-// Progress → Weak spots: everything that ends in "practise this". The two
-// drills, the cross-session blind spots and time sinks, and the forecast's
-// recommended fixes. These were spread over the Dashboard ("Today's
+// Progress › Weak spots › What to fix: everything that ends in "practise this".
+// The two drills, the forecast's three recommended fixes, then the
+// cross-session blind spots and time sinks they draw from. These were spread over the Dashboard ("Today's
 // prescription") and Profile's deep analytics ("Blind spots").
 import { useNavigate } from 'react-router-dom';
 import { useTOSSlice } from '../../store/slices';
@@ -13,7 +13,7 @@ import { PrescriptionPanel } from '../analytics/PrescriptionPanel';
 import WeakSignals from '../analytics/sections/WeakSignals';
 import { routePrescription } from './prescriptionRouting';
 
-export default function WeakSpotsTab() {
+export default function WeakSpotFixes() {
   const navigate = useNavigate();
   const { dynamicTOS } = useTOSSlice();
 
@@ -37,8 +37,8 @@ export default function WeakSpotsTab() {
         </div>
       </Card>
 
-      <WeakSignals />
       <PrescriptionPanel onAction={(action) => routePrescription(action, { navigate, tos: dynamicTOS })} />
+      <WeakSignals />
     </div>
   );
 }

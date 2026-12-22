@@ -1,46 +1,59 @@
 // src/pages/Progress.jsx
 //
 // How you're doing, in one place, one question per tab:
-//   Overview    — headline numbers, ability trend, board forecast, AI report
-//   Topics      — mastery per subtopic, accuracy per subject
-//   Syllabus    — the Read / Watched / Drilled checklist per TOS topic
-//   Confidence  — does confidence match accuracy?
-//   Weak spots  — blind spots, time sinks, recommended fixes, the drills
+//   Overview    — am I on track? The forecast, the totals, the trend, the journey
+//   Topics      — which topics? Results, the syllabus checklist, the sets
+//   Weak spots  — what to fix first, and whether confidence matches accuracy
 //   Habits      — study calendar, study time, time per question
 //   Study plan  — the planner
-// The order goes from where you stand (Overview, Topics, how much of the
-// syllabus is covered) to why (Confidence, Weak spots, Habits) to what next.
-// These were spread over the old Dashboard, Profile's "Comparative analytics"
-// and "Deep analytics", and the planner. The tab lives in ?tab=, and each tab
-// is its own chunk, so recharts loads only where a chart is drawn.
+// Five tabs, not seven (2026-12-22): a phone showed three of the seven. Syllabus
+// went into Topics and Confidence into Weak spots, each one switch away in
+// ?view=, and their old links still land (MOVED). Each view is its own chunk, so
+// recharts loads only where a chart is drawn.
 import { Suspense } from 'react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { lazy } from '../utils/lazyWithRetry';
 import { useAuth } from '../contexts/AuthContext';
 import useTabParam from '../hooks/useTabParam';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import StatsUnavailable from '../components/StatsUnavailable';
-import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
-import { CalendarDays, ClipboardList, Crosshair, Gauge, LayoutGrid, ListChecks, Target } from '../components/ui/icons';
+import { Page, PageHeader, SegmentedControl, Tabs, TabPanel, Skeleton } from '../components/ui';
+import { CalendarDays, ClipboardList, Crosshair, Gauge, LayoutGrid } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
 
 const OverviewTab = lazy(() => import('../features/progress/OverviewTab'));
 const TopicsTab = lazy(() => import('../features/progress/TopicsTab'));
-const WeakSpotsTab = lazy(() => import('../features/progress/WeakSpotsTab'));
+const WeakSpotFixes = lazy(() => import('../features/progress/WeakSpotFixes'));
 const ConfidenceTab = lazy(() => import('../features/progress/ConfidenceTab'));
 const HabitsTab = lazy(() => import('../features/progress/HabitsTab'));
-// Topics and Sets, one switch apart (the tab id stays 'syllabus').
-const SyllabusTab = lazy(() => import('../features/syllabus/ChecklistTab'));
 const StrategicPlannerTab = lazy(() => import('../features/profile/StrategicPlannerTab'));
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: Gauge },
   { id: 'topics', label: 'Topics', icon: LayoutGrid },
-  { id: 'syllabus', label: 'Syllabus', icon: ListChecks },
-  { id: 'confidence', label: 'Confidence', icon: Target },
   { id: 'weak-spots', label: 'Weak spots', icon: Crosshair },
   { id: 'habits', label: 'Habits', icon: CalendarDays },
   { id: 'plan', label: 'Study plan', icon: ClipboardList },
 ];
+
+// A tab's views, the first by default. `waits`: drawn from the dashboard
+// aggregate, so it waits for it; the rest fetch their own and start at once.
+const VIEWS = {
+  topics: {
+    label: 'Topics view',
+    options: [{ value: 'results', label: 'Results' }, { value: 'syllabus', label: 'Syllabus' }, { value: 'sets', label: 'Sets' }],
+    waits: ['results'],
+  },
+  'weak-spots': {
+    label: 'Weak spots view',
+    options: [{ value: 'fix', label: 'What to fix' }, { value: 'confidence', label: 'Confidence' }],
+    waits: ['confidence'],
+  },
+};
+const WAITS = new Set(['overview', 'habits']);
+
+// Tabs that became views: the tab each is in now.
+const MOVED = { syllabus: 'topics', confidence: 'weak-spots' };
 
 const TabSkeleton = () => (
   <div role="status" aria-live="polite" className="flex flex-col gap-4">
@@ -50,47 +63,60 @@ const TabSkeleton = () => (
   </div>
 );
 
-function TabBody({ tab, stats, kpi, today, currentUser }) {
+function TabBody({ tab, view, stats, kpi, today, currentUser }) {
   switch (tab) {
-    case 'topics': return <TopicsTab stats={stats} />;
-    case 'weak-spots': return <WeakSpotsTab />;
-    case 'confidence': return <ConfidenceTab stats={stats} />;
+    case 'topics': return <TopicsTab view={view} stats={stats} />;
+    case 'weak-spots': return view === 'confidence' ? <ConfidenceTab stats={stats} /> : <WeakSpotFixes />;
     case 'habits': return <HabitsTab stats={stats} />;
-    // The exam date only feeds the pace line, so the tab doesn't wait for the aggregate.
-    case 'syllabus': return <SyllabusTab examDate={stats?.examDate ?? null} />;
     case 'plan': return <StrategicPlannerTab currentUser={currentUser} />;
     default: return <OverviewTab stats={stats} kpi={kpi} today={today} />;
   }
 }
 
-// Tabs that draw from the dashboard aggregate wait for it; the rest fetch
-// their own data and can start at once.
-const NEEDS_STATS = new Set(['overview', 'topics', 'confidence', 'habits']);
-
 export default function Progress() {
   const { currentUser } = useAuth();
   const { activeStats, loading, unavailable, retry, kpi, today } = useDashboardStats();
-  const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'overview');
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [tab] = useTabParam(TABS.map((t) => t.id), 'overview');
+  const views = VIEWS[tab];
+  const ids = views ? views.options.map((v) => v.value) : [];
+  const [view, setView] = useTabParam(ids, ids[0], 'view');
+
+  const old = params.get('tab');
+  if (MOVED[old]) {
+    const to = new URLSearchParams(params);
+    to.set('tab', MOVED[old]);
+    if (!(old === 'syllabus' && params.get('view') === 'sets')) to.set('view', old);
+    return <Navigate to={{ search: `?${to}` }} state={location.state} replace />;
+  }
+
+  // Only the tab: its views, an open topic and the like belong to the one left.
+  const openTab = (id) => setParams(id === 'overview' ? {} : { tab: id }, { replace: true });
+  const waits = WAITS.has(tab) || !!views?.waits.includes(view);
   const label = TABS.find((t) => t.id === tab)?.label;
 
   return (
     <Page>
       <PageHeader title="Progress" />
-      <Tabs id="progress" label="Progress sections" active={tab} onChange={setTab} tabs={TABS} />
+      <Tabs id="progress" label="Progress sections" active={tab} onChange={openTab} tabs={TABS} />
 
       <TabPanel id="progress" active={tab}>
       {currentUser && (
-        <ErrorBoundary name={`Progress: ${label}`} key={tab}>
-          {loading && NEEDS_STATS.has(tab) ? (
-            <TabSkeleton />
-          ) : unavailable && NEEDS_STATS.has(tab) ? (
-            <StatsUnavailable onRetry={retry} />
-          ) : (
-            <Suspense fallback={<TabSkeleton />}>
-              <TabBody tab={tab} stats={activeStats} kpi={kpi} today={today} currentUser={currentUser} />
-            </Suspense>
-          )}
-        </ErrorBoundary>
+        <div className="flex flex-col gap-4">
+          {views && <SegmentedControl label={views.label} options={views.options} value={view} onChange={setView} className="sm:self-start" />}
+          <ErrorBoundary name={`Progress: ${label}`} key={`${tab}:${view}`}>
+            {loading && waits ? (
+              <TabSkeleton />
+            ) : unavailable && waits ? (
+              <StatsUnavailable onRetry={retry} />
+            ) : (
+              <Suspense fallback={<TabSkeleton />}>
+                <TabBody tab={tab} view={view} stats={activeStats} kpi={kpi} today={today} currentUser={currentUser} />
+              </Suspense>
+            )}
+          </ErrorBoundary>
+        </div>
       )}
       </TabPanel>
     </Page>

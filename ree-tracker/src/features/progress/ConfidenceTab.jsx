@@ -25,7 +25,7 @@ export default function ConfidenceTab({ stats }) {
         <NothingYet
           icon={Crosshair}
           title="See whether your confidence matches your answers"
-          description="Pick how sure you are when you answer in Practice. Your answers then sort into mastery, blind spots, lucky guesses and gaps."
+          description="Pick how sure you are when you answer in Practice. Then you can see how often you’re right when you’re sure, and where you’re sure and wrong."
         />
       )}
       <SelfVsData />

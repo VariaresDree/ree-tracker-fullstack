@@ -6,7 +6,7 @@ import { signIn } from './helpers';
 // title, the row scrolls sideways only, and a deep link to the last tab opens
 // with that tab in full view, clear of the edge fade.
 
-const ORDER = ['Overview', 'Topics', 'Syllabus', 'Confidence', 'Weak spots', 'Habits', 'Study plan'];
+const ORDER = ['Overview', 'Topics', 'Weak spots', 'Habits', 'Study plan'];
 const FADE = 32;
 
 const strip = (page: Page) => page.getByRole('tablist', { name: 'Progress sections' });
