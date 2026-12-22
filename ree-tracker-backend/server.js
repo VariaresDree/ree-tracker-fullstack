@@ -203,7 +203,6 @@ async function bootstrap() {
         referrerPolicy: { policy: 'no-referrer' },
         hsts: isProd ? { maxAge: 15552000, includeSubDomains: true } : false,
     }));
-    app.use(express.json({ limit: '2mb' }));
 
     // Static mount for the local-disk storage driver. Harmless when the S3
     // driver is in use — the folder simply stays empty.
@@ -235,6 +234,10 @@ async function bootstrap() {
         message: { error: 'Too many requests. Try again later.' },
     });
     app.use(globalLimiter);
+
+    // Bodies are read only after the address limit, so a flood of large or
+    // malformed ones is turned away before it costs any parsing.
+    app.use(express.json({ limit: '2mb' }));
 
     // Keyed on the caller's identity, not their IP. /api/ai/generate is the only
     // endpoint that spends money (shared provider keys, several fallback
