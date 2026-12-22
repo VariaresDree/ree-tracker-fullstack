@@ -1,7 +1,7 @@
 // Regression coverage for the "offline answers don't tally / analytics don't
 // update after reconnect" investigation (2.2). Static trace confirmed the
 // queue-clearing side of this is fine — flushQueueToCloud/flushPendingWrites
-// (store/useStore.js) only remove ids after a confirmed 2xx, never
+// (store/syncSlice.js) only remove ids after a confirmed 2xx, never
 // optimistically. The actual gap was on the READ side: a background flush's
 // success handler updates only stats.thetaRating; the full aggregate
 // reconcile (activityCalendar/microTopics/matrix/totalAnswered) happened ONLY

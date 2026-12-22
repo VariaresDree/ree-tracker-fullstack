@@ -30,6 +30,7 @@ import { SRC_ROOT, listFilesRecursive, walkImports } from '../../test/importGrap
 const FORBIDDEN = [
   'features/board-simulator/useSimulatorEngine.js',
   'store/useStore.js',
+  'store/syncSlice.js',
   'store/slices.js',
   'services/dbQueries.js',
   'services/analyticsSync.js',
