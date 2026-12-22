@@ -39,6 +39,21 @@ describe('backfillMastery.foldUserMastery', () => {
     expect(inOrder).toBeLessThan(masterySequence([...seq].reverse()).pMastery);
   });
 
+  it('blanks count as answered but not as evidence, as live saving does', () => {
+    const blank = { ...mk(false), selectedAnswer: '' };
+    const [row] = foldUserMastery([{ ...mk(true), selectedAnswer: 'A' }, blank]);
+    expect(row).toMatchObject({ attempts: 2, correct: 1, masteryN: 1 });
+    expect(row.pMastery).toBeCloseTo(masterySequence([true], paramsForTopic('DC Electric Circuits')).pMastery, 12);
+    // Live saving never writes mastery for a topic with only blanks.
+    expect(foldUserMastery([blank])[0]).toMatchObject({ attempts: 1, correct: 0, masteryN: 0, pMastery: null });
+    // Rows from before choices were stored still count.
+    expect(foldUserMastery([{ ...mk(false), selectedAnswer: null }])[0].masteryN).toBe(1);
+  });
+
+  it('the rebuild reads what tells a blank apart', () => {
+    expect(require('../src/services/masteryRollups').HISTORY_SELECT.selectedAnswer).toBe(true);
+  });
+
   it('is deterministic and idempotent (same history → same pMastery)', () => {
     const attempts = [mk(true), mk(true), mk(false), mk(true)];
     const a = foldUserMastery(attempts);

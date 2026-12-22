@@ -135,3 +135,23 @@ describe('mapAttemptRows — what the sitting review needs', () => {
     expect(mapped.map((m) => m.itemIndex)).toEqual([null, null]);
   });
 });
+
+describe('mapAttemptRows — a blank is one thing, however it is sent', () => {
+  // A mock sends `blank: true`, a battle that plus no answer, the Gauntlet an
+  // empty answer. The last used to be graded as a wrong answer, which would
+  // have lowered ability and rank.
+  it.each([
+    ['a mock', { blank: true, isCorrect: false }],
+    ['a battle', { blank: true, userAnswer: null }],
+    ['the Gauntlet', { userAnswer: '' }],
+  ])('left blank in %s: recorded as blank, wrong, and no evidence of ability', (_, sent) => {
+    const { mapped, gradeDiscrepancies } = mapAttemptRows([{ questionId: 'q1', ...sent }], qMap, ctx);
+    expect(mapped[0]).toMatchObject({ selectedAnswer: '', isCorrect: false, _serverGraded: false });
+    expect(gradeDiscrepancies).toEqual([]);
+  });
+
+  it('a blank can’t claim to be right', () => {
+    const { mapped } = mapAttemptRows([{ questionId: 'q1', blank: true, isCorrect: true }], qMap, ctx);
+    expect(mapped[0].isCorrect).toBe(false);
+  });
+});

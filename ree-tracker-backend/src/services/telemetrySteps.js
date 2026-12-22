@@ -15,7 +15,7 @@ const { updateTheta, PRIOR_SE } = require('../engine/irt');
 const { masterySequence } = require('../engine/bkt');
 const { foldCardUpdates } = require('../engine/srs');
 const { paramsForTopic } = require('../config/bktParams');
-const { byAnsweredAt, aggregateTopicRollups, toEstimatorPair, groupPairsBySubject, orderedObservationsByTopic } = require('./telemetryHelpers');
+const { isBlank, byAnsweredAt, aggregateTopicRollups, toEstimatorPair, groupPairsBySubject, orderedObservationsByTopic } = require('./telemetryHelpers');
 const { normalizeSubject: canonicalSubject } = require('../utils/subject');
 const { manilaDateOf } = require('../utils/manilaDate');
 
@@ -215,17 +215,19 @@ async function saveTopics(db, { userId, rows, topicIdByKey }) {
  * card, any answer to a carded question moves it. One read of the
  * cards it continues from and ONE bulk upsert per chunk, in this
  * transaction — so a replayed batch (pure duplicates never reach
- * here) cannot reschedule anything twice.
+ * here) cannot reschedule anything twice. A question left blank wasn't tried,
+ * so it neither starts a card nor moves one.
  */
 async function saveReviewCards(db, { userId, rows }) {
-    const questionIds = [...new Set(rows.map((m) => m.questionId).filter(Boolean))];
+    const answered = rows.filter((m) => !isBlank(m));
+    const questionIds = [...new Set(answered.map((m) => m.questionId).filter(Boolean))];
     if (questionIds.length > 0) {
         const storedCards = await db.sRSCard.findMany({
             where: { userId, questionId: { in: questionIds } },
             select: { questionId: true, easeFactor: true, interval: true, repetitions: true, nextReviewDate: true },
         });
         // Answer order, not arrival order — SM-2 is a sequential fold.
-        const cardUpdates = foldCardUpdates(byAnsweredAt(rows), new Map(storedCards.map((c) => [c.questionId, c])));
+        const cardUpdates = foldCardUpdates(byAnsweredAt(answered), new Map(storedCards.map((c) => [c.questionId, c])));
         if (cardUpdates.size > 0) {
             const cardRows = [...cardUpdates].map(([questionId, c]) => Prisma.sql`(${randomUUID()}, ${userId}, ${questionId}, ${c.easeFactor}, ${c.interval}, ${c.repetitions}, ${c.nextReviewDate}, ${c.lastReviewed})`);
             await db.$executeRaw`

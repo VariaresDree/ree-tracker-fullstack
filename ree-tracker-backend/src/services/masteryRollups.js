@@ -7,6 +7,7 @@
 const { masterySequence } = require('../engine/bkt');
 const { paramsForTopic } = require('../config/bktParams');
 const { plausibleTimeMs } = require('../config/telemetryBounds');
+const { isBlank } = require('./telemetryHelpers');
 
 // The QuestionAttempt fields the fold and the proof read (order by createdAt).
 const HISTORY_SELECT = {
@@ -15,6 +16,7 @@ const HISTORY_SELECT = {
     subject: true,
     subtopic: true,
     timeSpentMs: true,
+    selectedAnswer: true, // '' = left blank: answered, but not evidence
     answeredAt: true,
     createdAt: true,
     question: { select: { topicId: true, topic: { select: { name: true, subject: true } } } },
@@ -43,10 +45,11 @@ function foldUserMastery(attempts) {
         const topic = foldKeyOf(a);
         let entry = byTopic.get(topic);
         if (!entry) {
-            entry = { subject: t?.subject || a.subject || 'General', topicId: a.question?.topicId ?? null, observations: [], correct: 0, totalTime: 0, lastPracticedAt: null };
+            entry = { subject: t?.subject || a.subject || 'General', topicId: a.question?.topicId ?? null, observations: [], attempts: 0, correct: 0, totalTime: 0, lastPracticedAt: null };
             byTopic.set(topic, entry);
         }
-        entry.observations.push(!!a.isCorrect);
+        entry.attempts += 1;
+        if (!isBlank(a)) entry.observations.push(!!a.isCorrect);
         if (a.isCorrect) entry.correct += 1;
         entry.totalTime += secondsOf(a);
         // The clock mastery decay runs from: the latest answer in the topic.
@@ -54,9 +57,10 @@ function foldUserMastery(attempts) {
         if (at && (!entry.lastPracticedAt || new Date(at) > entry.lastPracticedAt)) entry.lastPracticedAt = new Date(at);
     }
     const out = [];
-    for (const [topic, { subject, topicId, observations, correct, totalTime, lastPracticedAt }] of byTopic) {
+    for (const [topic, { subject, topicId, observations, attempts: answered, correct, totalTime, lastPracticedAt }] of byTopic) {
         const { pMastery, n } = masterySequence(observations, paramsForTopic(topic));
-        out.push({ topic, subject, topicId, pMastery, masteryN: n, lastPracticedAt, attempts: observations.length, correct, totalTime });
+        // Only blanks: no mastery yet, as live saving leaves it.
+        out.push({ topic, subject, topicId, pMastery: n > 0 ? pMastery : null, masteryN: n, lastPracticedAt, attempts: answered, correct, totalTime });
     }
     return out;
 }

@@ -79,6 +79,15 @@ describe('orderedObservationsByTopic (BKT fold input)', () => {
     expect(byTopic.get('Algebra')).toMatchObject({ subject: 'Mathematics', observations: [false] });
   });
 
+  it('leaves blanks out: they say nothing about what the learner knows', () => {
+    const a = (over) => ({ subject: 'EE', subtopic: 'Machines', isCorrect: true, selectedAnswer: 'A', ...over });
+    const byTopic = orderedObservationsByTopic([a(), a({ isCorrect: false, selectedAnswer: '' }), a(), a({ subtopic: 'Relays', isCorrect: false, selectedAnswer: '' })]);
+    expect(byTopic.get('Machines').observations).toEqual([true, true]);
+    expect(byTopic.has('Relays')).toBe(false);
+    // Not recorded isn't blank: a self-graded card still counts.
+    expect(orderedObservationsByTopic([a({ selectedAnswer: null })]).get('Machines').observations).toEqual([true]);
+  });
+
   it('defaults a missing subtopic to General and coerces truthiness to boolean', () => {
     const byTopic = orderedObservationsByTopic([{ subject: 'EE', isCorrect: 1 }]);
     expect(byTopic.get('General').observations).toEqual([true]);
