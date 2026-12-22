@@ -39,10 +39,11 @@ const engine = {
   holdPractice: vi.fn(),
   releasePractice: vi.fn(),
 };
+let syncQueue = [];
 const reportQuestion = vi.fn();
 vi.mock('../../services/reportQuestion', () => ({ reportQuestion: (...a) => reportQuestion(...a) }));
 vi.mock('../../store/slices', () => ({ useEngineActionsSlice: () => engine }));
-vi.mock('../../store/useStore', () => ({ useStore: { getState: () => ({ stats: {}, dynamicTOS: {}, }) } }));
+vi.mock('../../store/useStore', () => ({ useStore: { getState: () => ({ stats: {}, dynamicTOS: {}, syncQueue }) } }));
 
 const toast = (await import('react-hot-toast')).default;
 const { fetchBookmarks } = await import('../../services/bookmarks');
@@ -59,6 +60,7 @@ const setup = (online = true) => renderHook(() => useReviewSession({ uid: 'u1' }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  syncQueue = [];
   fetchBookmarks.mockResolvedValue(saved);
 });
 
@@ -458,7 +460,7 @@ describe('adaptive set', () => {
 
     pickAnswer(result, 'A');
     // fetched while the solution shows, with this session's answer
-    expect(fetchNextItem).toHaveBeenLastCalledWith({ subject: 'EE', sessionAttempts: [{ questionId: 'a1', isCorrect: true }], recentIds: ['a1'] });
+    expect(fetchNextItem).toHaveBeenLastCalledWith({ subject: 'EE', sessionAttempts: [{ questionId: 'a1', isCorrect: true, unsent: false }], recentIds: ['a1'] });
     await act(async () => { result.current.loadNextQuestion(); });
     expect(result.current.session.questions.map((x) => x.id)).toEqual(['a1', 'a2']);
     expect(result.current.session.currentIndex).toBe(1);
@@ -469,6 +471,20 @@ describe('adaptive set', () => {
     await act(async () => { result.current.loadNextQuestion(); });
     expect(result.current.session.isActive).toBe(false);
     expect(result.current.lastSummary).toMatchObject({ total: 2, correct: 1 });
+  });
+
+  it('says which answers the server hasn’t had yet, so none counts twice', async () => {
+    let n = 0;
+    fetchNextItem.mockImplementation(async () => ({ item: q(`a${++n}`, 'EE', 'Machines'), ability: null }));
+    const { result } = setup();
+    await act(() => result.current.startSession(adaptivePreset({ subject: 'EE', count: 4 })));
+    pickAnswer(result, 'A');
+    await act(async () => { result.current.loadNextQuestion(); });
+    syncQueue = [{ id: 'x', questionId: 'a2' }]; // a1 has been sent, a2 is held
+    pickAnswer(result, 'B');
+    expect(fetchNextItem).toHaveBeenLastCalledWith(expect.objectContaining({ sessionAttempts: [
+      { questionId: 'a1', isCorrect: true, unsent: false }, { questionId: 'a2', isCorrect: false, unsent: true },
+    ] }));
   });
 
   it('carries on with the device picker when the server is out of reach', async () => {

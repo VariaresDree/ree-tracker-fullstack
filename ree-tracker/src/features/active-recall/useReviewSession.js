@@ -114,10 +114,13 @@ export const useReviewSession = (currentUser, isOnline) => {
     // Null when nothing unseen is left.
     const pickAdaptive = async (a, seenIds, history) => {
         if (!a.local) {
+            // The server counts only what it hasn't saved yet on top of the
+            // saved level; the rest is already in it.
+            const waiting = new Set((useStore.getState().syncQueue || []).map((x) => x.questionId));
             try {
                 const { item, ability } = await fetchNextItem({
                     subject: a.subject,
-                    sessionAttempts: history.map((h) => ({ questionId: h.questionId, isCorrect: !!h.isCorrect })),
+                    sessionAttempts: history.map((h) => ({ questionId: h.questionId, isCorrect: !!h.isCorrect, unsent: waiting.has(h.questionId) })),
                     recentIds: seenIds,
                 });
                 if (Number.isFinite(ability?.theta)) a.start = ability.theta;
@@ -406,9 +409,8 @@ export const useReviewSession = (currentUser, isOnline) => {
             totalAnswered: prev.totalAnswered + 1, correctHits: prev.correctHits + (isCorrect ? 1 : 0)
         }));
 
-        // Event-driven: stage + optimistic UI + debounced server sync. The
-        // dashboard counters tick immediately; one HTTP request flushes after
-        // the user pauses for ~1.5s instead of one per question.
+        // Event-driven: stage on the device + optimistic UI. The counters tick
+        // immediately; the send waits for a group (store practiceHold).
         recordAttempt({
             questionId: currentQ.id,
             subject: currentQ.subject,

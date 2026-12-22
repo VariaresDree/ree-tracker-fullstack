@@ -3,7 +3,7 @@
 // The "Log out?" confirm, shared by the phone account menu and Account.
 // Logging out clears this device's state, unsynced answers included (store
 // resetStore), so it says how many would be lost instead of promising safety.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
 import useSignOut from '../hooks/useSignOut';
 import { Button, Modal } from './ui';
@@ -12,6 +12,10 @@ export default function LogoutConfirm({ open, onClose }) {
   const signOut = useSignOut();
   const [removeFiles, setRemoveFiles] = useState(false);
   const answers = useStore((st) => st.syncQueue?.length || 0);
+  const flushQueueToCloud = useStore((st) => st.flushQueueToCloud);
+  // Practice may be holding answers to send as a group: send them now, so
+  // logging out mid-practice doesn't discard them or warn about them.
+  useEffect(() => { if (open) flushQueueToCloud(); }, [open, flushQueueToCloud]);
   // Finished sessions, offline mock exams, outside scores…: not answers.
   const others = useStore((st) => st.pendingWrites?.length || 0);
   const unsynced = answers + others;

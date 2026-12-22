@@ -16,6 +16,7 @@ const catCandidates = vi.fn();
 catCandidatesModule.catCandidates = catCandidates;
 
 const prisma = require('../src/config/db');
+const { updateTheta, itemParams } = require('../src/engine/irt');
 const examRoutes = require('../src/routes/examRoutes');
 
 const UID = 'uid-cat';
@@ -46,6 +47,38 @@ beforeEach(() => {
 });
 
 afterEach(() => { vi.restoreAllMocks(); });
+
+describe('POST /api/exams/next-item: the level it picks at', () => {
+    const SAVED = { theta: 0.2, se: 0.6 };
+    const bank = ['s1', 's2'].map((id, i) => ({ id, subtopic: i ? 'Protection' : 'Machines', topicId: `t${i}`, irtA: 1, irtB: 0, irtC: 0.2, difficulty: null }));
+    const ask = async (sessionAttempts) => {
+        prisma.question.findMany.mockResolvedValue(bank);
+        return (await request(makeApp()).post('/api/exams/next-item').set(as(UID)).send({ subject: 'EE', sessionAttempts })).body;
+    };
+    const pair = (i, correct) => ({ item: itemParams(bank[i]), correct });
+
+    it('answers already saved are in the saved level: they aren’t counted again', async () => {
+        const { ability } = await ask([{ questionId: 's1', isCorrect: true, unsent: false }, { questionId: 's2', isCorrect: true, unsent: false }]);
+        expect(ability).toEqual(SAVED);
+    });
+
+    it('only the unsent ones are added on top', async () => {
+        const { ability } = await ask([{ questionId: 's1', isCorrect: true, unsent: false }, { questionId: 's2', isCorrect: false, unsent: true }]);
+        expect(ability).toEqual(updateTheta(SAVED, [pair(1, false)]));
+    });
+
+    it('an app that sends no mark behaves as before', async () => {
+        const { ability } = await ask([{ questionId: 's1', isCorrect: true }, { questionId: 's2', isCorrect: false }]);
+        expect(ability).toEqual(updateTheta(SAVED, [pair(0, true), pair(1, false)]));
+    });
+
+    it('topics still spread over all of them, and none comes back', async () => {
+        await ask([{ questionId: 's1', isCorrect: true, unsent: false }, { questionId: 's2', isCorrect: true, unsent: true }]);
+        // Every one is read for its topic, saved or not.
+        expect(prisma.question.findMany.mock.calls[0][0].where.id.in).toEqual(['s1', 's2']);
+        expect(catCandidates.mock.calls[0][0].excludeIds).toEqual(expect.arrayContaining(['s1', 's2']));
+    });
+});
 
 describe('POST /api/exams/next-item', () => {
     it('excludes recently seen AND this session’s items in the candidate query', async () => {

@@ -88,7 +88,10 @@ const nextItemSchema = z.object({
     recentIds: z.array(z.string().min(1)).max(500).default([]),
     sessionAttempts: z.array(z.object({
         questionId: z.string().min(1),
-        isCorrect: z.boolean()
+        isCorrect: z.boolean(),
+        // Not saved yet, so not in the learner's stored level. Missing from
+        // app versions before 2026-12-22: then every answer is counted.
+        unsent: z.boolean().optional()
     })).max(200).default([]),
     poolSize: z.number().int().min(10).max(200).default(80),
     // Practice grades on the device, so its adaptive set asks for the key
