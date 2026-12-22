@@ -526,9 +526,10 @@ async function questionsForLearner(id, userId) {
     if ((await lockedQuestionIds(userId, exam.questionIds)).size > 0) {
         throw new AssignedExamError(409, 'You’re in a battle with some of these questions. Finish it first.');
     }
-    const rows = await questionPool.byIds(exam.questionIds, RUN_SELECT);
+    const [rows, latest] = await Promise.all([questionPool.byIds(exam.questionIds, RUN_SELECT), latestAnswers(userId, [exam])]);
     const questions = rows.map(({ syllabusSubtopic, ...q }) => ({ ...q, subtopicName: syllabusSubtopic?.name || null }));
-    return { id: exam.id, title: exam.title, timeLimitSecs: exam.timeLimitSecs, questions };
+    // The ones they've answered before, in any mode, so practice can carry on with the rest.
+    return { id: exam.id, title: exam.title, timeLimitSecs: exam.timeLimitSecs, questions, answeredIds: exam.questionIds.filter((q) => latest.has(q)) };
 }
 
 /**

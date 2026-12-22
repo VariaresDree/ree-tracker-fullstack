@@ -91,6 +91,7 @@ describe('a learner starting it', () => {
     });
 
     it('goes ahead once it has opened, before it closes', async () => {
+        vi.spyOn(prisma.questionAttempt, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue(exam({ opensAt: ago(1), closesAt: new Date(Date.now() + HOUR) }));
         expect((await start()).status).toBe(200);
     });

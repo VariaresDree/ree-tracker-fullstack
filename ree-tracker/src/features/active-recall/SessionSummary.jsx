@@ -23,6 +23,7 @@ import { formatDuration } from '../../utils/time';
  * @param {object} props.summary  buildSessionSummary() plus the session's `config`
  * @param {boolean} props.loading  a new session is starting
  * @param {() => void} props.onAgain  repeat the same session
+ * @param {() => void} [props.onRest]  carry on with the items of a set not reached yet (`restCount` of them)
  * @param {() => void} props.onRetry  practise just the ones missed
  * @param {(topic: {topic: string, subject: string}) => void} props.onDrill
  * @param {() => void} props.onDone  back to the setup screen
@@ -36,7 +37,7 @@ const REVIEW_SOURCES = new Set(['srs-due', 'today-loop', 'items', 'smart-drill']
 const VERDICT_MIN = 10;
 const LINK = 'text-[var(--accent-text)] underline underline-offset-2 inline-flex items-center pointer-coarse:min-h-11 cursor-pointer disabled:opacity-50';
 
-export default function SessionSummary({ summary, loading, onAgain, onRetry, onDrill, onDone, onNextLoop }) {
+export default function SessionSummary({ summary, loading, onAgain, onRest, restCount = 0, onRetry, onDrill, onDone, onNextLoop }) {
   const stats = useStore((s) => s.stats);
   // The session screen was scrolled to its last question.
   useEffect(() => { window.scrollTo?.(0, 0); }, []);
@@ -68,6 +69,13 @@ export default function SessionSummary({ summary, loading, onAgain, onRetry, onD
       {!loading && <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />} Retry missed ({missedCount})
     </Button>
   );
+  // A problem set stopped partway: the rest of it is the next step.
+  const restNext = restCount > 0 && onRest;
+  const restButton = restNext && (
+    <Button onClick={onRest} loading={loading} disabled={loading}>
+      {!loading && <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />} Carry on ({restCount} left)
+    </Button>
+  );
   const continueButton = loopNext ? (
     <Button onClick={onNextLoop} loading={loading} disabled={loading}>
       {!loading && <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />} Next loop
@@ -77,9 +85,11 @@ export default function SessionSummary({ summary, loading, onAgain, onRetry, onD
       {!loading && <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />} Practise again
     </Button>
   );
-  const nextButton = retryButton || continueButton;
-  // When Retry missed leads, Next loop / Practise again joins the links.
-  const secondNext = retryFirst && (
+  const nextButton = restButton || retryButton || continueButton;
+  // When Retry missed leads, Next loop / Practise again joins the links; when the rest of a set leads, Retry missed does.
+  const secondNext = restNext ? retryFirst && (
+    <button type="button" className={LINK} onClick={onRetry} disabled={loading}>Retry missed ({missedCount})</button>
+  ) : retryFirst && (
     <button type="button" className={LINK} onClick={loopNext ? onNextLoop : onAgain} disabled={loading}>
       {loopNext ? 'Next loop' : 'Practise again'}
     </button>

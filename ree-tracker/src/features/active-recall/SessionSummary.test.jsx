@@ -64,6 +64,16 @@ describe('SessionSummary', () => {
     expect(screen.getByRole('link', { name: 'See your progress' })).toHaveAttribute('href', '/progress?tab=topics');
   });
 
+  it('a set stopped partway leads with the rest of it, and Retry missed joins the links', () => {
+    const onRest = vi.fn();
+    const h = renderSummary({ onRest, restCount: 34 });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Carry on (34 left)' })[0]);
+    expect(onRest).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry missed (2)' }));
+    expect(h.onRetry).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Practise again/ })).not.toBeInTheDocument();
+  });
+
   // 2026-11-13: Done was the last of up to 7 buttons, in faint ghost text.
   it('the way out is Done, in the header and pinned at the foot on a phone, and only one primary next step', () => {
     renderSummary();

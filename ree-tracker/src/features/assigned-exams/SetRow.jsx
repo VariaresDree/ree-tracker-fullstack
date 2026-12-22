@@ -3,7 +3,7 @@ import { Badge, Button, StatusPill } from '../../components/ui';
 import { Play, RotateCcw } from '../../components/ui/icons';
 import SetTitle from './SetTitle';
 import { setLabel } from './setLabel';
-import { availabilityLine, classLine, practisedLine, RESUME, topicsLine } from './examMath';
+import { availabilityLine, classLine, leftToPractise, practisedLine, RESUME, topicsLine } from './examMath';
 import { rowChips, rowPills } from './rowFacts';
 
 // One set in a learner's card (Exams › Assigned), in two lines: its name with
@@ -28,6 +28,8 @@ export default function SetRow({ exam, practice, next, fresh, saved, onStart }) 
   const practised = practisedLine(exam.practised, exam.itemCount);
   const shut = exam.availability && exam.availability !== 'open';
   const when = availabilityLine(exam);
+  // A problem set half done carries on with what's left (StartSheet).
+  const verb = exam.mine ? 'Take again' : practice && leftToPractise(exam) > 0 ? 'Continue' : 'Start';
   const titleId = `exam-${exam.id}`;
   const covers = topicsLine(exam.topics);
   // The review-center code leads the facts line, so every row has it in one place.
@@ -70,9 +72,9 @@ export default function SetRow({ exam, practice, next, fresh, saved, onStart }) 
             variant={next ? 'primary' : 'secondary'}
             onClick={() => onStart(exam)}
             className={`self-start ${STRETCH}`}
-            aria-label={`${exam.mine ? 'Take again' : 'Start'}: ${exam.title}`}
+            aria-label={`${verb}: ${exam.title}`}
           >
-            <Play size={14} strokeWidth={1.75} aria-hidden="true" /> {exam.mine ? 'Take again' : 'Start'}
+            <Play size={14} strokeWidth={1.75} aria-hidden="true" /> {verb}
           </Button>
         )}
       </article>

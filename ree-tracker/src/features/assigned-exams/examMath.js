@@ -107,6 +107,12 @@ export function learnerSection(exam) {
 /** Done: taken timed at least once, or every item answered (untimed practice counts). */
 export const isDone = (exam) => !!exam?.mine || (exam?.practised?.answered ?? 0) >= (exam?.itemCount || Infinity);
 
+/** How many items are left in a set the learner has started, in any mode; 0 when none is answered, or every one. */
+export const leftToPractise = (exam) => {
+  const answered = exam?.practised?.answered || 0;
+  return answered > 0 ? Math.max(0, exam.itemCount - answered) : 0;
+};
+
 /** "Practised 120 of 294 · 78% right": the set's items answered in any mode, each by its latest answer. */
 export function practisedLine(practised, itemCount) {
   if (!practised?.answered) return null;

@@ -32,7 +32,7 @@ import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
 import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
-import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME } from './examMath';
+import { examLength, isDone, isNewFor, learnerSection, leftToPractise, PASS, RESUME } from './examMath';
 import { labelText, setLabel } from './setLabel';
 import { examParts, partLabel } from './parts';
 import { FOLD_ABOVE, nextSet, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
@@ -60,6 +60,7 @@ function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onTog
   const next = nextSet(block.exams, ctx.sectionOf);
   const unfinished = saved && block.exams.find((e) => e.id === saved.assignedExamId && !['shut', 'upcoming'].includes(learnerSection(e)));
   const lead = unfinished || next;
+  const verb = unfinished ? 'Resume' : lead && startsAsPractice(lead, ctx.sectionOf(lead)) && leftToPractise(lead) > 0 ? 'Continue' : 'Start';
   return (
     <GroupCard
       block={block}
@@ -81,10 +82,10 @@ function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onTog
               size="sm"
               onClick={() => (unfinished ? navigate('/simulator', { state: RESUME }) : onStart(lead))}
               className="shrink-0"
-              aria-label={`${unfinished ? 'Resume' : 'Start'}: ${lead.title}`}
+              aria-label={`${verb}: ${lead.title}`}
             >
               {unfinished ? <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> : <Play size={14} strokeWidth={1.75} aria-hidden="true" />}
-              {unfinished ? 'Resume' : 'Start'}
+              {verb}
             </Button>
           )}
         </div>
@@ -126,8 +127,11 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
   const [state, setState] = useState({ loading: false, error: '' });
   // A long paper can be taken a part at a time; a battle is always on all of it.
   const parts = examParts(exam);
-  const [pick, setPick] = useState('');
-  const part = mode === 'battle' ? null : parts[pick === '' ? -1 : Number(pick)] || null;
+  // Practice on a set already started carries on with the items not answered yet.
+  const left = mode === 'practice' ? leftToPractise(exam) : 0;
+  const [picked, setPick] = useState(null);
+  const pick = picked === null || (picked === 'left' && !left) ? (left ? 'left' : 'all') : picked;
+  const part = mode === 'battle' ? null : parts[pick] || null;
   const length = examLength((part || exam).timeLimitSecs);
   // The simulator holds one timed sitting at a time: starting another replaces it.
   const [saved] = useState(() => savedSitting());
@@ -145,7 +149,9 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
       const run = await getAssignedExamRun(exam.id);
       const questions = part ? run.questions.slice(part.from - 1, part.to) : run.questions;
       if (mode === 'practice') {
-        launchPractice(navigate, itemsPreset(questions, { keepOrder: true }));
+        const answered = new Set(pick === 'left' ? run.answeredIds : []);
+        const rest = questions.filter((q) => !answered.has(q.id));
+        launchPractice(navigate, itemsPreset(rest.length ? rest : questions, { keepOrder: true }));
         return;
       }
       navigate('/simulator', {
@@ -166,7 +172,7 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
 
   const note = {
     timed: part ? `${length} on the clock for these ${part.to - part.from + 1} items. A part is for practice: it doesn’t set your place or count for your reviewer. For those, take all ${exam.itemCount} items, best while they’re still new to you.` : `${length} on the clock; when it runs out, your answers are submitted. Answers and explanations show after you submit. ${exam.mine ? 'Your first timed try is the one that sets your place and your reviewer’s results; this one counts toward your best.' : 'Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.'}`,
-    practice: 'No time limit. Each answer and its explanation show as you go, in the same order. It goes into your own review and mistakes, not your reviewer’s results.',
+    practice: `${pick === 'left' ? 'Picks up with the items you haven’t answered. ' : ''}No time limit. Each answer and its explanation show as you go, in the same order. It goes into your own review and mistakes, not your reviewer’s results. Stop whenever you like: next time it carries on with what’s left.`,
     battle: `Race friends on the same ${exam.itemCount} items with the same ${length}. Ranked: your rating moves. You get a code to share in the lobby.`,
   }[mode];
 
@@ -198,10 +204,11 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
       <div className="mt-4 flex flex-col gap-2">
         <p className="text-sm font-medium text-textMain" aria-hidden="true">How do you want to take it?</p>
         <SegmentedControl label="How do you want to take it?" value={mode} onChange={setMode} options={MODES} />
-        {parts.length > 0 && mode !== 'battle' && (
+        {(parts.length > 0 || left > 0) && mode !== 'battle' && (
           <FormField label="How much of it?">
             <Select value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">All {exam.itemCount} items · {examLength(exam.timeLimitSecs)}</option>
+              {left > 0 && <option value="left">What’s left · {left} {left === 1 ? 'item' : 'items'}</option>}
+              <option value="all">All {exam.itemCount} items · {examLength(exam.timeLimitSecs)}</option>
               {parts.map((p, i) => <option key={p.from} value={i}>{partLabel(p)} · {examLength(p.timeLimitSecs)}</option>)}
             </Select>
           </FormField>
