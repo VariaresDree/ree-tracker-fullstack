@@ -7,6 +7,7 @@ import { auth } from '../config/firebaseDb';
 import { TOS as fallbackTOS } from '../config/constants';
 import { updateCommandParameters, apiRequest } from '../services/dbQueries';
 import { clearedAnalytics } from '../services/clearedAnalytics';
+import { trackSave } from '../services/answerSaves';
 import { dropLegacyLedger } from '../services/simulationLedger';
 import { clearUserCaches } from '../services/userCache';
 import {
@@ -119,9 +120,15 @@ export const useStore = create(
       // clears the session pointer. Safe to call when no session is active.
       endSession: async () => {
         cancelDebouncedFlush();
-        const { syncQueue, flushQueueToCloud } = getStore();
-        if (syncQueue.length > 0) await flushQueueToCloud();
-        set({ currentSessionId: null, currentSessionMode: null, currentSubject: null });
+        const { syncQueue, flushQueueToCloud, currentSessionId: ending } = getStore();
+        if (syncQueue.length > 0) await trackSave(flushQueueToCloud());
+        // Another session can start while this one's last answers are saving:
+        // its pointer isn't ours to clear. (With no session, the flush may have
+        // made up an id, which has no mode.)
+        const { currentSessionId, currentSessionMode } = getStore();
+        if (currentSessionId === ending || !currentSessionMode) {
+          set({ currentSessionId: null, currentSessionMode: null, currentSubject: null });
+        }
         // Contextual notification opt-in: the user just finished a session, so
         // they've shown intent. Flip the transient eligibility flag (not
         // persisted) so NotificationOptIn can surface — but only if they haven't

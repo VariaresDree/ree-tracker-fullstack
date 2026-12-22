@@ -9,6 +9,7 @@ import { TOS as fallbackTOS } from '../../config/constants';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useStore } from '../../store/useStore';
 import { syncDashboardStats } from '../../services/analyticsSync';
+import { forgetAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { useEngineActionsSlice } from '../../store/slices';
 import { stratifiedSample } from '../../utils/shuffle';
 import { poolLimit } from '../board-simulator/poolFilters';
@@ -95,6 +96,9 @@ export const useReviewSession = (currentUser, isOnline) => {
     // the learner left mid-session and came back.
     const recordedRef = useRef({ count: 0, correct: 0 });
     // Set while endSession runs, so leaving mid-save doesn't record it twice.
+    // What the store gave this session for holding its answers (holdPractice).
+    const holdRef = useRef(null);
+    const mountedRef = useRef(true);
     const endingRef = useRef(false);
     // The adaptive set's state while one runs (null otherwise): its target,
     // subject, the next pick fetched ahead, and the on-device pool once the
@@ -362,12 +366,16 @@ export const useReviewSession = (currentUser, isOnline) => {
                         : cfg;
             setLastSummary(null);
 
+            // Left while the questions were loading: nothing is open to practise
+            // on, and nothing would let go of the answers again.
+            if (!mountedRef.current) return;
+
             // Bracket the session in the store so the per-answer events know
             // which ExamSession id, mode, and target subject to attach. The
             // backend uses these to auto-upsert the ExamSession row.
             startStoreSession({ mode: 'ACTIVE_REVIEW', subject: cfg.subject });
             // From here answers are saved on the device and sent in groups.
-            holdPractice();
+            holdRef.current = holdPractice();
 
             setSession({
                 isActive: true, loading: false, isFinished: false,
@@ -524,6 +532,7 @@ export const useReviewSession = (currentUser, isOnline) => {
     const endSession = async () => {
         if (isSubmitting) return;
         endingRef.current = true;
+        const hold = holdRef.current;
         clearSavedSession();
         adaptiveRef.current = null;
         setIsSubmitting(true);
@@ -535,7 +544,7 @@ export const useReviewSession = (currentUser, isOnline) => {
             // Nothing answered — just tear down. Still call endStoreSession to
             // clear the session pointer so the next start gets a fresh id.
             await endStoreSession();
-            releasePractice();
+            releasePractice({ hold });
             setIsSubmitting(false);
             // Only formula cards rated (a loop of cards): the summary says so.
             setLastSummary(cardsRated > 0 ? {
@@ -594,11 +603,14 @@ export const useReviewSession = (currentUser, isOnline) => {
                 // This is the session's one dashboard reload: saves that landed
                 // while it ran didn't trigger their own (practiceHold).
                 const fresh = await syncDashboardStats(currentUser.uid).catch(() => null);
-                refreshed = !!fresh;
-                if (fresh?.profile) {
+                // Only once every answer is in: with some still waiting, the
+                // server's counts would hide them, and a reload is still owed.
+                const allSaved = !(useStore.getState().syncQueue?.length > 0);
+                refreshed = !!fresh && allSaved;
+                if (fresh?.profile && allSaved) {
                     // That reload MERGES, keeping a higher local count in case the
-                    // server hasn't seen an answer yet. Everything was just sent,
-                    // so the server's own counts replace this device's.
+                    // server hasn't seen an answer yet. It has them all now, so
+                    // its own counts replace this device's.
                     setStats({
                         ...useStore.getState().stats,
                         ...fresh.profile,
@@ -607,7 +619,7 @@ export const useReviewSession = (currentUser, isOnline) => {
                         matrix: fresh.matrix,
                     });
                 }
-                toast.success("Session saved.", { id: toastId });
+                toast.success(allSaved ? "Session saved." : "Saved on this device. It will sync shortly.", { id: toastId });
             } else {
                 // Per-attempt telemetry is already queued via recordAttempt; also
                 // defer the aggregate session summary so nothing is lost offline.
@@ -621,7 +633,8 @@ export const useReviewSession = (currentUser, isOnline) => {
                 : `Sync failed: ${error?.message || 'unknown error'}`;
             toast.error(msg, { id: toastId });
         } finally {
-            releasePractice({ refreshed });
+            releasePractice({ refreshed, hold });
+            forgetAssignedExams();
             setIsSubmitting(false);
             setSession(prev => ({ ...prev, isActive: false, isFinished: true, questions: [] }));
         }
@@ -717,7 +730,7 @@ export const useReviewSession = (currentUser, isOnline) => {
         sessionStartRef.current = Date.now() - (d.elapsedMs || 0);
         restartQuestionClock();
         startStoreSession({ mode: 'ACTIVE_REVIEW', subject: d.config?.subject });
-        holdPractice();
+        holdRef.current = holdPractice();
         setSavedSession(null);
         setLastSummary(null);
         setSession({
@@ -740,11 +753,13 @@ export const useReviewSession = (currentUser, isOnline) => {
     // and the store's session pointer were left behind. Queue the record
     // durably and close the session; there is no screen left to show a summary.
     const leaveRef = useRef(null);
+    useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
     useEffect(() => {
         leaveRef.current = () => {
             if (endingRef.current || !session.isActive) return;
             // First, so the save this starts is followed by the dashboard reload.
-            releasePractice();
+            releasePractice({ hold: holdRef.current });
+            forgetAssignedExams();
             const fresh = telemetryBatchRef.current.slice(recordedRef.current.count);
             if (fresh.length === 0) return;
             const correct = fresh.filter(a => a.isCorrect).length;

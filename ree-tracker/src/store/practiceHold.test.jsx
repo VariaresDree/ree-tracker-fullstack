@@ -190,3 +190,87 @@ describe('the dashboard reload', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
+
+// Leaving with answers waiting puts a save in flight, and the next practice (or
+// a mock board) can start before it lands.
+describe('a session that starts while the last one is still being saved', () => {
+  const slowly = () => { let land; api.mockImplementationOnce(() => new Promise((ok) => { land = () => ok({ updatedTheta: 0.1 }); })); return () => act(async () => { land(); await vi.advanceTimersByTimeAsync(0); }); };
+  const leave = (hold) => act(async () => { store().releasePractice({ hold }); store().endSession(); });
+
+  it('keeps its own session, its own answers and its own hold', async () => {
+    const first = store().currentSessionId;
+    const hold = store().holdPractice();
+    answer(6);
+    const land = slowly();
+    await leave(hold);
+    const second = store().startSession({ mode: 'ACTIVE_REVIEW', subject: 'ESAS' });
+    store().holdPractice();
+    await land();
+    expect(store()).toMatchObject({ currentSessionId: second, currentSubject: 'ESAS' });
+    expect(store().practiceHold).toBeTruthy();
+    answer(3);
+    await act(async () => { store().releasePractice(); await vi.advanceTimersByTimeAsync(0); });
+    expect(saves().map(([, , b]) => [b.sessionId, b.targetSubject, b.attempts.length])).toEqual([[first, 'EE', 6], [second, 'ESAS', 3]]);
+  });
+
+  it('is not let go by the one before it', async () => {
+    const old = store().holdPractice();
+    store().startSession({ mode: 'ACTIVE_REVIEW', subject: 'ESAS' });
+    store().holdPractice();
+    store().releasePractice({ hold: old, refreshed: true });
+    expect(store().practiceHold).toBeTruthy();
+  });
+
+  it('left behind by a failing server, its answers never join the mock board that follows', async () => {
+    render(<App />);
+    const hold = store().holdPractice();
+    const practice = store().currentSessionId;
+    answer(3);
+    api.mockRejectedValue(Object.assign(new Error('busy'), { status: 503 }));
+    await leave(hold);
+    store().startSession({ mode: 'BOARD_SIM', subject: 'EE', sessionId: 'MOCK' });
+    api.mockResolvedValue({ updatedTheta: 0.1 });
+    await wait(2 * MINUTE);
+    expect(saves().at(-1)[2]).toMatchObject({ sessionId: practice, mode: 'ACTIVE_REVIEW' });
+    expect(store().currentSessionId).toBe('MOCK');
+  });
+
+  it('ending with no session still clears the one the save made up', async () => {
+    useStore.setState({ currentSessionId: null, currentSessionMode: null, currentSubject: null });
+    answer();
+    await act(() => store().endSession());
+    expect(store().currentSessionId).toBeNull();
+  });
+});
+
+describe('answers the page-hide send got through', () => {
+  it('leave a reload owed', async () => {
+    render(<App />);
+    answer();
+    await act(async () => { store().dropSent(new Set(store().syncQueue.map((a) => a.id))); });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('settle the status even when a second send of them fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    answer();
+    let fail;
+    api.mockImplementationOnce(() => new Promise((_, no) => { fail = () => no(Object.assign(new Error('busy'), { status: 503 })); }));
+    await wait(2 * SECOND);
+    store().dropSent(new Set(store().syncQueue.map((a) => a.id)));
+    await act(async () => { fail(); await vi.advanceTimersByTimeAsync(0); });
+    expect(store()).toMatchObject({ syncQueue: [], syncStatus: 'synced' });
+  });
+});
+
+it('letting go tells the next screen a save is out', async () => {
+  const { answersSaved } = await import('../services/answerSaves');
+  store().holdPractice();
+  answer(2);
+  let land;
+  api.mockImplementationOnce(() => new Promise((ok) => { land = () => ok({ updatedTheta: 0.1 }); }));
+  act(() => { store().releasePractice(); });
+  expect(answersSaved()).not.toBeNull();
+  await act(async () => { land(); await vi.advanceTimersByTimeAsync(0); });
+  expect(answersSaved()).toBeNull();
+});

@@ -1,4 +1,5 @@
 // src/services/dbQueries.js
+import { answersSaved, pickedFromAnswers } from './answerSaves';
 import { auth } from '../config/firebaseDb';
 import { invalidateDashboardSeed } from './dashboardSeed';
 import { fnv1a } from '../utils/contentHash';
@@ -68,6 +69,10 @@ export const apiRequest = async (endpoint, method = 'GET', body = null, { timeou
     if (shouldShortCircuit()) {
         throw new Error('[OFFLINE]');
     }
+
+    // Practice may have just been left with its last answers still on the way.
+    const save = method === 'GET' && pickedFromAnswers(endpoint) ? answersSaved() : null;
+    if (save) await save;
 
     const token = await getAuthToken(user, freshToken);
     const url = `${import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000'}${endpoint}`;

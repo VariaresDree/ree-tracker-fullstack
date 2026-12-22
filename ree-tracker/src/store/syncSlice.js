@@ -10,6 +10,7 @@ import { calculateUpdatedStats } from '../utils/irtMath';
 import { stableBatchKey } from '../utils/contentHash';
 import { classifySyncError, createBackoff, SYNC_OUTCOME } from '../services/syncPolicy';
 import { confidenceField } from '../utils/confidence';
+import { trackSave } from '../services/answerSaves';
 import { nextBatch, practiceBatchDue, toWire } from './syncBatch';
 
 // Module-scope debounce handle for the per-answer event-driven sync.
@@ -120,17 +121,26 @@ export const createSyncSlice = (set, getStore) => ({
   // Practice is open with a session running, so answers wait to be sent in
   // groups (syncBatch.practiceBatchDue). Each is still saved on the device as
   // it is given; only the network send waits. Never persisted: after a restart
-  // nothing is holding, and the queue goes at the next check.
+  // nothing is holding, and the queue goes at the next check. Holds the id of
+  // the session that asked, so an earlier one can't let go for it.
   practiceHold: false,
   // A save landed that the dashboard numbers don't show yet. The app-wide sync
   // hook reloads them once, when nothing is held (hooks/useSyncLifecycle).
   // Not persisted: opening the app loads them anyway.
   refreshOwed: false,
-  holdPractice: () => set({ practiceHold: true }),
-  // Practice ended or was left. `refreshed`: it already reloaded the numbers.
-  releasePractice: ({ refreshed = false } = {}) => {
+  holdPractice: () => {
+    const hold = getStore().currentSessionId || true;
+    set({ practiceHold: hold });
+    return hold;
+  },
+  // Practice ended or was left. `hold`: what holdPractice returned to it; when
+  // another session has started holding since, that one carries on.
+  // `refreshed`: it already reloaded the numbers.
+  releasePractice: ({ refreshed = false, hold } = {}) => {
+    const { practiceHold, syncQueue, flushQueueToCloud } = getStore();
+    if (hold && practiceHold && practiceHold !== hold) return;
     set({ practiceHold: false, ...(refreshed ? { refreshOwed: false } : {}) });
-    if (getStore().syncQueue.length > 0) getStore().flushQueueToCloud();
+    if (syncQueue.length > 0) trackSave(flushQueueToCloud());
   },
 
   // High-level per-answer event handler — the single entry point every
@@ -394,6 +404,9 @@ export const createSyncSlice = (set, getStore) => ({
           syncBackoff.recordFailure();
           set({ syncStatus: 'error' });
         }
+        // The send on page hide got the same answers through meanwhile, so
+        // nothing is waiting after all (dropSent).
+        if (outcome !== SYNC_OUTCOME.PERMANENT && getStore().syncQueue.length === 0) set({ syncStatus: 'synced' });
         return false;
       }
     };
