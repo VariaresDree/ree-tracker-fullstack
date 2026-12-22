@@ -76,12 +76,11 @@ function invalidateAll() {
  */
 function clearOnWrite(req, res, next) {
     if (req.method === 'GET') return next();
-    for (const reply of ['json', 'end']) { // `end` alone for a reply with no body
-        if (typeof res[reply] !== 'function') continue;
-        const send = res[reply].bind(res);
-        res[reply] = (...args) => {
+    if (typeof res.json === 'function') {
+        const json = res.json.bind(res);
+        res.json = (body) => {
             if (res.statusCode < 300 || res.statusCode >= 500) invalidateAll();
-            return send(...args);
+            return json(body);
         };
     }
     return next();

@@ -67,8 +67,8 @@ describe('what each set covers', () => {
         const set = await prisma.assignedExam.create({ data: { title: `${RUN} mix`, subject: 'EE', questionIds: [Q('t1'), Q(1), Q('t2'), Q('gone')], timeLimitSecs: 600, status: 'draft' } });
         const row = (await assignedExams.listForAdmin()).find((e) => e.id === set.id);
         expect(row.topics).toEqual([
-            { subject: 'EE', topic: `${RUN} Relays`, count: 2, order: 7 },
-            { subject: 'EE', topic: 'Circuits', count: 1, order: null },
+            { subject: 'EE', topic: `${RUN} Relays`, count: 2 },
+            { subject: 'EE', topic: 'Circuits', count: 1 },
         ]);
         await prisma.assignedExam.delete({ where: { id: set.id } });
         await prisma.question.deleteMany({ where: { topicId: topic.id } });
@@ -87,7 +87,9 @@ describe('assigned exam sittings', () => {
     it('gives the learner their tries and the class average of first sittings', async () => {
         const mine = (await assignedExams.listForLearner(U(1))).find((e) => e.id === examId);
         expect(mine).toMatchObject({ itemCount: 5, mine: { attempts: 2, first: 40, best: 100, lastSessionId: S(2) }, class: { average: 60, takers: 3 } });
-        expect(mine.topics).toEqual([{ subject: 'EE', topic: 'Circuits', count: 5, order: null }]);
+        expect(mine.topics).toEqual([{ subject: 'EE', topic: 'Circuits', count: 5 }]);
+        // Their latest answers: a 40% first try, then all five right.
+        expect(mine.practised).toEqual({ answered: 5, right: 5 });
     });
 
     it('gives the reviewer every learner’s first sitting and the questions from first sittings', async () => {

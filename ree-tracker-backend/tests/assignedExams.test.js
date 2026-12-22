@@ -35,12 +35,12 @@ describe('mainSubject', () => {
 describe('topicsOf', () => {
     it('counts each subject and topic, biggest first, merging spellings', () => {
         expect(topicsOf([
-            { subject: 'EE', subtopic: 'Circuits', n: 1, order: null },
-            { subject: 'Math', subtopic: 'Trigonometry', n: 1, order: 2 },
-            { subject: 'Mathematics', subtopic: 'Trigonometry', n: 1, order: 2 },
+            { subject: 'EE', subtopic: 'Circuits', n: 1 },
+            { subject: 'Math', subtopic: 'Trigonometry', n: 1 },
+            { subject: 'Mathematics', subtopic: 'Trigonometry', n: 1 },
         ])).toEqual([
-            { subject: 'Mathematics', topic: 'Trigonometry', count: 2, order: 2 },
-            { subject: 'EE', topic: 'Circuits', count: 1, order: null },
+            { subject: 'Mathematics', topic: 'Trigonometry', count: 2 },
+            { subject: 'EE', topic: 'Circuits', count: 1 },
         ]);
         expect(topicsOf(undefined)).toEqual([]);
     });
@@ -182,8 +182,8 @@ describe('admin assigned-exam routes', () => {
 
     it('lists every exam with its item count', async () => {
         exam.findMany.mockResolvedValue([{ id: 'x1', title: 'A', questionIds: ids(7) }]);
-        prisma.$queryRaw.mockImplementation(async (sql) => (sql.join('?').includes('"AssignedExam"') ? [{ setId: 'x1', subject: 'EE', subtopic: 'Circuits', order: null, n: 7 }] : []));
+        prisma.$queryRaw.mockImplementation(async (sql) => (sql.join('?').includes('"AssignedExam"') ? [{ setId: 'x1', subject: 'EE', subtopic: 'Circuits', n: 7 }] : []));
         const res = await request(app).get('/api/admin/assigned-exams').set(as('admin'));
-        expect(res.body.items).toEqual([{ id: 'x1', title: 'A', questionIds: ids(7), itemCount: 7, availability: 'open', topics: [{ subject: 'EE', topic: 'Circuits', count: 7, order: null }], takers: 0, average: null }]);
+        expect(res.body.items).toEqual([{ id: 'x1', title: 'A', questionIds: ids(7), itemCount: 7, availability: 'open', topics: [{ subject: 'EE', topic: 'Circuits', count: 7 }], takers: 0, average: null }]);
     });
 });

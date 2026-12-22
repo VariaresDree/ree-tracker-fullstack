@@ -84,10 +84,8 @@ const PASS = 70;
 
 /**
  * Pure: an exam's questions counted by subject and label (topicsByExam) → what
- * it covers, [{ subject, topic, count, order }], biggest share first (order: the
- * topic's place in the syllabus, Topic.sortOrder; null when the questions have
- * no topic row). The lists sort and filter by these; `subtopic` holds the
- * topic's name.
+ * it covers, [{ subject, topic, count }], biggest share first. The lists sort and
+ * filter by these; `subtopic` holds the topic's name.
  */
 function topicsOf(groups) {
     const counts = new Map();
@@ -96,7 +94,7 @@ function topicsOf(groups) {
         const key = `${subject}\u0000${g.subtopic}`;
         const was = counts.get(key);
         if (was) was.count += g.n;
-        else counts.set(key, { subject, topic: g.subtopic, count: g.n, order: g.order ?? null });
+        else counts.set(key, { subject, topic: g.subtopic, count: g.n });
     }
     return [...counts.values()].sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
 }
@@ -109,12 +107,11 @@ function topicsOf(groups) {
  */
 async function topicsByExam(exams) {
     const rows = exams.length ? await prisma.$queryRaw`
-        WITH "bank" AS MATERIALIZED (SELECT "id", "subject", "subtopic", "topicId" FROM "Question")
-        SELECT e."id" AS "setId", b."subject", b."subtopic", MIN(t."sortOrder")::int AS "order", COUNT(*)::int AS "n"
+        WITH "bank" AS MATERIALIZED (SELECT "id", "subject", "subtopic" FROM "Question")
+        SELECT e."id" AS "setId", b."subject", b."subtopic", COUNT(*)::int AS "n"
         FROM "AssignedExam" e
         CROSS JOIN LATERAL unnest(e."questionIds") AS picked("id")
         JOIN "bank" b ON b."id" = picked."id"
-        LEFT JOIN "Topic" t ON t."id" = b."topicId"
         WHERE e."id" = ANY(${exams.map((e) => e.id)}::text[])
         GROUP BY 1, 2, 3` : [];
     const bySet = new Map(exams.map((e) => [e.id, []]));
@@ -390,12 +387,17 @@ async function update(id, input, { quiet = false } = {}) {
 async function setStatusMany(ids, status) {
     const saved = [];
     const firsts = [];
-    for (const id of ids) {
-        const exam = await prisma.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
-        if (!exam) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
-        const { exam: done, first } = await update(id, { ...exam, status }, { quiet: true });
-        saved.push(done);
-        if (first) firsts.push(done);
+    try {
+        for (const id of ids) {
+            const exam = await prisma.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
+            if (!exam) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
+            const { exam: done, first } = await update(id, { ...exam, status }, { quiet: true });
+            saved.push(done);
+            if (first) firsts.push(done);
+        }
+    } finally {
+        // Refused partway, the sets before it are saved, and the router's hook skips a refusal.
+        questionBankCache.invalidateAll();
     }
     announceMany(firsts);
     return saved;

@@ -33,7 +33,7 @@ beforeEach(() => {
     vi.spyOn(prisma.questionAttempt, 'findMany').mockRejectedValue(new Error('reads one row per question in every set'));
     vi.spyOn(prisma, '$queryRaw').mockImplementation(async (sql, ...values) => {
         if (sqlOf(sql).includes('"ExamSession"')) return sittings;
-        if (sqlOf(sql).includes('"AssignedExam"')) return values[0].map((setId) => ({ setId, subject: 'EE', subtopic: 'Machines', order: 1, n: 2 }));
+        if (sqlOf(sql).includes('"AssignedExam"')) return values[0].map((setId) => ({ setId, subject: 'EE', subtopic: 'Machines', n: 2 }));
         return answers[values[0]];
     });
 });
@@ -69,6 +69,15 @@ describe('the learner’s Assigned list', () => {
 });
 
 describe('an admin’s change shows at once', () => {
+    // Sets are saved one at a time, so the ones before a refusal are already changed.
+    it('publishing several that stops partway still shows the ones that were saved', async () => {
+        vi.spyOn(prisma.assignedExam, 'findUnique').mockResolvedValue(null);
+        expect(await assignedExams.listForLearner('ben')).toHaveLength(2);
+        exams = [exams[0]];
+        await expect(assignedExams.setStatusMany(['e2', 'gone'], 'draft')).rejects.toMatchObject({ status: 404 });
+        expect(await assignedExams.listForLearner('ben')).toHaveLength(1);
+    });
+
     it('any change to the sets drops the kept list', async () => {
         vi.spyOn(prisma.user, 'upsert').mockResolvedValue({ id: 'admin' });
         vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'ADMIN' });
