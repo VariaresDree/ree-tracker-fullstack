@@ -15,6 +15,8 @@
 // Inside a group, sets go by their stored place (sortOrder; Arrange), then by
 // series ("… 1", "… 2") and title.
 import { CANONICAL_SUBJECTS, mainSubject, normalizeSubject, toDisplaySubject } from '@ree/shared';
+import { learnerSection } from './examMath';
+import { setLabel } from './setLabel';
 import { centerOf, codeOf } from './source';
 
 export const WHOLE = 'whole';
@@ -156,6 +158,26 @@ export function matchesSearch(exam, words, context) {
 
 /** A set starts as untimed practice when its section says so (or, unplaced, its kind). */
 export const startsAsPractice = (exam, section) => (section && section.id !== UNSORTED ? section.mode === 'practice' : exam.kind === 'practice-set');
+
+const numberOf = (part) => /(\d+)$/.exec(part || '')?.[1] ?? null;
+
+/**
+ * The set to take next in a card: the first one left in the order shown. A
+ * test waits for its own practice problems (same name and review center, and
+ * the same number when the test has one: Test 1, Practice Problems 1).
+ */
+export function nextSet(exams, sectionOf) {
+  const left = (exams || []).filter((e) => learnerSection(e) === 'todo');
+  const first = left[0];
+  if (!first || startsAsPractice(first, sectionOf(first))) return first;
+  const { name, series, part } = setLabel(first.title);
+  const n = numberOf(part);
+  return left.find((e) => {
+    if (!startsAsPractice(e, sectionOf(e))) return false;
+    const l = setLabel(e.title);
+    return l.name === name && l.series === series && (!n || numberOf(l.part) === n);
+  }) || first;
+}
 
 /** A card's element id, from its key. */
 export const cardId = (key) => `card-${String(key).replace(/[^a-z0-9]+/gi, '-')}`;

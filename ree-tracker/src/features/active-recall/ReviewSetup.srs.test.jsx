@@ -69,6 +69,16 @@ describe('ReviewSetup — due for review', () => {
   });
 });
 
+describe('ReviewSetup — problem sets', () => {
+  it('links to the reviewer’s practice problems, and isn’t there offline', () => {
+    fetchSrsSummary.mockResolvedValue({ due: 0, overdue: 0, total: 0, bySubject: {}, nextDueAt: null });
+    const { rerender } = render(<MemoryRouter><ReviewSetup {...baseProps()} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: /Problem sets/ })).toHaveAttribute('href', '/exams?tab=assigned&view=section&section=practice-problems');
+    rerender(<MemoryRouter><ReviewSetup {...baseProps()} isOnline={false} /></MemoryRouter>);
+    expect(screen.queryByRole('link', { name: /Problem sets/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('ReviewSetup — presets', () => {
   beforeEach(() => {
     fetchSrsSummary.mockResolvedValue({ due: 0, overdue: 0, total: 0, bySubject: {}, nextDueAt: null });

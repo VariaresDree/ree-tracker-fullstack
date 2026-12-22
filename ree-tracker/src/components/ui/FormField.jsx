@@ -7,7 +7,10 @@ import { cn } from './cn';
 // hint/error copy wired up via aria-describedby. Pass a single element child
 // (id is injected) or a render function receiving the a11y props.
 
-export function FormField({ label, hint, error, required, id: idProp, className, children }) {
+// `quietLabel` hides the label from sight on a phone (a screen reader still
+// reads it), for a field whose placeholder or choice already says what it is.
+
+export function FormField({ label, hint, error, required, id: idProp, className, quietLabel = false, children }) {
   const autoId = useId();
   const id = idProp || autoId;
   const hintId = hint && !error ? `${id}-hint` : undefined;
@@ -28,7 +31,7 @@ export function FormField({ label, hint, error, required, id: idProp, className,
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-label">
+      <label htmlFor={id} className={cn('text-label', quietLabel && 'max-sm:sr-only')}>
         {label}
         {required && (
           <span className="ml-1 text-[var(--accent-danger)]" aria-hidden="true">

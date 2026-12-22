@@ -6,7 +6,8 @@ import { OWN } from './source';
 // code (CG2026A, PSept2026L, …, Own sets; shown once there are two), Search (every
 // subject) and the picker for one topic or section. `pickLabel(block)` words
 // each picker entry (the learner's progress, the admin's set count);
-// `children` are the page's own filters, beside the search.
+// `children` are the page's own filters, beside the search. On a phone the
+// labels are only for a screen reader, so the first card shows without scrolling.
 const VIEWS = [{ value: 'topic', label: 'By topic' }, { value: 'section', label: 'By section' }];
 
 export default function ListToolbar({ list, pickLabel, compact = false, searchLabel = 'Find a set', children }) {
@@ -15,9 +16,9 @@ export default function ListToolbar({ list, pickLabel, compact = false, searchLa
   const noun = view === 'section' ? 'Section' : 'Topic';
   // Beside the topic picker on a phone, so it adds no row of its own.
   const codePicker = codes.length > 1 && setCode ? (
-    <FormField label="Review center">
+    <FormField label="Review center" quietLabel>
       <Select value={code} onChange={(e) => setCode(e.target.value)}>
-        <option value="all">All · {total}</option>
+        <option value="all">All centers · {total}</option>
         {codes.map((c) => <option key={c.key} value={c.key}>{c.key === OWN ? 'Own sets' : c.key} · {c.count}</option>)}
       </Select>
     </FormField>
@@ -44,11 +45,11 @@ export default function ListToolbar({ list, pickLabel, compact = false, searchLa
             ? 'grid grid-cols-2 gap-3 items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,18rem)_auto]'
             : 'grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)_auto]'}
         >
-          <FormField label="Search" className={codePicker ? 'col-span-2 lg:col-span-1' : undefined}>
-            <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title, topic or section, any subject" />
+          <FormField label="Search" quietLabel className={codePicker ? 'col-span-2 lg:col-span-1' : undefined}>
+            <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by title, topic or section" />
           </FormField>
           {codePicker}
-          <FormField label={noun} hint={searching ? `A search looks in every ${noun.toLowerCase()}.` : undefined}>
+          <FormField label={noun} quietLabel hint={searching ? `A search looks in every ${noun.toLowerCase()}.` : undefined}>
             <Select value={focus} onChange={(e) => setFocus(e.target.value)} disabled={searching}>
               <option value="all">All {view === 'section' ? 'sections' : 'topics'} · {pickable.length}</option>
               {pickable.map((b) => <option key={b.key} value={b.kind === 'section' ? b.section.id : b.topic?.id ?? 'whole'}>{pickLabel(b)}</option>)}

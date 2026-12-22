@@ -35,7 +35,7 @@ import { savedSitting } from '../exams/savedRuns';
 import { examLength, isDone, isNewFor, learnerSection, PASS, RESUME } from './examMath';
 import { labelText, setLabel } from './setLabel';
 import { examParts, partLabel } from './parts';
-import { FOLD_ABOVE, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
+import { FOLD_ABOVE, nextSet, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
 import ListToolbar from './ListToolbar';
@@ -57,7 +57,7 @@ function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onTog
   const navigate = useNavigate();
   const taken = block.exams.filter(isDone).length;
   const total = block.exams.length;
-  const next = block.exams.find((e) => learnerSection(e) === 'todo');
+  const next = nextSet(block.exams, ctx.sectionOf);
   const unfinished = saved && block.exams.find((e) => e.id === saved.assignedExamId && !['shut', 'upcoming'].includes(learnerSection(e)));
   const lead = unfinished || next;
   return (
@@ -275,7 +275,7 @@ export default function AssignedExamsTab() {
         </Card>
       )}
       <ListToolbar list={{ ...list, setSubject: (v) => { list.setSubject(v); setShow('all'); }, setFocus: (v) => { list.setFocus(v); setShow('all'); } }} pickLabel={pickLabel} compact={!many} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">
         <SegmentedControl
           label="Show"
           size="sm"
@@ -285,7 +285,7 @@ export default function AssignedExamsTab() {
           className="sm:max-w-xs"
         />
         {foldable && (
-          <Button size="sm" variant="ghost" onClick={() => folds.setAll(!folds.allOpen)}>
+          <Button size="sm" variant="ghost" className="max-sm:px-1.5" onClick={() => folds.setAll(!folds.allOpen)}>
             {folds.allOpen ? 'Fold all' : 'Open all'}
           </Button>
         )}
