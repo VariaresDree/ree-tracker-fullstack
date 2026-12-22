@@ -278,7 +278,7 @@ router.post('/submit', authMiddleware, validate(examSubmitSchema), idempotency()
 // Body: {
 //   subject?: string,
 //   recentIds?: string[],
-//   sessionAttempts?: [{ questionId, isCorrect }],
+//   sessionAttempts?: [{ questionId, isCorrect, unsent? }],
 //   poolSize?: number,   // optional candidate-pool size (default 80)
 //   withKey?: boolean    // include answer + fixedExplanation (Practice grades on the device)
 // }
@@ -304,8 +304,9 @@ router.post('/next-item', authMiddleware, validate(nextItemSchema), async (req, 
         }
 
         // Refine prior with this session's attempts so consecutive picks
-        // converge faster than waiting for /submit. The same read tells the
-        // picker which topics the session has already covered.
+        // converge faster than waiting for /submit — only the ones not saved
+        // yet (`unsent`), since the saved level already holds the rest. The same
+        // read, of all of them, tells the picker which topics are covered.
         const coveredTopics = {};
         if (Array.isArray(sessionAttempts) && sessionAttempts.length > 0) {
             const ids = sessionAttempts.map((a) => a.questionId).filter(Boolean);
@@ -319,6 +320,7 @@ router.post('/next-item', authMiddleware, validate(nextItemSchema), async (req, 
                 if (key) coveredTopics[key] = (coveredTopics[key] || 0) + 1;
             }
             const sessionPairs = sessionAttempts
+                .filter((a) => a.unsent !== false)
                 .map((a) => {
                     const q = itemMap[a.questionId];
                     if (!q) return null;

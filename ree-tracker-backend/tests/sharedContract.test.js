@@ -45,6 +45,7 @@ const {
     fallbackDisplayName,
     effectiveStreak,
     longestStreak,
+    currentRun,
     dayBefore,
     lastStudyDay,
     nextManilaMidnight,
@@ -352,6 +353,20 @@ describe('longestStreak — the best run in a study calendar', () => {
         expect(longestStreak({})).toBe(0);
         expect(longestStreak(null)).toBe(0);
         expect(longestStreak({ total: 9, '2026-10-01': 1 })).toBe(1);
+    });
+});
+
+describe('currentRun — the run of study days ending on the latest one', () => {
+    it('counts back from the newest day, in any order, each day once', () => {
+        expect(currentRun(['2026-12-22', '2026-12-20', '2026-12-21', '2026-12-21'])).toBe(3);
+        expect(currentRun(['2026-12-22', '2026-12-20'])).toBe(1);
+        expect(currentRun(['2026-12-31', '2027-01-01'])).toBe(2);
+    });
+
+    it('is 0 with no days, and ignores malformed ones', () => {
+        expect(currentRun([])).toBe(0);
+        expect(currentRun(null)).toBe(0);
+        expect(currentRun(['2026-12-22', 'total', null])).toBe(1);
     });
 });
 

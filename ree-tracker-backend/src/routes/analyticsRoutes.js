@@ -308,6 +308,8 @@ router.post('/telemetry-bulk', authMiddleware, validate(telemetryBulkSchema), id
             success: true,
             updatedTheta: result.updatedTheta,
             written: result.written,
+            // Answers whose question isn't in the bank: not saved.
+            skipped: result.skipped,
             sessionId: result.sessionId,
         });
     } catch (error) {

@@ -21,13 +21,16 @@ vi.mock('../../services/dbQueries', () => ({
   fetchSrsDue: vi.fn(),
   fetchTodayLoop: vi.fn(),
   fetchNextItem: vi.fn(),
-  getAnalyticsProfile: vi.fn(() => Promise.resolve(null)),
   apiRequest: vi.fn(() => Promise.resolve({})),
   updateQuestionInBank: vi.fn(),
   saveQuestionToBank: vi.fn(),
   saveBookmark: vi.fn(),
   removeBookmark: vi.fn(),
 }));
+const syncDashboardStats = vi.fn(() => Promise.resolve(null));
+vi.mock('../../services/analyticsSync', () => ({ syncDashboardStats: (...a) => syncDashboardStats(...a) }));
+const forgetAssignedExams = vi.fn();
+vi.mock('../assigned-exams/assignedExamsApi', () => ({ forgetAssignedExams: () => forgetAssignedExams() }));
 const engine = {
   dynamicTOS: {},
   setStats: vi.fn(),
@@ -35,11 +38,14 @@ const engine = {
   queuePendingWrite: vi.fn(),
   startSession: vi.fn(),
   endSession: vi.fn(() => Promise.resolve()),
+  holdPractice: vi.fn(() => 'hold-1'),
+  releasePractice: vi.fn(),
 };
+let syncQueue = [];
 const reportQuestion = vi.fn();
 vi.mock('../../services/reportQuestion', () => ({ reportQuestion: (...a) => reportQuestion(...a) }));
 vi.mock('../../store/slices', () => ({ useEngineActionsSlice: () => engine }));
-vi.mock('../../store/useStore', () => ({ useStore: { getState: () => ({ stats: {}, dynamicTOS: {}, }) } }));
+vi.mock('../../store/useStore', () => ({ useStore: { getState: () => ({ stats: {}, dynamicTOS: {}, syncQueue }) } }));
 
 const toast = (await import('react-hot-toast')).default;
 const { fetchBookmarks } = await import('../../services/bookmarks');
@@ -56,6 +62,7 @@ const setup = (online = true) => renderHook(() => useReviewSession({ uid: 'u1' }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  syncQueue = [];
   fetchBookmarks.mockResolvedValue(saved);
 });
 
@@ -455,7 +462,7 @@ describe('adaptive set', () => {
 
     pickAnswer(result, 'A');
     // fetched while the solution shows, with this session's answer
-    expect(fetchNextItem).toHaveBeenLastCalledWith({ subject: 'EE', sessionAttempts: [{ questionId: 'a1', isCorrect: true }], recentIds: ['a1'] });
+    expect(fetchNextItem).toHaveBeenLastCalledWith({ subject: 'EE', sessionAttempts: [{ questionId: 'a1', isCorrect: true, unsent: false }], recentIds: ['a1'] });
     await act(async () => { result.current.loadNextQuestion(); });
     expect(result.current.session.questions.map((x) => x.id)).toEqual(['a1', 'a2']);
     expect(result.current.session.currentIndex).toBe(1);
@@ -466,6 +473,20 @@ describe('adaptive set', () => {
     await act(async () => { result.current.loadNextQuestion(); });
     expect(result.current.session.isActive).toBe(false);
     expect(result.current.lastSummary).toMatchObject({ total: 2, correct: 1 });
+  });
+
+  it('says which answers the server hasn’t had yet, so none counts twice', async () => {
+    let n = 0;
+    fetchNextItem.mockImplementation(async () => ({ item: q(`a${++n}`, 'EE', 'Machines'), ability: null }));
+    const { result } = setup();
+    await act(() => result.current.startSession(adaptivePreset({ subject: 'EE', count: 4 })));
+    pickAnswer(result, 'A');
+    await act(async () => { result.current.loadNextQuestion(); });
+    syncQueue = [{ id: 'x', questionId: 'a2' }]; // a1 has been sent, a2 is held
+    pickAnswer(result, 'B');
+    expect(fetchNextItem).toHaveBeenLastCalledWith(expect.objectContaining({ sessionAttempts: [
+      { questionId: 'a1', isCorrect: true, unsent: false }, { questionId: 'a2', isCorrect: false, unsent: true },
+    ] }));
   });
 
   it('carries on with the device picker when the server is out of reach', async () => {
@@ -624,5 +645,135 @@ describe('question bank source', () => {
     expect(fetchVaultQuestions.mock.calls.map((c) => c[2])).toEqual([150, 1000]);
     expect(result.current.session.questions).toHaveLength(20);
     expect(result.current.session.questions.every((x) => x.type === 'calculation')).toBe(true);
+  });
+});
+
+describe('holding answers while practice is open', () => {
+  const start = async (hook) => {
+    fetchSmartDrillQuestions.mockResolvedValue({ items: [q('h1', 'EE', 'Protection'), q('h2', 'EE', 'Protection')] });
+    await act(() => hook.result.current.startSession(drillPreset({ topic: 'Protection', subject: 'EE', count: 2 })));
+  };
+  const answerOne = ({ result }) => {
+    act(() => result.current.setSession((s) => ({ ...s, confidence: 'MED' })));
+    act(() => result.current.handleAnswerSelection('A'));
+  };
+  const order = (a, b) => expect(a.mock.invocationCallOrder[0]).toBeLessThan(b.mock.invocationCallOrder[0]);
+
+  it('starts with the session, not on the setup screen', async () => {
+    const hook = setup();
+    expect(engine.holdPractice).not.toHaveBeenCalled();
+    await start(hook);
+    expect(engine.holdPractice).toHaveBeenCalledTimes(1);
+    order(engine.startSession, engine.holdPractice);
+  });
+
+  it('ending refreshes the numbers once, from the server’s own counts, then lets go', async () => {
+    syncDashboardStats.mockResolvedValueOnce({ profile: { totalAnswered: 41 }, activityCalendar: { '2026-12-22': 1 }, microTopics: { Relays: {} }, matrix: { hc: 1 } });
+    const hook = setup();
+    await start(hook);
+    answerOne(hook);
+    await act(() => hook.result.current.endSession());
+    expect(syncDashboardStats).toHaveBeenCalledTimes(1);
+    expect(syncDashboardStats).toHaveBeenCalledWith('u1');
+    // A replacement, not a merge: a count this device had too high comes down.
+    expect(engine.setStats).toHaveBeenCalledWith(expect.objectContaining({ totalAnswered: 41, activityCalendar: { '2026-12-22': 1 }, microTopics: { Relays: {} }, matrix: { hc: 1 } }));
+    expect(engine.releasePractice).toHaveBeenCalledTimes(1);
+    expect(engine.releasePractice).toHaveBeenCalledWith({ refreshed: true, hold: 'hold-1' });
+    order(engine.endSession, syncDashboardStats);
+  });
+
+  it('a refresh that fails still ends the session and leaves the reload owed', async () => {
+    syncDashboardStats.mockRejectedValueOnce(new Error('[OFFLINE]'));
+    const hook = setup();
+    await start(hook);
+    answerOne(hook);
+    await act(() => hook.result.current.endSession());
+    expect(engine.releasePractice).toHaveBeenCalledWith({ refreshed: false, hold: 'hold-1' });
+    expect(toast.success).toHaveBeenCalledWith('Session saved.', expect.anything());
+    expect(hook.result.current.session.isActive).toBe(false);
+  });
+
+  it('ending offline, or with nothing answered, lets go too', async () => {
+    const empty = setup();
+    await start(empty);
+    await act(() => empty.result.current.endSession());
+    expect(engine.releasePractice).toHaveBeenCalledTimes(1);
+    expect(syncDashboardStats).not.toHaveBeenCalled();
+    const offline = setup();
+    await start(offline);
+    answerOne(offline);
+    offline.rerender();
+    await act(() => offline.result.current.endSession());
+    expect(engine.releasePractice).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaving lets go before the session closes, so its last save reloads the numbers once', async () => {
+    const hook = setup();
+    await start(hook);
+    answerOne(hook);
+    hook.unmount();
+    expect(engine.releasePractice).toHaveBeenCalledTimes(1);
+    order(engine.releasePractice, engine.endSession);
+  });
+
+  it('leaving without a new answer lets go all the same', async () => {
+    const hook = setup();
+    await start(hook);
+    hook.unmount();
+    expect(engine.releasePractice).toHaveBeenCalledTimes(1);
+    expect(engine.queuePendingWrite).not.toHaveBeenCalled();
+  });
+
+  it('resuming a saved session holds again, and leaving then records only the new answers', async () => {
+    const hook = setup();
+    await start(hook);
+    answerOne(hook);
+    hook.unmount();
+    vi.clearAllMocks();
+    const again = setup();
+    expect(engine.holdPractice).not.toHaveBeenCalled();
+    act(() => again.result.current.resumeSession());
+    expect(engine.holdPractice).toHaveBeenCalledTimes(1);
+    answerOne(again);
+    again.unmount();
+    expect(engine.recordAttempt).toHaveBeenCalledTimes(1);
+    expect(engine.queuePendingWrite).toHaveBeenCalledWith('/api/analytics/study-sessions', 'POST', expect.objectContaining({ totalQuestions: 1 }));
+  });
+
+  it('a last save that failed keeps this device’s counts, and says where the answers are', async () => {
+    syncDashboardStats.mockResolvedValueOnce({ profile: { totalAnswered: 40 }, activityCalendar: {}, microTopics: {}, matrix: {} });
+    const hook = setup();
+    await start(hook);
+    answerOne(hook);
+    syncQueue = [{ id: 'x', questionId: 'h1' }];
+    await act(() => hook.result.current.endSession());
+    expect(engine.setStats).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Saved on this device. It will sync shortly.', expect.anything());
+  });
+
+  it('left while still loading, it never starts: nothing would let go again', async () => {
+    let give;
+    fetchSmartDrillQuestions.mockReturnValue(new Promise((ok) => { give = ok; }));
+    const hook = setup();
+    let starting;
+    act(() => { starting = hook.result.current.startSession(drillPreset({ topic: 'Protection', subject: 'EE', count: 2 })); });
+    hook.unmount();
+    give({ items: [q('h1', 'EE', 'Protection'), q('h2', 'EE', 'Protection')] });
+    await starting;
+    expect(engine.startSession).not.toHaveBeenCalled();
+    expect(engine.holdPractice).not.toHaveBeenCalled();
+  });
+
+  it('leaving or ending has the assigned sets counted again', async () => {
+    const hook = setup();
+    await start(hook);
+    answerOne(hook);
+    hook.unmount();
+    expect(forgetAssignedExams).toHaveBeenCalledTimes(1);
+    const again = setup();
+    await start(again);
+    answerOne(again);
+    await act(() => again.result.current.endSession());
+    expect(forgetAssignedExams).toHaveBeenCalledTimes(2);
   });
 });

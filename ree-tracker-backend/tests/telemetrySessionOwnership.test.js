@@ -46,7 +46,7 @@ function makeTxClient(calls) {
             create: rec('examSession.create'),
         },
         activityLog: {
-            findUnique: () => Promise.resolve(null),      // first activity today
+            findMany: () => Promise.resolve([]),          // first activity today
             upsert: rec('activityLog.upsert'),
         },
         userTopicPerformance: { findMany: () => Promise.resolve([]), update: rec('utp.update') },

@@ -6,6 +6,7 @@
 // The order matters: see runChunk.
 const { Prisma } = require('@prisma/client');
 const { randomUUID } = require('crypto');
+const { currentRun } = require('@ree/shared');
 // Single canonical ability estimator: the 3PL Bayesian MLE (engine/irt.updateTheta),
 // replacing the old Rasch gradient step (utils/irtMath.calculateUpdatedTheta). This
 // puts User.thetaRating + standardError on the same scale the CAT prior already
@@ -16,7 +17,7 @@ const { foldCardUpdates } = require('../engine/srs');
 const { paramsForTopic } = require('../config/bktParams');
 const { byAnsweredAt, aggregateTopicRollups, toEstimatorPair, groupPairsBySubject, orderedObservationsByTopic } = require('./telemetryHelpers');
 const { normalizeSubject: canonicalSubject } = require('../utils/subject');
-const { yesterdayManila, manilaDateOf } = require('../utils/manilaDate');
+const { manilaDateOf } = require('../utils/manilaDate');
 
 /**
  * Reduce per-day buckets so they sum to `total`, trimming the most recent days
@@ -108,9 +109,9 @@ async function saveSession(db, { userId, sessionId, mode, targetSubject, rows })
  * the day they synced — an offline batch can legitimately span days.
  *
  * `rows` here are the QuestionAttempt rows as written; `insertedCount` is how
- * many really landed. `firstToday`: this batch holds today's first answers.
+ * many really landed. `addedDay`: a day with no answers before now has some.
  */
-async function saveActivity(db, { userId, rows, insertedCount, today }) {
+async function saveActivity(db, { userId, rows, insertedCount }) {
     const buckets = new Map();
     for (const row of rows) {
         const day = manilaDateOf(row.answeredAt || new Date());
@@ -120,16 +121,14 @@ async function saveActivity(db, { userId, rows, insertedCount, today }) {
         trimBucketsTo(buckets, insertedCount);
     }
 
-    // Decided INSIDE the user lock — see the ordering note on runChunk.
-    const existingToday = await db.activityLog.findUnique({
-        where: { userId_date: { userId, date: today } },
-        select: { userId: true },
-    });
-    // `> 0`, not mere key presence: a day trimmed to zero by the
-    // skipDuplicates race writes no ActivityLog row, so treating the key as
-    // activity let a batch advance the streak while recording nothing for
-    // today — and the next batch would then see "first activity" again.
-    const firstToday = !existingToday && (buckets.get(today) || 0) > 0;
+    // Decided INSIDE the user lock — see the ordering note on runChunk. `> 0`,
+    // not mere key presence: a day trimmed to zero by the skipDuplicates race
+    // writes no ActivityLog row, so it adds no study day.
+    const days = [...buckets].filter(([, count]) => count > 0).map(([day]) => day);
+    const known = days.length
+        ? await db.activityLog.findMany({ where: { userId, date: { in: days } }, select: { date: true } })
+        : [];
+    const addedDay = days.length > known.length;
 
     for (const [day, count] of buckets) {
         if (count <= 0) continue;
@@ -139,25 +138,21 @@ async function saveActivity(db, { userId, rows, insertedCount, today }) {
             create: { userId, date: day, count },
         });
     }
-    return { firstToday };
+    return { addedDay };
 }
 
 /**
- * Global Active Streak — advances at most once per Manila day. On the
- * first answered question of a new day we increment if yesterday also
- * had activity, otherwise the run is broken and we reset to 1. Later
- * batches the same day leave the streak untouched (but self-heal to >=1
- * for legacy rows that were stuck at 0 despite activity today).
+ * Global Active Streak: the run of study days ending on the latest one, read
+ * from the study calendar whenever a batch adds a day to it. That can be a day
+ * already past (a session across midnight, an offline batch), which the old
+ * "+1 on the first answer of today" left out. A batch that adds no day leaves
+ * the streak untouched (but self-heals to >=1 for legacy rows stuck at 0).
+ * Whether it is still alive is decided on read (@ree/shared effectiveStreak).
  */
-async function nextStreak(db, { userId, user, firstToday }) {
-    if (firstToday) {
-        const hadYesterday = await db.activityLog.findUnique({
-            where: { userId_date: { userId, date: yesterdayManila() } },
-            select: { userId: true },
-        });
-        return hadYesterday ? (user?.globalStreak ?? 0) + 1 : 1;
-    }
-    return Math.max(user?.globalStreak ?? 0, 1);
+async function nextStreak(db, { userId, user, addedDay }) {
+    if (!addedDay) return Math.max(user?.globalStreak ?? 0, 1);
+    const calendar = await db.activityLog.findMany({ where: { userId }, select: { date: true } });
+    return currentRun(calendar.map((d) => d.date));
 }
 
 /**

@@ -6,15 +6,17 @@
 //
 // Three layers:
 //   1. 15s safety-net interval — catches anything the 1.5s debounce missed.
+//      While practice holds its answers it leaves them until they are due.
 //   2. online-transition flush — drains the queue the moment we reconnect.
 //   3. pagehide/visibility flush — a last-gasp keepalive POST when the tab
-//      closes or backgrounds. The queue is NOT cleared optimistically; the
-//      server's clientAttemptId dedupe makes the next-open re-flush harmless
-//      whether or not this delivery succeeded.
-import { useEffect, useRef } from 'react';
+//      closes or backgrounds. Answers leave the queue only if the server
+//      confirms while the page is still alive; otherwise its clientAttemptId
+//      dedupe makes the next-open re-flush harmless.
+import { useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { auth } from '../config/firebaseDb';
 import { stableBatchKey } from '../utils/contentHash';
+import { nextBatch, practiceBatchDue, toWire } from '../store/syncBatch';
 import { syncDashboardStats } from '../services/analyticsSync';
 import { subscribeConnection, getConnection } from '../services/connection';
 
@@ -29,18 +31,18 @@ export function useSyncLifecycle() {
   // mounted. So an offline batch that synced while the user was on Review,
   // Profile, or Arena left those surfaces' cached numbers stale until the
   // user happened to visit Dashboard again — read as "offline answers don't
-  // tally." This is that syncing->synced watch, moved here (Today and Progress
-  // now subscribe to the payload it refreshes, see useDashboardStats),
-  // mounted once app-wide in App.jsx regardless of route.
-  const syncStatus = useStore((s) => s.syncStatus);
-  const prevSyncStatusRef = useRef(syncStatus);
+  // tally." So the reload lives here (Today and Progress subscribe to the
+  // payload it refreshes, see useDashboardStats), mounted once app-wide in
+  // App.jsx regardless of route. The store marks it owed with every save that
+  // lands (refreshOwed); it waits while practice is holding answers, when
+  // nobody is looking at those numbers, and until the queue has drained.
+  const reloadDue = useStore((s) => !!s.refreshOwed && !s.practiceHold && s.syncStatus === 'synced');
   useEffect(() => {
-    if (prevSyncStatusRef.current === 'syncing' && syncStatus === 'synced') {
-      const uid = auth.currentUser?.uid;
-      if (uid) syncDashboardStats(uid).catch(() => { /* best-effort — the next successful sync retries */ });
-    }
-    prevSyncStatusRef.current = syncStatus;
-  }, [syncStatus]);
+    const uid = auth.currentUser?.uid;
+    if (!reloadDue || !uid) return;
+    useStore.setState({ refreshOwed: false });
+    syncDashboardStats(uid).catch(() => { /* best-effort — the next successful sync retries */ });
+  }, [reloadDue]);
 
   useEffect(() => {
     // Drain BOTH queues: per-attempt telemetry (syncQueue) AND deferred whole
@@ -57,9 +59,13 @@ export function useSyncLifecycle() {
     };
 
     // 1. Safety-net interval — respects the store's exponential backoff so a
-    // persistently-failing backend isn't re-hit every 15s.
+    // persistently-failing backend isn't re-hit every 15s. Answers practice is
+    // holding wait until they are due; whole writes don't.
     const interval = setInterval(() => {
-      if (navigator.onLine && hasPending() && useStore.getState().canAttemptSync()) flush();
+      const s = useStore.getState();
+      if (!navigator.onLine || !hasPending() || !s.canAttemptSync()) return;
+      if (!s.practiceHold || practiceBatchDue(s.syncQueue)) flush();
+      else if ((s.pendingWrites?.length || 0) > 0) s.flushPendingWrites?.();
     }, 15000);
 
     // 2. Reconnect flush — a fresh `online` event is a strong signal, so clear
@@ -110,7 +116,6 @@ export function useSyncLifecycle() {
       // one's analytics. The store's flush quarantines them on the next open.
       if (ownerUid && ownerUid !== user.uid) return;
 
-      const batch = syncQueue.slice(0, KEEPALIVE_MAX_ATTEMPTS);
       // getIdToken() is async, but Firebase caches the current token — read
       // the cached accessToken synchronously; if unavailable, skip (the IDB
       // queue re-flushes on next open either way).
@@ -125,25 +130,33 @@ export function useSyncLifecycle() {
       if (!token) return;
 
       const apiUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
-      const sessionId = currentSessionId || 'pagehide';
-      try {
-        fetch(`${apiUrl}/api/analytics/telemetry-bulk`, {
-          method: 'POST',
-          keepalive: true,
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'Idempotency-Key': stableBatchKey(sessionId, batch.map((a) => a.id)),
-          },
-          body: JSON.stringify({
-            sessionId: currentSessionId || undefined,
-            mode: currentSessionMode || 'ACTIVE_REVIEW',
-            targetSubject: currentSubject || 'BLENDED',
-            attempts: batch.map((a) => ({ ...a, clientAttemptId: a.id })),
-          }),
-        });
-      } catch {
-        // Best effort only — the persisted queue is the source of truth.
+      const current = { sessionId: currentSessionId, mode: currentSessionMode, targetSubject: currentSubject };
+      const send = async ({ sessionId, mode, targetSubject, items }) => {
+        try {
+          const res = await fetch(`${apiUrl}/api/analytics/telemetry-bulk`, {
+            method: 'POST',
+            keepalive: true,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+              'Idempotency-Key': stableBatchKey(sessionId || 'pagehide', items.map((a) => a.id)),
+            },
+            body: JSON.stringify({ sessionId: sessionId || undefined, mode, targetSubject, attempts: items.map(toWire) }),
+          });
+          if (res?.ok) useStore.getState().dropSent(new Set(items.map((a) => a.id)));
+        } catch {
+          // Best effort only — the persisted queue is the source of truth.
+        }
+      };
+      // One request per session, within the keepalive limit for all of them.
+      let rest = syncQueue;
+      let room = KEEPALIVE_MAX_ATTEMPTS;
+      while (room > 0 && rest.length > 0) {
+        const batch = nextBatch(rest, current, room);
+        send(batch);
+        const taken = new Set(batch.items);
+        rest = rest.filter((a) => !taken.has(a));
+        room -= batch.items.length;
       }
     };
     const onVisibility = () => {

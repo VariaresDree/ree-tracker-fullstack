@@ -8,12 +8,16 @@ const logout = vi.fn(async () => {});
 const resetStore = vi.fn(async () => {});
 vi.mock('../services/deviceStore', () => ({ deleteDeviceData: (...a) => deleteDeviceData(...a) }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ logout, currentUser: { uid: 'u1' } }) }));
-vi.mock('../store/useStore', () => ({ useStore: (sel) => sel({ syncQueue: [], pendingWrites: [], resetStore }) }));
+const flushQueueToCloud = vi.fn(async () => {});
+let held = {};
+vi.mock('../store/useStore', () => ({ useStore: (sel) => sel({ syncQueue: [], pendingWrites: [], resetStore, flushQueueToCloud, ...held }) }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }));
 
 const logOut = () => fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
 
 beforeEach(() => {
+  held = {};
+  flushQueueToCloud.mockClear();
   deleteDeviceData.mockClear();
   logout.mockReset();
   logout.mockResolvedValue();
@@ -21,6 +25,15 @@ beforeEach(() => {
 });
 
 describe('Logging out', () => {
+  it('mid-practice, sends the answers being held and counts them truthfully meanwhile', () => {
+    held = { syncQueue: [1, 2, 3, 4], practiceHold: true };
+    const { rerender } = render(<LogoutConfirm open={false} onClose={() => {}} />);
+    expect(flushQueueToCloud).not.toHaveBeenCalled();
+    rerender(<LogoutConfirm open onClose={() => {}} />);
+    expect(flushQueueToCloud).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/4 answers haven’t synced yet/)).toBeInTheDocument();
+  });
+
   it('keeps your files unless you tick the box', async () => {
     render(<LogoutConfirm open onClose={() => {}} />);
     logOut();

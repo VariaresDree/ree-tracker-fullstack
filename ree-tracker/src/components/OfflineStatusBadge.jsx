@@ -10,6 +10,7 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useConnection } from '../hooks/useConnection';
 import { useOfflinePack } from '../hooks/useOfflinePack';
 import { useStore } from '../store/useStore';
+import { PRACTICE_BATCH_SIZE } from '../store/syncBatch';
 import { Suspense, lazy } from 'react';
 // Loaded only when a write has failed for good: most sessions never need it,
 // and it was 5.8 kB of every first download. The service worker precaches it,
@@ -34,7 +35,13 @@ export default function OfflineStatusBadge({ collapsed = false }) {
     const { meta, isRefreshing, refresh } = useOfflinePack();
     // Counts, not the queues: a queue whose contents change at the same
     // length (a write replaced by a newer one) no longer re-renders the badge.
-    const pending = useStore((s) => (s.syncQueue?.length || 0) + (s.pendingWrites?.length || 0));
+    // Answers practice is holding on purpose aren't waiting for anything while
+    // online. Offline they are, and so is a group that should have gone.
+    const pending = useStore((s) => {
+        const answers = s.syncQueue?.length || 0;
+        const held = isOnline && s.practiceHold && answers < PRACTICE_BATCH_SIZE;
+        return (held ? 0 : answers) + (s.pendingWrites?.length || 0);
+    });
     const issues = useStore((s) => s.deadLetters?.length || 0);
     const total = meta?.total || 0;
     const ready = total > 0;

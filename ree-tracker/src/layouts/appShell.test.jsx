@@ -12,7 +12,7 @@ vi.mock('../components/FloatingPomodoro', () => ({ default: () => null }));
 vi.mock('../components/OfflineStatusBadge', () => ({ default: () => <span data-testid="offline-badge" /> }));
 const auth = { currentUser: { displayName: 'Rey', email: 'rey@example.com' }, isAdmin: false, roleResolved: true, logout: vi.fn() };
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
-const storeState = { syncQueue: [], pendingWrites: [], resetStore: vi.fn(), pomodoro: freshPomodoro() };
+const storeState = { syncQueue: [], pendingWrites: [], resetStore: vi.fn(), flushQueueToCloud: vi.fn(), pomodoro: freshPomodoro() };
 vi.mock('../store/useStore', () => ({ useStore: (sel) => sel(storeState) }));
 vi.mock('../store/slices', async () => {
     const { create } = await import('zustand');
