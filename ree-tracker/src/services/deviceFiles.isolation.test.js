@@ -10,6 +10,7 @@ import { SRC_ROOT, listFilesRecursive, walkImports } from '../test/importGraph';
 
 const FORBIDDEN = [
   'store/useStore.js',
+  'store/syncSlice.js',
   'services/dbQueries.js',
   'services/analyticsSync.js',
   'services/writeOrQueue.js',
