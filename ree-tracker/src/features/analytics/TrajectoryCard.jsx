@@ -22,7 +22,7 @@ const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 // understands what they're looking at even before any data lands.
 const pctOf = (w) => Math.round(w * 100);
 const ABOUT_TRAJECTORY =
-  `Your chance of passing under the PRC rule: a 70% weighted average (Mathematics ${pctOf(DEFAULT_SYLLABUS_WEIGHTS.Mathematics)}%, ESAS ${pctOf(DEFAULT_SYLLABUS_WEIGHTS.ESAS)}%, EE ${pctOf(DEFAULT_SYLLABUS_WEIGHTS.EE)}%) with no subject below 50%.`;
+  `Your chance of passing under the PRC rule: a 70% weighted average (Mathematics ${pctOf(DEFAULT_SYLLABUS_WEIGHTS.Mathematics)}%, ESAS ${pctOf(DEFAULT_SYLLABUS_WEIGHTS.ESAS)}%, EE ${pctOf(DEFAULT_SYLLABUS_WEIGHTS.EE)}%) with no subject below 50%. It counts your first try at each question, recent ones most.`;
 
 /** @param {{ answered?: number }} props  answers so far, so "Early estimate" agrees with Today's */
 export function TrajectoryCard({ answered = Infinity } = {}) {
@@ -185,6 +185,8 @@ function SubjectRow({ subject, data, isBinding }) {
           {belowFloor && <span className="sr-only"> — below the {SUBJECT_FLOOR}% floor</span>}
         </span>
       </div>
+      {/* Exactly 0: an older server sends no count, which isn't the same as none. */}
+      {data.answered === 0 && <p className="text-xs text-muted2">No first tries counted yet: average assumed</p>}
       <div className="relative h-2 rounded-full bg-surface3" aria-hidden="true">
         {/* likely range */}
         <div className="absolute inset-y-0 rounded-full opacity-25" style={{ left: `${low}%`, width: `${Math.max(1, high - low)}%`, background: tone }} />

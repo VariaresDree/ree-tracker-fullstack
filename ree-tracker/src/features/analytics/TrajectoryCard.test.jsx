@@ -13,7 +13,7 @@ const { TrajectoryCard } = await import('./TrajectoryCard');
 const snapshot = (over = {}) => ({
   passProbability: 0.18,
   topnotcherProbability: 0.02,
-  modelVersion: 'v2-prc',
+  modelVersion: 'v3-first-tries',
   weakTopics: [{ topic: 'Calculus' }],
   subjectForecasts: {
     conditionalProbability: 0.41,
@@ -50,6 +50,36 @@ describe('TrajectoryCard', () => {
     expect(screen.getByText('Most leverage').parentElement.textContent).toContain('Math');
     // And a way there (2026-11-13).
     expect(screen.getByRole('link', { name: /^Practise Math/ })).toHaveAttribute('href', '/practice');
+  });
+
+  // How many first tries stand behind each subject; the server sends it since v3.
+  const counted = (counts) => {
+    const base = snapshot();
+    const { subjects } = base.subjectForecasts;
+    Object.entries(counts).forEach(([subject, answered]) => { subjects[subject] = { ...subjects[subject], answered }; });
+    forecast = { snapshot: base, loading: false, error: null, recompute: vi.fn() };
+    return render(<MemoryRouter><TrajectoryCard /></MemoryRouter>);
+  };
+  const NO_TRIES = 'No first tries counted yet: average assumed';
+
+  it('says so when a subject has no first tries behind it', () => {
+    counted({ Mathematics: 40, ESAS: 0, EE: 12 });
+    expect(screen.getAllByText(NO_TRIES)).toHaveLength(1);
+  });
+
+  it('a learner with nothing counted sees it on all three', () => {
+    counted({ Mathematics: 0, ESAS: 0, EE: 0 });
+    expect(screen.getAllByText(NO_TRIES)).toHaveLength(3);
+  });
+
+  it('says nothing when the server sends no count (an older one)', () => {
+    counted({});
+    expect(screen.queryByText(NO_TRIES)).toBeNull();
+  });
+
+  it('explains which answers it counts', () => {
+    counted({ Mathematics: 40, ESAS: 30, EE: 12 });
+    expect(screen.getByText(/It counts your first try at each question, recent ones most\./)).toBeInTheDocument();
   });
 
   it('still renders an old v1 snapshot without a projection', () => {
