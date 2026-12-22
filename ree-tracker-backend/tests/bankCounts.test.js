@@ -141,7 +141,9 @@ describe('every file that changes questions is accounted for', () => {
         const writes = /\.question\.(create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany)\(|(INSERT INTO|UPDATE|DELETE FROM) "Question"(?!\w)/;
         const found = files.filter((f) => writes.test(read(f))).sort();
         expect(found).toEqual([...CLEARS_ITSELF, ...BEHIND_THE_ROUTER_HOOK, ...CHANGES_NOTHING_COUNTED].sort());
-        for (const f of [...CLEARS_ITSELF, 'routes/questionRoutes.js', 'routes/configRoutes.js']) expect(read(f), f).toContain('questionBankCache.invalidateAll()');
+        for (const f of [...CLEARS_ITSELF, 'routes/configRoutes.js']) expect(read(f), f).toContain('questionBankCache.invalidateAll()');
+        // Learners' Assigned list is kept with them, so its admin routes clear too.
+        for (const f of ['routes/questionRoutes.js', 'routes/adminAssignedExamRoutes.js', 'routes/adminExamSectionRoutes.js']) expect(read(f), f).toContain('questionBankCache.clearOnWrite');
     });
 
     it('and the ones behind the hook are reached through it only', () => {

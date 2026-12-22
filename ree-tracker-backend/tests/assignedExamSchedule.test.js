@@ -33,6 +33,7 @@ function makeApp() {
 }
 
 beforeEach(() => {
+    vi.spyOn(prisma.assignedExam, 'aggregate').mockResolvedValue({ _count: 1, _max: { updatedAt: new Date(0) } });
     mockPlacement(prisma, vi);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     const role = (id) => ({ id, role: id === 'admin' ? 'ADMIN' : 'USER' });

@@ -10,8 +10,11 @@ const assignedExams = require('../services/assignedExams');
 const { modulePackSchema } = require('../schemas/modulePackSchemas');
 const { importPack } = require('../services/modulePack');
 const logger = require('../utils/logger');
+const questionBankCache = require('../services/questionBankCache');
 
 router.use(authMiddleware, adminMiddleware);
+// Learners' Assigned list is kept between readers (services/assignedExams).
+router.use(questionBankCache.clearOnWrite);
 
 /** The service's own refusals as they are; anything else is logged and a 500. */
 const handle = (what, fn) => async (req, res) => {

@@ -11,6 +11,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
+const questionBankCache = require('../src/services/questionBankCache');
 const { mockPlacement } = require('./helpers/placementMocks');
 const learnerRoutes = require('../src/routes/assignedExamRoutes');
 const adminRoutes = require('../src/routes/adminAssignedExamRoutes');
@@ -32,6 +33,8 @@ function makeApp() {
 }
 
 beforeEach(() => {
+    vi.spyOn(prisma.assignedExam, 'aggregate').mockResolvedValue({ _count: 1, _max: { updatedAt: new Date(0) } });
+    questionBankCache.invalidateAll(); // the published sets are kept between learners
     mockPlacement(prisma, vi);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     const role = (id) => ({ id, role: id === 'admin' ? 'ADMIN' : 'USER' });
@@ -86,7 +89,7 @@ describe('GET /api/assigned-exams (learner)', () => {
         let res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
         expect(res.body.items[0]).toMatchObject({ mine: { attempts: 1, best: 60, first: 60 }, class: null });
         // A sitting deleted from Past sittings is no longer a try (proven against Postgres in assignedExams.dbtest.js).
-        expect(raw.mock.calls[0][0].join('?')).toMatch(/COALESCE\("config"->>'hiddenFromHistory', 'false'\) <> 'true'/);
+        expect(raw.mock.calls.map(([sql]) => sql.join('?')).join()).toMatch(/COALESCE\("config"->>'hiddenFromHistory', 'false'\) <> 'true'/);
 
         raw.mockResolvedValue([sitting('a1', 'ana', 6, 1), sitting('b1', 'ben', 8, 2), sitting('c1', 'cy', 7, 3)]);
         res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
@@ -107,15 +110,17 @@ describe('GET /api/assigned-exams (learner)', () => {
 
     it('counts what the learner has practised of each set, by each item’s latest answer, in one read', async () => {
         vi.spyOn(prisma.assignedExam, 'findMany').mockResolvedValue(published);
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
-        vi.mocked(prisma.questionAttempt.findMany).mockResolvedValue([
-            { questionId: 'q1', isCorrect: true }, { questionId: 'q2', isCorrect: false }, { questionId: 'q3', isCorrect: true },
-        ]);
+        const raw = vi.spyOn(prisma, '$queryRaw').mockImplementation(async (sql) => (sql.join('?').includes('"QuestionAttempt"') ? [
+            { questionId: 'q1', isCorrect: true }, { questionId: 'q2', isCorrect: false }, { questionId: 'q3', isCorrect: true }, { questionId: 'elsewhere', isCorrect: true },
+        ] : []));
         const res = await request(makeApp()).get('/api/assigned-exams').set(as('ana'));
         expect(res.body.items[0].practised).toEqual({ answered: 3, right: 2 });
-        const read = prisma.questionAttempt.findMany.mock.calls[0][0];
-        expect(read).toMatchObject({ where: { userId: 'ana', questionId: { in: ['q1', 'q2', 'q3', 'q4', 'q5'] } }, distinct: ['questionId'], orderBy: { createdAt: 'desc' } });
-        expect(prisma.questionAttempt.findMany).toHaveBeenCalledTimes(1);
+        const reads = raw.mock.calls.filter(([sql]) => sql.join('?').includes('"QuestionAttempt"'));
+        expect(reads).toHaveLength(1);
+        expect(reads[0][0].join('?')).toMatch(/DISTINCT ON \("questionId"\)[\s\S]*ORDER BY "questionId", "createdAt" DESC/);
+        expect(reads[0].slice(1)).toEqual(['ana']);
+        // Never one bound value per question in every set.
+        expect(prisma.questionAttempt.findMany).not.toHaveBeenCalled();
     });
 });
 

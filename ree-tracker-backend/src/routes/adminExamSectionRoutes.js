@@ -9,8 +9,11 @@ const { examSectionCreateSchema, examSectionUpdateSchema, examSectionOrderSchema
 const { AssignedExamError } = require('../services/assignedExams');
 const sections = require('../services/examSections');
 const logger = require('../utils/logger');
+const questionBankCache = require('../services/questionBankCache');
 
 router.use(authMiddleware, adminMiddleware);
+// Learners' Assigned list is kept between readers (services/assignedExams).
+router.use(questionBankCache.clearOnWrite);
 
 const handle = (what, fn) => async (req, res) => {
     try {

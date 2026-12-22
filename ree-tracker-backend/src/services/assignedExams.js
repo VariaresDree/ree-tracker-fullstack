@@ -18,6 +18,7 @@ const questionPool = require('./questionPool');
 const { lockedQuestionIds } = require('./answerGate');
 const pushService = require('./pushService');
 const logger = require('../utils/logger');
+const questionBankCache = require('./questionBankCache');
 const { MIN_ITEMS } = require('../schemas/assignedExamSchemas');
 const { sectionForTitle, kindForSection, homeTopic } = require('./examPlacement');
 
@@ -82,34 +83,40 @@ const CLASS_MIN = 3;
 const PASS = 70;
 
 /**
- * Pure: an exam's question ids and the bank's rows ({id, subject, subtopic})
- * → what it covers, [{ subject, topic, count, order }], biggest share first
- * (order: the topic's place in the syllabus, Topic.sortOrder; null when the
- * question has no topic row). The
- * lists sort and filter by these; `subtopic` holds the topic's name.
+ * Pure: an exam's questions counted by subject and label (topicsByExam) → what
+ * it covers, [{ subject, topic, count }], biggest share first. The lists sort and
+ * filter by these; `subtopic` holds the topic's name.
  */
-function topicsOf(questionIds, rowsById) {
+function topicsOf(groups) {
     const counts = new Map();
-    for (const id of questionIds || []) {
-        const q = rowsById.get(id);
-        if (!q) continue;
-        const subject = normalizeSubject(q.subject);
-        const key = `${subject}\u0000${q.subtopic}`;
+    for (const g of groups || []) {
+        const subject = normalizeSubject(g.subject);
+        const key = `${subject}\u0000${g.subtopic}`;
         const was = counts.get(key);
-        if (was) was.count += 1;
-        else counts.set(key, { subject, topic: q.subtopic, count: 1, order: q.topic?.sortOrder ?? null });
+        if (was) was.count += g.n;
+        else counts.set(key, { subject, topic: g.subtopic, count: g.n });
     }
     return [...counts.values()].sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
 }
 
-/** Every listed exam's topics, from one read of the bank (three short columns per question). */
+/**
+ * Every listed exam's topics, counted in the database: a few rows a set, not one
+ * per question (15,444 of them crossed the network). The bank is scanned once
+ * and matched, which beats looking each question up. A question gone from the
+ * bank isn't counted.
+ */
 async function topicsByExam(exams) {
-    const ids = [...new Set(exams.flatMap((e) => e.questionIds || []))];
-    const rows = ids.length
-        ? await prisma.question.findMany({ where: { id: { in: ids } }, select: { id: true, subject: true, subtopic: true, topic: { select: { sortOrder: true } } } })
-        : [];
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    return new Map(exams.map((e) => [e.id, topicsOf(e.questionIds, byId)]));
+    const rows = exams.length ? await prisma.$queryRaw`
+        WITH "bank" AS MATERIALIZED (SELECT "id", "subject", "subtopic" FROM "Question")
+        SELECT e."id" AS "setId", b."subject", b."subtopic", COUNT(*)::int AS "n"
+        FROM "AssignedExam" e
+        CROSS JOIN LATERAL unnest(e."questionIds") AS picked("id")
+        JOIN "bank" b ON b."id" = picked."id"
+        WHERE e."id" = ANY(${exams.map((e) => e.id)}::text[])
+        GROUP BY 1, 2, 3` : [];
+    const bySet = new Map(exams.map((e) => [e.id, []]));
+    for (const r of rows) bySet.get(r.setId)?.push(r);
+    return new Map([...bySet].map(([id, groups]) => [id, topicsOf(groups)]));
 }
 
 /** The ids still in the bank, in the exam's order, and how many dropped out. */
@@ -380,12 +387,17 @@ async function update(id, input, { quiet = false } = {}) {
 async function setStatusMany(ids, status) {
     const saved = [];
     const firsts = [];
-    for (const id of ids) {
-        const exam = await prisma.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
-        if (!exam) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
-        const { exam: done, first } = await update(id, { ...exam, status }, { quiet: true });
-        saved.push(done);
-        if (first) firsts.push(done);
+    try {
+        for (const id of ids) {
+            const exam = await prisma.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
+            if (!exam) throw new AssignedExamError(404, 'One of those exams isn’t there any more.');
+            const { exam: done, first } = await update(id, { ...exam, status }, { quiet: true });
+            saved.push(done);
+            if (first) firsts.push(done);
+        }
+    } finally {
+        // Refused partway, the sets before it are saved, and the router's hook skips a refusal.
+        questionBankCache.invalidateAll();
     }
     announceMany(firsts);
     return saved;
@@ -481,8 +493,17 @@ async function latestAnswers(userId, exams) {
     return new Map(rows.map((r) => [r.questionId, r.isCorrect]));
 }
 
-/** The published exams, each with this learner's tries and, once they've sat it, the class's. */
-async function listForLearner(userId) {
+// The published sets and what each covers: the same for every learner. It reads
+// all the sets and what each covers (6.7 s a visit on 2026-12-22), so it is
+// kept until a set or a question changes. Whether a set is open is judged per
+// request, never kept. `stamp` tells a set changed by a script or another server,
+// which can't drop this one's copy.
+const BOARD_TTL_MS = 12 * 60 * 60 * 1000; // a question changed straight in the database shows by then
+const boardStamp = async () => {
+    const { _count, _max } = await prisma.assignedExam.aggregate({ _count: true, _max: { updatedAt: true } });
+    return `${_count}:${_max.updatedAt?.getTime()}`;
+};
+const publishedBoard = (stamp) => questionBankCache.load(`assigned-board:${stamp}`, BOARD_TTL_MS, async () => {
     const exams = await prisma.assignedExam.findMany({
         where: { status: 'published' },
         orderBy: { publishedAt: 'desc' },
@@ -491,7 +512,23 @@ async function listForLearner(userId) {
             sectionId: true, topicId: true, sortOrder: true,
         },
     });
-    const [rows, topics, latest] = await Promise.all([sittingsFor(exams.map((e) => e.id)), topicsByExam(exams), latestAnswers(userId, exams)]);
+    return { exams, topics: await topicsByExam(exams) };
+});
+
+/** This learner's latest answer to every question they've met: Map questionId → isCorrect. */
+async function allLatestAnswers(userId) {
+    const rows = await prisma.$queryRaw`
+        SELECT DISTINCT ON ("questionId") "questionId", "isCorrect"
+        FROM "QuestionAttempt"
+        WHERE "userId" = ${userId}
+        ORDER BY "questionId", "createdAt" DESC`;
+    return new Map(rows.map((r) => [r.questionId, r.isCorrect]));
+}
+
+/** The published exams, each with this learner's tries and, once they've sat it, the class's. */
+async function listForLearner(userId) {
+    const [{ exams, topics }, latest] = await Promise.all([boardStamp().then(publishedBoard), allLatestAnswers(userId)]);
+    const rows = await sittingsFor(exams.map((e) => e.id));
     const stats = summarize(rows);
     return exams.map(({ questionIds, ...e }) => {
         const s = stats[e.id];
