@@ -1,8 +1,9 @@
 // src/features/account/OfflineSyncSettings.jsx
 //
 // Offline & sync: the offline question pack (download / refresh, sync issues),
-// the cloud-backup status, and "Restore from cloud backup". The pack control
-// used to live only in the sidebar, and the backup card in Profile → Settings.
+// whether it downloads by itself, the cloud-backup status, and "Restore from
+// cloud backup". The one place for all of it: the shell only says when
+// something is wrong (components/ConnectionNotice).
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
@@ -12,7 +13,7 @@ import { useOfflinePack } from '../../hooks/useOfflinePack';
 import { getPackSize, getPackSizeName } from '../../services/offlinePack';
 import OfflineStatusBadge from '../../components/OfflineStatusBadge';
 import StorageSettings from './StorageSettings';
-import { Button, Modal, SegmentedControl, StatusPill } from '../../components/ui';
+import { Button, Modal, SegmentedControl, StatusPill, Switch } from '../../components/ui';
 import { Cloud } from '../../components/ui/icons';
 
 const STATUS = {
@@ -25,7 +26,7 @@ export default function OfflineSyncSettings() {
   const { currentUser } = useAuth();
   const syncStatus = useStore((s) => s.syncStatus);
   const [confirmRestore, setConfirmRestore] = useState(false);
-  const { meta, isRefreshing, choosePackSize } = useOfflinePack();
+  const { meta, isRefreshing, auto, setAuto, choosePackSize } = useOfflinePack();
   const [packSize, setPackSize] = useState(getPackSizeName);
   const notThatSizeYet = meta?.exists && !isRefreshing && meta.perSubject !== getPackSize();
   const choosePack = (name) => { setPackSize(name); choosePackSize(name); };
@@ -61,8 +62,16 @@ export default function OfflineSyncSettings() {
             ]}
           />
           {notThatSizeYet && (
-            <p role="status" className="text-xs text-muted2">Not downloaded yet. It downloads the next time you open the app online, or tap Refresh.</p>
+            <p role="status" className="text-xs text-muted2">Not downloaded yet. {auto ? 'It downloads the next time you open the app online, or tap Refresh.' : 'Tap Refresh to download it.'}</p>
           )}
+        </div>
+        <div className="mt-4">
+          <Switch
+            label="Download questions automatically"
+            hint="Refreshes the saved questions about once a day. Turn it off to save mobile data; Refresh still works. Your answers always save by themselves."
+            on={auto}
+            onChange={setAuto}
+          />
         </div>
       </div>
 

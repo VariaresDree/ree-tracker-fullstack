@@ -30,14 +30,10 @@ const COUNTS = {
   overall: 'How ready each learner is for the board, out of 100, from first answers in the last 6 months.',
 };
 
-// The dot is decoration: the words carry the meaning.
 function PresenceLine({ presence }) {
   if (!presence || !Number.isFinite(presence.online) || !Number.isFinite(presence.today)) return null;
   return (
-    <p className="text-sm text-muted2 inline-flex items-center gap-1.5">
-      <span aria-hidden="true" className="text-success">●</span>
-      <span>{presence.online} online · {presence.today} today</span>
-    </p>
+    <p className="text-sm text-muted2 tabular-nums">{presence.online} online · {presence.today} today</p>
   );
 }
 

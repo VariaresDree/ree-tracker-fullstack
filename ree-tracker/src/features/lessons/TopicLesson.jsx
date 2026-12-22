@@ -526,7 +526,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
   return (
     <div className="grid grid-cols-[minmax(0,44rem)_15rem] justify-center gap-10 items-start">
       {article}
-      <div className="sticky top-[calc(var(--sticky-top,0.75rem)+0.5rem)] max-h-[calc(100dvh-var(--sticky-top,0.75rem)-2rem)] overflow-y-auto overscroll-contain pr-1">
+      <div className="sticky top-[calc(var(--sticky-top,0.75rem)+0.5rem)] max-h-[calc(100dvh-var(--sticky-top,0.75rem)-2rem)] overflow-y-auto overscroll-contain px-2 -ml-2">
         <nav aria-label="Contents" className="flex flex-col gap-3">
           <ContentsHead read={readCount} total={shown.length} />
           <ContentsList rows={shown} current={current} />

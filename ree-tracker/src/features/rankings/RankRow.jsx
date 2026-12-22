@@ -2,7 +2,8 @@
 // change since last week and the main figure. With `onOpen` the whole row is a
 // button that opens the learner's details; without it (a learner with no place
 // yet, and the pinned copy of your row, which screen readers skip) it is plain.
-// The online dot is decoration: the words ("online", "active today") carry it.
+// Who's online is said in words, first on the small line: a green dot had to be
+// explained, and colour alone said it.
 import { memo } from 'react';
 import Avatar from '../../components/Avatar';
 
@@ -19,22 +20,12 @@ export function ChangeMark({ change, className = '' }) {
   );
 }
 
-export function PresenceDot({ presence }) {
-  if (presence !== 'online' && presence !== 'today') return null;
-  const online = presence === 'online';
-  return (
-    <span className="inline-flex items-center shrink-0">
-      <span
-        aria-hidden="true"
-        className="inline-block w-2 h-2 rounded-full border-2"
-        style={{
-          borderColor: 'var(--accent-success)',
-          background: online ? 'var(--accent-success)' : 'transparent',
-        }}
-      />
-      <span className="sr-only">{online ? 'online' : 'active today'}</span>
-    </span>
-  );
+const PRESENCE = { online: 'Online', today: 'Active today' };
+
+/** "Online" or "Active today", in words; nothing when hidden or away. */
+export function Presence({ presence }) {
+  if (!PRESENCE[presence]) return null;
+  return <span className={presence === 'online' ? 'font-semibold text-success' : undefined}>{PRESENCE[presence]}</span>;
 }
 
 export const RankRow = memo(function RankRow({ uid, rank, name, main, unit, detail, change, presence, me = false, pinned = false, rowRef, onOpen }) {
@@ -60,9 +51,12 @@ export const RankRow = memo(function RankRow({ uid, rank, name, main, unit, deta
           <span className={`flex items-center gap-2 min-w-0 text-sm font-semibold ${me ? 'text-[var(--accent-text)]' : 'text-textMain'}`}>
             <span className="truncate" title={name}>{name}</span>
             {me && <span className="text-micro shrink-0">You</span>}
-            <PresenceDot presence={presence} />
           </span>
-          {detail && <span className="text-micro text-muted2 tabular-nums break-words">{detail}</span>}
+          {(detail || PRESENCE[presence]) && (
+            <span className="text-micro text-muted2 tabular-nums break-words">
+              <Presence presence={presence} />{detail && PRESENCE[presence] && ' · '}{detail}
+            </span>
+          )}
         </span>
         <ChangeMark change={change} className="shrink-0" />
         {main != null && (

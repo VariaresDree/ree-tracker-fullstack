@@ -9,6 +9,7 @@ import { TOS as fallbackTOS } from '../../config/constants';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useStore } from '../../store/useStore';
 import { syncDashboardStats } from '../../services/analyticsSync';
+import { loadSrsSummaryOnce } from '../../hooks/useSrsSummary';
 import { forgetAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { useEngineActionsSlice } from '../../store/slices';
 import { stratifiedSample } from '../../utils/shuffle';
@@ -619,6 +620,8 @@ export const useReviewSession = (currentUser, isOnline) => {
                         matrix: fresh.matrix,
                     });
                 }
+                // The reviews due beside Practice: the ones just done are off it.
+                if (allSaved) loadSrsSummaryOnce().catch(() => {});
                 toast.success(allSaved ? "Session saved." : "Saved on this device. It will sync shortly.", { id: toastId });
             } else {
                 // Per-attempt telemetry is already queued via recordAttempt; also

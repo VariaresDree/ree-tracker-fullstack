@@ -29,6 +29,7 @@ import { Button } from '../components/ui/Button';
 import { Logo } from '../components/ui/Logo';
 import { WifiOff } from '../components/ui/icons';
 import BootSequence from '../components/BootSequence';
+import { clearNavCounts } from '../layouts/navCounts';
 import { AuthContext } from './AuthContext';
 
 // The hardcoded MASTER_ADMIN_EMAILS allowlist that used to live here is gone.
@@ -69,12 +70,17 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const stallTimer = setTimeout(() => setAuthStalled(true), AUTH_STALL_MS);
+    let lastUid;
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       clearTimeout(stallTimer);
       setAuthStalled(false);
       // Before the exam screens can mount and read a draft.
       claimDraftsFor(user?.uid);
+      // The sidebar's counts are the last account's. Not only in logout(): a deleted
+      // account, an expired session or another tab's sign-out only comes here.
+      if (lastUid !== undefined && lastUid !== user?.uid) clearNavCounts();
+      lastUid = user?.uid ?? null;
       setCurrentUser(user);
       // onAuthStateChanged IS the authority on "resolved" — the moment it
       // fires (with a user OR null), loading ends. Everything below (admin

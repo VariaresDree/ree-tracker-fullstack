@@ -54,6 +54,9 @@ vi.mock('../services/pushNotifications', () => ({
 const resetAssignedExamsCache = vi.hoisted(() => vi.fn());
 vi.mock('../features/assigned-exams/assignedExamsApi', () => ({ resetAssignedExamsCache }));
 
+const clearNavCounts = vi.hoisted(() => vi.fn());
+vi.mock('../layouts/navCounts', () => ({ clearNavCounts }));
+
 vi.mock('../store/useStore', () => ({
   useStore: {
     getState: () => ({
@@ -149,6 +152,23 @@ describe('AuthProvider — weak-connection reload never ejects to login', () => 
 
     expect(screen.getByText('APP CONTENT')).toBeInTheDocument();
     expect(screen.queryByText(/still trying to reach your session/i)).not.toBeInTheDocument();
+  });
+});
+
+// Deleting an account, an expired session or a sign-out in another tab never
+// runs logout(): only this listener hears of it.
+describe('AuthProvider — the sidebar\u2019s counts', () => {
+  it('go when the account changes, and stay when the same one is confirmed again', async () => {
+    render(<AuthProvider><div /></AuthProvider>);
+    const session = (user) => act(async () => { authStateCallback(user); });
+    await session({ uid: 'u1', displayName: null });
+    clearNavCounts.mockClear();
+    await session({ uid: 'u1', displayName: null });
+    expect(clearNavCounts).not.toHaveBeenCalled();
+    await session({ uid: 'u2', displayName: null });
+    expect(clearNavCounts).toHaveBeenCalledTimes(1);
+    await session(null);
+    expect(clearNavCounts).toHaveBeenCalledTimes(2);
   });
 });
 

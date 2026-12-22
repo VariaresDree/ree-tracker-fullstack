@@ -1,17 +1,18 @@
 // src/hooks/useOfflinePack.js
 // Keeps the on-device question pack fresh and exposes its state to the UI. On
 // first use (when online) it silently builds/refreshes the pack if it's missing
-// or stale, so a user who later goes offline already has questions cached. Also
-// exposes a manual refresh for the "Download" control in the status badge.
+// or stale, so a user who later goes offline already has questions cached,
+// unless they turned automatic downloads off. Also exposes a manual refresh for
+// Account › Offline & sync.
 //
-// One state for the whole app. Each badge (the shell's and Account › Offline
-// & sync) used to keep its own: both could start a download of the same pack
+// One state for the whole app. The shell and Account › Offline & sync used to
+// keep their own: both could start a download of the same pack
 // at once, and one said "Syncing…" while the other didn't.
 import { useEffect, useSyncExternalStore } from 'react';
 import { refreshOfflinePack } from '../services/dbQueries';
-import { getOfflinePackMeta, savePackSizeName } from '../services/offlinePack';
+import { getOfflinePackMeta, getPackAuto, savePackAuto, savePackSizeName } from '../services/offlinePack';
 
-let state = { meta: null, isRefreshing: false };
+let state = { meta: null, isRefreshing: false, auto: getPackAuto() };
 let inFlight = null;
 let autoBuildChecked = false;
 const listeners = new Set();
@@ -47,11 +48,18 @@ function choosePackSize(name) {
   return Promise.resolve(inFlight).then(refresh);
 }
 
+/** Turn automatic downloads on or off; on fetches now if what's saved is old. */
+function setAuto(auto) {
+  savePackAuto(auto);
+  set({ auto });
+  if (auto) { autoBuildChecked = false; checkOnce().catch(() => {}); }
+}
+
 async function checkOnce() {
   const m = await getOfflinePackMeta();
   set({ meta: m });
   // Build once per app session when online and the pack is empty or stale.
-  if (!autoBuildChecked && navigator.onLine && (!m.exists || m.stale)) {
+  if (state.auto && !autoBuildChecked && navigator.onLine && (!m.exists || m.stale)) {
     autoBuildChecked = true;
     refresh();
   }
@@ -60,12 +68,12 @@ async function checkOnce() {
 export function useOfflinePack() {
   const s = useSyncExternalStore(subscribe, getState, getState);
   useEffect(() => { checkOnce().catch(() => {}); }, []);
-  return { meta: s.meta, isRefreshing: s.isRefreshing, refresh, reloadMeta, choosePackSize };
+  return { meta: s.meta, isRefreshing: s.isRefreshing, auto: s.auto, setAuto, refresh, reloadMeta, choosePackSize };
 }
 
 /** Test seam. */
 export function __resetOfflinePack() {
-  state = { meta: null, isRefreshing: false };
+  state = { meta: null, isRefreshing: false, auto: getPackAuto() };
   inFlight = null;
   autoBuildChecked = false;
 }
