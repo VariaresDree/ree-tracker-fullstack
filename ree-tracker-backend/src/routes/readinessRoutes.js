@@ -4,7 +4,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const readinessCache = require('../services/readinessCache');
-const questionBankCache = require('../services/questionBankCache');
+const { getBankCounts } = require('../services/bankCounts');
 const { recordDailySnapshot } = require('../services/readinessSnapshots');
 const { computeReadiness, CONSISTENCY_WINDOW_DAYS } = require('../services/readinessService');
 
@@ -34,17 +34,10 @@ router.get('/', authMiddleware, async (req, res) => {
         // attribute through their question's topicId; unmapped/legacy rows
         // COALESCE back to the stored label. Tagged templates = bound params.
         // The bank's topic count is the same for everyone and moves only when
-        // the bank does, so it is kept with the other bank-wide numbers
-        // (questionBankCache, dropped on every question write). It scans the
-        // whole bank: 355 ms a time, and it ran on every uncached Today open.
-        const bankTopics = questionBankCache.get('topic-count');
-        const [[totalRow], [coveredRow]] = await Promise.all([
-            bankTopics ? [bankTopics] : prisma.$queryRaw`
-                SELECT COUNT(DISTINCT COALESCE(t."name", q."subtopic"))::int AS "n"
-                FROM "Question" q
-                LEFT JOIN "Topic" t ON t."id" = q."topicId"
-                WHERE q."isFlagged" = false
-            `,
+        // the bank does, so it comes with the other bank-wide counts, kept
+        // until a question changes (services/bankCounts).
+        const [{ topicCount: totalTopicCount }, [coveredRow]] = await Promise.all([
+            getBankCounts(),
             prisma.$queryRaw`
                 SELECT COUNT(DISTINCT COALESCE(t."name", qa."subtopic"))::int AS "n"
                 FROM "QuestionAttempt" qa
@@ -54,8 +47,6 @@ router.get('/', authMiddleware, async (req, res) => {
                   AND q."isFlagged" = false
             `,
         ]);
-        if (!bankTopics && totalRow) questionBankCache.set('topic-count', totalRow);
-        const totalTopicCount = totalRow?.n ?? 0;
         const coveredTopicCount = coveredRow?.n ?? 0;
 
         // The isFlagged filter is now applied to BOTH sides. Without it the

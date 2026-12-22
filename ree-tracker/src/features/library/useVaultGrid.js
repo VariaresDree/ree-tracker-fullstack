@@ -94,6 +94,19 @@ export const useVaultGrid = (filterSubject, filterSubtopic, search = '') => {
     return () => { live = false; };
   }, [filterSubject, filterSubtopic, sort, search]);
 
+  // "Refresh counts", and after a review, an edit or a delete: the server
+  // counts again and sends the new numbers (an older one only clears them, so
+  // they are asked for). The list stays where it is. Throws when it couldn't.
+  const refreshCounts = async () => {
+    const fresh = await resyncVaultMetadata();
+    const [stats, meta] = fresh?.stats
+      ? [fresh.stats, fresh.vault]
+      : await Promise.all([fetchServerStats(), fetchVaultMetadata()]);
+    if (!stats || !meta) throw new Error('[OFFLINE]');
+    setServerStats(stats);
+    setVaultMetadata(meta);
+  };
+
   // Confirmation lives in VaultDataGrid's Modal — this just executes.
   const handleDelete = async (id) => {
     try {
@@ -101,7 +114,7 @@ export const useVaultGrid = (filterSubject, filterSubtopic, search = '') => {
       setQuestions(prev => prev.filter(q => q.id !== id));
       setServerStats(prev => ({ ...prev, total: prev.total - 1 }));
       toast.success('Question deleted.');
-      fetchVaultMetadata().then(meta => setVaultMetadata(meta || {}));
+      refreshCounts().catch(() => { /* the total above is right; the rest at the next load */ });
     } catch (error) { toast.error(`Delete failed: ${error.message}`); }
   };
 
@@ -112,6 +125,7 @@ export const useVaultGrid = (filterSubject, filterSubtopic, search = '') => {
       await updateQuestionInBank(updatedQ.id, updatedQ);
       setQuestions(prev => prev.map(q => q.id === updatedQ.id ? updatedQ : q));
       toast.success('Question saved.');
+      refreshCounts().catch(() => { /* saved; the counts at the next load */ });
       setEditingQ(null);
       setSaveState({ saving: false, error: '' });
       return true;
@@ -126,7 +140,7 @@ export const useVaultGrid = (filterSubject, filterSubtopic, search = '') => {
   const closeEditor = () => { setEditingQ(null); setSaveState({ saving: false, error: '' }); };
 
   return {
-    questions, serverStats, vaultMetadata, resyncVaultMetadata,
+    questions, serverStats, vaultMetadata, resyncVaultMetadata: refreshCounts,
     isFetchingVault: isFetchingVault || loadedKey !== queryKey, hasMore, isLoadingMore, loadMoreQuestions,
     editingQ, setEditingQ, handleDelete, handleUpdateSubmit, saveState, closeEditor,
     initializeVault, sortOrder, setSortOrder

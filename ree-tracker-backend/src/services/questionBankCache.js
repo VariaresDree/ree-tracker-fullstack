@@ -9,7 +9,8 @@
 //   GET /api/questions/pack-manifest — THREE sequential full scans of the
 //     question bank, each computing a per-row md5 and a string_agg over the
 //     whole subject. Its only limit was the global 300-req/15-min IP limiter.
-//   GET /api/metadata/vault — a groupBy over the entire Question table.
+//   GET /api/metadata/vault — a groupBy over the entire Question table (now
+//     one of the counts in services/bankCounts, which uses `load` below).
 //
 // The bank only changes when an admin publishes, edits, deletes, approves or
 // flags a question, so a short TTL plus explicit invalidation on those writes is
@@ -20,6 +21,7 @@
 const TTL_MS = 5 * 60 * 1000;
 
 const store = new Map(); // key -> { payload, expiresAt }
+const loading = new Map(); // key -> the load under way, for everyone asking meanwhile
 
 function get(key) {
     const hit = store.get(key);
@@ -31,8 +33,28 @@ function get(key) {
     return hit.payload;
 }
 
-function set(key, payload) {
-    store.set(key, { payload, expiresAt: Date.now() + TTL_MS });
+function set(key, payload, ttlMs = TTL_MS) {
+    store.set(key, { payload, expiresAt: Date.now() + ttlMs });
+}
+
+/**
+ * The kept value, or `fn` run once for everyone asking. Its result is kept only
+ * if the bank hasn't changed since it started: a scan can read the bank just
+ * before an edit and finish just after, and would then keep the old numbers for
+ * the whole TTL. A failure reaches the callers and is never kept.
+ */
+function load(key, ttlMs, fn) {
+    const kept = get(key);
+    if (kept) return Promise.resolve(kept);
+    if (loading.has(key)) return loading.get(key);
+    const run = fn()
+        .then((payload) => {
+            if (loading.get(key) === run) set(key, payload, ttlMs);
+            return payload;
+        })
+        .finally(() => { if (loading.get(key) === run) loading.delete(key); });
+    loading.set(key, run);
+    return run;
 }
 
 /**
@@ -42,6 +64,7 @@ function set(key, payload) {
  */
 function invalidateAll() {
     store.clear();
+    loading.clear(); // a load under way read the bank before this change
 }
 
-module.exports = { get, set, invalidateAll, _store: store, TTL_MS };
+module.exports = { get, set, load, invalidateAll, _store: store, TTL_MS };

@@ -23,6 +23,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // Postgres.
 const prisma = require('../src/config/db');
 const logger = require('../src/utils/logger');
+const questionBankCache = require('../src/services/questionBankCache');
 const { approveBulk, approveOneRow } = require('../src/services/reviewService');
 
 const baseRow = {
@@ -76,6 +77,18 @@ describe('approveBulk — fast path (batched transaction)', () => {
         expect(txSpy.mock.calls[0][0]).toHaveLength(3);
         expect(result.approved).toEqual(['rev-1']);
         expect(result.failed).toEqual([]);
+    });
+
+    it('bulk approval clears the bank counts, once its questions are in', async () => {
+        questionBankCache.set('counts', { old: true });
+        findManySpy.mockResolvedValueOnce([{ ...baseRow }]);
+        createSpy.mockResolvedValue({ id: 'q-live-2' });
+        txSpy.mockImplementationOnce(async () => {
+            expect(questionBankCache.get('counts')).toEqual({ old: true }); // not before they are
+            return [{}, {}, {}];
+        });
+        await approveBulk(['rev-1'], 'editor-1');
+        expect(questionBankCache.get('counts')).toBeNull();
     });
 
     it('ineligible rows are rejected before any create call or transaction attempt', async () => {
