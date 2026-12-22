@@ -62,7 +62,7 @@ async function saveSession(db, { userId, sessionId, mode, targetSubject, rows })
     // straight from the request body, so a client-supplied id that
     // matched ANOTHER user's row took the UPDATE branch and incremented
     // their score, question count and time — while the attempts written
-    // below were parented to their session via the FK. A cross-tenant
+    // after this were parented to their session via the FK. A cross-tenant
     // write.
     //
     // updateMany carries `userId` in its predicate, so a foreign id
