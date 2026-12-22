@@ -46,6 +46,10 @@ export function sectionFor(lesson, name) {
   return (lesson.subtopics || []).find((s) => normSubtopicKey(s.name) === key) || null;
 }
 
+// On the one-page layout: a subtopic's section, and the contents above them.
+export const anchorOf = (row) => `lesson-${row.id}`;
+export const CONTENTS = 'lesson-contents';
+
 /** Library › Lessons at a topic (Progress › Syllabus and Formula cards link here). */
 export const topicLessonLink = (subject, topic) => `/library?${new URLSearchParams({ tab: 'lessons', subject, topic })}`;
 

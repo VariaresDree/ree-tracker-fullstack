@@ -111,3 +111,47 @@ describe('foldSummaryRows', () => {
         expect(foldSummaryRows([])).toEqual({ due: 0, overdue: 0, total: 0, bySubject: {}, nextDueAt: null });
     });
 });
+
+// Library › Lessons: a quick check after a subtopic. Its answers are never
+// recorded; the missed ones start review cards.
+describe('POST /api/srs/lesson-misses', () => {
+    const post = (items) => request(makeApp()).post('/api/srs/lesson-misses').set(as(UID)).send({ items });
+    let cardSql;
+    beforeEach(() => {
+        vi.spyOn(prisma.question, 'findMany').mockResolvedValue([
+            { id: 'q1', answer: 'A', options: ['A', 'B'] },
+            { id: 'q2', answer: 'C', options: ['C', 'D'] },
+        ]);
+        cardSql = vi.fn(async () => 1);
+        vi.spyOn(prisma, '$transaction').mockImplementation((fn) => fn({
+            $queryRaw: vi.fn(async () => [{}]),
+            $executeRaw: cardSql,
+            sRSCard: { findMany: vi.fn(async () => []) },
+        }));
+    });
+
+    it('starts a card for each answer the SERVER marks wrong, and records no attempt', async () => {
+        const attempts = vi.spyOn(prisma.questionAttempt, 'createMany');
+        const res = await post([{ questionId: 'q1', userAnswer: 'B' }, { questionId: 'q2', userAnswer: 'C' }]);
+        expect(res.status).toBe(200);
+        // Not how many were wrong: that would give away a live battle's key.
+        expect(res.body).toEqual({ success: true });
+        expect(cardSql).toHaveBeenCalledTimes(1);
+        const [, rows] = [null, cardSql.mock.calls[0].slice(1).flat()];
+        expect(JSON.stringify(rows)).toContain('q1');
+        expect(JSON.stringify(rows)).not.toContain('q2');
+        expect(attempts).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when none was wrong, or the question is gone', async () => {
+        const res = await post([{ questionId: 'q1', userAnswer: 'A' }, { questionId: 'gone', userAnswer: 'x' }]);
+        expect(res.body).toEqual({ success: true });
+        expect(cardSql).not.toHaveBeenCalled();
+    });
+
+    it('refuses a body that isn’t a short list of answers', async () => {
+        expect((await post([])).status).toBe(400);
+        expect((await post(Array(11).fill({ questionId: 'q1', userAnswer: 'B' }))).status).toBe(400);
+        expect((await post([{ questionId: 'q1' }])).status).toBe(400);
+    });
+});

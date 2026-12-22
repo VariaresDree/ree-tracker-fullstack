@@ -21,6 +21,7 @@ const LABELS = [
   ['/api/exams/sessions/', () => 'A finished mock board'],
   ['/api/exams/grade', () => 'A Gauntlet run'],
   ['/api/exams/gauntlet/forfeit', () => 'A Gauntlet forfeit'],
+  ['/api/srs/lesson-misses', () => 'Lesson questions to review'],
   ['/api/user/mistakes', () => 'A mistake tag'],
   ['/api/bookmarks', (m) => (m === 'DELETE' ? 'Removing a bookmark' : 'A bookmark')],
   ['/api/user/notes', (m) => (m === 'DELETE' ? 'Deleting a note' : 'A note')],

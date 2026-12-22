@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const { z } = require('zod');
 const authMiddleware = require('../middlewares/authMiddleware');
+const { validate } = require('../middlewares/validate');
+const idempotency = require('../middlewares/idempotency');
+const { startLessonCards } = require('../services/lessonMisses');
 const prisma = require('../config/db');
 const { reviewBudget } = require('../services/reviewBudget');
 const logger = require('../utils/logger');
@@ -99,6 +103,23 @@ router.get('/summary', authMiddleware, async (req, res) => {
     } catch (error) {
         logger.error('SRS summary error', { error: error.message, stack: error.stack });
         res.status(500).json({ error: 'Failed to fetch the review summary.' });
+    }
+});
+
+// POST /api/srs/lesson-misses — a lesson's quick check: the answers it got
+// wrong start review cards (services/lessonMisses). The server marks them
+// itself, and the reply says nothing about which were wrong: a question's key
+// must not be read off here while it is in a live battle.
+const lessonMissesSchema = z.object({
+    items: z.array(z.object({ questionId: z.string().min(1).max(200), userAnswer: z.string().min(1).max(500) })).min(1).max(10),
+});
+router.post('/lesson-misses', authMiddleware, validate(lessonMissesSchema), idempotency(), async (req, res) => {
+    try {
+        await startLessonCards(req.user.id, req.body.items);
+        res.status(200).json({ success: true });
+    } catch (error) {
+        logger.error('lesson misses failed', { error: error.message, stack: error.stack });
+        res.status(500).json({ error: 'Failed to save those for review.' });
     }
 });
 

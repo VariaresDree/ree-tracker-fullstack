@@ -23,6 +23,10 @@ vi.mock('../syllabus/useSubtopics', () => ({
     actions: { setDone },
   }),
 }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
+let savedPlaces = null;
+vi.mock('../../services/userCache', () => ({ readUserCache: () => Promise.resolve(savedPlaces), writeUserCache: (uid, name, value) => { savedPlaces = value; return Promise.resolve(); } }));
+vi.mock('./QuickCheck', () => ({ QUICK_CHECK: 3, default: ({ row, onPass }) => <button type="button" onClick={onPass}>pass {row.name}</button> }));
 vi.mock('../../store/useStore', () => ({ useStore: (sel) => sel({ dynamicTOS: { Mathematics: ['Algebra', 'Trigonometry'], ESAS: ['Physics for Engineers'], EE: [] } }) }));
 const LESSON = {
   topic: 'Algebra',
@@ -45,7 +49,7 @@ vi.mock('../reference/useReferenceCards', () => ({
 }));
 const saveTopic = vi.fn(() => Promise.resolve('sent'));
 vi.mock('../syllabus/useSyllabus', () => ({ useSyllabus: () => ({ topics: [{ topicId: ALGEBRA, read: false }], saveTopic }) }));
-vi.mock('../syllabus/subtopicChoices', () => ({ useTopicDrills: () => ({ counts: new Map([['s2', 24]]), accuracy: new Map() }) }));
+vi.mock('../syllabus/subtopicChoices', () => ({ useTopicDrills: () => ({ counts: new Map([['s2', 24]]), tagged: new Map([['s1', 2], ['s2', 24]]), accuracy: new Map() }) }));
 vi.mock('../reference/Flashcard', () => ({ default: ({ card }) => <p>card {card.name}</p> }));
 vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
 const navigated = [];
@@ -55,6 +59,7 @@ expect.extend(axeMatchers);
 const AXE_OPTS = { rules: { 'color-contrast': { enabled: false }, 'html-has-lang': { enabled: false } } };
 
 const { default: LessonsTab } = await import('./LessonsTab');
+const { __resetLessonPlaces } = await import('./lessonPlaces');
 
 function Where() {
   return <p data-testid="where">{useLocation().search}</p>;
@@ -65,7 +70,7 @@ const at = (url) => render(
   </MemoryRouter>,
 );
 
-beforeEach(() => { navigated.length = 0; setDone.mockClear(); saveTopic.mockClear(); });
+beforeEach(() => { savedPlaces = null; __resetLessonPlaces(); navigated.length = 0; setDone.mockClear(); saveTopic.mockClear(); });
 
 describe('Lessons', () => {
   it('subjects, then topics with whether each lesson is ready, kept in the URL', () => {
@@ -83,8 +88,8 @@ describe('Lessons', () => {
     expect(within(screen.getByRole('button', { name: /Trigonometry/ })).getByText('Lesson coming')).toBeInTheDocument();
   });
 
-  it('a topic: contents, a section per subtopic with its lesson and cards, switched-off ones left out', async () => {
-    at('/library?tab=lessons&subject=Mathematics&topic=Algebra');
+  it('the whole lesson on one page: contents, a section per subtopic with its lesson and cards, switched-off ones left out', async () => {
+    at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
     expect(await screen.findByText('Algebra is the language of every other topic.')).toBeInTheDocument();
     const contents = screen.getByRole('navigation', { name: 'Contents' });
     expect(within(contents).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#lesson-s1', '#lesson-s2']);
@@ -105,7 +110,7 @@ describe('Lessons', () => {
   });
 
   it('Practise drills the subtopic; Mark as read ticks it as Progress does', async () => {
-    at('/library?tab=lessons&subject=Mathematics&topic=Algebra');
+    at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
     const fns = await screen.findByRole('region', { name: /Functions/ });
     fireEvent.click(within(fns).getByRole('button', { name: /Practise this subtopic/ }));
     expect(navigated[0]).toMatchObject({ to: '/practice', opts: { state: { preset: { studyMode: 'subtopic', subtopicId: 's2', subject: 'Mathematics', subtopic: 'Algebra' } } } });
@@ -118,7 +123,7 @@ describe('Lessons', () => {
   });
 
   it('ticking one that leaves others unread leaves the topic alone', async () => {
-    at('/library?tab=lessons&subject=Mathematics&topic=Algebra');
+    at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
     const expr = await screen.findByRole('region', { name: /Algebraic Expressions/ });
     fireEvent.click(within(expr).getByRole('button', { name: /Read/ }));
     await waitFor(() => expect(setDone).toHaveBeenCalledWith(rows[0], ALGEBRA, false));
@@ -135,7 +140,7 @@ describe('Lessons', () => {
       check: [{ q: 'Is $x^2$ one-to-one?', a: 'No: 2 and -2 give 4.' }],
     });
     try {
-      const { container } = at('/library?tab=lessons&subject=Mathematics&topic=Algebra');
+      const { container } = at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
       const fns = await screen.findByRole('region', { name: /Functions/ });
       expect(within(fns).getByText('Figure 2.1')).toBeInTheDocument();
       expect(within(fns).getByText('Remember')).toBeInTheDocument();
@@ -163,7 +168,7 @@ describe('Lessons', () => {
     const original = window.matchMedia;
     window.matchMedia = (q) => ({ matches: q.includes('1280px'), addEventListener() {}, removeEventListener() {} });
     try {
-      at('/library?tab=lessons&subject=Mathematics&topic=Algebra');
+      at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
       await screen.findByText('Algebra is the language of every other topic.');
       const rails = screen.getAllByRole('navigation', { name: 'Contents' });
       expect(rails).toHaveLength(1);
@@ -173,6 +178,115 @@ describe('Lessons', () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  describe('one subtopic at a time', () => {
+    const TOPIC = '/library?tab=lessons&subject=Mathematics&topic=Algebra';
+    const region = (name) => screen.findByRole('region', { name });
+    const where = () => new URLSearchParams(screen.getByTestId('where').textContent);
+
+    it('starts at the first unread subtopic, and shows only that one', async () => {
+      at(TOPIC);
+      expect(await screen.findByText('Algebra is the language of every other topic.')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: /Functions/ })).toBeNull();
+      // Algebraic Expressions is read already.
+      fireEvent.click(screen.getByRole('button', { name: /^Next: Functions/ }));
+      expect(await region(/Functions/)).toBeInTheDocument();
+      expect(where().get('at')).toBe('s2');
+      expect(screen.getByText('2 of 2')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: /Algebraic Expressions/ })).toBeNull();
+      expect(document.activeElement).toHaveTextContent('Algebra');
+    });
+
+    it('Done ticks the one you leave and goes on; Skip goes on without the tick', async () => {
+      at(`${TOPIC}&at=s2`);
+      await region(/Functions/);
+      fireEvent.click(screen.getByRole('button', { name: /^Done, finish the topic/ }));
+      expect(setDone).toHaveBeenCalledWith(rows[1], ALGEBRA, true);
+      expect(where().get('at')).toBe('end');
+      expect(await region(/The end of Algebra/)).toBeInTheDocument();
+      setDone.mockClear();
+      fireEvent.click(screen.getByRole('link', { name: 'Functions' }));
+      await region(/Functions/);
+      fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+      expect(setDone).not.toHaveBeenCalled();
+      expect(where().get('at')).toBe('end');
+    });
+
+    it('a subtopic already read just goes on, and can be unticked', async () => {
+      at(`${TOPIC}&at=s1`);
+      const expr = await region(/Algebraic Expressions/);
+      fireEvent.click(within(expr).getByRole('button', { name: 'Read' }));
+      expect(setDone).toHaveBeenCalledWith(rows[0], ALGEBRA, false);
+      setDone.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: /^Next: Functions/ }));
+      expect(setDone).not.toHaveBeenCalled();
+      expect(where().get('at')).toBe('s2');
+    });
+
+    it('offers the quick check where there are three questions, and passing ticks the subtopic', async () => {
+      at(`${TOPIC}&at=s1`);
+      await region(/Algebraic Expressions/);
+      expect(screen.queryByRole('button', { name: /^pass/ })).toBeNull(); // two questions
+      fireEvent.click(screen.getByRole('button', { name: /^Next: Functions/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'pass Functions' }));
+      expect(setDone).toHaveBeenCalledWith(rows[1], ALGEBRA, true);
+    });
+
+    it('comes back to where it was left', async () => {
+      const { unmount } = at(`${TOPIC}&at=s2`);
+      await region(/Functions/);
+      await waitFor(() => expect(savedPlaces?.last?.name).toBe('Functions'));
+      unmount();
+      __resetLessonPlaces(); // the app opened again
+      at(TOPIC);
+      fireEvent.click(await screen.findByRole('button', { name: /^Carry on: Functions/ }));
+      expect(where().get('at')).toBe('s2');
+    });
+
+    it('a check missed waits on the last page until it is got', async () => {
+      LESSON.subtopics[0].check = [{ q: 'What is $x^0$?', a: 'One.' }];
+      try {
+        at(`${TOPIC}&at=s1`);
+        const expr = await region(/Algebraic Expressions/);
+        fireEvent.click(within(expr).getByRole('button', { name: 'Show answer to question 1' }));
+        fireEvent.click(within(expr).getByRole('button', { name: 'Missed it' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Next: Functions/ }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+        const end = await region(/The end of Algebra/);
+        expect(within(end).getByText('What is $x^0$?')).toBeInTheDocument();
+        fireEvent.click(within(end).getByRole('button', { name: 'Show answer to question 1' }));
+        fireEvent.click(within(end).getByRole('button', { name: 'Got it' }));
+        expect(within(end).queryByText('What is $x^0$?')).toBeNull();
+        expect(within(end).getByText(/Nothing here/)).toBeInTheDocument();
+      } finally {
+        delete LESSON.subtopics[0].check;
+      }
+    });
+
+    it('a page that no longer exists opens the start', async () => {
+      at(`${TOPIC}&at=gone`);
+      expect(await screen.findByRole('button', { name: /^Next: Functions/ })).toBeInTheDocument();
+    });
+
+    it('another topic starts at its own start', async () => {
+      at(`${TOPIC}&at=end`);
+      fireEvent.click(await screen.findByRole('button', { name: /Next topic.*Trigonometry/ }));
+      expect(where().get('topic')).toBe('Trigonometry');
+      expect(where().get('at')).toBeNull();
+    });
+
+    it('reads well on a subtopic and at the end: headings step down, no axe violations', async () => {
+      const { container, unmount } = at(`${TOPIC}&at=s1`);
+      await region(/Algebraic Expressions/);
+      expectNoSkippedLevels(container);
+      expect(await axe(container, AXE_OPTS)).toHaveNoViolations();
+      unmount();
+      const end = at(`${TOPIC}&at=end`);
+      await region(/The end of Algebra/);
+      expectNoSkippedLevels(end.container);
+      expect(await axe(end.container, AXE_OPTS)).toHaveNoViolations();
+    });
   });
 
   it('a topic ends with the previous and next topic', async () => {

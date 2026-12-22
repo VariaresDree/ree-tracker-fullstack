@@ -26,6 +26,12 @@ const ACTIVE_DAYS = 30;
  * question: the earliest graded attempt (by the day it was answered), kept only
  * if that earliest one is itself in the window. A later retry never replaces it.
  * Graded = the server graded it, or an option was submitted.
+ *
+ * A question first met in a lesson's quick check has no first try: its solution
+ * was shown (services/lessonMisses). Those answers aren't stored, but the review
+ * card a miss started is, and only a lesson can make a card older than every
+ * answer to its question (telemetry writes both at once; the minute is for
+ * clocks and long writes).
  */
 async function firstTries(userId, now = new Date()) {
     const cutoff = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
@@ -44,7 +50,12 @@ async function firstTries(userId, now = new Date()) {
                    OR (qa."selectedAnswer" IS NOT NULL AND qa."selectedAnswer" <> ''))
             ORDER BY qa."questionId", COALESCE(qa."answeredAt", qa."createdAt") ASC
         ) t
-        WHERE t."at" >= ${cutoff}`;
+        WHERE t."at" >= ${cutoff}
+          AND NOT EXISTS (
+              SELECT 1 FROM "SRSCard" c
+              WHERE c."userId" = ${userId} AND c."questionId" = t."questionId"
+                AND c."createdAt" < (SELECT MIN(a."createdAt") FROM "QuestionAttempt" a
+                                     WHERE a."userId" = ${userId} AND a."questionId" = t."questionId") - INTERVAL '1 minute')`;
 }
 
 /**

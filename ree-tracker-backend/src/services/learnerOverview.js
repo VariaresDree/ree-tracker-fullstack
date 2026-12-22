@@ -4,9 +4,10 @@
 'use strict';
 
 const prisma = require('../config/db');
-const { CANONICAL_SUBJECTS, fallbackDisplayName, normalizeSubject } = require('@ree/shared');
+const { CANONICAL_SUBJECTS, fallbackDisplayName, manilaDateOf, normalizeSubject } = require('@ree/shared');
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const LESSON_DAYS = 30;
 
 /** Pure: the query's rows as one entry per learner, the longest quiet last. */
 function buildOverview({ users, answers, exams, devices }) {
@@ -32,7 +33,8 @@ function buildOverview({ users, answers, exams, devices }) {
 
 async function learnerOverview(now = new Date()) {
     const since = new Date(now.getTime() - WEEK_MS);
-    const [users, answers, exams, devices] = await Promise.all([
+    const lessonsSince = manilaDateOf(new Date(now.getTime() - LESSON_DAYS * 24 * 60 * 60 * 1000));
+    const [users, answers, exams, devices, lessons] = await Promise.all([
         prisma.user.findMany({ where: { role: 'USER' }, select: { id: true, displayName: true, createdAt: true } }),
         prisma.$queryRaw`
             SELECT "userId", "subject", COUNT(*)::int AS "total",
@@ -47,8 +49,13 @@ async function learnerOverview(now = new Date()) {
             WHERE "config"->>'assignedExamId' IS NOT NULL AND COALESCE("config"->>'hiddenFromHistory', 'false') <> 'true'
             GROUP BY "userId"`,
         prisma.deviceToken.findMany({ distinct: ['userId'], select: { userId: true } }),
+        // Lessons: subtopics learners ticked as read (or a quick check did).
+        prisma.$queryRaw`
+            SELECT COUNT(DISTINCT s."userId")::int AS "learners", COUNT(*)::int AS "subtopics"
+            FROM "UserSubtopic" s JOIN "User" u ON u."id" = s."userId"
+            WHERE s."done" AND s."doneOn" >= ${lessonsSince} AND u."role" = 'USER'`,
     ]);
-    return { asOf: now.toISOString(), learners: buildOverview({ users, answers, exams, devices }) };
+    return { asOf: now.toISOString(), lessons: { days: LESSON_DAYS, learners: lessons[0]?.learners ?? 0, subtopics: lessons[0]?.subtopics ?? 0 }, learners: buildOverview({ users, answers, exams, devices }) };
 }
 
 module.exports = { learnerOverview, buildOverview };

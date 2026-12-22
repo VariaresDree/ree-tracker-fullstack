@@ -24,7 +24,8 @@ const DISPLAY_ONLY = {
     outsideScore: ['routes/outsideScoreRoutes.js', 'services/selfReportSignals.js', EXPORT],
     // selfReportSignals reads the learner's own topic ratings for the planner only.
     syllabusProgress: ['routes/syllabusRoutes.js', 'services/selfReportSignals.js', EXPORT],
-    userSubtopic: ['routes/userSubtopicRoutes.js', EXPORT],
+    // learnerOverview counts ticks for Admin › Learners: a figure on a screen.
+    userSubtopic: ['routes/userSubtopicRoutes.js', 'services/learnerOverview.js', EXPORT],
     // The notebook's reads live in services/mistakeList.js (shared with the
     // Today loop, which only picks which questions to practise).
     mistakeTag: ['routes/mistakeRoutes.js', 'services/mistakeList.js', EXPORT],
