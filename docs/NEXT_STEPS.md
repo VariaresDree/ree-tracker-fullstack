@@ -30,7 +30,9 @@ has the measured figures.
 | [#447](https://github.com/VariaresDree/ree-tracker-fullstack/pull/447) | The ability chart's newest days; a blank isn't a wrong answer |
 | [#448](https://github.com/VariaresDree/ree-tracker-fullstack/pull/448) | Exams › Assigned opens quickly |
 | [#449](https://github.com/VariaresDree/ree-tracker-fullstack/pull/449) | Interface polish on every page |
-| [#450](https://github.com/VariaresDree/ree-tracker-fullstack/pull/450) | PDFs in My files and saved handouts open on older phones |
+| [#450](https://github.com/VariaresDree/ree-tracker-fullstack/pull/450) | PDFs in My files and saved handouts open on phones back to iOS 17.4 and Chrome 119 (before: iOS 26.2 and Chrome 145) |
+
+#447 to #450 were open, waiting for the owner, when this was written.
 
 ### Still owed
 
@@ -40,6 +42,8 @@ has the measured figures.
 - **The difficulty scale:** measure it again once ESAS and EE have about 1,000 first tries each. Before running
   `calibrate.js`, note that the forecast and ability would read a calibrated question differently; none is calibrated yet.
 - **Mastery already saved** still counts old blanks as wrong until that learner's topics are next rebuilt.
+- **PDFs on iOS 16 and older:** they need `Promise.withResolvers` added to the page and to pdf.js's worker. Worth doing if a
+  learner reports it.
 - **Small ones:** malformed JSON gets a 500 instead of a 400, and the busiest learner's forecast reads about 190 kB.
 
 ### Good next rounds

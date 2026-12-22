@@ -7,8 +7,8 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { PDF_WASM_FILES, pdfWasmPlugin, pdfWasmSource } from '../../scripts/pdfWasmPlugin.js';
 
-// The standard build calls Map.getOrInsertComputed to draw any page: Chrome 145,
-// iOS 26.2 and later only, so an older phone couldn't read a PDF at all. The legacy
+// The standard build calls Map.getOrInsertComputed to draw any page (Chrome 145,
+// iOS 26.2, Firefox 144), so an older phone couldn't read a PDF at all. The legacy
 // build brings its own, and the page and its worker must be the same build.
 describe('the pdf.js build', () => {
   it.each(['src/components/PdfCanvasViewer.jsx', 'src/features/library/readPdfText.js'])('%s uses the one for older browsers, worker included', (file) => {

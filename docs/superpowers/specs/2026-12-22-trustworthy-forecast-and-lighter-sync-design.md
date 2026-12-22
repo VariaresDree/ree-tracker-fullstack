@@ -26,14 +26,16 @@ distort what learners see.
 | Day-to-day movement of the projected score | 9.3 points | 3 or lower | 1.9 points |
 | Requests to save and refresh a 20-question practice set, taking about 12 minutes | about 40 | 6 or fewer | 5, in tests; not yet seen live |
 | Whole-bank scans for counts | four on every bank-totals request, and one each for two other counts every 5 minutes | one shared scan every 30 minutes, or after a bank edit | done |
-| Critical or high advisories in packages the live app uses | several | none that can be reached (below) |
+| Critical or high advisories in packages the live app uses | several | none, after the last pull request | none in code the app runs (below) |
 
 The first three come from replaying real history. For each learner and subject, each study day is predicted from earlier
-answers only, once there are 30 or more. The design first gave 0.728, 13.1 and 8.3, over 8,031 first answers. About 1,000
-of those had no recorded choice, so the shipped forecast leaves them out and the table uses the 7,413 that count, with the error measured on the 109 days that had
-20 or more. Some error is luck and can't be removed. Plain first-try accuracy scores 0.664 and
-10.9 points, so the new forecast is about as accurate as that, and also handles difficulty, thin records and the pass
-rule.
+answers only, once there are 30 or more. The table is over 7,413 first answers, with the error
+measured on the 103 days that had 20 or more. The design first gave 0.728, 13.1 and 8.3 points over 8,031 answers and
+109 days; the shipped forecast leaves out answers with no recorded choice, so it was measured again without them. Nearly
+all the evidence is Mathematics: 98 of the 103 days.
+
+Some error is luck and can't be removed. On the design's larger set, plain first-try accuracy scored 0.664 and 10.9
+points, so the new forecast is about as accurate as that, and also handles difficulty, thin records and the pass rule.
 
 **Limit:** the new difficulty scale was chosen from this same history, so its figures are slightly flattering. It beat
 today's method in both halves when the history was split in two.
@@ -41,8 +43,8 @@ today's method in both halves when the history was split in two.
 **Advisories left:** `firebase` (`@grpc/grpc-js`, its server-only part, not in the browser build), `prisma` (its
 command-line tool) and the Capacitor command-line tool. None runs in the live app or server.
 
-**Correction:** the audit summary said the error would fall "from about 14 points to 11". Measured on the same days, it
-is 13.1 to 11.2.
+**Correction:** the audit summary said the error would fall "from about 14 points to 11". Measured on the same days,
+the design's set gave 13.1 to 11.2, and the shipped forecast 13.8 to 11.3.
 
 ## Non-goals
 
