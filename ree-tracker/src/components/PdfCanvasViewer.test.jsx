@@ -6,8 +6,8 @@ import { render, waitFor } from '@testing-library/react';
 
 const destroy = vi.fn();
 const getDocument = vi.fn(() => ({ promise: new Promise(() => {}), destroy }));
-vi.mock('pdfjs-dist', () => ({ getDocument: (...a) => getDocument(...a), GlobalWorkerOptions: {} }));
-vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.mjs' }));
+vi.mock('pdfjs-dist/legacy/build/pdf.min.mjs', () => ({ getDocument: (...a) => getDocument(...a), GlobalWorkerOptions: {} }));
+vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.mjs' }));
 
 const { default: PdfCanvasViewer } = await import('./PdfCanvasViewer');
 

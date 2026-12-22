@@ -19,23 +19,27 @@ distort what learners see.
 
 ## Goals and how we'll know
 
-| Goal | Today | Target |
-|---|---|---|
-| Forecast beats a coin flip on the next day's new questions (log loss, lower is better, coin flip = 0.693) | 0.728 | 0.67 or lower |
-| Average error on a day's score | 13.1 points | 11.5 or lower |
-| Day-to-day movement of the projected score | 8.3 points | 3 or lower |
-| Requests to save and refresh a 20-question practice set, taking about 12 minutes | about 40 | 6 or fewer |
-| Whole-bank scans for counts | four on every bank-totals request, and one each for two other counts every 5 minutes | one shared scan every 30 minutes, or after a bank edit |
-| Critical or high advisories in packages the live app uses | several | none, after the last pull request |
+| Goal | Before | Target | Measured |
+|---|---|---|---|
+| Forecast beats a coin flip on the next day's new questions (log loss, lower is better, coin flip = 0.693) | 0.722 | 0.67 or lower | 0.659 |
+| Average error on a day's score | 13.8 points | 11.5 or lower | 11.3 points |
+| Day-to-day movement of the projected score | 9.3 points | 3 or lower | 1.9 points |
+| Requests to save and refresh a 20-question practice set, taking about 12 minutes | about 40 | 6 or fewer | 5, in tests; not yet seen live |
+| Whole-bank scans for counts | four on every bank-totals request, and one each for two other counts every 5 minutes | one shared scan every 30 minutes, or after a bank edit | done |
+| Critical or high advisories in packages the live app uses | several | none that can be reached (below) |
 
 The first three come from replaying real history. For each learner and subject, each study day is predicted from earlier
-answers only, once there are 30 or more. That gives 8,031 first answers, with the error measured on the 109 days that had
+answers only, once there are 30 or more. The design first gave 0.728, 13.1 and 8.3, over 8,031 first answers. About 1,000
+of those had no recorded choice, so the shipped forecast leaves them out and the table uses the 7,413 that count, with the error measured on the 109 days that had
 20 or more. Some error is luck and can't be removed. Plain first-try accuracy scores 0.664 and
 10.9 points, so the new forecast is about as accurate as that, and also handles difficulty, thin records and the pass
 rule.
 
 **Limit:** the new difficulty scale was chosen from this same history, so its figures are slightly flattering. It beat
 today's method in both halves when the history was split in two.
+
+**Advisories left:** `firebase` (`@grpc/grpc-js`, its server-only part, not in the browser build), `prisma` (its
+command-line tool) and the Capacitor command-line tool. None runs in the live app or server.
 
 **Correction:** the audit summary said the error would fall "from about 14 points to 11". Measured on the same days, it
 is 13.1 to 11.2.
