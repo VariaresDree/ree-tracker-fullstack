@@ -496,9 +496,14 @@ async function latestAnswers(userId, exams) {
 // The published sets and what each covers: the same for every learner. It reads
 // all the sets and what each covers (6.7 s a visit on 2026-12-22), so it is
 // kept until a set or a question changes. Whether a set is open is judged per
-// request, never kept.
-const BOARD_TTL_MS = 12 * 60 * 60 * 1000; // a change made straight in the database shows by then
-const publishedBoard = () => questionBankCache.load('assigned-board', BOARD_TTL_MS, async () => {
+// request, never kept. `stamp` tells a set changed by a script or another server,
+// which can't drop this one's copy.
+const BOARD_TTL_MS = 12 * 60 * 60 * 1000; // a question changed straight in the database shows by then
+const boardStamp = async () => {
+    const { _count, _max } = await prisma.assignedExam.aggregate({ _count: true, _max: { updatedAt: true } });
+    return `${_count}:${_max.updatedAt?.getTime()}`;
+};
+const publishedBoard = (stamp) => questionBankCache.load(`assigned-board:${stamp}`, BOARD_TTL_MS, async () => {
     const exams = await prisma.assignedExam.findMany({
         where: { status: 'published' },
         orderBy: { publishedAt: 'desc' },
@@ -522,7 +527,7 @@ async function allLatestAnswers(userId) {
 
 /** The published exams, each with this learner's tries and, once they've sat it, the class's. */
 async function listForLearner(userId) {
-    const [{ exams, topics }, latest] = await Promise.all([publishedBoard(), allLatestAnswers(userId)]);
+    const [{ exams, topics }, latest] = await Promise.all([boardStamp().then(publishedBoard), allLatestAnswers(userId)]);
     const rows = await sittingsFor(exams.map((e) => e.id));
     const stats = summarize(rows);
     return exams.map(({ questionIds, ...e }) => {

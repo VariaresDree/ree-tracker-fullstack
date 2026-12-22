@@ -26,6 +26,7 @@ function makeApp() {
 
 let seen;
 beforeEach(() => {
+    vi.spyOn(prisma.assignedExam, 'aggregate').mockResolvedValue({ _count: 1, _max: { updatedAt: new Date(0) } });
     mockPlacement(prisma, vi);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     seen = { assignedSeenAt: T1, createdAt: T0 };

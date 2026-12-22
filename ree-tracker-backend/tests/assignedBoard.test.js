@@ -19,7 +19,7 @@ const exam = (id, questionIds, over = {}) => ({
     id, title: id, description: null, subject: 'EE', questionIds, timeLimitSecs: 600, publishedAt: new Date('2026-12-01T00:00:00Z'),
     opensAt: null, closesAt: null, locked: false, kind: 'exam', sectionId: null, topicId: null, sortOrder: 0, ...over,
 });
-let exams; let answers; let sittings;
+let exams; let answers; let sittings; let stamp;
 const sqlOf = (sql) => sql.join('?');
 const topicReads = () => prisma.$queryRaw.mock.calls.filter(([sql]) => sqlOf(sql).includes('"AssignedExam"'));
 
@@ -28,6 +28,8 @@ beforeEach(() => {
     exams = [exam('e1', ['q1', 'q2']), exam('e2', ['q2', 'q3'])];
     answers = { ana: [{ questionId: 'q1', isCorrect: true }, { questionId: 'q2', isCorrect: false }], ben: [], old: [{ questionId: 'gone', isCorrect: true }] };
     sittings = [];
+    stamp = { _count: 2, _max: { updatedAt: new Date('2026-12-01T00:00:00Z') } };
+    vi.spyOn(prisma.assignedExam, 'aggregate').mockImplementation(async () => stamp);
     vi.spyOn(prisma.assignedExam, 'findMany').mockImplementation(async () => exams);
     vi.spyOn(prisma.question, 'findMany').mockRejectedValue(new Error('reads one row per question in every set'));
     vi.spyOn(prisma.questionAttempt, 'findMany').mockRejectedValue(new Error('reads one row per question in every set'));
@@ -69,6 +71,17 @@ describe('the learner’s Assigned list', () => {
 });
 
 describe('an admin’s change shows at once', () => {
+    // A script, the browser tests or a second server: nothing tells this one to drop its list.
+    it.each([
+        ['added or deleted', () => { stamp = { ...stamp, _count: 1 }; }],
+        ['edited', () => { stamp = { ...stamp, _max: { updatedAt: new Date('2026-12-22T00:00:00Z') } }; }],
+    ])('so does a set %s straight in the database', async (_, change) => {
+        expect(await assignedExams.listForLearner('ben')).toHaveLength(2);
+        exams = [exams[0]];
+        change();
+        expect(await assignedExams.listForLearner('ben')).toHaveLength(1);
+    });
+
     // Sets are saved one at a time, so the ones before a refusal are already changed.
     it('publishing several that stops partway still shows the ones that were saved', async () => {
         vi.spyOn(prisma.assignedExam, 'findUnique').mockResolvedValue(null);
