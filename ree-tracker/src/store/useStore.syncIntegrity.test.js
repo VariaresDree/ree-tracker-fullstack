@@ -33,6 +33,7 @@ vi.mock('idb-keyval', () => ({
 }));
 
 const { useStore } = await import('./useStore');
+const { OFFLINE_MIRROR_KEY, recoverMirror } = await import('./syncSlice');
 
 const attempts = (n, prefix = 'a') =>
   Array.from({ length: n }, (_, i) => ({ id: `${prefix}${String(i).padStart(5, '0')}`, questionId: `q${i}`, isCorrect: i % 2 === 0 }));
@@ -291,5 +292,88 @@ describe('saveExamConfig offline', () => {
     updateCommandParametersMock.mockRejectedValue(new Error('Validation failed.'));
     await expect(useStore.getState().saveExamConfig({ dailyTarget: 60 })).rejects.toThrow('Validation failed.');
     expect(useStore.getState().pendingWrites).toEqual([]);
+  });
+});
+
+// Leftovers used to be filed under whatever session was open when they were
+// finally sent, so one sitting's answers counted in another's.
+describe('each answer is filed under the session it was given in', () => {
+  const answer = (questionId) => useStore.getState().recordAttempt({ questionId, subject: 'EE', isCorrect: true });
+
+  it('answers left from an earlier session are filed under it, not the current one', async () => {
+    vi.useFakeTimers();
+    seed([], { currentSessionId: null });
+    const { startSession, flushQueueToCloud } = useStore.getState();
+    const first = startSession({ mode: 'ACTIVE_REVIEW', subject: 'EE' });
+    answer('q1'); answer('q2');
+    const second = startSession({ mode: 'ACTIVE_REVIEW', subject: 'ESAS' });
+    answer('q3');
+    apiRequestMock.mockResolvedValue({ updatedTheta: 0.1 });
+    await flushQueueToCloud();
+    vi.useRealTimers();
+
+    const sent = apiRequestMock.mock.calls.map(([, , body, opts]) => ({ ...body, key: opts.idempotencyKey }));
+    expect(sent.map((b) => [b.sessionId, b.targetSubject, b.attempts.map((a) => a.questionId)])).toEqual([
+      [first, 'EE', ['q1', 'q2']], [second, 'ESAS', ['q3']],
+    ]);
+    expect(sent[0].key).not.toBe(sent[1].key);
+    for (const a of sent.flatMap((b) => b.attempts)) {
+      expect(a.clientAttemptId).toBe(a.id);
+      for (const key of ['sessionId', 'mode', 'targetSubject']) expect(a).not.toHaveProperty(key);
+    }
+    expect(useStore.getState().syncQueue).toEqual([]);
+  });
+
+  it('a failed send keeps every answer and retries with the same key, even from another session', async () => {
+    vi.useFakeTimers();
+    seed([], { currentSessionId: null });
+    const { startSession, flushQueueToCloud } = useStore.getState();
+    startSession({ mode: 'ACTIVE_REVIEW', subject: 'EE' });
+    answer('q1');
+    apiRequestMock.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 502 }));
+    await flushQueueToCloud();
+    expect(useStore.getState().syncQueue).toHaveLength(1);
+    startSession({ mode: 'BOARD_SIM', subject: 'ESAS' });
+    apiRequestMock.mockResolvedValue({ updatedTheta: 0.1 });
+    await flushQueueToCloud();
+    vi.useRealTimers();
+    const [a, b] = apiRequestMock.mock.calls;
+    expect(b[3].idempotencyKey).toBe(a[3].idempotencyKey);
+    expect(b[2]).toEqual(a[2]);
+  });
+
+  it('a queue from an older app version goes under the current session, as before', async () => {
+    seed(attempts(2));
+    apiRequestMock.mockResolvedValue({ updatedTheta: 0.1 });
+    await useStore.getState().flushQueueToCloud();
+    expect(apiRequestMock.mock.calls[0][2]).toMatchObject({ sessionId: 'sess-A', mode: 'ACTIVE_REVIEW' });
+  });
+});
+
+describe('dropSent', () => {
+  it('takes confirmed answers off the queue and leaves the rest', () => {
+    seed(attempts(3), { syncStatus: 'offline_queued' });
+    useStore.getState().dropSent(new Set(['a00000', 'a00001']));
+    expect(useStore.getState().syncQueue.map((a) => a.id)).toEqual(['a00002']);
+    expect(useStore.getState().syncStatus).toBe('offline_queued');
+    useStore.getState().dropSent(new Set(['a00002']));
+    expect(useStore.getState().syncStatus).toBe('synced');
+  });
+});
+
+describe('recoverMirror', () => {
+  const mirror = (v) => localStorage.setItem(OFFLINE_MIRROR_KEY, v);
+  const ids = (q) => q.map((a) => a.id);
+
+  it('adds what only the mirror kept, once each, and clears it', () => {
+    mirror(JSON.stringify([{ id: 'a' }, { id: 'b' }, null, {}]));
+    expect(ids(recoverMirror([{ id: 'a' }]))).toEqual(['a', 'b']);
+    expect(localStorage.getItem(OFFLINE_MIRROR_KEY)).toBeNull();
+  });
+
+  it('a corrupt or missing mirror leaves the queue alone', () => {
+    mirror('{nope');
+    expect(ids(recoverMirror([{ id: 'a' }]))).toEqual(['a']);
+    expect(ids(recoverMirror([{ id: 'a' }]))).toEqual(['a']);
   });
 });

@@ -34,6 +34,7 @@ vi.mock('../store/useStore', async () => {
     flushPendingWrites: vi.fn(),
     resetSyncBackoff: vi.fn(),
     canAttemptSync: () => true,
+    dropSent: vi.fn(),
   }));
   return { useStore: store };
 });
@@ -143,5 +144,29 @@ describe('useSyncLifecycle — the last send on page hide', () => {
     window.dispatchEvent(new Event('pagehide'));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  const held = (sessionId, n) => Array.from({ length: n }, (_, i) => ({ id: `${sessionId}${i}`, questionId: `q${i}`, sessionId, mode: 'ACTIVE_REVIEW', targetSubject: sessionId }));
+  const bodies = () => fetchMock.mock.calls.map(([, o]) => JSON.parse(o.body));
+
+  it('sends one request per session, 100 answers in all', () => {
+    useStore.setState({ syncQueue: [...held('A', 70), ...held('B', 70)] });
+    render(<Harness />);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(bodies().map((b) => [b.sessionId, b.targetSubject, b.attempts.length])).toEqual([['A', 'A', 70], ['B', 'B', 30]]);
+    expect(bodies()[0].attempts[0]).toEqual({ id: 'A0', questionId: 'q0', clientAttemptId: 'A0' });
+    const keys = fetchMock.mock.calls.map(([, o]) => o.headers['Idempotency-Key']);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it('answers the server confirmed leave the queue; refused or unanswered ones stay', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false }).mockRejectedValueOnce(new Error('gone'));
+    useStore.setState({ syncQueue: [...held('A', 2), ...held('B', 1), ...held('C', 1)] });
+    render(<Harness />);
+    window.dispatchEvent(new Event('pagehide'));
+    await act(async () => {});
+    const { dropSent } = useStore.getState();
+    expect(dropSent).toHaveBeenCalledTimes(1);
+    expect([...dropSent.mock.calls[0][0]]).toEqual(['A0', 'A1']);
   });
 });

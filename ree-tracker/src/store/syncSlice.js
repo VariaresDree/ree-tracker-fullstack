@@ -9,8 +9,8 @@ import { apiRequest } from '../services/dbQueries';
 import { calculateUpdatedStats } from '../utils/irtMath';
 import { stableBatchKey } from '../utils/contentHash';
 import { classifySyncError, createBackoff, SYNC_OUTCOME } from '../services/syncPolicy';
-import { TELEMETRY_BATCH_MAX } from '@ree/shared';
 import { confidenceField } from '../utils/confidence';
+import { nextBatch, toWire } from './syncBatch';
 
 // Module-scope debounce handle for the per-answer event-driven sync.
 // Lives outside the store so multiple resets just call clearTimeout on the
@@ -157,6 +157,13 @@ export const createSyncSlice = (set, getStore) => ({
         // server falls back to the client isCorrect when it's absent.
         ...(typeof userAnswer === 'string' ? { userAnswer } : {}),
         createdAt: new Date().toISOString(),
+        // The sitting it was given in, so it is filed there however late it
+        // goes. On the device only: sent once per request (see syncBatch).
+        ...(state.currentSessionId ? {
+          sessionId: state.currentSessionId,
+          mode: state.currentSessionMode,
+          targetSubject: state.currentSubject,
+        } : {}),
       };
       const updatedStats = calculateUpdatedStats(
         state.stats || {},
@@ -232,12 +239,14 @@ export const createSyncSlice = (set, getStore) => ({
         return false;
       }
 
-      // At most TELEMETRY_BATCH_MAX per POST — the server's schema cap.
-      // Sending the whole queue (capped at 5000) drew a 400 for any queue
+      // One session's answers, at most TELEMETRY_BATCH_MAX per POST — the
+      // server's schema cap (syncBatch.nextBatch). Sending the whole queue (capped at 5000) drew a 400 for any queue
       // over the cap, which is correctly classified permanent, so every
       // queued attempt was dead-lettered. The rest drains through the
       // "drain anything left" recursion at the bottom of this action.
-      const batch = syncQueue.slice(0, TELEMETRY_BATCH_MAX);
+      const { currentSessionId, currentSessionMode, currentSubject } = getStore();
+      const next = nextBatch(syncQueue, { sessionId: currentSessionId, mode: currentSessionMode, targetSubject: currentSubject });
+      const batch = next.items;
       const sentIds = new Set(batch.map((a) => a.id));
 
       set({ syncStatus: 'syncing' });
@@ -276,20 +285,19 @@ export const createSyncSlice = (set, getStore) => ({
           return false;
         }
 
-        // currentSessionId is populated by startSession() when a quiz
-        // surface mounts, and is now PERSISTED so a restart mid-queue keeps
-        // the same id. When there genuinely is no session (a stray attempt,
-        // or a queue restored after the session ended) we mint one ONCE and
-        // store it — minting per flush gave every retry a different id,
+        // An answer carries the session it was given in. One without (a stray
+        // attempt, or a queue from an older app version) uses the current
+        // session, which is PERSISTED so a restart mid-queue keeps the same
+        // id. When there genuinely is none we mint one ONCE and store it —
+        // minting per flush gave every retry a different id,
         // which both created phantom ExamSession rows and changed the
         // idempotency key, defeating the exactly-once replay it exists for.
-        let sessionId = getStore().currentSessionId;
+        let { sessionId } = next;
         if (!sessionId) {
           sessionId = newId();
           set({ currentSessionId: sessionId });
         }
-        const mode = getStore().currentSessionMode || 'ACTIVE_REVIEW';
-        const targetSubject = getStore().currentSubject || 'BLENDED';
+        const { mode, targetSubject } = next;
 
         // Content-derived key: a RETRY of this exact batch (network flake,
         // timeout abort, app reopen) reuses the identical key, so the
@@ -311,7 +319,7 @@ export const createSyncSlice = (set, getStore) => ({
           targetSubject,
           // clientAttemptId gives the server a durable per-attempt dedupe
           // handle that outlives the idempotency record's TTL.
-          attempts: batch.map((a) => ({ ...a, clientAttemptId: a.id })),
+          attempts: batch.map(toWire),
         }, { idempotencyKey: batchKey });
 
         // Surface silent drops (e.g. questions the server couldn't match)
@@ -385,6 +393,14 @@ export const createSyncSlice = (set, getStore) => ({
       await getStore().flushQueueToCloud();
     }
   },
+
+  // Answers the last send on page hide got through (useSyncLifecycle), so
+  // coming back doesn't send them again or count them as waiting.
+  dropSent: (ids) => set((state) => {
+    const syncQueue = state.syncQueue.filter((a) => !ids.has(a.id));
+    const done = syncQueue.length === 0 && state.syncStatus !== 'syncing';
+    return { syncQueue, ...(done ? { syncStatus: 'synced' } : {}) };
+  }),
 
   // Backoff gate for the safety-net interval (useSyncLifecycle). Returns
   // false while we're inside a post-failure backoff window; a fresh `online`
