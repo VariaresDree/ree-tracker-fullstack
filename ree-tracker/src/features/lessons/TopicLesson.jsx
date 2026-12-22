@@ -16,7 +16,7 @@
 // has scrolled away, and opens Contents as a sheet. Everything sits in one
 // reading column, so its edges line up.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Button, Card, Modal, ProgressIndicator, Skeleton } from '../../components/ui';
 import { ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, Crosshair, ListChecks } from '../../components/ui/icons';
@@ -27,7 +27,7 @@ import { useTopicDrills } from '../syllabus/subtopicChoices';
 import { useSyllabus } from '../syllabus/useSyllabus';
 import { drillPreset, launchPractice, subtopicDrillPreset } from '../active-recall/presets';
 import { anchorOf, CONTENTS, loadLesson, sectionFor } from './lessonContent';
-import { END, leftAt, markCheck, missedIn, useLessonPlaces } from './lessonPlaces';
+import { END, leftAt, markCheck, missedIn, tidy, useLessonPlaces } from './lessonPlaces';
 import LessonSection, { CheckItem, Markdown } from './LessonSection';
 import QuickCheck, { QUICK_CHECK } from './QuickCheck';
 
@@ -170,6 +170,7 @@ function EndPage({ topic, rows, read, checks, toPage, onMark, onPractise }) {
  */
 export default function TopicLesson({ subject, topic, topicId, rows, ready, actions, previous = null, next = null, trail = null }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [lesson, setLesson] = useState({ key: null, value: undefined });
   const key = `${subject}|${topic}`;
@@ -213,8 +214,12 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
   // Page to page replaces, so Back goes to the start page and then the topics,
   // not back through every subtopic.
   const replace = page !== 'start';
-  const toPage = (id) => ({ to: { search: `?${searchFor({ at: id })}` }, replace });
-  const open = (patch) => setParams(searchFor(patch), { replace });
+  // `fromStart`: the start page is the entry behind this one, so going to it is
+  // going back, not a second copy of it.
+  const state = page === 'start' ? { fromStart: true } : location.state;
+  const toPage = (id) => ({ to: { search: `?${searchFor({ at: id })}` }, replace, state });
+  const open = (patch) => setParams(searchFor(patch), { replace, state });
+  const openStart = () => (location.state?.fromStart ? navigate(-1) : open({}));
 
   // Where you are, for Carry on here and on Today.
   const { places, update } = useLessonPlaces();
@@ -225,6 +230,14 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
     if (hereId) update((p) => leftAt(p, where, { id: hereId, name: hereName }));
     else if (page === 'end') update((p) => leftAt(p, where, null));
   }, [page, hereId, hereName, where, update]);
+
+  // A subtopic switched off since, or a check an edit took away, can't be
+  // carried on with.
+  const ids = shown.map((r) => r.id).join('|');
+  useEffect(() => {
+    if (!content || !ids) return;
+    update((p) => tidy(p, where, ids.split('|'), (section, i) => !!sectionFor(content, section)?.check?.[i]));
+  }, [content, ids, where, update]);
 
   // A new page starts at its top, with focus there, as a route change does.
   const topRef = useRef(null);
@@ -249,6 +262,12 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
   const toggleRead = (r) => {
     const nowDone = !r.done;
     actions.setDone(r, topicId, nowDone).catch(() => toast.error('Couldn’t save that. It will try again when you’re back online.'));
+    // Read: what to carry on with is the next one that isn't.
+    if (nowDone) {
+      const i = shown.indexOf(r);
+      const unread = [...shown.slice(i + 1), ...shown.slice(0, i)].find((x) => !x.done);
+      update((p) => leftAt(p, where, unread ? { id: unread.id, name: unread.name } : null));
+    }
     // The last one read: the topic is read, as Progress › Syllabus ticks it.
     const topicRow = syllabus.topics?.find((t) => t.topicId === topicId);
     if (nowDone && readCount + 1 === shown.length && topicRow && !topicRow.read) {
@@ -341,7 +360,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
           {...sectionProps(row, index)}
           page
           quickCheck={checkable && (
-            <QuickCheck key={row.id} subject={subject} topic={topic} row={row} onPass={() => { if (!row.done) toggleRead(row); }} />
+            <QuickCheck key={row.id} subject={subject} topic={topic} row={row} pool={drills.tagged.get(row.subtopicId)} onPass={() => { if (!row.done) toggleRead(row); }} />
           )}
         />
         <nav aria-label="Lesson pages" className="flex flex-col sm:flex-row-reverse sm:justify-between gap-2 border-t border-border pt-5">
@@ -352,7 +371,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
             </Button>
             {!row.done && <Button size="lg" variant="ghost" onClick={go}>Skip for now</Button>}
           </div>
-          <Button size="lg" variant="ghost" className="!justify-start" onClick={() => open({ at: before?.id })}>
+          <Button size="lg" variant="ghost" className="!justify-start" onClick={() => (before ? open({ at: before.id }) : openStart())}>
             <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" /> {before ? 'Back' : 'Topic start'}
           </Button>
         </nav>
@@ -384,6 +403,9 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
         <div ref={topRef} tabIndex={-1} className="flex flex-col gap-1 outline-hidden scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]">
           {!stepping && <p className="text-eyebrow">{subject}</p>}
           <h2 id="lesson-title" className={stepping ? 'text-sm font-medium text-muted2 [overflow-wrap:anywhere]' : 'text-h2 text-textMain [overflow-wrap:anywhere]'}>{topic}</h2>
+          {/* Focus lands here on a new page: say which one it is. */}
+          {page === 'step' && <span className="sr-only">, {index + 1} of {shown.length}: {row.name}</span>}
+          {page === 'end' && <span className="sr-only">, the last page</span>}
         </div>
         {page === 'step' && (
           <div className="flex items-end gap-3">
@@ -399,7 +421,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
                 <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" /> All its formula cards
               </Button>
               {shown.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => open(whole ? {} : { view: 'whole' })}>{whole ? 'One subtopic at a time' : 'Read it all on one page'}</Button>
+                <Button size="sm" variant="ghost" onClick={() => (whole ? openStart() : open({ view: 'whole' }))}>{whole ? 'One subtopic at a time' : 'Read it all on one page'}</Button>
               )}
             </div>
           </>

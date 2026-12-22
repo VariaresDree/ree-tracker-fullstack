@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { carryOn, leftAt, markCheck, missedIn, NO_PLACES } from './lessonPlaces';
+import { carryOn, leftAt, markCheck, missedIn, NO_PLACES, tidy } from './lessonPlaces';
 
 const EC1 = { subject: 'EE', topic: 'Electric Circuits 1' };
 const nodal = { id: 's3', name: 'Nodal Analysis' };
@@ -30,5 +30,23 @@ describe('lessonPlaces', () => {
     p = markCheck(p, EC1, 'Mesh Analysis', 0, false);
     expect(missedIn(p, EC1)).toEqual([]);
     expect(carryOn(p)).toBeNull();
+  });
+
+  // Today offered a subtopic switched off since, and counted questions a
+  // lesson no longer has, with no way to clear either.
+  it('forgets a page and checks the lesson no longer has', () => {
+    let p = markCheck(leftAt(NO_PLACES, EC1, nodal), EC1, 'Nodal Analysis', 1, true);
+    p = markCheck(p, EC1, 'Gone', 0, true);
+    const has = (section) => section === 'Nodal Analysis';
+    expect(tidy(p, EC1, ['s3'], has)).toMatchObject({ last: { id: 's3' } });
+    expect(missedIn(tidy(p, EC1, ['s3'], has), EC1)).toEqual([{ section: 'Nodal Analysis', index: 1 }]);
+    expect(tidy(p, EC1, ['other'], has).last).toBeNull();
+    const clean = tidy(p, EC1, ['s3'], has);
+    expect(tidy(clean, EC1, ['s3'], has)).toBe(clean); // nothing to do, nothing to save
+  });
+
+  it('a topic name with a bar in it survives', () => {
+    const odd = { subject: 'EE', topic: 'A | B' };
+    expect(carryOn(markCheck(NO_PLACES, odd, 'S', 0, true))).toMatchObject({ subject: 'EE', topic: 'A | B' });
   });
 });

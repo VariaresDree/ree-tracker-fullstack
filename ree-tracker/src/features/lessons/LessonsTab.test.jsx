@@ -14,10 +14,11 @@ const rows = [
   { id: 's2', subtopicId: 's2', name: 'Functions', suggestedName: 'Functions', own: false, off: false, done: false },
   { id: 's3', subtopicId: 's3', name: 'Venn Diagram', suggestedName: 'Venn Diagram', own: false, off: true, done: false },
 ];
+let rowsNow = rows;
 const setDone = vi.fn(() => Promise.resolve());
 vi.mock('../syllabus/useSubtopics', () => ({
   useSubtopics: () => ({
-    byTopic: new Map([[ALGEBRA, rows]]),
+    byTopic: new Map([[ALGEBRA, rowsNow]]),
     topicIdOf: (s, t) => (s === 'Mathematics' && t === 'Algebra' ? ALGEBRA : null),
     ready: true,
     actions: { setDone },
@@ -70,7 +71,7 @@ const at = (url) => render(
   </MemoryRouter>,
 );
 
-beforeEach(() => { savedPlaces = null; __resetLessonPlaces(); navigated.length = 0; setDone.mockClear(); saveTopic.mockClear(); });
+beforeEach(() => { rowsNow = rows; savedPlaces = null; __resetLessonPlaces(); navigated.length = 0; setDone.mockClear(); saveTopic.mockClear(); });
 
 describe('Lessons', () => {
   it('subjects, then topics with whether each lesson is ready, kept in the URL', () => {
@@ -195,7 +196,8 @@ describe('Lessons', () => {
       expect(where().get('at')).toBe('s2');
       expect(screen.getByText('2 of 2')).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: /Algebraic Expressions/ })).toBeNull();
-      expect(document.activeElement).toHaveTextContent('Algebra');
+      // A screen reader hears which page this is, not only the topic.
+      expect(document.activeElement).toHaveTextContent('Algebra, 2 of 2: Functions');
     });
 
     it('Done ticks the one you leave and goes on; Skip goes on without the tick', async () => {
@@ -242,6 +244,31 @@ describe('Lessons', () => {
       at(TOPIC);
       fireEvent.click(await screen.findByRole('button', { name: /^Carry on: Functions/ }));
       expect(where().get('at')).toBe('s2');
+    });
+
+    it('passing and leaving offers the next subtopic, not the one just finished', async () => {
+      const own = [{ ...rows[0], done: false }, rows[1], rows[2]];
+      rowsNow = own;
+      const { unmount } = at(`${TOPIC}&at=s2`);
+      fireEvent.click(await screen.findByRole('button', { name: 'pass Functions' }));
+      await waitFor(() => expect(savedPlaces?.last?.name).toBe('Algebraic Expressions'));
+      unmount();
+    });
+
+    it('Topic start goes back to the start page it came from, without stacking another', async () => {
+      at(TOPIC);
+      fireEvent.click(within(await screen.findByRole('navigation', { name: 'Contents' })).getByRole('link', { name: /Algebraic Expressions/ }));
+      await region(/Algebraic Expressions/);
+      fireEvent.click(screen.getByRole('button', { name: 'Topic start' }));
+      expect(navigated.at(-1).to).toBe(-1);
+    });
+
+    it('opened from a link, Topic start opens it', async () => {
+      at(`${TOPIC}&at=s1`);
+      await region(/Algebraic Expressions/);
+      fireEvent.click(screen.getByRole('button', { name: 'Topic start' }));
+      expect(navigated).toEqual([]);
+      expect(where().get('at')).toBeNull();
     });
 
     it('a check missed waits on the last page until it is got', async () => {

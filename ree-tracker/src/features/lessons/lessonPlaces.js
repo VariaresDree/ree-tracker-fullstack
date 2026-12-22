@@ -35,12 +35,29 @@ export function markCheck(places, where, section, index, missed) {
   return withTopic(places, where, { missed: missed ? [...others, { section, index }] : others });
 }
 
+/**
+ * Without what the topic no longer has: a page switched off or retired since,
+ * and checks an edit to the lesson took away. Today would offer them for good.
+ * @param {string[]} ids the topic's subtopics now
+ * @param {(section: string, index: number) => boolean} hasCheck
+ */
+export function tidy(places, where, ids, hasCheck) {
+  const missed = missedIn(places, where);
+  const kept = missed.filter((m) => hasCheck(m.section, m.index));
+  const { last } = places;
+  const gone = last?.subject === where.subject && last?.topic === where.topic && !ids.includes(last.id);
+  if (!gone && kept.length === missed.length) return places;
+  const next = kept.length === missed.length ? places : withTopic(places, where, { missed: kept });
+  return gone ? { ...next, last: null } : next;
+}
+
 /** What Today offers: the subtopic left part way, or else a topic with missed checks. */
 export function carryOn(places) {
   if (places.last) return { ...places.last, missed: missedIn(places, places.last).length };
   const hit = Object.entries(places.topics).find(([, t]) => t.missed?.length > 0);
   if (!hit) return null;
-  const [subject, topic] = hit[0].split('|');
+  const cut = hit[0].indexOf('|');
+  const [subject, topic] = [hit[0].slice(0, cut), hit[0].slice(cut + 1)];
   return { subject, topic, id: END, name: topic, missed: hit[1].missed.length };
 }
 
@@ -66,6 +83,7 @@ function load(uid) {
 
 function update(change) {
   const value = change(mem.value);
+  if (value === mem.value && mem.loaded) return;
   setMem({ ...mem, value, waiting: mem.loaded ? [] : [...mem.waiting, change] });
   if (mem.loaded) writeUserCache(mem.uid, CACHE, value);
 }

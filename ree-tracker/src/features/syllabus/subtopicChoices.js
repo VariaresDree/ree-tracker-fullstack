@@ -25,7 +25,14 @@ export function loadSubtopicChoices() {
   pending ??= import('../../services/dbQueries')
     .then(({ apiRequest }) => apiRequest('/api/config/subtopics'))
     .then((res) => res?.items || [])
-    .catch(() => { pending = null; return []; });
+    // Offline: the syllabus keeps the same list on this device.
+    .catch(async () => {
+      pending = null;
+      try {
+        const [{ auth }, { readUserCache }] = await Promise.all([import('../../config/firebaseDb'), import('../../services/userCache')]);
+        return (await readUserCache(auth.currentUser?.uid, 'premadeSubtopics')) || [];
+      } catch { return []; }
+    });
   return pending;
 }
 /** Tests only. */

@@ -5,8 +5,9 @@
 // subtopic.
 //
 // Never recordAttempt: answers given right after reading would lift the
-// forecast, the rankings and the topic's results. Only what was missed goes to
-// the server, to start review cards (backend services/lessonMisses.js).
+// forecast, the rankings and the topic's results. Every question shown goes to
+// the server for a review card instead (backend services/lessonCards.js): what
+// was missed comes back tomorrow, what was right in a month.
 import { useEffect, useRef, useState } from 'react';
 import { newSittingKey } from '@ree/shared';
 import { Button, Card, ProgressIndicator } from '../../components/ui';
@@ -18,16 +19,17 @@ import QuestionCard from '../quiz/QuestionCard';
 import { presentOptions } from '../quiz/presentOptions';
 
 export const QUICK_CHECK = 3;
-const PASS_SHARE = 2 / 3;
-const MISSES = '/api/srs/lesson-misses';
+const TO_PASS = 2;
+const CHECK = '/api/srs/lesson-check';
 const IDLE = { phase: 'idle', questions: [], at: 0, picked: [], saved: false };
 
-export default function QuickCheck({ subject, topic, row, onPass }) {
+/** `pool`: how many questions the subtopic has tagged. */
+export default function QuickCheck({ subject, topic, row, pool, onPass }) {
   const [run, setRun] = useState(IDLE);
   const { phase, questions, at, picked, saved } = run;
   const headRef = useRef(null);
   // The next question or the result takes the place of what had focus.
-  useEffect(() => { if (phase === 'done' || (phase === 'asking' && at > 0)) headRef.current?.focus(); }, [phase, at]);
+  useEffect(() => { if (phase === 'done' || phase === 'asking') headRef.current?.focus(); }, [phase, at]);
 
   const start = async () => {
     setRun({ ...IDLE, phase: 'loading' });
@@ -36,7 +38,7 @@ export default function QuickCheck({ subject, topic, row, onPass }) {
       const sitting = newSittingKey();
       // An answer is withheld while its question is in a battle still being played.
       const usable = found.filter((q) => q.answer && q.options?.includes(q.answer)).map((q) => presentOptions(q, sitting));
-      setRun({ ...IDLE, phase: usable.length > 0 ? 'asking' : 'empty', questions: usable });
+      setRun({ ...IDLE, phase: usable.length === QUICK_CHECK ? 'asking' : 'empty', questions: usable });
     } catch (err) {
       setRun({ ...IDLE, phase: err?.message === '[OFFLINE]' ? 'offline' : 'failed' });
     }
@@ -44,17 +46,17 @@ export default function QuickCheck({ subject, topic, row, onPass }) {
 
   const answered = picked[at] != null;
   const right = questions.filter((q, i) => picked[i] === q.answer).length;
+  const passed = right >= TO_PASS;
   const last = at === questions.length - 1;
 
   const next = () => {
     if (!last) { setRun((r) => ({ ...r, at: r.at + 1 })); return; }
     setRun((r) => ({ ...r, phase: 'done' }));
-    if (right / questions.length >= PASS_SHARE) onPass();
-    const items = questions.flatMap((q, i) => (picked[i] === q.answer ? [] : [{ questionId: q.id, userAnswer: picked[i] }]));
-    if (items.length === 0) return;
+    if (passed) onPass();
+    const items = questions.map((q, i) => ({ questionId: q.id, userAnswer: picked[i] }));
     // Refused (a server older than the app, for the minutes after a deploy):
     // the check stands, and nothing is promised.
-    writeOrQueue(MISSES, 'POST', { items }, { queueKey: MISSES })
+    writeOrQueue(CHECK, 'POST', { items }, { queueKey: CHECK })
       .then(() => setRun((r) => (r.questions === questions ? { ...r, saved: true } : r)), () => {});
   };
 
@@ -79,7 +81,7 @@ export default function QuickCheck({ subject, topic, row, onPass }) {
         <>
           <p role="status" className="text-sm text-muted2">
             {phase === 'offline' ? 'The questions for this need a connection.'
-              : phase === 'empty' ? 'No questions to show right now.'
+              : phase === 'empty' ? 'Not enough questions for a check right now.'
               : 'Couldn’t load the questions.'}
           </p>
           <Button size="sm" variant="secondary" className="self-start" onClick={start}>Try again</Button>
@@ -114,16 +116,16 @@ export default function QuickCheck({ subject, topic, row, onPass }) {
         <>
           <div className="flex flex-col gap-1" role="status">
             <p ref={headRef} tabIndex={-1} className="text-lg font-semibold text-textMain flex items-center gap-2 outline-hidden">
-              {right / questions.length >= PASS_SHARE && <CheckCircle2 size={18} strokeWidth={2} aria-hidden="true" className="text-success" />}
+              {passed && <CheckCircle2 size={18} strokeWidth={2} aria-hidden="true" className="text-success" />}
               {right} of {questions.length} right
             </p>
             <p className="text-sm text-muted2">
-              {right / questions.length >= PASS_SHARE ? 'Ticked as read.' : 'Read it over once more, then try again.'}
-              {saved && ` ${missed === 1 ? 'The one you missed comes' : `The ${missed} you missed come`} back in your reviews from tomorrow.`}
+              {passed ? 'Ticked as read.' : 'Read it over once more, then try again.'}
+              {saved && missed > 0 && ` ${missed === 1 ? 'The one you missed comes' : `The ${missed} you missed come`} back in your reviews from tomorrow.`}
             </p>
           </div>
           <Button size="sm" variant="secondary" className="self-start" onClick={start}>
-            <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> Try three more
+            <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> {pool > QUICK_CHECK ? 'Try three more' : 'Try again'}
           </Button>
         </>
       )}
