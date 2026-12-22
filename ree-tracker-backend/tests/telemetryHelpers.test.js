@@ -247,4 +247,15 @@ describe('aggregateTopicRollups — last practised', () => {
     ]);
     expect(roll.lastPracticedAt).toEqual(late);
   });
+
+  it('a blank isn’t practice: it doesn’t restart the clock', () => {
+    const early = new Date('2026-09-01T00:00:00Z');
+    const [machines, relays] = aggregateTopicRollups([
+      { subject: 'EE', subtopic: 'Machines', isCorrect: true, selectedAnswer: 'A', timeSpentMs: 1000, answeredAt: early },
+      { subject: 'EE', subtopic: 'Machines', isCorrect: false, selectedAnswer: '', timeSpentMs: 1000, answeredAt: new Date('2026-09-20T00:00:00Z') },
+      { subject: 'EE', subtopic: 'Relays', isCorrect: false, selectedAnswer: '', timeSpentMs: 1000, answeredAt: early },
+    ]);
+    expect(machines).toMatchObject({ attempts: 2, lastPracticedAt: early });
+    expect(relays).toMatchObject({ attempts: 1, lastPracticedAt: null });
+  });
 });

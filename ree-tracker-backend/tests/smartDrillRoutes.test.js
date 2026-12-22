@@ -88,6 +88,15 @@ describe('GET /api/smart-drill', () => {
         expect(candidateRead.where.OR).toEqual(expect.arrayContaining([{ topicId: 't-prot' }, { subtopic: 'Protection' }]));
     });
 
+    it('a topic only ever left blank doesn’t outrank one the learner gets wrong', async () => {
+        prisma.userTopicPerformance.findMany.mockResolvedValue([
+            { topic: 'Relays', subject: 'EE', topicId: 't-rel', attempts: 2, correct: 0, pMastery: null, masteryN: 0, lastPracticedAt: null },
+            { topic: 'Protection', subject: 'EE', topicId: 't-prot', attempts: 20, correct: 6, pMastery: 0.04, masteryN: 20, lastPracticedAt: new Date() },
+        ]);
+        const res = await request(makeApp()).get('/api/smart-drill?limit=3').set(as(UID));
+        expect(res.body.weakAreas[0].topic).toBe('Protection');
+    });
+
     it('drills a named topic', async () => {
         const res = await request(makeApp()).get('/api/smart-drill?limit=3&topicId=t-prot').set(as(UID));
         expect(res.status).toBe(200);

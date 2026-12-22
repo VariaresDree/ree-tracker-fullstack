@@ -30,8 +30,8 @@ function mergeTopicSignals(topicRows, signalRows, now = new Date()) {
             topic: t.topic,
             subject: normalizeSubject(t.subject),
             topicId: t.topicId ?? null,
-            // A topic with history but no BKT estimate yet: its hit rate stands in.
-            masteryEffective: view.masteryEffective ?? (t.attempts > 0 ? t.correct / t.attempts : null),
+            // Null with only blanks so far: ranked as untouched, not as 0%.
+            masteryEffective: view.masteryEffective,
             masteryN: view.masteryN,
             attempts: t.attempts,
             confidentMisses: Number(sig.confidentMisses) || 0,

@@ -14,6 +14,11 @@ describe('mergeTopicSignals', () => {
         expect(row).toMatchObject({ topic: 'Protection', subject: 'EE', confidentMisses: 6, medianMs: 200000, attempts: 12 });
         expect(row.masteryEffective).toBeCloseTo(0.4, 2);
     });
+
+    it('a topic only ever left blank has no mastery yet, not 0%', () => {
+        const [row] = mergeTopicSignals([{ topic: 'Relays', subject: 'EE', topicId: 'r', attempts: 2, correct: 0, pMastery: null, masteryN: 0, lastPracticedAt: null }], []);
+        expect(row.masteryEffective).toBeNull();
+    });
 });
 
 describe('buildWeakSignals', () => {

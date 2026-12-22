@@ -169,8 +169,8 @@ function partitionNewAttempts(existingIdSet, mapped) {
  * the UserTopicPerformance.totalTime column).
  *
  * @param {Array<{subject, subtopic, isCorrect, timeSpentMs}>} attempts
- * `lastPracticedAt` is the latest answeredAt in the batch for the topic — the
- * clock mastery decay runs from (engine/bkt.decayedMastery).
+ * `lastPracticedAt` is the latest answeredAt in the batch for the topic, blanks
+ * aside — the clock mastery decay runs from (engine/bkt.decayedMastery).
  *
  * @returns {Array<{subject, topic, attempts, correct, totalTimeSecs, lastPracticedAt}>}
  */
@@ -186,7 +186,7 @@ function aggregateTopicRollups(attempts) {
         agg.attempts += 1;
         if (a.isCorrect) agg.correct += 1;
         agg.totalTimeSecs += Math.floor(plausibleTimeMs(a.timeSpentMs) / 1000);
-        const at = a.answeredAt ? new Date(a.answeredAt) : null;
+        const at = a.answeredAt && !isBlank(a) ? new Date(a.answeredAt) : null;
         if (at && !Number.isNaN(at.getTime()) && (!agg.lastPracticedAt || at > agg.lastPracticedAt)) {
             agg.lastPracticedAt = at;
         }

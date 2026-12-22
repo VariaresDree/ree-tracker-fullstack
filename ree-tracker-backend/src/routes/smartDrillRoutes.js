@@ -86,7 +86,7 @@ async function resolveTargets(req, userId, utpRows) {
         topic: r.topic,
         subject: normalizeSubject(r.subject),
         topicId: r.topicId ?? null,
-        masteryEffective: effectiveMastery(r, now).masteryEffective ?? (r.attempts > 0 ? r.correct / r.attempts : null),
+        masteryEffective: effectiveMastery(r, now).masteryEffective, // null with only blanks: ranked as untouched
         masteryN: r.masteryN,
         attempts: r.attempts,
     })), weights);

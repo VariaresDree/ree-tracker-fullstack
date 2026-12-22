@@ -99,6 +99,12 @@ describe('backfillMastery — last practised', () => {
     ]);
     expect(rows[0].lastPracticedAt).toEqual(new Date('2026-09-02T00:00:00Z'));
   });
+
+  it('a blank doesn’t restart the clock, as live saving has it', () => {
+    const at = (day, selectedAnswer) => ({ isCorrect: false, selectedAnswer, subject: 'EE', subtopic: 'Machines', answeredAt: new Date(`2026-09-${day}T00:00:00Z`), createdAt: null, question: null });
+    expect(foldUserMastery([at('01', 'A'), at('20', '')])[0].lastPracticedAt).toEqual(new Date('2026-09-01T00:00:00Z'));
+    expect(foldUserMastery([at('20', '')])[0].lastPracticedAt).toBeNull();
+  });
 });
 
 describe('backfillMastery — counts come from history', () => {

@@ -18,6 +18,7 @@
 const prisma = require('../config/db');
 const { jmleCalibrate, authorB, PRIOR_SE } = require('../engine/irt');
 const { getSubjectFilter } = require('../utils/subject');
+const { isBlank } = require('./telemetryHelpers');
 
 const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 // Author prior weight: the author estimate counts like 30 responses, so the
@@ -30,14 +31,14 @@ const AUTHOR_PRIOR_N = 30;
 
 /**
  * Pure: reduce a chronological attempt list to one response per
- * (person, item) — the first exposure.
+ * (person, item) — the first answer. A blank isn't one.
  * @param {Array<{userId, questionId, isCorrect}>} attempts sorted createdAt asc
  */
 function buildResponseMatrix(attempts) {
     const seen = new Set();
     const responses = [];
     for (const a of attempts || []) {
-        if (!a?.userId || !a?.questionId) continue;
+        if (!a?.userId || !a?.questionId || isBlank(a)) continue;
         const key = `${a.userId} ${a.questionId}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -109,7 +110,7 @@ async function runRecalibration({ dryRun = false, minN = 10 } = {}) {
                 orderBy: { id: 'asc' },
                 take: PAGE,
                 ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-                select: { id: true, userId: true, questionId: true, isCorrect: true },
+                select: { id: true, userId: true, questionId: true, isCorrect: true, selectedAnswer: true },
             });
             if (page.length === 0) break;
             attempts.push(...page);

@@ -79,6 +79,9 @@ describe('blanks', () => {
         await saveReviewCards(db, { userId: 'u', rows: [blank('q1'), answer('q3')] });
         expect(db.sRSCard.findMany.mock.calls.at(-1)[0].where.questionId.in).toEqual(['q3']);
         expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+        const saved = db.$executeRaw.mock.calls[0][1].values;
+        expect(saved).toContain('q3');
+        expect(saved).not.toContain('q1');
     });
 
     it('count as answered in the topic, and leave its mastery alone', async () => {

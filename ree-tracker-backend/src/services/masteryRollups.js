@@ -30,7 +30,8 @@ const secondsOf = (a) => Math.floor(plausibleTimeMs(a.timeSpentMs) / 1000);
 
 // Answer order, as live telemetry folds a batch (telemetryHelpers.byAnsweredAt),
 // ties by id. The data migration 20261119000000_mastery_recent_accuracy orders
-// the same way (id COLLATE "C" is this code-unit compare).
+// the same way (id COLLATE "C" is this code-unit compare); it ran before blanks
+// were left out.
 const answerTime = (a) => new Date(a.answeredAt || a.createdAt || 0).getTime();
 const byAnswerOrder = (a, b) => answerTime(a) - answerTime(b) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
 
@@ -49,12 +50,13 @@ function foldUserMastery(attempts) {
             byTopic.set(topic, entry);
         }
         entry.attempts += 1;
-        if (!isBlank(a)) entry.observations.push(!!a.isCorrect);
+        const tried = !isBlank(a);
+        if (tried) entry.observations.push(!!a.isCorrect);
         if (a.isCorrect) entry.correct += 1;
         entry.totalTime += secondsOf(a);
         // The clock mastery decay runs from: the latest answer in the topic.
         const at = a.answeredAt || a.createdAt;
-        if (at && (!entry.lastPracticedAt || new Date(at) > entry.lastPracticedAt)) entry.lastPracticedAt = new Date(at);
+        if (tried && at && (!entry.lastPracticedAt || new Date(at) > entry.lastPracticedAt)) entry.lastPracticedAt = new Date(at);
     }
     const out = [];
     for (const [topic, { subject, topicId, observations, attempts: answered, correct, totalTime, lastPracticedAt }] of byTopic) {
