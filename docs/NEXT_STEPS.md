@@ -12,7 +12,14 @@ section 1).
 
 Thermodynamics tools, fluids and mechanics tools, a complex-number calculator mode, engineering economics and more are listed, with how to add them, in [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md).
 
-## 0n. Handoff, trustworthy forecast round of 2026-12-22 (read this first)
+## 0o. The current round (read this first)
+
+Six phases, approved by the owner on 2026-12-22:
+[`2026-12-22-improvement-list-and-phases.md`](superpowers/specs/2026-12-22-improvement-list-and-phases.md). Each phase
+gets a short design, then its own pull request. Phase 1, navigation and status, is
+[designed here](superpowers/specs/2026-12-22-navigation-and-status-design.md). Battle nights are queued for after it.
+
+## 0n. Handoff, trustworthy forecast round of 2026-12-22
 
 An audit of analytics, saving and the forecast, then a pass over every page. The design and plan are in
 [`superpowers/specs`](superpowers/specs/2026-12-22-trustworthy-forecast-and-lighter-sync-design.md) and
@@ -32,7 +39,7 @@ has the measured figures.
 | [#449](https://github.com/VariaresDree/ree-tracker-fullstack/pull/449) | Interface polish on every page |
 | [#450](https://github.com/VariaresDree/ree-tracker-fullstack/pull/450) | PDFs in My files and saved handouts open on phones back to iOS 17.4 and Chrome 119 (before: iOS 26.2 and Chrome 145) |
 
-#447 to #450 were open, waiting for the owner, when this was written.
+All of them are merged and live.
 
 ### Still owed
 

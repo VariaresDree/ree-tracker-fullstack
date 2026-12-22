@@ -1,21 +1,22 @@
 // src/components/OfflineStatusBadge.jsx
-// Compact connectivity + offline-readiness indicator for the app shell. Shows:
+// Account › Offline & sync: the connection and what's saved on the device.
 //   • online / reconnecting / offline: "Reconnecting…" when the device is
 //     online but the server isn't answering (it's waking up, or the network
 //     blipped); it clears by itself when the server answers,
-//   • how many items are cached for offline sessions (and their freshness),
-//   • a count of unsynced attempts / deferred writes still waiting to upload,
+//   • how many questions are saved for offline sessions, and how old they are,
+//   • answers and changes still waiting to upload, and any the server refused,
 //   • a one-tap "Download" to (re)build the offline pack.
-import { useNetworkStatus } from '../hooks/useNetworkStatus';
-import { useConnection } from '../hooks/useConnection';
+import { useConnectionState, usePendingCount } from '../hooks/useConnectionNotice';
 import { useOfflinePack } from '../hooks/useOfflinePack';
 import { useStore } from '../store/useStore';
-import { PRACTICE_BATCH_SIZE } from '../store/syncBatch';
 import { Suspense, lazy } from 'react';
-// Loaded only when a write has failed for good: most sessions never need it,
-// and it was 5.8 kB of every first download. The service worker precaches it,
-// so it still opens offline, where failed writes show up.
+import { Cloud, CloudOff, RefreshCw } from './ui/icons';
+// Loaded only when a write has failed for good: most sessions never need it.
+// The service worker precaches it, so it still opens offline, where failed
+// writes show up.
 const SyncIssues = lazy(() => import('./SyncIssues'));
+
+const STATE_ICON = { Online: Cloud, Offline: CloudOff };
 
 const relTime = (ts) => {
     if (!ts) return 'never';
@@ -27,55 +28,22 @@ const relTime = (ts) => {
     return `${Math.floor(hrs / 24)}d ago`;
 };
 
-export default function OfflineStatusBadge({ collapsed = false }) {
-    const isOnline = useNetworkStatus();
-    const { backendUp } = useConnection();
-    const reconnecting = !isOnline && !backendUp && navigator.onLine;
-    const state = isOnline ? 'Online' : reconnecting ? 'Reconnecting…' : 'Offline';
+export default function OfflineStatusBadge() {
+    const state = useConnectionState();
+    const isOnline = state === 'Online';
+    const StateIcon = STATE_ICON[state] || RefreshCw;
     const { meta, isRefreshing, refresh } = useOfflinePack();
-    // Counts, not the queues: a queue whose contents change at the same
-    // length (a write replaced by a newer one) no longer re-renders the badge.
-    // Answers practice is holding on purpose aren't waiting for anything while
-    // online. Offline they are, and so is a group that should have gone.
-    const pending = useStore((s) => {
-        const answers = s.syncQueue?.length || 0;
-        const held = isOnline && s.practiceHold && answers < PRACTICE_BATCH_SIZE;
-        return (held ? 0 : answers) + (s.pendingWrites?.length || 0);
-    });
+    const pending = usePendingCount(isOnline);
     const issues = useStore((s) => s.deadLetters?.length || 0);
     const total = meta?.total || 0;
     const ready = total > 0;
-
-    // The same words for the collapsed rail and the full badge. The rail's state
-    // lived only in a hover title, which a screen reader never got.
-    const summary = `${state} · ${ready ? `${total} questions saved for offline` : 'no offline pack'}${pending ? ` · ${pending} waiting to sync` : ''}${issues ? ` · ${issues} sync issue${issues === 1 ? '' : 's'}` : ''}`;
-
-    if (collapsed) {
-        return (
-            <div
-                title={summary}
-                className="w-10 h-10 mx-auto rounded-full border border-border2 bg-surface2 flex items-center justify-center relative"
-            >
-                {/* Only the connection is announced as it changes; the counts
-                    are there to read, not called out on every answer. */}
-                <span className="sr-only" role="status">{state}</span>
-                <span className="sr-only">{summary.slice(state.length + 3)}</span>
-                <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-reeGreen' : 'bg-reeAmber'} ${!isOnline ? 'animate-pulse' : ''}`} />
-                {pending > 0 && (
-                    <span aria-hidden="true" className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-reeAmber text-xs font-bold tabular-nums text-bg flex items-center justify-center">
-                        {pending > 99 ? '99+' : pending}
-                    </span>
-                )}
-            </div>
-        );
-    }
 
     return (
         <div className="rounded-[var(--radius-lg)] border border-border2 bg-surface2/40 px-3 py-2.5 flex flex-col gap-2 tabular-nums">
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2" role="status">
-                    <span aria-hidden="true" className={`w-2 h-2 rounded-full ${isOnline ? 'bg-reeGreen' : 'bg-reeAmber animate-pulse'}`} />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-textMain">
+                    <StateIcon size={16} strokeWidth={1.75} aria-hidden="true" className={isOnline ? 'text-success' : 'text-reeAmber-text'} />
+                    <span className="text-sm font-semibold text-textMain">
                         {state}
                     </span>
                 </div>

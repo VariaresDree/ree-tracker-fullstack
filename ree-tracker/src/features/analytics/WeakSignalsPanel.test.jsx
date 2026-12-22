@@ -64,4 +64,18 @@ describe('WeakSignalsPanel', () => {
     renderPanel({ blindSpots: [], timeSinks: [], recentConfidentMisses: [] });
     expect(screen.getByText('No blind spots or time sinks yet')).toBeInTheDocument();
   });
+
+  // It said "None — your confident answers are holding up" above a list of
+  // questions just answered confidently and wrong.
+  it('with confident misses but no topic that has enough of them, says so, and links to Confidence', () => {
+    renderPanel({ ...DATA, blindSpots: [] });
+    expect(screen.queryByText(/holding up/)).toBeNull();
+    expect(screen.getByText(/No topic has enough of these yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /How sure you were/ })).toHaveAttribute('href', '/progress?tab=confidence');
+  });
+
+  it('with none at all, says the confident answers are holding up', () => {
+    renderPanel({ ...DATA, blindSpots: [], recentConfidentMisses: [] });
+    expect(screen.getByText(/holding up/)).toBeInTheDocument();
+  });
 });

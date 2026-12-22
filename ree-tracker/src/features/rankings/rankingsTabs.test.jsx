@@ -212,11 +212,22 @@ describe('StandingCard', () => {
   });
 });
 
+describe('Today\u2019s list', () => {
+  it('leaves out "Active today", since everyone on it is, and keeps "Online"', async () => {
+    const row = { rank: 4, uid: 'a', displayName: 'Ann', right: 9, answers: 12, accuracy: 75, days: 1, presence: 'today' };
+    api.fetchPeriod.mockResolvedValue({ items: [row, { ...row, rank: 5, uid: 'b', displayName: 'Bo', presence: 'online' }], me: null, presence: { online: 1, today: 2 } });
+    ui(<PeriodTab period="today" onPresence={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: /Bo.*Online/ })).toBeInTheDocument();
+    expect(screen.queryByText('Active today')).toBeNull();
+  });
+});
+
 describe('RankRow', () => {
-  it('the online dot has screen-reader text', () => {
-    render(<ul><RankRow rank={5} name="Ann" main="50" presence="online" /><RankRow rank={6} name="Bo" main="40" presence="today" /><RankRow rank={7} name="Cy" main="30" presence={null} /></ul>);
-    expect(screen.getByText('online')).toHaveClass('sr-only');
-    expect(screen.getByText('active today')).toHaveClass('sr-only');
+  it('says who is online in words, before the row\u2019s details', () => {
+    render(<ul><RankRow rank={5} name="Ann" main="50" presence="online" detail="82% accuracy" /><RankRow rank={6} name="Bo" main="40" presence="today" /><RankRow rank={7} name="Cy" main="30" presence={null} /></ul>);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Online · 82% accuracy');
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Active today');
+    expect(screen.getAllByRole('listitem')[2]).not.toHaveTextContent(/online|active/i);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 

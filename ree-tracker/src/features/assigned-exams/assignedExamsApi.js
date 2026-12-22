@@ -3,6 +3,8 @@
 // Assigned exams on the server (backend routes/adminAssignedExamRoutes.js).
 // A slow timeout, because Render's free tier can take most of a minute to wake.
 import { apiRequest } from '../../services/dbQueries';
+import { setNavCount } from '../../layouts/navCounts';
+import { newExams } from './examMath';
 
 const SLOW = 60_000;
 const ADMIN = '/api/admin/assigned-exams';
@@ -54,9 +56,11 @@ let listing = null;
 /** { items, sections, syllabus, seenAt }: the published sets and where they sit (the Assigned tab). `seenAt`: the previous visit. */
 export const listAssignedBoard = ({ fresh = false } = {}) => {
   if (fresh || !listing || Date.now() - listing.at > KEEP_MS) {
-    const promise = apiRequest(LEARNER, 'GET', null, { timeoutMs: SLOW }).then((r) => ({
-      items: r.items, sections: r.sections || [], syllabus: r.syllabus || [], seenAt: r.seenAt ?? null,
-    }));
+    const promise = apiRequest(LEARNER, 'GET', null, { timeoutMs: SLOW }).then((r) => {
+      const board = { items: r.items, sections: r.sections || [], syllabus: r.syllabus || [], seenAt: r.seenAt ?? null };
+      setNavCount('exams', newExams(board.items, badgeSeenAt(board)).length);
+      return board;
+    });
     listing = { at: Date.now(), promise };
     promise.catch(() => { if (listing?.promise === promise) listing = null; });
   }
@@ -74,6 +78,7 @@ export function forgetAssignedExams() {
 let markedAt = null;
 /** Tell the server the learner has looked at Assigned; remembers the stamped time. */
 export async function markAssignedSeen() {
+  setNavCount('exams', 0);
   const r = await apiRequest(`${LEARNER}/seen`, 'POST', {}, { timeoutMs: SLOW });
   if (r?.seenAt) markedAt = r.seenAt;
 }

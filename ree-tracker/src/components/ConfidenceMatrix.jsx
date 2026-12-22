@@ -1,5 +1,6 @@
 // src/components/ConfidenceMatrix.jsx
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Card, Panel } from './ui';
 import { Crosshair, CircleAlert } from './ui/icons';
 
@@ -58,7 +59,8 @@ function ConfidenceMatrix({ stats }) {
         <CircleAlert size={16} strokeWidth={2} className="shrink-0 mt-0.5" style={{ color: 'var(--accent-danger)' }} />
         <p className="text-xs text-muted2 leading-relaxed">
           <strong className="text-textMain font-semibold">Blind spots</strong> (high confidence, wrong) hurt your
-          predicted score the most — target them first in Practice.
+          predicted score the most.{' '}
+          <Link to="/progress?tab=weak-spots" className="font-medium text-[var(--accent-text)] underline underline-offset-2">Fix them in Weak spots</Link>
         </p>
       </Card>
     </Panel>

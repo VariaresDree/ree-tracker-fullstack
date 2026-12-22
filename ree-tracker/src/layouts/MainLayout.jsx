@@ -1,10 +1,10 @@
 // src/layouts/MainLayout.jsx
 //
 // The app shell: a sidebar from a tablet up (an icon rail on a tablet); on a
-// phone, a top bar (timer, status, account menu) and a five-item bottom bar.
+// phone, a top bar (rankings, timer, account menu) and a five-item bottom bar.
 // Both read layouts/navModel.js.
 // Each piece is rendered only at its own breakpoint (not hidden with CSS), so
-// OfflineStatusBadge — and the offline-pack refresh it triggers — mounts once.
+// ConnectionNotice — and the offline-pack refresh it triggers — mounts once.
 //
 // Pages that switch between this and ExamLayout (Simulator, Gauntlet,
 // placement test) render it themselves; the rest get it from App's AppShell.

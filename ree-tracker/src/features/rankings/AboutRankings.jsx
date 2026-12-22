@@ -11,7 +11,7 @@ const SECTIONS = [
   ['Overall', `How ready you are for the board, from 0 to 100. It uses your first answer to each question in the last 6 months, newer ones counting more, with the board’s weights (EE 45%, ESAS 30%, Math 25%). It’s a careful estimate, so a few lucky answers can’t put you on top. You get a place after ${RANKED_MIN} questions.`],
   ['Learner details', 'Tap anyone on a list to see the numbers behind their place.'],
   ['Exams', 'These are private. You see only your own place, on the set in Exams › Assigned, once 3 people have taken it. Your reviewer sees everyone’s.'],
-  ['The green dot', 'A full dot means online now, and a ring means active today. Turn yours off in Account › Privacy. That also takes you off the Today list others see.'],
+  ['Online and Active today', 'Online means using the app now, and Active today means they’ve studied since midnight. Turn yours off in Account › Privacy. That also takes you off the Today list others see.'],
 ];
 
 export default function AboutRankings() {

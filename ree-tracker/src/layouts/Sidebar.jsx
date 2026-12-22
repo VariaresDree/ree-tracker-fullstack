@@ -1,12 +1,13 @@
 // src/layouts/Sidebar.jsx
 //
 // Tablet and desktop navigation: the five destinations (layouts/navModel.js),
-// the Admin link for admins, the focus timer, connection status, and the
-// Account card. Always an icon rail on a tablet; collapsible to one on desktop.
+// the Admin link for admins, the focus timer, a connection notice when
+// something is wrong, and the Account card. Always an icon rail on a tablet; collapsible to one on desktop.
 import { Suspense, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import FocusLauncher from '../components/focus/FocusLauncher';
-import OfflineStatusBadge from '../components/OfflineStatusBadge';
+import ConnectionNotice from '../components/ConnectionNotice';
+import useConnectionNotice from '../hooks/useConnectionNotice';
 import { useAuth } from '../contexts/AuthContext';
 import { useUISlice } from '../store/slices';
 import { cn, Logo } from '../components/ui';
@@ -14,6 +15,7 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from '../components/ui/icons';
 import Avatar from '../components/Avatar';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { PRIMARY_NAV, ADMIN_NAV, FULL_SIDEBAR_QUERY, activeNavId } from './navModel';
+import { useNavCount } from './navCounts';
 import { lazy } from '../utils/lazyWithRetry';
 
 // Only when asked for: it holds no one up, and the boot download is at its budget.
@@ -25,21 +27,38 @@ const LogoutConfirm = lazy(() => import('../components/LogoutConfirm'));
 const ACTIVE = 'bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] border-l-[var(--accent)] text-[var(--accent-text)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent),0_0_18px_-6px_color-mix(in_srgb,var(--accent)_55%,transparent)]';
 const IDLE = 'border-l-transparent text-textMain hover:bg-surface2';
 
+// Reviews due, new sets: said in full to a screen reader, capped on screen (at 9
+// on the rail, where a longer one would cover the icon).
+function Count({ n, names, cap = 99, className }) {
+  if (!names || n < 1) return null;
+  return (
+    <span className={cn('min-w-5 h-5 px-1.5 rounded-full inline-flex items-center justify-center bg-[var(--accent)] text-[var(--on-accent)] text-micro font-semibold tabular-nums', className)}>
+      <span aria-hidden="true">{n > cap ? `${cap}+` : n}</span>
+      <span className="sr-only">, {n} {names[n === 1 ? 0 : 1]}</span>
+    </span>
+  );
+}
+
 function NavItem({ item, active, collapsed }) {
   const Icon = item.icon;
+  const n = useNavCount(item.id);
   return (
     <Link
       to={item.to}
       aria-current={active ? 'page' : undefined}
       title={collapsed ? item.label : undefined}
-      className={cn('group flex items-center rounded-[var(--radius-default)] border-l-2 transition-colors', collapsed ? 'flex-col gap-1 px-0.5 py-2' : 'p-3', active ? ACTIVE : IDLE)}
+      className={cn('group relative flex items-center rounded-[var(--radius-default)] border-l-2 transition-colors', collapsed ? 'flex-col gap-1 px-0.5 py-2' : 'p-3', active ? ACTIVE : IDLE)}
     >
       <Icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn('shrink-0', active ? 'opacity-100' : 'opacity-70 group-hover:opacity-100')} />
       {collapsed ? (
         // Named, as on the phone's bar: this is how a tablet gets around, and
         // five bare icons make a learner guess.
-        <span className="text-micro font-medium tracking-wide">{item.label}</span>
+        <>
+          <span className="text-micro font-medium tracking-wide">{item.label}</span>
+          <Count n={n} names={item.counts} cap={9} className="absolute -top-0.5 -right-0.5" />
+        </>
       ) : (
+        <>
         <span className="flex flex-col min-w-0 ml-3 animate-in fade-in">
           <span className="text-sm font-semibold tracking-tight truncate">{item.label}</span>
           {item.desc && (
@@ -48,6 +67,8 @@ function NavItem({ item, active, collapsed }) {
             </span>
           )}
         </span>
+        <Count n={n} names={item.counts} className="ml-auto shrink-0" />
+        </>
       )}
     </Link>
   );
@@ -60,6 +81,7 @@ export default function Sidebar() {
   const { currentUser, isAdmin } = useAuth();
   const { pathname } = useLocation();
   const active = activeNavId(pathname);
+  const connection = useConnectionNotice();
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const name = currentUser?.displayName || 'Reviewer';
   // Log out was only in the phone header's menu; on a desktop it took a trip
@@ -111,9 +133,9 @@ export default function Sidebar() {
         )}
       </nav>
 
-      {/* Connectivity + offline pack (also keeps the pack fresh on mount). */}
-      <div className={cn('shrink-0 border-t border-border2 bg-surface2/10', collapsed ? 'py-3 [@media(max-height:700px)]:py-1' : 'px-4 py-3')}>
-        <OfflineStatusBadge collapsed={collapsed} />
+      {/* Nothing here while all is well; the panel is in Account › Offline & sync. */}
+      <div className={cn('shrink-0 flex justify-center', connection.notice && 'border-t border-border2 px-3 py-2')}>
+        <ConnectionNotice status={connection} rail={collapsed} />
       </div>
 
       <div className={cn('border-t border-border2 bg-surface2/10 shrink-0 flex gap-2', collapsed ? 'p-4 [@media(max-height:700px)]:p-1.5 flex-col items-center' : 'p-4 items-center')}>

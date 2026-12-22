@@ -29,6 +29,7 @@ import { Button } from '../components/ui/Button';
 import { Logo } from '../components/ui/Logo';
 import { WifiOff } from '../components/ui/icons';
 import BootSequence from '../components/BootSequence';
+import { clearNavCounts } from '../layouts/navCounts';
 import { AuthContext } from './AuthContext';
 
 // The hardcoded MASTER_ADMIN_EMAILS allowlist that used to live here is gone.
@@ -257,6 +258,8 @@ export const AuthProvider = ({ children }) => {
     try { await (await import('../services/webPush')).disableWebPush(); } catch { /* best-effort */ }
     // The assigned-exams list and seen stamp are per account, not per tab.
     try { (await import('../features/assigned-exams/assignedExamsApi')).resetAssignedExamsCache(); } catch { /* best-effort */ }
+    // Nor the sidebar's counts.
+    clearNavCounts();
     // Clear the display-name mirror guard so the next user to sign in on this
     // tab re-mirrors their own name (the flag is per-session, not per-user).
     try { sessionStorage.removeItem('dn_mirrored'); } catch { /* ignore */ }

@@ -5,7 +5,7 @@
 // each step keeps the text colour's contrast in every theme.
 import Avatar from '../../components/Avatar';
 import { Star } from '../../components/ui/icons';
-import { ChangeMark, PresenceDot } from './RankRow';
+import { ChangeMark, Presence } from './RankRow';
 
 const STEP = {
   1: { hue: 'var(--rank-gold)', col: 'col-start-2', height: 'h-28', avatar: '!w-16 !h-16 !text-2xl' },
@@ -41,9 +41,9 @@ export default function Podium({ rows, uid, onOpen }) {
               </span>
               <span className="w-full min-w-0 flex flex-col items-center">
                 <span className={`w-full text-sm font-semibold leading-tight line-clamp-2 break-words text-center group-hover:underline underline-offset-2 ${me ? 'text-[var(--accent-text)]' : 'text-textMain'}`} title={r.name}>{r.name}</span>
-                <span className="min-h-4 inline-flex items-center gap-1.5">
+                <span className="min-h-4 inline-flex flex-wrap items-center justify-center gap-x-1.5 text-micro text-muted2">
                   {me && <span className="text-micro font-semibold text-[var(--accent-text)]">You</span>}
-                  <PresenceDot presence={r.presence} />
+                  <Presence presence={r.presence} />
                   <ChangeMark change={r.change} />
                 </span>
               </span>

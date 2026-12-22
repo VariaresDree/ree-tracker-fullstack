@@ -3,7 +3,12 @@ import { render, screen, act } from '@testing-library/react';
 
 const refreshOfflinePack = vi.fn();
 vi.mock('../services/dbQueries', () => ({ refreshOfflinePack: (...a) => refreshOfflinePack(...a) }));
-vi.mock('../services/offlinePack', () => ({ getOfflinePackMeta: vi.fn(() => Promise.resolve({ exists: false, stale: true, total: 0 })) }));
+let auto = true;
+vi.mock('../services/offlinePack', () => ({
+  getOfflinePackMeta: vi.fn(() => Promise.resolve({ exists: false, stale: true, total: 0 })),
+  getPackAuto: () => auto,
+  savePackAuto: (on) => { auto = on; },
+}));
 
 const { useOfflinePack, __resetOfflinePack } = await import('./useOfflinePack');
 
@@ -14,6 +19,7 @@ function Badge({ label }) {
 
 beforeEach(() => {
   __resetOfflinePack();
+  auto = true;
   refreshOfflinePack.mockReset();
   Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
 });
@@ -30,5 +36,19 @@ describe('useOfflinePack', () => {
     await act(async () => { finish({ exists: true, stale: false, total: 300 }); });
     expect(screen.getByText('shell:idle:300')).toBeInTheDocument();
     expect(screen.getByText('account:idle:300')).toBeInTheDocument();
+  });
+
+  it('with automatic downloads off, opening the app downloads nothing; turning them on does', async () => {
+    auto = false;
+    __resetOfflinePack(); // the app starts with the saved choice
+    refreshOfflinePack.mockResolvedValue({ exists: true, stale: false, total: 300 });
+    let setAuto;
+    const Switch = () => { ({ setAuto } = useOfflinePack()); return null; };
+    render(<Switch />);
+    await act(async () => {});
+    expect(refreshOfflinePack).not.toHaveBeenCalled();
+    await act(async () => { setAuto(true); });
+    expect(auto).toBe(true);
+    expect(refreshOfflinePack).toHaveBeenCalledTimes(1);
   });
 });

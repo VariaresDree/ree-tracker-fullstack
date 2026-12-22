@@ -42,7 +42,8 @@ export default function PeriodTab({ period, onPresence }) {
     main: r.right,
     unit: 'right',
     detail: period === 'week' ? `${r.accuracy}% accuracy · ${days(r.days)}` : `${r.accuracy}% accuracy`,
-    presence: r.presence,
+    // Everyone on Today's list is active today.
+    presence: period === 'today' && r.presence === 'today' ? null : r.presence,
     facts: [['Questions right', r.right], ['Answers', r.answers], ['Accuracy', `${r.accuracy}%`], ...(period === 'week' ? [['Days studied', r.days]] : [])],
   }));
   return (

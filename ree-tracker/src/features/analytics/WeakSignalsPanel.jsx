@@ -8,11 +8,11 @@
 //   • the latest questions answered confidently wrong.
 // Every row ends in an action. The per-exam blind spots and slow items already
 // existed on the results screen; nothing tracked them across sessions.
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, CardTitle, EmptyState } from '../../components/ui';
-import { Crosshair } from '../../components/ui/icons';
+import { ArrowRight, Crosshair } from '../../components/ui/icons';
 import { drillPreset, launchPractice } from '../active-recall/presets';
-import { toDisplaySubject, TIME_SINK_MS } from '@ree/shared';
+import { BLIND_SPOT_MIN_ATTEMPTS, toDisplaySubject, TIME_SINK_MS } from '@ree/shared';
 import { formatDuration as fmtSecs } from '../../utils/time';
 import SmartText from '../../components/SmartText';
 
@@ -42,10 +42,14 @@ export default function WeakSignalsPanel({ data }) {
       <Card elevated padding="md" className="flex flex-col gap-3">
         <div>
           <CardTitle>Blind spots</CardTitle>
-          <p className="text-xs text-muted2">Topics you answered confidently and got wrong. Fix these first — you don&apos;t know you don&apos;t know them.</p>
+          <p className="text-xs text-muted2">Topics you often answer confidently and get wrong. Fix these first — you don&apos;t know you don&apos;t know them.</p>
         </div>
         {blindSpots.length === 0 ? (
-          <p className="text-sm text-muted2">None — your confident answers are holding up.</p>
+          <p className="text-sm text-muted2">
+            {recent.length > 0
+              ? `No topic has enough of these yet. One is listed after ${BLIND_SPOT_MIN_ATTEMPTS} confident misses, once they’re a regular part of its answers. Your latest ones are below.`
+              : 'None — your confident answers are holding up.'}
+          </p>
         ) : (
           <ul className="flex flex-col gap-2">
             {blindSpots.map((b) => (
@@ -61,6 +65,9 @@ export default function WeakSignalsPanel({ data }) {
             ))}
           </ul>
         )}
+        <Link to="/progress?tab=confidence" className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-[var(--accent-text)] hover:underline underline-offset-2">
+          How sure you were, against how you did <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
+        </Link>
       </Card>
 
       <Card elevated padding="md" className="flex flex-col gap-3">

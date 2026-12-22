@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSrsSummary } from '../services/dbQueries';
+import { setNavCount } from '../layouts/navCounts';
 
 // useSrsSummary — how many spaced-review questions are due, overdue, and when
 // the next one falls due. Read by the Review setup screen and the dashboard.
@@ -10,7 +11,11 @@ import { fetchSrsSummary } from '../services/dbQueries';
 let inFlight = null;
 
 export function loadSrsSummaryOnce() {
-  if (!inFlight) inFlight = fetchSrsSummary().finally(() => { inFlight = null; });
+  if (!inFlight) {
+    inFlight = fetchSrsSummary()
+      .then((data) => { setNavCount('practice', data?.due); return data; })
+      .finally(() => { inFlight = null; });
+  }
   return inFlight;
 }
 

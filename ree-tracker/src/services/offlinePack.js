@@ -28,6 +28,15 @@ export const getPackSizeName = () => {
 export const savePackSizeName = (name) => {
     try { localStorage.setItem(PACK_SIZE_KEY, name); } catch { /* stays Standard */ }
 };
+// Whether opening the app may download questions by itself: on, unless this
+// device's learner turned it off (mobile data).
+const PACK_AUTO_KEY = 'ree:offline-pack-auto';
+export const getPackAuto = () => {
+    try { return localStorage.getItem(PACK_AUTO_KEY) !== 'off'; } catch { return true; }
+};
+export const savePackAuto = (on) => {
+    try { localStorage.setItem(PACK_AUTO_KEY, on ? 'on' : 'off'); } catch { /* stays on */ }
+};
 export const getPackSize = () => PACK_SIZES[getPackSizeName()];
 // A pack from before there was a choice was Standard.
 export const packSizeOf = (pack) => pack?.perSubject ?? PACK_SIZES.standard;

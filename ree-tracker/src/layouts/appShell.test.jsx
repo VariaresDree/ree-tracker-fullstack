@@ -7,9 +7,14 @@ import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MainLayout from './MainLayout';
 import { freshPomodoro } from '../utils/pomodoroLogic';
+import { CloudOff } from '../components/ui/icons';
+import { clearNavCounts, setNavCount } from './navCounts';
 
 vi.mock('../components/FloatingPomodoro', () => ({ default: () => null }));
-vi.mock('../components/OfflineStatusBadge', () => ({ default: () => <span data-testid="offline-badge" /> }));
+const connection = { state: 'Online', notice: null };
+vi.mock('../hooks/useConnectionNotice', () => ({ default: () => connection }));
+const pack = vi.fn();
+vi.mock('../hooks/useOfflinePack', () => ({ useOfflinePack: () => pack() }));
 const auth = { currentUser: { displayName: 'Rey', email: 'rey@example.com' }, isAdmin: false, roleResolved: true, logout: vi.fn() };
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 const storeState = { syncQueue: [], pendingWrites: [], resetStore: vi.fn(), flushQueueToCloud: vi.fn(), pomodoro: freshPomodoro() };
@@ -31,7 +36,7 @@ const desktop = () => {
 const tablet = () => {
     window.matchMedia = (q) => ({ ...originalMatchMedia(q), matches: q.includes('min-width: 600px') });
 };
-beforeEach(() => { auth.isAdmin = false; storeState.syncQueue = []; storeState.pendingWrites = []; });
+beforeEach(() => { connection.state = 'Online'; connection.notice = null; pack.mockClear(); clearNavCounts(); auth.isAdmin = false; storeState.syncQueue = []; storeState.pendingWrites = []; });
 afterEach(() => { window.matchMedia = originalMatchMedia; });
 
 const at = (path) => render(<MemoryRouter initialEntries={[path]}><MainLayout><p>page</p></MainLayout></MemoryRouter>);
@@ -122,9 +127,38 @@ describe('phone shell', () => {
         expect(await screen.findByRole('dialog')).toHaveTextContent('1 answer and 2 other changes haven’t synced yet');
     });
 
-    it('mounts the offline badge once', () => {
+    it('says nothing about the connection while all is well, and still keeps the saved questions fresh', () => {
         at('/');
-        expect(screen.getAllByTestId('offline-badge')).toHaveLength(1);
+        const bar = within(screen.getByRole('banner'));
+        expect(bar.queryByRole('link', { name: /offline and sync/i })).toBeNull();
+        // Rankings, the timer and the account menu.
+        expect(bar.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/', '/rankings', '/focus']);
+        expect(pack).toHaveBeenCalledTimes(1);
+    });
+
+    it('when something is wrong, says it in words, in the wordmark\u2019s place', () => {
+        connection.state = 'Offline';
+        connection.notice = { label: 'Offline · 3 waiting', short: 'Offline', tone: 'amber', icon: CloudOff };
+        at('/');
+        const bar = within(screen.getByRole('banner'));
+        expect(bar.getByRole('link', { name: /Offline · 3 waiting/ })).toHaveAttribute('href', '/account#offline');
+        expect(bar.getByText('REE.ai')).toHaveClass('sr-only');
+        expect(bar.getByRole('link', { name: 'REE.ai' })).toHaveAttribute('href', '/');
+    });
+
+    it('names the page once its title has scrolled away', () => {
+        const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(); return 1; });
+        at('/progress');
+        const bar = within(screen.getByRole('banner'));
+        expect(bar.queryByText('Progress')).toBeNull();
+        window.scrollY = 400;
+        act(() => { window.dispatchEvent(new Event('scroll')); });
+        // The page's own heading is what a screen reader has.
+        expect(bar.getByText('Progress')).toHaveAttribute('aria-hidden', 'true');
+        window.scrollY = 0;
+        act(() => { window.dispatchEvent(new Event('scroll')); });
+        expect(bar.queryByText('Progress')).toBeNull();
+        raf.mockRestore();
     });
 
     // The header's timer dialog is gone: the timer is full screen (/focus).
@@ -144,7 +178,29 @@ describe('desktop shell', () => {
         expect(links.map((l) => l.getAttribute('href'))).toEqual(['/', '/practice', '/exams', '/progress', '/rankings', '/library']);
         expect(within(primaryNav()).getByRole('link', { current: 'page' })).toHaveTextContent('Progress');
         expect(screen.getAllByRole('navigation', { name: 'Primary' })).toHaveLength(1);
-        expect(screen.getAllByTestId('offline-badge')).toHaveLength(1);
+    });
+
+    it('no status card while all is well; a notice when something is wrong', () => {
+        desktop();
+        const { unmount } = at('/');
+        expect(screen.queryByRole('link', { name: /offline and sync/i })).toBeNull();
+        unmount();
+        connection.notice = { label: '2 didn\u2019t sync', short: 'Not sent', tone: 'danger', icon: CloudOff };
+        at('/');
+        expect(screen.getByRole('link', { name: /2 didn.t sync/ })).toHaveAttribute('href', '/account#offline');
+    });
+
+    it('shows the reviews due and the new sets, once a screen has loaded them', () => {
+        desktop();
+        at('/');
+        expect(within(primaryNav()).getByRole('link', { name: /^Practice/ })).not.toHaveTextContent('reviews due');
+        act(() => { setNavCount('practice', 12); setNavCount('exams', 134); });
+        expect(within(primaryNav()).getByRole('link', { name: /^Practice.*12 reviews due/ })).toBeInTheDocument();
+        const exams = within(primaryNav()).getByRole('link', { name: /^Exams.*134 new sets/ });
+        expect(exams).toHaveTextContent('99+');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+        expect(within(primaryNav()).getByRole('link', { name: /12 reviews due/ })).toHaveTextContent('9+');
+        fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     });
 
     it('the sidebar links to the full-screen focus timer, expanded and collapsed', () => {
