@@ -133,13 +133,21 @@ describe('every file that changes questions is accounted for', () => {
         'services/calibrationService.js', 'services/subtopicAutoTag.js', 'services/subtopicTagging.js',
     ];
 
+    const src = path.join(__dirname, '../src');
+    const files = fs.readdirSync(src, { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js'));
+    const read = (f) => fs.readFileSync(path.join(src, f), 'utf8');
+
     it('and the ones that must clear the counts do', () => {
-        const src = path.join(__dirname, '../src');
-        const files = fs.readdirSync(src, { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js'));
-        const read = (f) => fs.readFileSync(path.join(src, f), 'utf8');
-        const writes = /\.question\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\(|(INSERT INTO|UPDATE|DELETE FROM) "Question"(?!\w)/;
+        const writes = /\.question\.(create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany)\(|(INSERT INTO|UPDATE|DELETE FROM) "Question"(?!\w)/;
         const found = files.filter((f) => writes.test(read(f))).sort();
         expect(found).toEqual([...CLEARS_ITSELF, ...BEHIND_THE_ROUTER_HOOK, ...CHANGES_NOTHING_COUNTED].sort());
         for (const f of [...CLEARS_ITSELF, 'routes/questionRoutes.js', 'routes/configRoutes.js']) expect(read(f), f).toContain('questionBankCache.invalidateAll()');
+    });
+
+    it('and the ones behind the hook are reached through it only', () => {
+        const usersOf = (service) => files.filter((f) => new RegExp(`require\\('[./]*services/${service}'\\)|require\\('\\./${service}'\\)`).test(read(f)) && !f.startsWith('engine/')).sort();
+        expect(usersOf('keyCheck')).toEqual(['routes/questionRoutes.js']);
+        expect(usersOf('questionReports')).toEqual(['routes/questionRoutes.js']);
+        expect(files.filter((f) => /\breplaceQuestions\(/.test(read(f))).sort()).toEqual(['routes/questionRoutes.js', 'services/keyCheck.js', 'services/questionReplace.js']);
     });
 });

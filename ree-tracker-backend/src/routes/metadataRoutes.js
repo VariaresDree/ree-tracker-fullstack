@@ -19,9 +19,17 @@ router.get('/vault', authMiddleware, async (req, res) => {
 
 // "Refresh counts" on the admin's Question bank page. Every edit in the app
 // clears the counts already; this is for a change made straight in the database.
-router.post('/vault/resync', authMiddleware, requireAdmin, (req, res) => {
+// The new numbers come back in the reply: a GET could be answered by the app's
+// offline cache on a slow connection, with the old ones.
+router.post('/vault/resync', authMiddleware, requireAdmin, async (req, res) => {
     questionBankCache.invalidateAll();
-    res.status(200).json({ success: true, message: 'Question bank refreshed.' });
+    try {
+        const { vault, stats } = await getBankCounts();
+        return res.status(200).json({ success: true, message: 'Question bank refreshed.', vault, stats });
+    } catch (error) {
+        logger.error('Question counts refresh error', { error: error.message, stack: error.stack });
+        return res.status(500).json({ error: "Couldn't refresh the question counts. Try again." });
+    }
 });
 
 module.exports = router;

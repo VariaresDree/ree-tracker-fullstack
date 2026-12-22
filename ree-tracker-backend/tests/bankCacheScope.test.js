@@ -58,6 +58,40 @@ describe('the question bank cache', () => {
         expect(questionBankCache.get('pack-manifest')).toBeNull();
     });
 
+    // Kept for 30 minutes, so a change that was saved must clear it even when
+    // the admin's app never hears back, or a later step fails.
+    it('a saved change clears it before the reply goes out', async () => {
+        vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'ADMIN' });
+        vi.spyOn(prisma.question, 'delete').mockResolvedValue({});
+        questionBankCache.set('counts', { old: true });
+        let atReply;
+        const app = express();
+        app.use((req, res, next) => {
+            const { json } = res;
+            res.json = function reply(body) { atReply = questionBankCache.get('counts'); return json.call(this, body); };
+            next();
+        });
+        app.use('/api/questions', questionRoutes);
+        expect((await request(app).delete('/api/questions/q1').set(as('uid-admin'))).status).toBe(200);
+        expect(atReply).toBeNull();
+    });
+
+    it('a change that failed partway clears it too; a refused one doesn’t', async () => {
+        vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'ADMIN' });
+        const del = vi.spyOn(prisma.question, 'delete').mockRejectedValue(new Error('lost after the write'));
+        const remove = () => request(makeApp()).delete('/api/questions/q1').set(as('uid-admin'));
+        questionBankCache.set('counts', { old: true });
+        expect((await remove()).status).toBe(500);
+        expect(questionBankCache.get('counts')).toBeNull();
+
+        invalidateRole('uid-admin');
+        prisma.user.findUnique.mockResolvedValue({ role: 'USER' });
+        questionBankCache.set('counts', { old: true });
+        expect((await remove()).status).toBe(403);
+        expect(questionBankCache.get('counts')).toEqual({ old: true });
+        expect(del).toHaveBeenCalledTimes(1);
+    });
+
     it('"Refresh counts" clears it, for admins only', async () => {
         const role = vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' });
         questionBankCache.set('counts', { old: true });
@@ -68,8 +102,15 @@ describe('the question bank cache', () => {
 
         invalidateRole('uid-admin');
         role.mockResolvedValue({ role: 'ADMIN' });
-        expect((await refresh()).status).toBe(200);
-        expect(questionBankCache.get('counts')).toBeNull();
+        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ subject: 'EE', subtopic: 'Machines', topic: null, isFlagged: false, n: 7 }]);
+        const res = await refresh();
+        expect(res.status).toBe(200);
+        // The new numbers come back with it: a cached copy can't stand in.
+        expect(res.body).toMatchObject({ vault: { EE_Machines: 7 }, stats: { total: 7, math: 0, esas: 0, ee: 7 } });
+        expect(questionBankCache.get('counts').stats.total).toBe(7);
+
+        prisma.$queryRaw.mockRejectedValue(new Error('db down'));
+        expect((await refresh()).status).toBe(500);
     });
 
     it("holds the bank's topic count, so readiness reads it from the bank once", async () => {

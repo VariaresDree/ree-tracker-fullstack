@@ -83,6 +83,35 @@ describe('useVaultGrid', () => {
     expect(fetchPaginatedQuestions).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the new numbers from the reply itself when the server sends them', async () => {
+    const { fetchServerStats, resyncVaultMetadata } = await import('../../services/dbQueries');
+    fetchPaginatedQuestions.mockResolvedValue({ items: [{ id: 'q1' }], nextOffset: 1 });
+    const { result } = renderHook(() => useVaultGrid('EE', 'All'));
+    await waitFor(() => expect(result.current.isFetchingVault).toBe(false));
+    fetchServerStats.mockClear();
+    resyncVaultMetadata.mockResolvedValueOnce({ success: true, stats: { total: 8, math: 0, esas: 0, ee: 8 }, vault: { EE_Machines: 8 } });
+    await act(() => result.current.resyncVaultMetadata());
+    expect(result.current.serverStats.total).toBe(8);
+    expect(result.current.vaultMetadata).toEqual({ EE_Machines: 8 });
+    expect(fetchServerStats).not.toHaveBeenCalled();
+  });
+
+  it('editing or deleting a question brings every number up to date', async () => {
+    const { deleteQuestionFromBank, resyncVaultMetadata, updateQuestionInBank } = await import('../../services/dbQueries');
+    fetchPaginatedQuestions.mockResolvedValue({ items: [{ id: 'q1' }, { id: 'q2' }], nextOffset: 2 });
+    const { result } = renderHook(() => useVaultGrid('EE', 'All'));
+    await waitFor(() => expect(result.current.isFetchingVault).toBe(false));
+    updateQuestionInBank.mockResolvedValueOnce({});
+    resyncVaultMetadata.mockResolvedValueOnce({ stats: { total: 2, math: 2, esas: 0, ee: 0 }, vault: { Math_Algebra: 2 } });
+    await act(() => result.current.handleUpdateSubmit({ id: 'q1', subject: 'Mathematics' }));
+    expect(result.current.serverStats).toEqual({ total: 2, math: 2, esas: 0, ee: 0 });
+    deleteQuestionFromBank.mockResolvedValueOnce({});
+    resyncVaultMetadata.mockResolvedValueOnce({ stats: { total: 1, math: 1, esas: 0, ee: 0 }, vault: { Math_Algebra: 1 } });
+    await act(() => result.current.handleDelete('q1'));
+    expect(result.current.serverStats).toEqual({ total: 1, math: 1, esas: 0, ee: 0 });
+    expect(result.current.vaultMetadata).toEqual({ Math_Algebra: 1 });
+  });
+
   it('a refresh that fails says so to its caller and keeps the numbers on screen', async () => {
     const { resyncVaultMetadata } = await import('../../services/dbQueries');
     fetchPaginatedQuestions.mockResolvedValue({ items: [{ id: 'q1' }], nextOffset: 1 });

@@ -31,7 +31,7 @@ const { taggingOverview, questionsForTagging, applyTags, clearTags } = require('
 const { autoTagStatus, suggestionGroups, groupItems, recordSuggestions, resolveSuggestions } = require('../services/subtopicAutoTag');
 const { openReportCount, openReports, resolveReports } = require('../services/questionReports');
 
-// Any successful mutation in this router — publish, edit, delete, approve,
+// Any mutation in this router — publish, edit, delete, approve,
 // flag, explanation change — can move the vault counts or the pack-manifest
 // checksum. Invalidating here, once, is deliberate: the alternative is a call at
 // each of the eight write sites, where one would eventually be missed and the
@@ -40,10 +40,16 @@ router.use((req, res, next) => {
     // POST /review draws a session's questions and writes nothing: counted as a
     // write, every Quick review start threw both caches away.
     if (req.method === 'GET' || req.path === '/review') return next();
-    if (typeof res.on === 'function') {
-        res.on('finish', () => {
-            if (res.statusCode < 300) questionBankCache.invalidateAll();
-        });
+    // As the handler answers, not once the reply is delivered: an app that gave
+    // up waiting (or a phone that closed it) never takes delivery, and the change
+    // is saved all the same. A 500 can come after part of the work was saved.
+    // Only a refusal (4xx) changed nothing.
+    if (typeof res.json === 'function') {
+        const json = res.json.bind(res);
+        res.json = (body) => {
+            if (res.statusCode < 300 || res.statusCode >= 500) questionBankCache.invalidateAll();
+            return json(body);
+        };
     }
     next();
 });
