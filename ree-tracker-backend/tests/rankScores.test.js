@@ -4,6 +4,7 @@ const prisma = require('../src/config/db');
 const {
     toResponses, manilaWeekStart, refreshRankScores, MAX_USERS_PER_REFRESH,
 } = require('../src/services/rankScores');
+const { forecastItemParams } = require('../src/engine/forecast');
 
 const NOW = new Date('2026-07-10T12:00:00Z');
 const daysAgo = (d) => new Date(NOW.getTime() - d * 24 * 60 * 60 * 1000);
@@ -57,6 +58,11 @@ describe('toResponses', () => {
         expect(a).toMatchObject({ a: 2, b: 1.5, c: 0.1 });
         expect(b.a).not.toBe(2);
         expect(b.b).not.toBe(1.5);
+    });
+
+    it('uses the shared difficulty scale unless the caller brings its own', () => {
+        expect(toResponses([row('a', { difficulty: 1 })], NOW).Mathematics[0].b).toBe(-1);
+        expect(toResponses([row('a', { difficulty: 1 })], NOW, forecastItemParams).Mathematics[0].b).toBe(-0.1);
     });
 });
 

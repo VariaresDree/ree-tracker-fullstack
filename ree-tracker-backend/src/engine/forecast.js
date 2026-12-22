@@ -23,7 +23,7 @@
 'use strict';
 
 const { erf } = require('./math');
-const { p3pl, THETA_MIN, THETA_MAX } = require('./irt');
+const { itemParams, p3pl, THETA_MIN, THETA_MAX } = require('./irt');
 const {
     createBoardGrader,
     DEFAULT_SYLLABUS_WEIGHTS,
@@ -75,23 +75,40 @@ function probabilities(ability, opts = {}) {
     return { topnotcherProbability: clamp01(probAboveCutoff(ability.theta, ability.se, topCutoff)) };
 }
 
+// ── Difficulty, as the forecast sees it ─────────────────────────────────────
+
+// Easy, core and complex on the θ scale, for the forecast only. The shared
+// scale (irt.ORDINAL_TO_B, −1/0/+1) puts them far apart, but the class answers
+// 65%, 64% and 54% of them right on a first try. Chosen from 8,031 first
+// answers (2026-12-22); check it again once ESAS and EE have 1,000 each.
+const FORECAST_B = Object.freeze({ 1: -0.1, 2: 0, 3: 0.3 });
+
+/** irt.itemParams on the forecast's difficulty scale. A stored irtB still wins. */
+function forecastItemParams(q) {
+    const params = itemParams(q);
+    if (Number.isFinite(q?.irtB)) return params;
+    return { ...params, b: FORECAST_B[q?.difficulty] ?? params.b };
+}
+
 // ── Test characteristic curve ───────────────────────────────────────────────
 
 /**
  * Tabulate a subject's TCC: the mean P(correct) across its items at each grid
  * θ. An empty bank falls back to one average item (a=1, b=0, c=0.2).
  *
- * @param {Array<{a:number,b:number,c:number}>} items
+ * @param {Array<{a:number,b:number,c:number,n?:number}>} items  `n`: how many
+ *   alike questions the item stands for (default 1)
  * @returns {number[]} GRID_N values
  */
 function buildTccGrid(items) {
     const form = Array.isArray(items) && items.length > 0 ? items : [{ a: 1, b: 0, c: 0.2 }];
+    const total = form.reduce((sum, item) => sum + (item.n ?? 1), 0);
     const out = new Array(GRID_N);
     for (let i = 0; i < GRID_N; i++) {
         const theta = GRID_MIN + i * GRID_STEP;
         let sum = 0;
-        for (const item of form) sum += p3pl(theta, item);
-        out[i] = sum / form.length;
+        for (const item of form) sum += (item.n ?? 1) * p3pl(theta, item);
+        out[i] = sum / total;
     }
     return out;
 }
@@ -377,6 +394,7 @@ module.exports = {
     MODEL_VERSION,
     SUBJECTS,
     probabilities,
+    forecastItemParams,
     buildTccGrid,
     tccAt,
     simulateBoard,
