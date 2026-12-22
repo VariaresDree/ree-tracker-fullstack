@@ -84,7 +84,9 @@ function probabilities(ability, opts = {}) {
 // Easy, core and complex on the θ scale, for the forecast only. The shared
 // scale (irt.ORDINAL_TO_B, −1/0/+1) puts them far apart, but the class answers
 // 65%, 64% and 54% of them right on a first try. Chosen from 8,031 first
-// answers (2026-12-22); check it again once ESAS and EE have 1,000 each.
+// answers (2026-12-22); check it again once ESAS and EE have 1,000 each, and
+// before running scripts/calibrate.js: it stores irtB blended toward the shared
+// scale, so calibrated and uncalibrated questions would sit on different ones.
 const FORECAST_B = Object.freeze({ 1: -0.1, 2: 0, 3: 0.3 });
 
 /** irt.itemParams on the forecast's difficulty scale. A stored irtB still wins. */

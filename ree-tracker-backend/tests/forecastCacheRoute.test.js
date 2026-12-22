@@ -18,6 +18,7 @@ firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
 const forecastCache = require('../src/services/forecastCache');
+const referenceFormCache = require('../src/services/referenceFormCache');
 const forecastRoutes = require('../src/routes/forecastRoutes');
 
 const UID = 'uid-forecast';
@@ -176,6 +177,19 @@ describe('forecast payload', () => {
         expect(subjects.EE.expected).toBeGreaterThan(subjects.ESAS.expected);
         expect(abilityRows).not.toHaveBeenCalled();
         for (const [args] of findUnique.mock.calls) expect(args.select).not.toHaveProperty('thetaRating');
+    });
+
+    it('projects on the forecast’s difficulty scale, not the placement test’s', async () => {
+        // An all-complex bank: at θ 0 about 54% on the forecast's scale, 42% on the shared one.
+        referenceFormCache._reset();
+        prisma.$queryRaw.mockImplementation(async (strings) => (strings.join('?').includes('GROUP BY 1, 2, 3, 4, 5')
+            ? [{ subject: 'EE', irtA: null, irtB: null, irtC: 0.2, difficulty: 3, n: 100 }]
+            : []));
+        const { EE } = (await get()).body.snapshot.subjectForecasts.subjects;
+        referenceFormCache._reset();
+        expect(EE.answered).toBe(0);
+        expect(EE.expected).toBeGreaterThan(50);
+        expect(EE.expected).toBeLessThan(60);
     });
 
     it('treats a snapshot from an older model as stale even when the learner is idle', async () => {

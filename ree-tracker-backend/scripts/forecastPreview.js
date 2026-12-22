@@ -97,8 +97,9 @@ function score(days) {
 
 /**
  * Predict each learner's study days, subject by subject, from earlier answers
- * only: the old way (every answer, repeats too, folded in one at a time) and
- * the new one.
+ * only: the old way (every answer, repeats too, folded in save by save) and the
+ * new one. The export has no save ids, so answers in the same minute count as
+ * one save, which lands closest to the abilities actually stored.
  */
 function replay(learners) {
     const before = [];
@@ -133,7 +134,14 @@ function replay(learners) {
                     before.push(day(running.theta, itemParams, papers.before));
                     after.push(day(now, forecastItemParams, papers.after));
                 }
-                for (const r of today) running = updateTheta(running, [{ item: itemParams(r), correct: r.isCorrect }]);
+                const saves = new Map();
+                for (const r of today) {
+                    const pair = { item: itemParams(r), correct: r.isCorrect };
+                    const minute = r.at.getTime();
+                    if (saves.has(minute)) saves.get(minute).push(pair);
+                    else saves.set(minute, [pair]);
+                }
+                for (const pairs of saves.values()) running = updateTheta(running, pairs);
             }
         }
     });
@@ -174,6 +182,11 @@ function report({ exportedAt, bank, learners }, weights = normalizeWeights(DEFAU
     const shifts = rows.map((r) => r.after.average - r.before.average).sort((a, b) => a - b);
     const goal = (name, key, digits, unit) => `| ${name} | ${was[key].toFixed(digits)}${unit} | ${is[key].toFixed(digits)}${unit} | ${TARGETS[key]}${unit} or lower | ${is[key] <= TARGETS[key] ? 'met' : '**missed**'} |`;
     const cell = (r, s) => `${pct(r.before.subjects[s].expected)} → ${pct(r.after.subjects[s].expected)}${r.after.subjects[s].answered === 0 ? ' \\*' : ''}`;
+    // Which subject each predicted day was about (`who` ends in it).
+    const evidence = SUBJECTS.map((s) => {
+        const part = score(after.filter((d) => d.who.endsWith(`|${s}`)));
+        return `${s} ${part.answers.toLocaleString('en')}${s === SUBJECTS[0] ? ' answers' : ''} on ${part.errorDays}${s === SUBJECTS[0] ? ` day${part.errorDays === 1 ? '' : 's'}` : ''}`;
+    }).join(', ');
     const none = (s) => rows.filter((r) => r.after.subjects[s].answered === 0).length;
     return [
         '# Forecast: before and after', '',
@@ -184,6 +197,10 @@ function report({ exportedAt, bank, learners }, weights = normalizeWeights(DEFAU
         goal('Surprise at the next day\'s answers (a coin flip is 0.693)', 'logLoss', 3, ''),
         goal('Average error on a day\'s score', 'averageError', 1, ' points'),
         goal('Movement of the projected score from day to day', 'movement', 1, ' points'), '',
+        'What these figures can\'t show:', '',
+        `- Nearly all the evidence is in one subject: ${evidence}.`,
+        `- A day counts only once a learner has ${MIN_HISTORY} first tries in that subject. With fewer, one or two answers still move the number a lot.`,
+        '- The new difficulty scale was chosen from this same history, so "after" is slightly flattered.', '',
         '## Every learner', '',
         '\\* no first tries counted in that subject: the card says "average assumed".', '',
         '| Learner | Pass chance | Projected average | Math | ESAS | EE | Most leverage |', '|---|---|---|---|---|---|---|',

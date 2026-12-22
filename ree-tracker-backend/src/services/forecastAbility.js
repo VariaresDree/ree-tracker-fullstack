@@ -6,7 +6,7 @@
 //
 // The running estimate on User and UserAbility isn't used here: repeats of a
 // question already seen move it, and only the last few dozen answers really
-// count in it, so projections swung by about 8 points a day.
+// count in it, so projections swung by about 9 points a day.
 
 'use strict';
 

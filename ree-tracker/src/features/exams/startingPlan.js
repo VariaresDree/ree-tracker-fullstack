@@ -13,6 +13,10 @@ import { SUBJECT_FLOOR, toDisplaySubject } from '@ree/shared';
 // projections take over (forecastPlan).
 export const NEW_LEARNER_MAX = 30;
 
+// First tries a subject needs before the forecast can call it under the floor.
+// With none it sits at about 60%, so one miss alone would take it below 50%.
+const FLOOR_MIN_TRIES = 10;
+
 /** The mode for a projected general weighted average (modes.js keeps the copy). */
 export function startingMode(projectedAverage) {
   const gwa = Number(projectedAverage);
@@ -47,12 +51,15 @@ export function startingPlan(result) {
 /**
  * The same rule on the forecast's projections (GET /api/forecast,
  * `subjectForecasts`), so where to start keeps moving after the placement
- * test: the forecast follows every answer. Its average is `{ mean, low,
- * high }`; the mean stands in for the placement's single number.
- * @param {{ projectedGWA?: { mean?: number }, subjects?: Record<string, { expected?: number }> } | null} subjectForecasts
+ * test: the forecast follows every first try. Its average is `{ mean, low,
+ * high }`; the mean stands in for the placement's single number. A subject with
+ * too few first tries to judge (`answered`, FLOOR_MIN_TRIES) is left out; an
+ * older server sends no count, and then every subject is judged.
+ * @param {{ projectedGWA?: { mean?: number }, subjects?: Record<string, { expected?: number, answered?: number }> } | null} subjectForecasts
  */
 export function forecastPlan(subjectForecasts) {
   const subjects = subjectForecasts?.subjects;
   if (!subjects || Object.keys(subjects).length === 0) return null;
-  return startingPlan({ projectedGWA: subjectForecasts.projectedGWA?.mean, subjects });
+  const judged = Object.fromEntries(Object.entries(subjects).filter(([, r]) => !(r?.answered < FLOOR_MIN_TRIES)));
+  return startingPlan({ projectedGWA: subjectForecasts.projectedGWA?.mean, subjects: judged });
 }

@@ -445,7 +445,7 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
         }
 
         // Per-subject ability (Phase 3.4): the same 3PL estimator, sliced by
-        // canonical subject, so the forecast's UserAbility rows stay fresh
+        // canonical subject, so the UserAbility rows practice reads stay fresh
         // between nightly recalibrations (which rewrite them batch-consistently).
         // First-ever row for a subject seeds from the global posterior.
         const bySubject = groupPairsBySubject(gradedForTheta);
