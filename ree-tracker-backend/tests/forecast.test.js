@@ -221,6 +221,11 @@ describe('buildForecast — end to end', () => {
     expect(out.subjectForecasts.subjects.Mathematics.low).toBeLessThan(out.subjectForecasts.subjects.Mathematics.expected - 5);
   });
 
+  it('leaves `answered` out when the caller has no count', () => {
+    const out = buildForecast({ ability: { theta: 0, se: 1 }, subjectAbilities: { EE: { theta: 0, se: 1 } }, tccBySubject: tcc, topicSignals: [], srsDue: 0 });
+    expect(out.subjectForecasts.subjects.EE).not.toHaveProperty('answered');
+  });
+
   it('survives a non-finite ability', () => {
     const out = buildForecast({ ability: { theta: NaN, se: undefined }, subjectAbilities: {}, tccBySubject: tcc, topicSignals: [], srsDue: 0 });
     expect(Number.isFinite(out.passProbability)).toBe(true);

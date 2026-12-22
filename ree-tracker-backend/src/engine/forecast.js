@@ -17,6 +17,10 @@
 //      precompiled form of the gradeBoardExam the results screen and exam
 //      history use (a contract test holds the two to identical output).
 //
+// v3 changed what goes in, not the sitting: ability from graded first tries
+// (services/forecastAbility), on the difficulty scale below, and a TCC of every
+// live question instead of a random sample.
+//
 // Pure: callers supply abilities, TCC grids and weights; nothing here touches
 // the database.
 
@@ -35,7 +39,7 @@ const {
 } = require('@ree/shared');
 const { DEFAULT_BKT } = require('../config/bktParams');
 
-const MODEL_VERSION = 'v2-prc';
+const MODEL_VERSION = 'v3-first-tries';
 const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 const TOPNOTCHER_CUTOFF_THETA = 1.5;
 
@@ -341,7 +345,8 @@ function buildPrescription({ weakTopics = [], srsDue = 0 }) {
 /**
  * @param {object} input
  * @param {{theta:number, se:number}} input.ability            global posterior
- * @param {Record<string,{theta:number,se:number}>} input.subjectAbilities per-subject posteriors
+ * @param {Record<string,{theta:number,se:number,answered?:number}>} input.subjectAbilities per-subject
+ *   posteriors; `answered` (answers behind one) is passed on to the projection when given
  * @param {Record<string,number[]>} input.tccBySubject          TCC grids
  * @param {object} [input.weights]
  * @param {Array} [input.topicSignals]                          per-topic rows for rankWeakTopics
@@ -368,6 +373,10 @@ function buildForecast({ ability, subjectAbilities = {}, tccBySubject = {}, weig
     }
 
     const sim = simulateBoard({ subjects, weights });
+    for (const s of SUBJECTS) {
+        const answered = subjectAbilities[s]?.answered;
+        if (Number.isFinite(answered)) sim.subjects[s].answered = answered;
+    }
     const weakTopics = rankWeakTopics(topicSignals, weights);
     return {
         passProbability: clamp01(sim.passProbability),

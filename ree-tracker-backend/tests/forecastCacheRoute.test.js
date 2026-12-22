@@ -34,6 +34,7 @@ let findUnique;
 let snapshotFindFirst;
 let snapshotCreate;
 let snapshotUpdate;
+let abilityRows;
 
 beforeEach(() => {
     app = makeApp();
@@ -46,17 +47,15 @@ beforeEach(() => {
     // is the case that used to run five queries on every single call.
     findUnique = vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
         lastActive: new Date('2026-09-04T12:00:00Z'),
-        thetaRating: 0.4,
-        standardError: 0.5,
     });
     snapshotFindFirst = vi.spyOn(prisma.forecastSnapshot, 'findFirst').mockResolvedValue({
-        id: 'snap-1', userId: UID, createdAt: new Date('2026-09-01T00:00:00Z'), passProbability: 0.6, modelVersion: 'v2-prc',
+        id: 'snap-1', userId: UID, createdAt: new Date('2026-09-01T00:00:00Z'), passProbability: 0.6, modelVersion: 'v3-first-tries',
     });
-    vi.spyOn(prisma.userAbility, 'findMany').mockResolvedValue([]);
+    abilityRows = vi.spyOn(prisma.userAbility, 'findMany').mockResolvedValue([]);
     vi.spyOn(prisma.userTopicPerformance, 'findMany').mockResolvedValue([
         { topic: 'Algebra', subject: 'Mathematics', correct: 6, attempts: 10, pMastery: 0.4, masteryN: 10, lastPracticedAt: new Date() },
     ]);
-    // Forecast v2 inputs: per-topic signals, the review queue, syllabus
+    // Forecast inputs: first tries, per-topic signals, the review queue, syllabus
     // weights and the bank's reference forms.
     vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
     vi.spyOn(prisma.sRSCard, 'count').mockResolvedValue(0);
@@ -77,7 +76,7 @@ describe('the day’s forecast is kept, so pass chance has a trend', () => {
         const first = await get();
         expect(snapshotCreate).toHaveBeenCalledTimes(1);
         const { data } = snapshotCreate.mock.calls[0][0];
-        expect(data).toMatchObject({ userId: UID, modelVersion: 'v2-prc', passProbability: first.body.snapshot.passProbability });
+        expect(data).toMatchObject({ userId: UID, modelVersion: 'v3-first-tries', passProbability: first.body.snapshot.passProbability });
         expect(data).not.toHaveProperty('id');
         expect(data).not.toHaveProperty('createdAt');
         await get();
@@ -86,11 +85,11 @@ describe('the day’s forecast is kept, so pass chance has a trend', () => {
     });
 
     it('a second value on the same Manila day replaces the first', async () => {
-        snapshotFindFirst.mockResolvedValue({ id: 'today', userId: UID, createdAt: new Date(Date.now() - 1000), passProbability: 0.6, modelVersion: 'v2-prc' });
-        findUnique.mockResolvedValue({ lastActive: new Date(), thetaRating: 0.4, standardError: 0.5 });
+        snapshotFindFirst.mockResolvedValue({ id: 'today', userId: UID, createdAt: new Date(Date.now() - 1000), passProbability: 0.6, modelVersion: 'v3-first-tries' });
+        findUnique.mockResolvedValue({ lastActive: new Date() });
         await get();
         expect(snapshotCreate).not.toHaveBeenCalled();
-        expect(snapshotUpdate.mock.calls[0][0]).toMatchObject({ where: { id: 'today' }, data: { modelVersion: 'v2-prc', createdAt: expect.any(Date) } });
+        expect(snapshotUpdate.mock.calls[0][0]).toMatchObject({ where: { id: 'today' }, data: { modelVersion: 'v3-first-tries', createdAt: expect.any(Date) } });
     });
 
     it('a failed save never fails the forecast', async () => {
@@ -109,7 +108,7 @@ describe('the day’s forecast is kept, so pass chance has a trend', () => {
         expect(res.status).toBe(200);
         expect(res.body.items).toEqual([{ day: '2026-11-01', passProbability: 0.35 }, { day: '2026-11-02', passProbability: 0.4 }]);
         const args = findMany.mock.calls[0][0];
-        expect(args.where).toMatchObject({ userId: UID, modelVersion: 'v2-prc' });
+        expect(args.where).toMatchObject({ userId: UID, modelVersion: 'v3-first-tries' });
         expect(args.select).toEqual({ createdAt: true, passProbability: true });
     });
 });
@@ -157,22 +156,33 @@ describe('GET /api/forecast is served from cache after the first call', () => {
     });
 });
 
-describe('forecast v2 payload', () => {
+describe('forecast payload', () => {
     it('serves the PRC-rule projection and a prescription naming real topics', async () => {
         const res = await get();
         expect(res.status).toBe(200);
         const snap = res.body.snapshot;
-        expect(snap.modelVersion).toBe('v2-prc');
+        expect(snap.modelVersion).toBe('v3-first-tries');
         expect(snap.subjectForecasts.subjects).toHaveProperty('EE');
         expect(snap.subjectForecasts.projectedGWA).toHaveProperty('mean');
         expect(snap.recommendedActions[0].payload.topic).toBe('Algebra');
     });
 
+    it('reads the learner’s first tries, not the running ability estimate', async () => {
+        prisma.$queryRaw.mockImplementation(async (strings) => (strings.join('?').includes('DISTINCT ON')
+            ? ['q1', 'q2', 'q3'].map((questionId) => ({ questionId, subject: 'EE', isCorrect: true, at: new Date(), difficulty: 2, irtA: null, irtB: null, irtC: 0.2, calibrationN: 0 }))
+            : []));
+        const { subjects } = (await get()).body.snapshot.subjectForecasts;
+        expect([subjects.EE.answered, subjects.ESAS.answered, subjects.Mathematics.answered]).toEqual([3, 0, 0]);
+        expect(subjects.EE.expected).toBeGreaterThan(subjects.ESAS.expected);
+        expect(abilityRows).not.toHaveBeenCalled();
+        for (const [args] of findUnique.mock.calls) expect(args.select).not.toHaveProperty('thetaRating');
+    });
+
     it('treats a snapshot from an older model as stale even when the learner is idle', async () => {
-        findUnique.mockResolvedValue({ lastActive: new Date('2026-08-01T00:00:00Z'), thetaRating: 0.4, standardError: 0.5 });
-        snapshotFindFirst.mockResolvedValue({ id: 'old', userId: UID, createdAt: new Date('2026-09-01T00:00:00Z'), passProbability: 0.9, modelVersion: 'v1' });
+        findUnique.mockResolvedValue({ lastActive: new Date('2026-08-01T00:00:00Z') });
+        snapshotFindFirst.mockResolvedValue({ id: 'old', userId: UID, createdAt: new Date('2026-09-01T00:00:00Z'), passProbability: 0.9, modelVersion: 'v2-prc' });
         const res = await get();
         expect(res.body.fresh).toBe(true);
-        expect(res.body.snapshot.modelVersion).toBe('v2-prc');
+        expect(res.body.snapshot.modelVersion).toBe('v3-first-tries');
     });
 });
