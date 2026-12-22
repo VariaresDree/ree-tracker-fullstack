@@ -13,8 +13,8 @@ const getDocument = vi.fn(() => ({
   destroy,
 }));
 const GlobalWorkerOptions = { workerSrc: '' };
-vi.mock('pdfjs-dist', () => ({ getDocument: (...a) => getDocument(...a), GlobalWorkerOptions }));
-vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/assets/pdf.worker.test.mjs' }));
+vi.mock('pdfjs-dist/legacy/build/pdf.min.mjs', () => ({ getDocument: (...a) => getDocument(...a), GlobalWorkerOptions }));
+vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', () => ({ default: '/assets/pdf.worker.test.mjs' }));
 
 const { readPdfText, SCANNED_PDF_MESSAGE } = await import('./readPdfText');
 

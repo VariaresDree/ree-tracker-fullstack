@@ -12,7 +12,47 @@ section 1).
 
 Thermodynamics tools, fluids and mechanics tools, a complex-number calculator mode, engineering economics and more are listed, with how to add them, in [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md).
 
-## 0m. Handoff, 2026-12-16 (read this first)
+## 0n. Handoff, trustworthy forecast round of 2026-12-22 (read this first)
+
+An audit of analytics, saving and the forecast, then a pass over every page. The design and plan are in
+[`superpowers/specs`](superpowers/specs/2026-12-22-trustworthy-forecast-and-lighter-sync-design.md) and
+[`superpowers/plans`](superpowers/plans/2026-12-22-trustworthy-forecast-and-lighter-sync.md); the design's goals table
+has the measured figures.
+
+### What shipped
+
+| Pull request | What it does |
+|---|---|
+| [#441](https://github.com/VariaresDree/ree-tracker-fullstack/pull/441) | Security updates |
+| [#443](https://github.com/VariaresDree/ree-tracker-fullstack/pull/443) | The forecast counts first tries, recent ones most |
+| [#444](https://github.com/VariaresDree/ree-tracker-fullstack/pull/444), [#445](https://github.com/VariaresDree/ree-tracker-fullstack/pull/445) | Saving tidied, then practice answers saved in groups |
+| [#446](https://github.com/VariaresDree/ree-tracker-fullstack/pull/446) | One scan of the bank for every count |
+| [#447](https://github.com/VariaresDree/ree-tracker-fullstack/pull/447) | The ability chart's newest days; a blank isn't a wrong answer |
+| [#448](https://github.com/VariaresDree/ree-tracker-fullstack/pull/448) | Exams › Assigned opens quickly |
+| [#449](https://github.com/VariaresDree/ree-tracker-fullstack/pull/449) | Interface polish on every page |
+| [#450](https://github.com/VariaresDree/ree-tracker-fullstack/pull/450) | PDFs in My files and saved handouts open on phones back to iOS 17.4 and Chrome 119 (before: iOS 26.2 and Chrome 145) |
+
+#447 to #450 were open, waiting for the owner, when this was written.
+
+### Still owed
+
+- **Grouped saves, seen live.** Nobody had practised since #445 went live when this was written. Once someone has, check
+  (read-only) that saves carry several answers and that a session's answered count equals its recorded answers.
+- **`NODE_VERSION` 22** on Render › the backend service › Environment (owner).
+- **The difficulty scale:** measure it again once ESAS and EE have about 1,000 first tries each. Before running
+  `calibrate.js`, note that the forecast and ability would read a calibrated question differently; none is calibrated yet.
+- **Mastery already saved** still counts old blanks as wrong until that learner's topics are next rebuilt.
+- **PDFs on iOS 16 and older:** they need `Promise.withResolvers` added to the page and to pdf.js's worker. Worth doing if a
+  learner reports it.
+- **Small ones:** malformed JSON gets a 500 instead of a 400, and the busiest learner's forecast reads about 190 kB.
+
+### Good next rounds
+
+- **Bring learners back:** reminders and return nudges, set aside from this round. Most of the class isn't active, so this
+  probably matters more than more tooling.
+- **`history:archive`,** with the owner's go-ahead.
+
+## 0m. Handoff, 2026-12-16
 
 This closes the session that ran from 2026-12-01 to 2026-12-16 (Assigned exams, the Coach G packs, then the
 rankings-and-assigned spec). Everything below is merged into `main` and live.

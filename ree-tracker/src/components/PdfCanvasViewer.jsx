@@ -9,7 +9,7 @@
 // shortcut: the whole file is read into memory, which a 200 MB PDF may not survive
 // on a small phone. A PDFDataRangeTransport over Blob.slice would fix that.
 import { memo, useEffect, useRef, useState } from 'react';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import workerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { Button, Input } from './ui';
 import { Minus, Plus, RotateCcw } from './ui/icons';
 
@@ -116,7 +116,7 @@ export default function PdfCanvasViewer({ blob, title, placeKey = null }) {
     let live = true;
     let task = null;
     (async () => {
-      const pdfjs = await import('pdfjs-dist');
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
       pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
       // Absolute: the worker resolves it from its own address, in assets/.
       const wasmUrl = new URL('/pdfjs-wasm/', window.location.origin).href;
@@ -124,7 +124,7 @@ export default function PdfCanvasViewer({ blob, title, placeKey = null }) {
       // Closed while the library or the file loaded: cleanup has run with no
       // task to destroy, so opening one now would keep the whole PDF in the worker.
       if (!live) return;
-      task = pdfjs.getDocument({ data, isEvalSupported: false, wasmUrl });
+      task = pdfjs.getDocument({ data, wasmUrl });
       const pdf = await task.promise;
       // Page 2 stands for the rest: a cover is often another shape.
       const sample = await pdf.getPage(Math.min(2, pdf.numPages));
