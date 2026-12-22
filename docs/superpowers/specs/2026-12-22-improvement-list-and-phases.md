@@ -1,6 +1,6 @@
 # Improvement list and phases (2026-12-22)
 
-**Status:** for the owner's approval. Nothing here is built. Each phase gets its own short design, then its own pull request.
+**Status:** approved by the owner on 2026-12-22, with two decisions: learners' photos need no approval (an admin can remove one afterwards), and the ready-made pictures are drawn for the app. Each phase gets a short design, then its own pull request.
 
 **From the owner's request:** improve Progress and its tabs; make Lessons and Units and tools interactive, with better references; find out whether the app can hold pictures; profiles and bios that learners can see, with pictures an admin controls; a better sidebar and top bar; replace the green "online" circle; move sync into settings. Battle nights are queued.
 
@@ -27,8 +27,8 @@ The last round (#441, #443 to #450) is merged: a fairer forecast, grouped saving
 | **Pictures in the app** | **Works now** | Questions already hold pictures: a `Figure` table, checks on type, size and dimensions, a year of caching at Vercel. 11 pictures use 183 kB |
 | **Profile pictures** | **Feasible, one small database change** | At about 12 kB each, the whole class is under 1 MB. The question-picture route must **not** be reused: it is cached for a year, so a removed picture would stay visible |
 | **Bios and profiles others can open** | **Feasible, same change** | Rankings already opens a sheet for each learner. The profile goes there |
-| **Admin control of pictures** | **Feasible, same change** | An approval queue is small work at this class size |
-| **Lesson photos** | **Feasible now** | As files shipped with the app. Only our own or openly licensed photos, since the repository is public |
+| **Admin control of pictures** | **Feasible, same change** | A page of posted pictures with a Remove button |
+| **Pictures in lessons** | **Feasible now** | Drawn for the app, like the lessons' figures, so they match and stay small |
 | **Pictures in learners' notes** | **Later** | Feasible on the device. On the server it adds storage and moderation for little gain |
 | **Interactive lessons** | **Feasible now, no new content needed to start** | All 631 subtopics have bank questions; 552 have five or more |
 | **Battle nights** | **Feasible, one small database change. Queued** | Battles already survive a restart. Only a planned start time is missing |
@@ -47,7 +47,7 @@ Size: S is under a day of building, M is one pull request, L is several.
 | A2 | **Move sync and the offline pack to Account › Offline & sync,** with an on/off switch for downloading questions automatically | The page exists; the sidebar repeats it | S |
 | A3 | **Sidebar:** the status card goes, giving destinations the room; counts on Practice (reviews due) and Exams (new sets); Account shows your picture and opens your profile | The bottom third of the sidebar is status and account | M |
 | A4 | **Phone top bar:** the page's name replaces the logo text as you scroll; three controls instead of four | On Progress, the header, title and tabs take the first 28% of the screen | M |
-| A5 | **Rankings presence:** the word "Online" in a small pill, not a dot | Same reason as A1. The privacy switch stays | S |
+| A5 | **Rankings presence:** the word "Online", not a dot | Same reason as A1. The privacy switch stays | S |
 | A6 | **Fix:** the lesson Contents list shows a stray sideways scrollbar on a wide screen | Seen live | S |
 | A7 | **Fix:** Weak spots says "None — your confident answers are holding up" while Confidence, on the same account, counts several blind-spot answers. Say that no topic has enough of them yet, and link the two | Two rules, one misleading sentence | S |
 
@@ -98,10 +98,10 @@ There are eight tools today, seven of them electrical. [`UNITS_AND_TOOLS.md`](..
 | # | Change | Size |
 |---|---|---|
 | E1 | **A profile page:** picture, name, short bio (160 characters), target exam, and optional school or review center | M |
-| E2 | **Pictures to choose from:** about 24 drawn for the app, plus a colour for the initial. No approval needed, so everyone can leave the blue letter behind on day one | M |
-| E3 | **Your own photo:** cropped to a circle and shrunk on the device, which also removes the location stored in it. **Others see it only after an admin approves it;** until then they see your chosen picture | M |
-| E4 | **Admin › Profile pictures:** approve, decline with a reason, or reset to default at any time; clear a bio; stop one learner uploading | M |
-| E5 | **Report** on a profile, to the same queue | S |
+| E2 | **Pictures to choose from:** about 24 drawn for the app in its own colours and line style (electrical symbols, machines, characters), plus a colour for the initial | M |
+| E3 | **Your own photo:** cropped to a circle and shrunk on the device, which also removes the location stored in it. **It shows at once, with no approval** | M |
+| E4 | **Admin › Profile pictures:** every posted photo, newest first. **Remove** puts the default picture back and tells the learner; an admin can also clear a bio | M |
+| E5 | **Report** on a profile, which moves it to the top of that page | S |
 | E6 | **Shown on** Rankings, the podium, battle lobbies and results, the sidebar and the phone menu. Tapping a learner opens their profile | S |
 
 **What others can see:** picture, name, bio, target exam, school if given, and what Rankings already shows. **Never:** email, sync state, or anything the learner switched off. Sync stays private because it tells other learners nothing useful.
@@ -137,14 +137,13 @@ Phase 1 goes first because every later screen sits inside the navigation, and ph
 
 **Already used for the lessons:** Powerline handouts 1 to 29, the Coach G modules, and the textbooks named in each lesson file.
 
-**Free to adapt with credit:** OpenStax (physics, chemistry, statistics, calculus) and Kuphaldt's *Lessons in Electric Circuits*, both CC BY. PhET's simulations are a model for the moving drawings; its licence wasn't confirmed, so nothing is copied from it.
+**Free to adapt with credit:** OpenStax (physics, chemistry, statistics, calculus) and Kuphaldt's *Lessons in Electric Circuits*, both CC BY. PhET's simulations are a model for the moving drawings; its site names no licence for them, so nothing is copied from it.
 
 **From the owner, most useful first:**
 
 1. EE Laws, Codes and Ethics: a current reviewer. About 26 bank items there were left out for doubtful keys.
 2. Industrial Electronics, Electronic Communications and Feedback Control: any module with worked problems. They had no Coach G module on 1 December.
 3. Recent preboard or mock sets, to choose which tools and drawings come first.
-4. Clear photos the owner took of equipment (breakers, relays, transformers, motors).
 
 The rule stays: modules guide coverage and problem styles; the app's text, problems and drawings are its own, and no handout goes in the public repository.
 
@@ -177,7 +176,8 @@ Keep the app's colours, type and components. Across every phase:
 
 ## 9. Approaches considered
 
-- **Pictures: approve first (picked), or show at once and remove on report.** Showing at once is less work for the admin, but the first person to see a bad picture is a classmate.
+- **Learners' photos: show at once and remove afterwards (the owner's pick), or approve first.** Showing at once means no waiting and no queue. The cost: a classmate may see a bad picture before an admin does.
+- **Ready-made pictures: drawn for the app (the owner's pick), or a public-domain set.** DiceBear has sets free of any conditions (CC0), a fallback if drawing proves slow. Ours match the app and are only a few kB.
 - **Pictures: in the database (picked), or a storage bucket.** A bucket is right past about 100 MB. At under 1 MB it adds keys, rules and another service for nothing.
 - **Lessons: use the bank for quick checks (picked), or turn the 1,262 written checks into marked questions.** The bank is ready and already checked. The written ones are prose and would each need rewriting.
 - **Moving drawings: extend our own (picked), or embed outside simulations.** Outside ones don't work offline or match the lessons' numbers.
