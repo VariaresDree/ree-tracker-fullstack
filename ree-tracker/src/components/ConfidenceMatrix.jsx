@@ -18,8 +18,10 @@ const ROWS = [
 function Row({ title, parts, counts }) {
   const n = parts.map((p) => Number(counts[p.key]) || 0);
   const total = n[0] + n[1];
-  const first = total > 0 ? Math.round((n[0] / total) * 100) : 0;
-  const pct = [first, 100 - first]; // two parts of one whole: they add to 100
+  const exact = total > 0 ? Math.round((n[0] / total) * 100) : 0;
+  // Two parts of one whole: they add to 100, and neither is rounded away.
+  const first = n[0] > 0 && n[1] > 0 ? Math.min(99, Math.max(1, exact)) : exact;
+  const pct = [first, 100 - first];
   return (
     <div role="group" aria-label={title} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">

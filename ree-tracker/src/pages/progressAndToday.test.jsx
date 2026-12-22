@@ -2,8 +2,8 @@
 // the streak and one card; the analytics moved to Progress, one question per
 // tab. Heavy children are mocked: these tests pin the wiring.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 
 let statsState;
 vi.mock('../hooks/useDashboardStats', () => ({ useDashboardStats: () => statsState }));
@@ -22,7 +22,7 @@ vi.mock('../features/today/TodayPanel', async () => {
   return { default: TodayPanelStub };
 });
 vi.mock('../features/progress/OverviewTab', () => ({ default: ({ kpi }) => <p>overview accuracy={kpi.accuracy}</p> }));
-vi.mock('../features/progress/TopicResults', () => ({ default: () => <p>results</p> }));
+vi.mock('../features/progress/TopicResults', () => ({ default: ({ onPractise }) => <><p>results</p><button type="button" onClick={() => onPractise('Machines', 'EE')}>practise Machines</button></> }));
 vi.mock('../features/analytics/sections/SubjectAccuracy', () => ({ default: () => null }));
 vi.mock('../features/progress/WeakSpotFixes', () => ({ default: () => <p>fixes</p> }));
 vi.mock('../features/progress/ConfidenceTab', () => ({ default: () => <p>confidence</p> }));
@@ -45,8 +45,10 @@ const loaded = (stats = {}, kpi = {}) => ({
 });
 
 let search;
+let landed;
 function SearchProbe() {
-  search = useLocation().search;
+  landed = useLocation();
+  search = landed.search;
   return null;
 }
 const at = (entry, Page) => render(
@@ -188,6 +190,27 @@ describe('Progress', () => {
     at(`/progress${old}`, Progress);
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(search).toBe(now);
+  });
+
+  it('an old link leaves nothing behind for Back to bounce off, and keeps what it carried', async () => {
+    let nav;
+    function Probe() { nav = { go: useNavigate(), at: useLocation() }; return null; }
+    render(
+      <MemoryRouter initialEntries={['/today', { pathname: '/progress', search: '?tab=syllabus&topic=t-1', state: { topicSheet: true } }]} initialIndex={1}>
+        <Routes><Route path="/today" element={<p>today</p>} /><Route path="*" element={<Progress />} /></Routes>
+        <Probe />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('syllabus exam=null')).toBeInTheDocument();
+    expect(nav.at.state).toEqual({ topicSheet: true });
+    act(() => nav.go(-1));
+    expect(screen.getByText('today')).toBeInTheDocument();
+  });
+
+  it('practising a topic from Results starts the drill on it', async () => {
+    at('/progress?tab=topics', Progress);
+    fireEvent.click(await screen.findByRole('button', { name: 'practise Machines' }));
+    expect(landed).toMatchObject({ pathname: '/practice', state: { preset: { source: 'smart-drill', drillTopic: 'Machines', drillSubject: 'EE' } } });
   });
 
   it('leaving a tab leaves its own choices behind', async () => {

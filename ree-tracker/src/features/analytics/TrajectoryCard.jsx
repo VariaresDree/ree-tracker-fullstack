@@ -80,7 +80,7 @@ export function TrajectoryCard({ answered = Infinity } = {}) {
   const early = isEarlyEstimate({ snapshot, answered });
 
   return (
-    <Lead title={forecastHeadline({ projection, early })} badge={early ? <Badge tone="signal">Early estimate</Badge> : null}>
+    <Lead title={forecastHeadline({ projection, pass, early })} badge={early ? <Badge tone="signal">Early estimate</Badge> : null}>
       <div className="grid gap-6 @3xl:grid-cols-2 @3xl:gap-10">
         <div className="flex flex-col gap-5 min-w-0">
           <div className="grid grid-cols-2 gap-4">
@@ -144,6 +144,10 @@ export function TrajectoryCard({ answered = Infinity } = {}) {
   );
 }
 
+// Whole numbers, except just under a line: 49.7 read "50%" beside a warning that
+// it's under 50.
+const figureOf = (n) => ([SUBJECT_FLOOR, GENERAL_AVERAGE].some((line) => n < line && Math.round(n) >= line) ? n.toFixed(1) : Math.round(n));
+
 function SubjectRow({ subject, data, isBinding }) {
   if (!data) return null;
   const clamp = (n) => Math.max(0, Math.min(100, n));
@@ -159,7 +163,7 @@ function SubjectRow({ subject, data, isBinding }) {
           {isBinding && <Badge tone="velocity">Most to gain</Badge>}
         </span>
         <span className="tabular-nums text-textMain">
-          {Math.round(expected)}%
+          {figureOf(expected)}%
           <span className="text-muted2 text-xs"> ({Math.round(low)}–{Math.round(high)})</span>
           {belowFloor && <span className="sr-only"> — below the {SUBJECT_FLOOR}% floor</span>}
         </span>

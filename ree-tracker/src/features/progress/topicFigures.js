@@ -6,6 +6,8 @@
 // The headline is how often a topic is right LATELY: mastery (engine/bkt.js)
 // read back as answers right, because that is what the 70% pass mark can be
 // set against. It showed mastery itself (54%) with this under it (60%).
+// It is an estimate, and the screen calls it one: it leans on a starting guess
+// with few answers, fades with time away, and stays between 25% and 90%.
 import { GENERAL_AVERAGE, masteryBand } from '@ree/shared';
 import { boardItemsFor } from '@ree/shared/boardItems';
 
@@ -21,10 +23,13 @@ export function boardShare(subject, topic) {
   return group ? group.items / (group.sharedWith.length + 1) : 0;
 }
 
-/** Percent right lately (guess 25%, slip 10%, as engine/bkt.js accuracyOf), or null with nothing to go on. */
+// Fewer, and the starting guess is most of it: 3 right of 3 read 66%.
+const MIN_ANSWERS = 5;
+
+/** About what percent is right lately (guess 25%, slip 10%, as engine/bkt.js accuracyOf), or null with too few answers. */
 export function rightLately(d) {
   const m = d.masteryEffective ?? d.mastery;
-  if (!(d.masteryN > 0) || m == null) return null;
+  if (!(d.masteryN >= MIN_ANSWERS) || m == null) return null;
   return Math.round((0.25 + 0.65 * Math.min(1, Math.max(0, m))) * 100);
 }
 

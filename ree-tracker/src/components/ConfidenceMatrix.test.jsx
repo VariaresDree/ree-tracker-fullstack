@@ -19,6 +19,12 @@ describe('ConfidenceMatrix', () => {
     expect(screen.getByRole('link', { name: /Drill your blind spots/ })).toHaveAttribute('href', '/practice');
   });
 
+  it('never rounds a blind spot away', () => {
+    show({ hc: 249, hw: 1, lc: 0, lw: 0 });
+    expect(screen.getByRole('group', { name: 'When you were sure' })).toHaveTextContent('Right99% 249');
+    expect(screen.getByRole('group', { name: 'When you were sure' })).toHaveTextContent('Blind spots1% 1');
+  });
+
   it('with no blind spots offers no drill, and a side with no answers says so', () => {
     show({ hc: 0, hw: 0, lc: 3, lw: 1 });
     expect(screen.getByRole('group', { name: 'When you were sure' })).toHaveTextContent('No answers yet');

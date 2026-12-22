@@ -16,6 +16,13 @@ describe('rightLately', () => {
     expect(rightLately(seen({ mastery: 0.9, masteryEffective: 0.6 }))).toBe(64);
     expect(rightLately(seen({ masteryN: 0, mastery: null }))).toBeNull();
   });
+
+  // Three right out of three read "66%, 4 points short": the estimate still
+  // leans on its starting guess.
+  it('says nothing under five answers', () => {
+    expect(rightLately(seen({ masteryN: 4, mastery: 0.63 }))).toBeNull();
+    expect(rightLately(seen({ masteryN: 5, mastery: 0.63 }))).toBe(66);
+  });
 });
 
 describe('topicResults', () => {

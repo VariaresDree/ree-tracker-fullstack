@@ -10,11 +10,11 @@ Part of the [approved list](2026-12-22-improvement-list-and-phases.md), items B1
 - Old links (`?tab=syllabus`, `?tab=confidence`) land in the right place, with their subject, topic and list.
 - On a phone, page tabs lose their icons and some padding, on every page that has them, so more names fit.
 
-**Overview (B2)** opens with the forecast: how far you are from the pass mark in words, the projected average, the chance of passing, each subject, and one button for the subject with the most to gain. Then the totals, smaller. Then the ability trend and the journey.
+**Overview (B2)** opens with the forecast: how far you are from the pass mark in words, the projected average, the chance of passing, each subject, and one button for the subject with the most to gain. "On track" shows only when passing is likely, and a subject under the 50% floor is named first. Then the totals, smaller. Then the ability trend and the journey.
 
 **Topics (B3):** one line a topic, with a bar and the 70% line drawn on it.
 
-- The number is **how often you're right lately**, the one the pass mark can be compared with. It showed mastery (54%) and, under it, the same thing as answers right (60%).
+- The number is **how often you're right lately**, the one the pass mark can be compared with. It showed mastery (54%) and, under it, the same thing as answers right (60%). It is an estimate, and the page says so.
 - **Most to gain on the board first:** points short of 70%, times the items PRC gives the topic. A count shared by several topics is split evenly. Topics PRC doesn't itemise come after the rest.
 - Two more views: All time (lowest first) and Speed (slowest first, against the subject's board pace).
 - A tap opens a small sheet: the figures, **Practise**, **Read the lesson** and **Formula cards**.

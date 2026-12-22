@@ -78,6 +78,16 @@ describe('TrajectoryCard', () => {
     expect(screen.queryByText(NO_TRIES)).toBeNull();
   });
 
+  it('a subject just under a line isn’t rounded onto it', () => {
+    const base = snapshot();
+    base.subjectForecasts.subjects.Mathematics = { expected: 49.7, low: 44, high: 55 };
+    base.subjectForecasts.subjects.EE = { expected: 69.6, low: 60, high: 78 };
+    forecast = { snapshot: base, loading: false, error: null, recompute: vi.fn() };
+    render(<MemoryRouter><TrajectoryCard /></MemoryRouter>);
+    expect(screen.getByText('49.7%')).toBeInTheDocument();
+    expect(screen.getByText('69.6%')).toBeInTheDocument();
+  });
+
   it('explains which answers it counts', () => {
     counted({ Mathematics: 40, ESAS: 30, EE: 12 });
     expect(screen.getByText(/It counts your first try at each question, recent ones most\./)).toBeInTheDocument();
