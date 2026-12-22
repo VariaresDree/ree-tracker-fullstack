@@ -56,21 +56,24 @@ function Harness() {
 describe('useSyncLifecycle — app-wide dashboard-aggregate reconcile', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ syncStatus: 'idle' });
+    useStore.setState({ syncStatus: 'idle', refreshOwed: false, practiceHold: false });
   });
 
-  it('reconciles the dashboard aggregate on a syncing -> synced transition, with no Dashboard mounted', async () => {
+  // The store sets refreshOwed with every save that lands.
+  it('reconciles the dashboard aggregate once a save has landed, with no Dashboard mounted', async () => {
     render(<Harness />);
 
     act(() => { useStore.setState({ syncStatus: 'syncing' }); });
     expect(syncDashboardStatsMock).not.toHaveBeenCalled();
 
-    await act(async () => { useStore.setState({ syncStatus: 'synced' }); });
+    await act(async () => { useStore.setState({ syncStatus: 'synced', refreshOwed: true }); });
 
+    expect(syncDashboardStatsMock).toHaveBeenCalledTimes(1);
     expect(syncDashboardStatsMock).toHaveBeenCalledWith('user-1');
+    expect(useStore.getState().refreshOwed).toBe(false);
   });
 
-  it('does not reconcile on unrelated transitions, or a "synced" that was never preceded by "syncing"', async () => {
+  it('does not reconcile on unrelated transitions, or a "synced" no save led to', async () => {
     render(<Harness />);
 
     await act(async () => { useStore.setState({ syncStatus: 'offline_queued' }); });
@@ -86,7 +89,7 @@ describe('useSyncLifecycle — app-wide dashboard-aggregate reconcile', () => {
     try {
       render(<Harness />);
       act(() => { useStore.setState({ syncStatus: 'syncing' }); });
-      await act(async () => { useStore.setState({ syncStatus: 'synced' }); });
+      await act(async () => { useStore.setState({ syncStatus: 'synced', refreshOwed: true }); });
       expect(syncDashboardStatsMock).not.toHaveBeenCalled();
     } finally {
       auth.currentUser = { uid: 'user-1' };

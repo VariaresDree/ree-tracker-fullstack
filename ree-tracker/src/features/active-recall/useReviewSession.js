@@ -1,14 +1,14 @@
 // src/features/active-recall/useReviewSession.js
 import { inPickedTopics, isMultiTopic, pickedTopics } from '../syllabus/topicPick';
 import { useState, useRef, useEffect } from 'react';
-import { fetchVaultQuestions, getAnalyticsProfile, apiRequest, fetchSmartDrillQuestions, fetchSrsDue, fetchTodayLoop, fetchNextItem, saveQuestionToBank } from '../../services/dbQueries';
+import { fetchVaultQuestions, apiRequest, fetchSmartDrillQuestions, fetchSrsDue, fetchTodayLoop, fetchNextItem, saveQuestionToBank } from '../../services/dbQueries';
 import { fetchBookmarks, removeBookmark, saveBookmark } from '../../services/bookmarks';
 import { offlineDrill, offlineMix, unlessOffline } from './offlineSets';
 import { generateQuestionsAI } from '../../services/geminiApi';
 import { TOS as fallbackTOS } from '../../config/constants';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useStore } from '../../store/useStore';
-import { normalizeMicroTopics } from '../../services/analyticsSync';
+import { syncDashboardStats } from '../../services/analyticsSync';
 import { useEngineActionsSlice } from '../../store/slices';
 import { stratifiedSample } from '../../utils/shuffle';
 import { poolLimit } from '../board-simulator/poolFilters';
@@ -37,7 +37,7 @@ const nothing = (message) => Object.assign(new Error(message), { empty: true });
 export const useReviewSession = (currentUser, isOnline) => {
     // Narrow, stable-reference slice on the per-answer hot path (avoids the
     // whole-store re-render storm); useStore.getState() below stays imperative.
-    const { dynamicTOS, setStats, recordAttempt, queuePendingWrite, startSession: startStoreSession, endSession: endStoreSession } = useEngineActionsSlice();
+    const { dynamicTOS, setStats, recordAttempt, queuePendingWrite, startSession: startStoreSession, endSession: endStoreSession, holdPractice, releasePractice } = useEngineActionsSlice();
     // The built-in syllabus when the live one is empty (a new device offline,
     // or a taxonomy fetch that returned nothing): the subject and topic lists
     // were blank, and a session could not be set up at all.
@@ -363,6 +363,8 @@ export const useReviewSession = (currentUser, isOnline) => {
             // which ExamSession id, mode, and target subject to attach. The
             // backend uses these to auto-upsert the ExamSession row.
             startStoreSession({ mode: 'ACTIVE_REVIEW', subject: cfg.subject });
+            // From here answers are saved on the device and sent in groups.
+            holdPractice();
 
             setSession({
                 isActive: true, loading: false, isFinished: false,
@@ -531,6 +533,7 @@ export const useReviewSession = (currentUser, isOnline) => {
             // Nothing answered — just tear down. Still call endStoreSession to
             // clear the session pointer so the next start gets a fresh id.
             await endStoreSession();
+            releasePractice();
             setIsSubmitting(false);
             // Only formula cards rated (a loop of cards): the summary says so.
             setLastSummary(cardsRated > 0 ? {
@@ -552,6 +555,7 @@ export const useReviewSession = (currentUser, isOnline) => {
         setLastSummary(recap ? { ...recap, cardsRated, config: sessionConfigRef.current } : null);
 
         const toastId = toast.loading("Saving your session…");
+        let refreshed = false;
 
         try {
             // endStoreSession() flushes any pending debounced batch THEN clears
@@ -585,22 +589,20 @@ export const useReviewSession = (currentUser, isOnline) => {
 
                 // Rehydrate from the canonical backend so any drift between
                 // optimistic local stats and the server state is reconciled.
-                // Merge the profile the same way the simulator does — setStats
-                // is a FULL replace, so passing the raw { profile, activityCalendar,
-                // microTopics, matrix } wrapper here used to overwrite `stats`
-                // with the wrong shape and corrupt local counters.
-                const freshProfile = await getAnalyticsProfile(currentUser.uid);
-                if (freshProfile?.data?.profile) {
+                // This is the session's one dashboard reload: saves that landed
+                // while it ran didn't trigger their own (practiceHold).
+                const fresh = await syncDashboardStats(currentUser.uid).catch(() => null);
+                refreshed = !!fresh;
+                if (fresh?.profile) {
+                    // That reload MERGES, keeping a higher local count in case the
+                    // server hasn't seen an answer yet. Everything was just sent,
+                    // so the server's own counts replace this device's.
                     setStats({
                         ...useStore.getState().stats,
-                        ...freshProfile.data.profile,
-                        activityCalendar: freshProfile.data.activityCalendar,
-                        // See useSimulatorEngine: the raw server shape uses
-                        // different field names and composite keys, so writing it
-                        // straight into stats zeroes the dashboard KPIs and the
-                        // heatmap until the next syncDashboardStats.
-                        microTopics: normalizeMicroTopics(freshProfile.data.microTopics, useStore.getState().dynamicTOS),
-                        matrix: freshProfile.data.matrix,
+                        ...fresh.profile,
+                        activityCalendar: fresh.activityCalendar,
+                        microTopics: fresh.microTopics,
+                        matrix: fresh.matrix,
                     });
                 }
                 toast.success("Session saved.", { id: toastId });
@@ -617,6 +619,7 @@ export const useReviewSession = (currentUser, isOnline) => {
                 : `Sync failed: ${error?.message || 'unknown error'}`;
             toast.error(msg, { id: toastId });
         } finally {
+            releasePractice({ refreshed });
             setIsSubmitting(false);
             setSession(prev => ({ ...prev, isActive: false, isFinished: true, questions: [] }));
         }
@@ -712,6 +715,7 @@ export const useReviewSession = (currentUser, isOnline) => {
         sessionStartRef.current = Date.now() - (d.elapsedMs || 0);
         restartQuestionClock();
         startStoreSession({ mode: 'ACTIVE_REVIEW', subject: d.config?.subject });
+        holdPractice();
         setSavedSession(null);
         setLastSummary(null);
         setSession({
@@ -737,6 +741,8 @@ export const useReviewSession = (currentUser, isOnline) => {
     useEffect(() => {
         leaveRef.current = () => {
             if (endingRef.current || !session.isActive) return;
+            // First, so the save this starts is followed by the dashboard reload.
+            releasePractice();
             const fresh = telemetryBatchRef.current.slice(recordedRef.current.count);
             if (fresh.length === 0) return;
             const correct = fresh.filter(a => a.isCorrect).length;

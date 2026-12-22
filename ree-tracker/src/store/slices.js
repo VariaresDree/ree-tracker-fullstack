@@ -63,6 +63,8 @@ export const useEngineActionsSlice = () =>
       queuePendingWrite: s.queuePendingWrite,
       startSession: s.startSession,
       endSession: s.endSession,
+      holdPractice: s.holdPractice,
+      releasePractice: s.releasePractice,
     })),
   );
 

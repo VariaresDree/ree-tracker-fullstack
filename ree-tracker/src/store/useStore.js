@@ -185,6 +185,8 @@ export const useStore = create(
           pendingWrites: [],
           deadLetters: [],
           syncStatus: 'synced',
+          practiceHold: false,
+          refreshOwed: false,
           isAdmin: false,
           currentSessionId: null,
           currentSessionMode: null,

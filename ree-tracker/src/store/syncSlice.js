@@ -10,7 +10,7 @@ import { calculateUpdatedStats } from '../utils/irtMath';
 import { stableBatchKey } from '../utils/contentHash';
 import { classifySyncError, createBackoff, SYNC_OUTCOME } from '../services/syncPolicy';
 import { confidenceField } from '../utils/confidence';
-import { nextBatch, toWire } from './syncBatch';
+import { nextBatch, practiceBatchDue, toWire } from './syncBatch';
 
 // Module-scope debounce handle for the per-answer event-driven sync.
 // Lives outside the store so multiple resets just call clearTimeout on the
@@ -117,6 +117,22 @@ export const createSyncSlice = (set, getStore) => ({
   // before payloads were kept can only be discarded.
   deadLetters: [],
 
+  // Practice is open with a session running, so answers wait to be sent in
+  // groups (syncBatch.practiceBatchDue). Each is still saved on the device as
+  // it is given; only the network send waits. Never persisted: after a restart
+  // nothing is holding, and the queue goes at the next check.
+  practiceHold: false,
+  // A save landed that the dashboard numbers don't show yet. The app-wide sync
+  // hook reloads them once, when nothing is held (hooks/useSyncLifecycle).
+  // Not persisted: opening the app loads them anyway.
+  refreshOwed: false,
+  holdPractice: () => set({ practiceHold: true }),
+  // Practice ended or was left. `refreshed`: it already reloaded the numbers.
+  releasePractice: ({ refreshed = false } = {}) => {
+    set({ practiceHold: false, ...(refreshed ? { refreshOwed: false } : {}) });
+    if (getStore().syncQueue.length > 0) getStore().flushQueueToCloud();
+  },
+
   // High-level per-answer event handler — the single entry point every
   // quiz surface should call right after the user locks in a choice. It:
   //
@@ -185,8 +201,10 @@ export const createSyncSlice = (set, getStore) => ({
       };
     });
 
-    // Debounced flush — see scheduleDebouncedFlush below
-    getStore().scheduleDebouncedFlush();
+    // Debounced flush — see scheduleDebouncedFlush below. In practice, only
+    // once a group is due.
+    const { practiceHold, syncQueue, scheduleDebouncedFlush } = getStore();
+    if (!practiceHold || practiceBatchDue(syncQueue)) scheduleDebouncedFlush();
   },
 
   // Resets the debounce timer; once the user pauses for DEBOUNCE_FLUSH_MS
@@ -333,6 +351,7 @@ export const createSyncSlice = (set, getStore) => ({
           return {
             syncQueue: remaining,
             syncStatus: remaining.length > 0 ? 'offline_queued' : 'synced',
+            refreshOwed: true,
             stats: {
               ...state.stats,
               // Guard: a fully-deduped replay returns the CURRENT theta;
@@ -399,7 +418,7 @@ export const createSyncSlice = (set, getStore) => ({
   dropSent: (ids) => set((state) => {
     const syncQueue = state.syncQueue.filter((a) => !ids.has(a.id));
     const done = syncQueue.length === 0 && state.syncStatus !== 'syncing';
-    return { syncQueue, ...(done ? { syncStatus: 'synced' } : {}) };
+    return { syncQueue, refreshOwed: true, ...(done ? { syncStatus: 'synced' } : {}) };
   }),
 
   // Backoff gate for the safety-net interval (useSyncLifecycle). Returns
