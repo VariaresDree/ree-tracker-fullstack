@@ -14,7 +14,7 @@
 // Links (2026-11-18): a pasted link is read as what it is (handoutLink.js). A
 // Drive folder lists its files in the app, a Google file shows its preview,
 // YouTube plays, and any other website opens in the browser.
-import React, { Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useFileManager } from './useFileManager';
 import { Badge, Button, Card, EmptyState, FormField, Grid, IconChip, Input, Modal, Select, Skeleton, StickyToolbar } from '../../components/ui';
 import { FolderOpen, FolderInput, FileAudio, FileImage, FileText, FileType, FileUp, Globe, Pencil, Plus, SquareCheck, Video, Trash2, Eye, EyeOff, ExternalLink, Search, TriangleAlert, CloudOff } from '../../components/ui/icons';
@@ -61,6 +61,7 @@ const CHECKBOX = 'size-5 shrink-0 accent-[var(--accent)] cursor-pointer';
 
 export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, openMaterialId = null }) {
   const [sortBy, setSortBy] = useState(readSort);
+  const headingRef = useRef(null); // the path goes at the top folder; the keyboard's place moves here
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search).trim().toLowerCase();
   const uid = currentUser?.uid;
@@ -294,7 +295,7 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
         <div className="min-w-0 flex-1 basis-72">
           {/* The tab already says "Handouts"; the heading stays for screen
               readers' heading list. */}
-          <h2 className="sr-only">Handouts</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="sr-only">Handouts</h2>
           <p className="text-sm text-muted2">
             {managing
               ? 'Upload and organize handouts. Hide a folder or file to keep it here without learners seeing it.'
@@ -307,12 +308,13 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
               <EyeOff size={12} strokeWidth={1.75} aria-hidden="true" /> {plural(hiddenCount, 'item')} hidden from learners
             </p>
           )}
-          {/* At the top there is nowhere to go back to. */}
-          {breadcrumbs.length > 1 && (
+          {/* At the top there is nowhere to go back to, except as the place an admin's
+              search result can be dropped. */}
+          {(breadcrumbs.length > 1 || (managing && query)) && (
             <div className="flex items-center gap-2 mt-3 font-mono text-xs text-muted2 flex-wrap">
               {breadcrumbs.map((crumb, idx) => (
                 <React.Fragment key={crumb.id}>
-                  <button onClick={() => navigateToBreadcrumb(idx)} onDragOver={(e) => handleDragOver(e, crumb.id)} onDragLeave={handleDragLeave} onDrop={(e) => handleDrop(e, crumb.id)} className={`inline-flex items-center px-2 py-1 pointer-coarse:min-h-11 rounded-[var(--radius-sm)] transition-colors cursor-pointer ${idx === breadcrumbs.length - 1 ? 'text-reeBlue-text font-bold bg-reeBlue/10' : 'hover:bg-surface2 hover:text-textMain'} ${dragOverFolderId === crumb.id ? 'bg-reeBlue/30 border border-reeBlue shadow-lg scale-105' : 'border border-transparent'}`}>
+                  <button onClick={() => { navigateToBreadcrumb(idx); if (idx === 0) headingRef.current?.focus(); }} onDragOver={(e) => handleDragOver(e, crumb.id)} onDragLeave={handleDragLeave} onDrop={(e) => handleDrop(e, crumb.id)} className={`inline-flex items-center px-2 py-1 pointer-coarse:min-h-11 rounded-[var(--radius-sm)] transition-colors cursor-pointer ${idx === breadcrumbs.length - 1 ? 'text-reeBlue-text font-bold bg-reeBlue/10' : 'hover:bg-surface2 hover:text-textMain'} ${dragOverFolderId === crumb.id ? 'bg-reeBlue/30 border border-reeBlue shadow-lg scale-105' : 'border border-transparent'}`}>
                     {crumb.name}
                   </button>
                   {idx < breadcrumbs.length - 1 && <span className="select-none">/</span>}

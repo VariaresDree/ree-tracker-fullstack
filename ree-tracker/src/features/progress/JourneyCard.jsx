@@ -81,7 +81,7 @@ export default function JourneyCard({ today }) {
   return (
     <Panel icon={TrendingUp} eyebrow="Over time" title="Your journey" bodyClassName="@container flex flex-col gap-4">
       {line && <p className="text-sm text-textMain">{line}</p>}
-      <ul className="grid grid-cols-2 @2xl:grid-cols-5 gap-3 @max-2xl:[&>:last-child]:col-span-2">
+      <ul className="grid grid-cols-2 @3xl:grid-cols-5 gap-3 @max-3xl:[&>:last-child]:col-span-2">
         <Tile label="Readiness" trend={readiness} needs="Shows once you have studied on a day." />
         <Tile label="Pass chance" trend={pass} unit="%" needs="Shows after your forecast is worked out on a day." />
         {subjects.map((s) => (

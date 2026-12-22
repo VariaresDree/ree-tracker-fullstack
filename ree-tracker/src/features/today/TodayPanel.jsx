@@ -353,8 +353,9 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   // A new account starts with Getting started. Once they have answered, what to
   // do next leads: the set-up steps pushed it off the first screen.
   const underway = answered > 0;
-  const tour = (
-    <Suspense fallback={null}>
+  // Keyed, so changing places moves the card and keeps a date being typed.
+  const tour = showTour && (
+    <Suspense key="tour" fallback={null}>
       <FirstRunTour
         uid={uid}
         placed={placed}
@@ -366,18 +367,20 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
     </Suspense>
   );
 
+  const leadCard = settled
+    ? lead && <LeadCard key="lead" action={lead} navigate={navigate} />
+    : <LeadSkeleton key="lead-loading" />;
+
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {showTour ? !underway && tour : (
+      {!showTour && (
         <>
           <PlacementPrompt status={placement.status} answered={answered} dismissed={placement.dismissed} onDismiss={placement.dismiss} />
           <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
         </>
       )}
 
-      {!settled ? <LeadSkeleton /> : lead && <LeadCard action={lead} navigate={navigate} />}
-
-      {showTour && underway && tour}
+      {underway ? [leadCard, tour] : [tour, leadCard]}
 
       <RematchInvites />
 

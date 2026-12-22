@@ -106,6 +106,17 @@ describe('TodayPanel', () => {
     expect(screen.getByText(/^2 of 3 done/)).toBeInTheDocument();
   });
 
+  it('keeps a date being typed when the first answers arrive from another device', async () => {
+    localStorage.removeItem('ree_tour_seen:u1');
+    const page = (answered) => (
+      <MemoryRouter><TodayPanel uid="u1" readiness={null} stats={{ dailyTarget: 50, tourDoneAt: null }} answered={answered} /></MemoryRouter>
+    );
+    const { rerender } = render(page(0));
+    fireEvent.change(await screen.findByLabelText('Board exam date'), { target: { value: '2027-04-10' } });
+    rerender(page(12));
+    expect(screen.getByLabelText('Board exam date')).toHaveValue('2027-04-10');
+  });
+
   it.each([
     ['before a sync has said either way', { dailyTarget: 50 }],
     ['once skipped on the account, on any device', { dailyTarget: 50, tourDoneAt: '2026-11-11T00:00:00.000Z' }],

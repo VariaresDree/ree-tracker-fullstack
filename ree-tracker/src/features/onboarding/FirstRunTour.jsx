@@ -1,7 +1,7 @@
 // src/features/onboarding/FirstRunTour.jsx
 //
-// Getting started: Today's first card until its steps are done or it's
-// skipped. Three steps, the quickest first (2026-11-12): 10 questions that
+// Getting started: Today's first card (second, after Up next, once they have
+// answered) until its steps are done or it's skipped. Three steps, the quickest first (2026-11-12): 10 questions that
 // start with one tap, the exam date with the study plan made in the same
 // save, and the placement test, optional. It led with the 19-question test
 // and sent the date and the plan to two other pages: 8 of 20 accounts never

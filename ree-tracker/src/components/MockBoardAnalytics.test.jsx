@@ -55,11 +55,11 @@ beforeEach(() => {
 
 describe('MockBoardAnalytics', () => {
   it('the trend’s key names only what is drawn, in a colour the theme has, and dates carry the full year', async () => {
-    fetchMockHistory.mockResolvedValue([{ ...ROWS[0], subjectScores: { EE: 64 } }]);
+    fetchMockHistory.mockResolvedValue([{ ...ROWS[0], subjectScores: { EE: 64, ESAS: 0 } }]);
     render(<MockBoardAnalytics />);
     expect(await screen.findByText('line EE')).toBeInTheDocument();
     expect(screen.queryByText('line Math')).not.toBeInTheDocument();
-    expect(screen.queryByText('line ESAS')).not.toBeInTheDocument();
+    expect(screen.getByText('line ESAS')).toBeInTheDocument(); // 0% is a score
     expect(screen.getByTestId('overall').dataset.fill).toMatch(/^var\(--/); // unset, the key's dot was black
     expect(screen.getAllByText('Oct 1, 2026')[0]).toBeInTheDocument(); // the row, as a table and as a phone card
   });

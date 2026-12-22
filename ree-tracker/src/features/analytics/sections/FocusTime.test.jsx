@@ -24,6 +24,7 @@ describe('FocusTime', () => {
     };
     render(<FocusTime />);
     expect(screen.getByText('Focus minutes per day, last 14 days')).toBeInTheDocument();
+    expect(screen.getByText('Focus (last 14 days)').parentElement).toHaveTextContent('50 min');
     expect(screen.getByText('75% of your focus · 25% of the board')).toBeInTheDocument();
     expect(screen.getByText('ESAS is 30% of the board but 0% of your focus time.')).toBeInTheDocument();
     expect(screen.getByText(/marked General, not counted in the split/)).toBeInTheDocument();

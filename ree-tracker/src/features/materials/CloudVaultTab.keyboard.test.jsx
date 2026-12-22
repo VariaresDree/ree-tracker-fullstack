@@ -60,8 +60,14 @@ describe('Handouts folders', () => {
     expect(screen.queryByRole('button', { name: 'Handouts' })).not.toBeInTheDocument();
     crumbs.push({ id: 'f1', name: 'Power Systems notes' });
     rerender(<CloudVaultTab currentUser={{ uid: 'u1' }} isAdmin={false} onViewMaterial={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Handouts' }).className).toMatch(/pointer-coarse:min-h-11/);
+    const top = screen.getByRole('button', { name: 'Handouts' });
+    expect(top.className).toMatch(/pointer-coarse:min-h-11/);
+    // Going to the top removes the path, so the keyboard's place moves to the heading.
+    top.focus();
+    fireEvent.click(top);
     crumbs.pop();
+    rerender(<CloudVaultTab currentUser={{ uid: 'u1' }} isAdmin={false} onViewMaterial={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Handouts' })).toHaveFocus();
   });
 });
 
