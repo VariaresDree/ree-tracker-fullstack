@@ -8,7 +8,7 @@
 // set against. It showed mastery itself (54%) with this under it (60%).
 // It is an estimate, and the screen calls it one: it leans on a starting guess
 // with few answers, fades with time away, and stays between 25% and 90%.
-import { GENERAL_AVERAGE, masteryBand } from '@ree/shared';
+import { GENERAL_AVERAGE, MASTERY_BANDS, masteryBand } from '@ree/shared';
 import { boardItemsFor } from '@ree/shared/boardItems';
 
 const normKey = (s) => String(s || '').trim().toLowerCase();
@@ -24,13 +24,18 @@ export function boardShare(subject, topic) {
 }
 
 // Fewer, and the starting guess is most of it: 3 right of 3 read 66%.
-const MIN_ANSWERS = 5;
+export const MIN_ANSWERS = 5;
 
-/** About what percent is right lately (guess 25%, slip 10%, as engine/bkt.js accuracyOf), or null with too few answers. */
+/** A mastery as percent right (guess 25%, slip 10%, as engine/bkt.js accuracyOf). */
+export const rightAt = (m) => Math.round((0.25 + 0.65 * Math.min(1, Math.max(0, m))) * 100);
+
+/** About what percent is right lately, or null with too few answers. */
 export function rightLately(d) {
   const m = d.masteryEffective ?? d.mastery;
   if (!(d.masteryN >= MIN_ANSWERS) || m == null) return null;
-  return Math.round((0.25 + 0.65 * Math.min(1, Math.max(0, m))) * 100);
+  // Rounded up, 79.9% would read 80% while its word is still the one below.
+  const above = MASTERY_BANDS[MASTERY_BANDS.indexOf(masteryBand(m)) - 1];
+  return Math.min(rightAt(m), above ? rightAt(above.min) - 1 : 100);
 }
 
 const NONE = Infinity; // a topic without this view's figure goes last
@@ -62,6 +67,9 @@ export function topicResults(names, microTopics, subject, mode) {
       attempts: d.attempts,
       correct: d.correct,
       lately,
+      // Its mastery word (topicWords.js), the same as on Syllabus once there are
+      // enough answers. Syllabus gives one from the first.
+      band: lately == null ? 'started' : masteryBand(d.masteryEffective ?? d.mastery).key,
       allTime: Math.round((d.correct / d.attempts) * 100),
       // Only answers with a plausible time: the rest would drag it to zero.
       avgSecs: d.timedAttempts > 0 && d.totalTime > 0 ? Math.round(d.totalTime / 1000 / d.timedAttempts) : null,

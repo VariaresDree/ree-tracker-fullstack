@@ -27,14 +27,72 @@ describe('TopicResults', () => {
   it('lists the most to gain on the board first, each named with its figure and the gap', () => {
     show();
     expect(rows().map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Calculus 1: about 60% right lately, 10 points short of 70%',
-      'Algebra: about 38% right lately, 32 points short of 70%',
+      'Calculus 1: Developing, about 60% right lately, 10 points short of 70%',
+      'Algebra: Building, about 38% right lately, 32 points short of 70%',
     ]);
     expect(screen.getByText(/Most to gain on the board first/)).toBeInTheDocument();
     expect(screen.getByText(/The line marks the 70% pass mark/)).toBeInTheDocument();
     // It is an estimate, and says so.
     expect(screen.getByText(/An estimate from your recent answers: it starts low with few, and drops with time away/)).toBeInTheDocument();
     expect(rows()[0].className).toMatch(/\bmin-h-11\b/);
+  });
+
+  // The words were dropped when the bars came in, and the colours alone didn't
+  // say what they meant (the owner, 2026-12-22).
+  it('says each topic’s mastery word beside its bar', () => {
+    show();
+    expect(within(rows()[0]).getByText('Developing')).toBeInTheDocument();
+    expect(within(rows()[1]).getByText('Building')).toBeInTheDocument();
+    // The bar takes the word's colour.
+    const colours = [...rows()[1].querySelectorAll('[style*="background"]')].map((el) => el.style.background);
+    expect(colours).toEqual(['var(--color-reeRed)', 'var(--color-reeRed)']);
+  });
+
+  it('the key says what each word means and how many topics are in it, and picks them out', () => {
+    show({ ...micro, Trigonometry: topic({ mastery: 0.9 }) });
+    const key = within(screen.getByRole('group', { name: 'What the words mean' }));
+    expect(key.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Mastered, 80% and up: 1 topic',
+      'Proficient, 67–79%: 0 topics',
+      'Developing, 54–66%: 1 topic',
+      'Building, under 54%: 1 topic',
+    ]);
+    expect(key.getByRole('button', { name: /^Proficient/ })).toBeDisabled();
+    fireEvent.click(key.getByRole('button', { name: /^Building/ }));
+    expect(rows().map((b) => b.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Algebra: Building/)]);
+    expect(key.getByRole('button', { name: /^Building/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all topics' }));
+    expect(rows()).toHaveLength(3);
+    // That button is gone: focus goes back to the word, not to the top of the page.
+    expect(key.getByRole('button', { name: /^Building/ })).toHaveFocus();
+  });
+
+  it('a pick goes when the subject or the view it was made in does', () => {
+    show({ ...micro, 'Physics for Engineers': topic() });
+    fireEvent.click(screen.getByRole('button', { name: /^Building/ }));
+    expect(rows()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio', { name: 'ESAS' }));
+    expect(rows('ESAS topics')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio', { name: 'Math' }));
+    expect(rows()).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /^Building/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'All time' }));
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('a topic with a few answers is Just started, with a tile only when there is one', () => {
+    show({ Algebra: topic({ masteryN: 3 }) });
+    expect(rows()[0]).toHaveAccessibleName('Algebra: Just started, not enough answers yet');
+    expect(screen.getByRole('button', { name: 'Just started, under 5 answers: 1 topic' })).toBeInTheDocument();
+  });
+
+  it('the sheet says what the word means here, and how far the next one is', () => {
+    show();
+    fireEvent.click(rows()[0]);
+    const sheet = within(screen.getByRole('dialog', { name: 'Calculus 1' }));
+    expect(sheet.getByText('Developing')).toBeInTheDocument();
+    expect(sheet.getByText('170s · Optimal speed')).toBeInTheDocument();
+    expect(sheet.getByText(/still short of the pass mark\. About 7 points more makes it Proficient\./)).toBeInTheDocument();
   });
 
   it('a topic opens its figures and three ways on', () => {
@@ -71,7 +129,7 @@ describe('TopicResults', () => {
     show({ Algebra: topic({ attempts: 1, correct: 0 }) });
     fireEvent.click(screen.getByRole('radio', { name: 'All time' }));
     expect(rows()[0]).toHaveTextContent('0 of 1 right');
-    expect(rows()[0]).toHaveAccessibleName('Algebra: 0% right in all, 70 points short of 70%, 0 of 1 right');
+    expect(rows()[0]).toHaveAccessibleName('Algebra: Developing lately, 0% right in all, 70 points short of 70%, 0 of 1 right');
   });
 
   // Reading the lesson and coming Back reopened Math, whatever was picked, and
@@ -94,10 +152,11 @@ describe('TopicResults', () => {
     show({ Algebra: topic(), 'Calculus 1': topic({ totalTime: 2_500_000 }) }); // 170 s and 250 s, Math's pace is 180 s
     fireEvent.click(screen.getByRole('radio', { name: 'Speed' }));
     expect(rows().map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Calculus 1: 250 seconds a question, 70 over the board’s pace',
-      'Algebra: 170 seconds a question, inside the board’s pace',
+      'Calculus 1: Critical risk, 250 seconds a question, 70 over the board’s pace',
+      'Algebra: Optimal speed, 170 seconds a question, inside the board’s pace',
     ]);
     expect(screen.getByText(/The line marks the board’s pace, 180 seconds/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Critical risk, over 210s: 1 topic' })).toBeInTheDocument();
   });
 
   it('follows the subject picked, with the arrow keys too', () => {
