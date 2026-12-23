@@ -10,6 +10,7 @@ import ConnectionNotice from '../components/ConnectionNotice';
 import useConnectionNotice from '../hooks/useConnectionNotice';
 import { useAuth } from '../contexts/AuthContext';
 import { useUISlice } from '../store/slices';
+import { useStore } from '../store/useStore';
 import { cn, Logo } from '../components/ui';
 import { LogOut, PanelLeftClose, PanelLeftOpen } from '../components/ui/icons';
 import Avatar from '../components/Avatar';
@@ -82,6 +83,7 @@ export default function Sidebar() {
   const { pathname } = useLocation();
   const active = activeNavId(pathname);
   const connection = useConnectionNotice();
+  const avatar = useStore((s) => s.stats?.avatar);
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const name = currentUser?.displayName || 'Reviewer';
   // Log out was only in the phone header's menu; on a desktop it took a trip
@@ -154,7 +156,7 @@ export default function Sidebar() {
               : 'bg-surface hover:bg-surface3 border-border2 hover:border-[color-mix(in_srgb,var(--accent)_45%,transparent)]',
           )}
         >
-          <Avatar user={currentUser} />
+          <Avatar name={currentUser?.displayName || currentUser?.email} avatar={avatar} />
           {collapsed ? (
             <span className="sr-only">Account</span>
           ) : (

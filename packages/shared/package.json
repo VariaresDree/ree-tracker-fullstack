@@ -10,6 +10,7 @@
       "browser": "./src/client.js",
       "default": "./src/index.js"
     },
+    "./profile": "./src/profile.js",
     "./paperSets": "./src/paperSets.js",
     "./modelJson": "./src/modelJson.js",
     "./explanation": "./src/explanation.js",

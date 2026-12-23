@@ -16,10 +16,10 @@ vi.mock('../store/useStore', async () => {
   return { useStore };
 });
 vi.mock('../services/analyticsSync', () => ({ syncDashboardStats: vi.fn(() => Promise.resolve()) }));
-vi.mock('../services/dbQueries', () => ({ updateUserProfile: vi.fn() }));
 vi.mock('../features/profile/ThemingArchitecture', () => ({ default: () => null }));
 vi.mock('../features/profile/CredentialsTab', () => ({ default: () => null }));
 vi.mock('../features/account/NotificationSettings', () => ({ default: () => null }));
+vi.mock('../features/people/ProfileForm', () => ({ default: () => <p>profile stub</p> }));
 vi.mock('../features/account/PrivacySettings', () => ({ default: () => <p>privacy stub</p> }));
 vi.mock('../features/account/OfflineSyncSettings', () => ({ default: () => null }));
 vi.mock('../features/account/Milestones', () => ({ default: () => null }));
@@ -63,6 +63,11 @@ describe('Account', () => {
     const nav = screen.getByRole('navigation', { name: 'Account sections' });
     expect(nav).toHaveTextContent('Sign-in & security');
     expect(screen.getByRole('link', { name: 'Exam plan' })).toHaveAttribute('href', '/#exam-plan');
+  });
+
+  it('starts with the profile others see', () => {
+    render(<MemoryRouter><Account /></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'Your profile' })).toHaveTextContent('profile stub');
   });
 
   it('Account lists a Privacy section', () => {

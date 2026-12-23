@@ -39,6 +39,7 @@ export default function PeriodTab({ period, onPresence }) {
     uid: r.uid,
     rank: r.rank,
     name: r.displayName,
+    avatar: r.avatar,
     main: r.right,
     unit: 'right',
     detail: period === 'week' ? `${r.accuracy}% accuracy · ${days(r.days)}` : `${r.accuracy}% accuracy`,

@@ -14,7 +14,7 @@ const STEP = {
 };
 const mix = (hue, pct) => `color-mix(in srgb, ${hue} ${pct}%, var(--bg-surface))`;
 
-/** `rows`: up to three, each { uid, rank, name, main, unit, change, presence }. */
+/** `rows`: up to three, each { uid, rank, name, avatar, main, unit, change, presence }. */
 export default function Podium({ rows, uid, onOpen }) {
   return (
     <ol aria-label="Top three" className="grid grid-cols-3 items-end gap-2 sm:gap-3 w-full max-w-xl mx-auto pt-2">
@@ -31,7 +31,7 @@ export default function Podium({ rows, uid, onOpen }) {
             >
               {r.rank === 1 && <Star size={20} strokeWidth={1.75} aria-hidden="true" fill="currentColor" style={{ color: step.hue }} />}
               <span className="relative rounded-full p-0.5 border-2 mb-1.5" style={{ borderColor: step.hue }}>
-                <Avatar user={{ displayName: r.name }} className={step.avatar} />
+                <Avatar name={r.name} avatar={r.avatar} className={step.avatar} />
                 <span
                   className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 min-w-6 h-6 px-1 rounded-full border-2 flex items-center justify-center text-xs font-bold tabular-nums text-textMain"
                   style={{ borderColor: step.hue, background: mix(step.hue, 25) }}

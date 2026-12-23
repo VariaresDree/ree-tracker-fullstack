@@ -23,6 +23,12 @@ model User {
   email            String?  @unique
   displayName      String?
   photoURL         String?
+  // The profile other learners see (services/people.js). `avatar` is 'pic:<id>'
+  // or 'tint:<id>' from @ree/shared/profile; null is the plain initial.
+  avatar           String?
+  bio              String?
+  school           String?
+  showExam         Boolean  @default(false) // the exam's month, never its date
   role             Role     @default(USER)
   globalStreak     Int      @default(0)
   thetaRating      Float    @default(0.0)

@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 
 const api = { fetchOverall: vi.fn(), fetchPeriod: vi.fn() };
 vi.mock('./rankingsApi', () => ({ fetchOverall: (...a) => api.fetchOverall(...a), fetchPeriod: (...a) => api.fetchPeriod(...a) }));
+const apiRequest = vi.fn();
+vi.mock('../../services/dbQueries', () => ({ apiRequest: (...a) => apiRequest(...a) }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me' } }) }));
 
 const { default: OverallTab } = await import('./OverallTab');
@@ -23,7 +25,7 @@ const overallReply = (over = {}) => ({
 const ui = (el) => render(<MemoryRouter>{el}</MemoryRouter>);
 const li = (name) => screen.getByText(name).closest('li');
 
-beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()); });
+beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()); apiRequest.mockReset(); apiRequest.mockResolvedValue({ avatar: null, bio: null, school: null, examMonth: null, rank: null }); });
 
 describe('OverallTab', () => {
   it('puts the top three on the podium, read in order, and the rest in rows from 4', async () => {
@@ -130,12 +132,29 @@ describe('OverallTab', () => {
     expect(await screen.findByText('Rankings updated')).toBeInTheDocument();
   });
 
-  it('learners with no place yet are listed with how far they are, and nothing to tap', async () => {
+  it('learners with no place yet are listed with how far they are, and open their card', async () => {
     api.fetchOverall.mockResolvedValue(overallReply({ provisional: [{ uid: 'p', displayName: 'Pat', items: 64, needed: 36, presence: null }] }));
     ui(<OverallTab />);
     expect(await screen.findByRole('heading', { name: 'Not ranked yet' })).toBeInTheDocument();
     expect(li('Pat')).toHaveTextContent('64 of 100');
-    expect(within(li('Pat')).queryByRole('button')).toBeNull();
+    apiRequest.mockResolvedValue({ avatar: null, bio: 'New here', school: null, examMonth: null, rank: null });
+    await userEvent.click(within(li('Pat')).getByRole('button'));
+    const card = within(screen.getByRole('dialog', { name: 'Pat' }));
+    expect(await card.findByText('New here')).toBeInTheDocument();
+    expect(card.getByText('No overall place yet')).toBeInTheDocument();
+  });
+
+  it('shows pictures on the podium, in the rows, and in the card a tap opens', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl' }), item(4, 'd', { avatar: 'pic:cat' })] }));
+    ui(<OverallTab />);
+    await screen.findByText('Name a');
+    expect(li('Name a').querySelector('img')).toHaveAttribute('src', '/avatars/owl.svg');
+    expect(li('Name d').querySelector('img')).toHaveAttribute('src', '/avatars/cat.svg');
+    apiRequest.mockResolvedValue({ avatar: 'pic:cat', bio: 'Hi all', school: null, examMonth: null, rank: 4 });
+    await userEvent.click(within(li('Name d')).getByRole('button'));
+    const card = within(screen.getByRole('dialog', { name: 'Name d' }));
+    expect(await card.findByText('Hi all')).toBeInTheDocument();
+    expect(card.getByText('#4')).toBeInTheDocument(); // the list's own figures stay
   });
 
   it('your own place is marked, on the podium or in a row', async () => {

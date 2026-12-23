@@ -7,6 +7,7 @@
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useStore } from '../store/useStore';
 import { User, ShieldCheck, LogOut } from '../components/ui/icons';
 import Avatar from '../components/Avatar';
 import { lazy } from '../utils/lazyWithRetry';
@@ -18,6 +19,7 @@ const ITEM = 'touch-target flex items-center gap-3 w-full px-3 py-2.5 rounded-[v
 
 export default function AccountMenu() {
   const { currentUser, isAdmin } = useAuth();
+  const avatar = useStore((s) => s.stats?.avatar);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const buttonRef = useRef(null);
@@ -59,7 +61,7 @@ export default function AccountMenu() {
         onClick={() => setOpen((v) => !v)}
         className="touch-target inline-flex items-center justify-center rounded-full cursor-pointer"
       >
-        <Avatar user={currentUser} />
+        <Avatar name={currentUser?.displayName || currentUser?.email} avatar={avatar} />
       </button>
 
       {open && (

@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { fetchOverall } from './rankingsApi';
 import { RankRow } from './RankRow';
 import RankList from './RankList';
+import ProfileCard from '../people/ProfileCard';
 import StandingCard from './StandingCard';
 import { RANKED_MIN } from './constants';
 import useRankingsLoad from './useRankingsLoad';
@@ -38,6 +39,7 @@ const rowOf = (r) => ({
   uid: r.uid,
   rank: r.rank,
   name: r.displayName,
+  avatar: r.avatar,
   main: r.score,
   unit: 'score',
   detail: r.streak > 0 ? <Streak row={r} /> : null,
@@ -62,6 +64,7 @@ export default function OverallTab({ onPresence }) {
   const fetcher = useCallback(() => fetchOverall(null).then((r) => { if (r?.presence) onPresence?.(r.presence); return r; }), [onPresence]);
   const first = useRankingsLoad(fetcher);
   const load = first.reload;
+  const [openUid, setOpenUid] = useState(null); // a learner with no place yet
   // Pages after the first, for the load they extend; a refresh starts clean.
   const [extra, setExtra] = useState({ tick: -1, items: [], cursor: undefined, stale: false, more: 'idle' });
   const added = extra.tick === first.tick ? extra : { items: [], cursor: undefined, stale: false, more: 'idle' };
@@ -89,6 +92,7 @@ export default function OverallTab({ onPresence }) {
   const stale = !!r1.stale || added.stale;
   const cursor = added.cursor === undefined ? (r1.nextCursor ?? null) : added.cursor;
   const more = added.more;
+  const opened = provisional.find((p) => p.uid === openUid);
 
   return (
     <div className="flex flex-col gap-6">
@@ -118,9 +122,10 @@ export default function OverallTab({ onPresence }) {
           <p className="text-sm text-muted2 -mt-1">A place comes after {RANKED_MIN} different questions.</p>
           <ul className="flex flex-col gap-2">
             {provisional.map((p) => (
-              <RankRow key={p.uid} uid={p.uid} name={p.displayName} main={p.items ?? Math.max(0, RANKED_MIN - p.needed)} unit={`of ${RANKED_MIN}`} presence={p.presence} me={p.uid === uid} />
+              <RankRow key={p.uid} uid={p.uid} name={p.displayName} avatar={p.avatar} onOpen={setOpenUid} main={p.items ?? Math.max(0, RANKED_MIN - p.needed)} unit={`of ${RANKED_MIN}`} presence={p.presence} me={p.uid === uid} />
             ))}
           </ul>
+          {opened && <ProfileCard uid={opened.uid} name={opened.displayName} avatar={opened.avatar} onClose={() => setOpenUid(null)} />}
         </section>
       )}
     </div>

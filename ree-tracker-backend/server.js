@@ -310,6 +310,7 @@ async function bootstrap() {
     app.use('/api/ai', authMiddleware, aiLimiter, require('./src/routes/aiRoutes'));
     app.use('/api/questions', require('./src/routes/questionRoutes'));
     app.use('/api/figures', require('./src/routes/figureRoutes'));
+    app.use('/api/people', require('./src/routes/peopleRoutes'));
     app.use('/api/materials', require('./src/routes/materialRoutes'));
     app.use('/api/quiz-files', require('./src/routes/quizFileRoutes'));
     app.use('/api/assigned-exams', require('./src/routes/assignedExamRoutes'));

@@ -84,7 +84,7 @@ describe('GET /overall', () => {
         expect(res.status).toBe(200);
         const [a, b] = res.body.items;
         expect(a).toEqual({
-            rank: 1, uid: 'u1', displayName: 'User 1', score: 99, // (3.9+4)/8 = 98.75%
+            rank: 1, uid: 'u1', displayName: 'User 1', avatar: null, score: 99, // (3.9+4)/8 = 98.75%
             // Cautious subject values, toPercent(theta - se): (1-0.2+4)/8, (0-0.2+4)/8.
             subjects: { Mathematics: 60, ESAS: 48, EE: 'few' }, change: 2, presence: 'online',
             streak: 2, studiedToday: true, activeDays: 11, answered: 301, accuracy: 62,
@@ -111,7 +111,7 @@ describe('GET /overall', () => {
         const res = await get('/overall');
         expect(res.body.me).toMatchObject({ rank: null, provisional: true, needed: 40, of: 3 });
         expect(res.body.provisional).toEqual([
-            { uid: 'p1', displayName: 'Pat', items: 80, needed: 20, presence: null },
+            { uid: 'p1', displayName: 'Pat', avatar: null, items: 80, needed: 20, presence: null },
             expect.objectContaining({ uid: 'p2', items: 5, needed: 95 }),
         ]);
         const where = prisma.rankScore.findMany.mock.calls[0][0].where;
@@ -187,7 +187,7 @@ describe('GET /overall on the live path (stale snapshot)', () => {
         expect(leaderboardService.noteLeaderboardDemand).toHaveBeenCalled();
         const [a, b, c] = res.body.items;
         expect(a).toEqual({
-            rank: 1, uid: 'a', displayName: 'A', score: 65, subjects: { Mathematics: 60, ESAS: 48, EE: 35 },
+            rank: 1, uid: 'a', displayName: 'A', avatar: null, score: 65, subjects: { Mathematics: 60, ESAS: 48, EE: 35 },
             change: 2, presence: null, streak: 4, studiedToday: true, activeDays: 9, answered: 40, accuracy: 75,
         });
         expect(b).toMatchObject({ rank: 2, change: 0, streak: 3, studiedToday: false, activeDays: 0, answered: 0, accuracy: 0 });

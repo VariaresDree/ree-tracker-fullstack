@@ -1,0 +1,121 @@
+// src/features/people/ProfileForm.jsx
+//
+// Account › Your profile: what other learners see. The picture saves when it's
+// picked; the words have one Save. The bio and school are read from the account
+// first, and stay closed when that fails, so blanks can't be saved over them.
+import { Suspense, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { DISPLAY_NAME_MAX } from '@ree/shared';
+import { BIO_MAX, SCHOOL_MAX } from '@ree/shared/profile';
+import { useAuth } from '../../contexts/AuthContext';
+import { useStore } from '../../store/useStore';
+import { apiRequest, updateUserProfile } from '../../services/dbQueries';
+import { lazy } from '../../utils/lazyWithRetry';
+import Avatar from '../../components/Avatar';
+import { Button, FormField, Input, Switch, Textarea } from '../../components/ui';
+
+const PicturePicker = lazy(() => import('./PicturePicker'));
+const ProfileCard = lazy(() => import('./ProfileCard'));
+
+const wordsOf = (u) => ({ bio: u?.bio || '', school: u?.school || '', showExam: !!u?.showExam });
+const said = (err, what) => (err?.message === '[OFFLINE]' ? `Reconnect to change your ${what}.` : `Couldn’t save your ${what}. Try again.`);
+
+export default function ProfileForm() {
+  const { currentUser, updateDisplayName } = useAuth();
+  const avatar = useStore((s) => s.stats?.avatar ?? null);
+  const examDate = useStore((s) => s.stats?.examDate ?? null);
+  const savedName = currentUser?.displayName || '';
+  const [name, setName] = useState(savedName);
+  const [saved, setSaved] = useState(null); // the account's words, once read
+  const [words, setWords] = useState(wordsOf(null));
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(null); // 'picture' or 'words'
+  const [open, setOpen] = useState(null); // 'picker' or 'card'
+
+  useEffect(() => {
+    let live = true;
+    apiRequest('/api/user/profile')
+      .then((r) => { if (live) { setSaved(wordsOf(r?.user)); setWords(wordsOf(r?.user)); } })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, []);
+
+  const wanted = name.trim();
+  const changes = {
+    ...(wanted && wanted !== savedName ? { displayName: wanted } : {}),
+    ...(saved ? Object.fromEntries(Object.entries(words).filter(([k, v]) => (typeof v === 'string' ? v.trim() : v) !== saved[k])) : {}),
+  };
+  const set = (key) => (value) => setWords((w) => ({ ...w, [key]: value }));
+
+  const choose = async (next) => {
+    setBusy('picture');
+    try {
+      await updateUserProfile({ avatar: next });
+      const { stats, setStats } = useStore.getState();
+      setStats({ ...stats, avatar: next });
+      setOpen(null);
+      toast.success('Picture updated.');
+    } catch (err) {
+      toast.error(said(err, 'picture'));
+    }
+    setBusy(null);
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy('words');
+    try {
+      // The server first: it's what others see. A failed write changes neither name.
+      const res = await updateUserProfile(changes);
+      if (changes.displayName) await updateDisplayName(changes.displayName);
+      if (saved) {
+        const now = res?.user ? wordsOf(res.user) : { ...saved, ...changes };
+        const next = { bio: now.bio, school: now.school, showExam: now.showExam };
+        setSaved(next);
+        setWords(next);
+      }
+      toast.success('Profile saved.');
+    } catch (err) {
+      toast.error(said(err, 'profile'));
+    }
+    setBusy(null);
+  };
+
+  const left = BIO_MAX - words.bio.length;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <Avatar name={savedName || currentUser?.email} avatar={avatar} className="!w-20 !h-20 !text-3xl" />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setOpen('picker')}>Change picture</Button>
+          <Button variant="ghost" onClick={() => setOpen('card')}>See what others see</Button>
+        </div>
+      </div>
+
+      <form onSubmit={save} className="flex flex-col gap-4">
+        <FormField label="Display name" hint="Also on your readiness certificate.">
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={DISPLAY_NAME_MAX} autoComplete="name" />
+        </FormField>
+        {failed && <p role="status" className="text-sm text-danger">Couldn’t load your bio and school. Reconnect, then open this page again to change them.</p>}
+        <FormField label="Bio" hint={`${left} character${left === 1 ? '' : 's'} left`}>
+          <Textarea rows={3} value={words.bio} onChange={(e) => set('bio')(e.target.value)} maxLength={BIO_MAX} disabled={!saved} placeholder="A line about you, like what you’re reviewing for" />
+        </FormField>
+        <FormField label="School or review center" hint="Optional.">
+          <Input value={words.school} onChange={(e) => set('school')(e.target.value)} maxLength={SCHOOL_MAX} disabled={!saved} autoComplete="organization" />
+        </FormField>
+        <Switch
+          label="Show my exam month"
+          hint={examDate ? 'Others see the month and year of your board exam, never the day.' : 'Set your exam date under Exam plan first.'}
+          on={saved ? words.showExam : null}
+          onChange={() => { if (saved) set('showExam')(!words.showExam); }}
+        />
+        <Button type="submit" className="self-start" loading={busy === 'words'} disabled={!!busy || !wanted || Object.keys(changes).length === 0}>Save profile</Button>
+      </form>
+
+      <Suspense fallback={null}>
+        {open === 'picker' && <PicturePicker name={savedName || currentUser?.email} current={avatar} busy={busy === 'picture'} onUse={choose} onClose={() => setOpen(null)} />}
+        {open === 'card' && <ProfileCard uid={currentUser?.uid} name={savedName || 'You'} avatar={avatar} onClose={() => setOpen(null)} />}
+      </Suspense>
+    </div>
+  );
+}

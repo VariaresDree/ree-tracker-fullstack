@@ -1,6 +1,6 @@
 // src/pages/Account.jsx
 //
-// Everything about you and this device, in one place: name, exam plan (the
+// Everything about you and this device, in one place: profile, exam plan (the
 // only editor for the exam date and daily target), appearance, notifications,
 // offline & sync, the placement test, achievements, your data, and sign-in &
 // security. It replaces Profile, which mixed these settings in with analytics
@@ -11,13 +11,11 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useShallow } from 'zustand/react/shallow';
-import { DISPLAY_NAME_MAX } from '@ree/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { useStore } from '../store/useStore';
 import { useDragScroll } from '../hooks/useDragScroll';
 import { syncDashboardStats } from '../services/analyticsSync';
-import { updateUserProfile } from '../services/dbQueries';
-import { Page, PageHeader, Card, CardTitle, Button, FormField, Input, Skeleton } from '../components/ui';
+import { Page, PageHeader, Card, CardTitle, Button, Skeleton } from '../components/ui';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { lazy } from '../utils/lazyWithRetry';
 import { fadeMask, useScrollFades } from '../components/ui/scrollFade';
@@ -28,6 +26,7 @@ import NotificationSettings from '../features/account/NotificationSettings';
 import OfflineSyncSettings from '../features/account/OfflineSyncSettings';
 import Milestones from '../features/account/Milestones';
 import DataSettings from '../features/account/DataSettings';
+import ProfileForm from '../features/people/ProfileForm';
 import PrivacySettings from '../features/account/PrivacySettings';
 import SecuritySettings from '../features/account/SecuritySettings';
 import AppVersion from '../features/account/AppVersion';
@@ -43,7 +42,7 @@ const YourReports = lazy(() => import('../features/account/YourReports'));
 // They wrapped to 200px at the top of the page and were gone once you scrolled.
 // Touch scrolls the row and a mouse drags it. The edges fade where there's more.
 const SECTIONS = [
-  ['profile', 'Name'],
+  ['profile', 'Profile'],
   ['exam-plan', 'Exam plan'],
   ['appearance', 'Appearance'],
   ['notifications', 'Notifications'],
@@ -94,40 +93,6 @@ function Section({ id, title, description, children }) {
   );
 }
 
-function NameForm({ currentUser }) {
-  const { updateDisplayName } = useAuth();
-  const [name, setName] = useState(currentUser?.displayName || '');
-  const [saving, setSaving] = useState(false);
-  const unchanged = name.trim() === (currentUser?.displayName || '');
-
-  const save = async (e) => {
-    e.preventDefault();
-    const next = name.trim();
-    if (!next || unchanged) return;
-    setSaving(true);
-    try {
-      // The server row first — it's what rankings show — so a failed write
-      // leaves both names unchanged rather than out of step.
-      await updateUserProfile({ displayName: next });
-      await updateDisplayName(next);
-      toast.success('Name updated.');
-    } catch (err) {
-      toast.error(err?.message === '[OFFLINE]' ? 'Reconnect to change your name.' : 'Couldn’t update your name — try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form onSubmit={save} className="flex flex-col sm:flex-row sm:items-end gap-3">
-      <FormField label="Display name" hint="Shown on rankings and your readiness certificate." className="flex-1">
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={DISPLAY_NAME_MAX} autoComplete="name" />
-      </FormField>
-      <Button type="submit" loading={saving} disabled={saving || unchanged || !name.trim()}>Save name</Button>
-    </form>
-  );
-}
-
 export default function Account() {
   const { currentUser, isAdmin } = useAuth();
   const { hash } = useLocation();
@@ -173,8 +138,8 @@ export default function Account() {
         </div>
       </nav>
 
-      <Section id="profile" title="Your name">
-        <NameForm currentUser={currentUser} />
+      <Section id="profile" title="Your profile" description="What other learners see when they open you in Rankings or a battle.">
+        <ProfileForm />
       </Section>
 
       <Section id="exam-plan" title="Exam plan" description="Your board exam date and how many questions a day you aim for. Today, the forecast and your study plan all use these.">

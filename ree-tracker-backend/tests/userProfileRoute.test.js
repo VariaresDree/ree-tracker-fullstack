@@ -37,7 +37,7 @@ const row = (over = {}) => ({
     ...over,
 });
 
-const ACCOUNT_FIELDS = ['createdAt', 'dailyTarget', 'displayName', 'email', 'examDate', 'id', 'lastActive', 'photoURL', 'role'];
+const ACCOUNT_FIELDS = ['avatar', 'bio', 'createdAt', 'dailyTarget', 'displayName', 'email', 'examDate', 'id', 'lastActive', 'photoURL', 'role', 'school', 'showExam'];
 
 function makeApp() {
     delete require.cache[require.resolve('../src/routes/userRoutes')];

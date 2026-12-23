@@ -7,6 +7,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 // completed lives in services/battleLifecycle; handlers here stay thin callers.
 const { applyAnswer, absentAtStart, battleTiming } = require('../utils/battleLogic');
 const lifecycle = require('../services/battleLifecycle');
+const { avatarsFor } = require('../services/people');
 const { battleAnswerSchema, battleSubmitSchema } = require('../schemas/battleSchemas');
 const logger = require('../utils/logger');
 const { fallbackDisplayName } = require('@ree/shared');
@@ -216,6 +217,7 @@ function setupBattleSocket(io) {
                 }
 
                 if (battle.status === 'IN_PROGRESS') lifecycle.armDeadline(battleNs, battleId, lobby);
+                await avatarsFor(Array.from(lobby.participants.keys()));
 
                 battleNs.to(battleId).emit('lobby-update', {
                     participants: serializeParticipants(lobby),
