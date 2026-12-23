@@ -1,11 +1,13 @@
 # REE Tracker — phased enhancement roadmap
 
-Orchestration source: [`REE_TRACKER_ORCHESTRATED_ROADMAP_PROMPT.md`](./REE_TRACKER_ORCHESTRATED_ROADMAP_PROMPT.md) ·
-Audit lens (re-run at each gate): [`REE_TRACKER_FULL_AUDIT_PROMPT.md`](./REE_TRACKER_FULL_AUDIT_PROMPT.md) ·
-Offline spec: [`OFFLINE_MODE_IMPLEMENTATION_PROMPT.md`](./OFFLINE_MODE_IMPLEMENTATION_PROMPT.md) ·
-Latest audit: [`docs/audits/2026-10-02-ree-tracker-audit.md`](./docs/audits/2026-10-02-ree-tracker-audit.md) (Waves 0–1 shipped as #102–#110; Waves 2–3 planned in [`REE_IDEAL_APP_ROADMAP.md`](./REE_IDEAL_APP_ROADMAP.md) §0)
+> **Archived 2026-12-23. History, not instructions.** Every phase here has shipped (#41 to #51); its "In progress" labels were never updated. Two decisions still hold: offline stays on `idb-keyval` (no Dexie), and battles stay on Socket.IO. What to do next is in [`NEXT_STEPS.md`](../NEXT_STEPS.md).
 
-**Where things stand now (2026-10-13), owner actions, known limits and next-plan ideas:** [`docs/NEXT_STEPS.md`](./docs/NEXT_STEPS.md).
+Orchestration source: `REE_TRACKER_ORCHESTRATED_ROADMAP_PROMPT.md` (never in the repository) ·
+Audit lens (re-run at each gate): [`REE_TRACKER_FULL_AUDIT_PROMPT.md`](REE_TRACKER_FULL_AUDIT_PROMPT.md) ·
+Offline spec: [`OFFLINE_MODE_IMPLEMENTATION_PROMPT.md`](OFFLINE_MODE_IMPLEMENTATION_PROMPT.md) ·
+Latest audit: [`docs/audits/2026-10-02-ree-tracker-audit.md`](../audits/2026-10-02-ree-tracker-audit.md) (Waves 0–1 shipped as #102–#110; Waves 2–3 planned in [`REE_IDEAL_APP_ROADMAP.md`](REE_IDEAL_APP_ROADMAP.md) §0)
+
+**Where things stand now (2026-10-13), owner actions, known limits and next-plan ideas:** [`docs/NEXT_STEPS.md`](../NEXT_STEPS.md).
 
 **Rule:** phases are executed in order and each ends with a gate. Do not begin a phase until the previous gate is passed (the orchestration prompt's core principle). Only adjacent phases may overlap under time pressure — never skip one.
 
@@ -14,7 +16,7 @@ Latest audit: [`docs/audits/2026-10-02-ree-tracker-audit.md`](./docs/audits/2026
 1. **Offline: adapt, don't migrate to Dexie.** The app already runs a working offline stack on idb-keyval + Zustand persist (outbox `syncQueue`/`pendingWrites`, idempotency, connectivity indicator, `navigator.storage.persist()`, offline grading, app-kill-durable timer), hardened in PR #40. A three-agent gap analysis found it ~70% spec-complete. We fill the real gaps on the existing stack rather than doing a from-scratch Dexie rewrite (which would risk regressing PR #40's durability fixes). The Dexie v1→v2 migration *pattern* is still documented (Phase 1) as future-proofing.
 2. **Battles stay on Socket.io** (already server-authoritative + rate-limited), not Supabase Realtime, unless a concrete need justifies migrating — a deliberate deviation from the orchestration prompt's Phase 4 suggestion.
 
-The theta-engine unification design ([`docs/superpowers/specs/2026-07-08-theta-engine-unification-design.md`](./docs/superpowers/specs/2026-07-08-theta-engine-unification-design.md)) lands in **Phase 3**.
+The theta-engine unification design ([`docs/superpowers/specs/2026-07-08-theta-engine-unification-design.md`](../superpowers/specs/2026-07-08-theta-engine-unification-design.md)) lands in **Phase 3**.
 
 ## Phase status
 
@@ -37,7 +39,7 @@ Established 2026-07-08 by reading the actual code. "Adapt/extend," not "build fr
 
 ### Phase 1 — Offline (ADAPT) — mostly DONE
 - **Exists:** outbox (`syncQueue`/`pendingWrites`/`deadLetters`), UUID + content-hash idempotency deduped server-side, connectivity indicator (`OfflineStatusBadge`), `navigator.storage.persist()`, offline client grading with a locally-available answer key, app-kill-durable exam timer (`ree_sim_cache`).
-- **Filled this phase:** exponential backoff (2s→60s cap in the outbox retry/interval); per-resource Workbox `runtimeCaching` (API=NetworkFirst, images/fonts=CacheFirst); content-pack checksum + delta via a cheap `/api/questions/pack-manifest` (re-download only changed subjects); offline-attempt flag (`QuestionAttempt.offline`) + client/server grading-discrepancy logging; Dexie migration path documented ([docs/offline/dexie-migration-path.md](./docs/offline/dexie-migration-path.md)).
+- **Filled this phase:** exponential backoff (2s→60s cap in the outbox retry/interval); per-resource Workbox `runtimeCaching` (API=NetworkFirst, images/fonts=CacheFirst); content-pack checksum + delta via a cheap `/api/questions/pack-manifest` (re-download only changed subjects); offline-attempt flag (`QuestionAttempt.offline`) + client/server grading-discrepancy logging; Dexie migration path documented ([docs/offline/dexie-migration-path.md](../offline/dexie-migration-path.md)).
 - **Clarified:** "leaderboard exclusion" is already **structural** — offline attempts live only in the client outbox until they sync, so they have zero leaderboard effect until synced + server-re-graded. The offline flag adds audit + discrepancy visibility.
 - **Deferred to Phase 3:** the shared client+server IRT module — building it around the currently-divergent estimators would be throwaway work; it lands with the theta-engine unification.
 
@@ -57,7 +59,7 @@ Established 2026-07-08 by reading the actual code. "Adapt/extend," not "build fr
 - **Exists:** server-authoritative battle scoring (Socket.io) + HTTP/socket rate limiting, `Battle`/`BattleOutcome` models.
 - **Done 4.1:** materialized leaderboard — `LeaderboardEntry` snapshot rebuilt by `services/leaderboardService` (immediate build at boot + 45s interval, env `LEADERBOARD_REFRESH_MS`); all three read endpoints serve the snapshot with identical response shapes and fall back to the legacy live query once when it's missing/stale (>5 min). Battle scoring rules extracted to `utils/battleLogic` (grade/apply/merge/rank/clamp) and **verified under simulated latency** in `tests/battleLatency.test.js` (reordering, duplicate submits, disconnect gap-fill, tampered isCorrect, time clamping). **Offline exclusion hardened + verified:** an `offline:true` attempt can never claim credit without a server-gradable `userAnswer` (`telemetryHelpers.mapAttemptRows`), so theta → leaderboard derives only from server-verifiable evidence. `FeatureFlag` table + `GET /api/config/flags` (auth) / `PUT /flags/:key` (admin) + FE `featureFlags` store slice and `useFlag(key)` — the rollout lever for 4.2+.
 - **Done 4.2 (code-side):** Capacitor Android shell around the same PWA build — committed `ree-tracker/android/` project (`com.reetracker.app`, `capacitor.config.json`, `npm run cap:sync`/`cap:open`), `@capacitor/push-notifications` wired. FE `services/pushNotifications.js` (pure `shouldInitPush` gate; native-only, `push-notifications`-flag-gated FCM registration + foreground toast + tap-to-route; token released on logout) hooked into AuthContext. BE: `DeviceToken` table + `POST/DELETE /api/user/device-token`; `services/featureFlags.js` (TTL-cached `isFlagEnabled`, fails closed, invalidated by the admin flag PUT); `services/pushService.js` (`sendEachForMulticast` on the existing firebase-admin app — zero new secrets — with dead-token pruning); `POST /api/admin/push-test`; `scripts/sendStreakReminders.js` (`npm run push:streaks[:dry]`, cron-ready). Ships dark until the flag is flipped.
-- **User-side to finish 4.2** ([docs/mobile/capacitor-android.md](./docs/mobile/capacitor-android.md)): add the Android app in the Firebase console → `google-services.json` into `android/app/` (gitignored), build in Android Studio, flip `push-notifications`, verify via `POST /api/admin/push-test`. iOS + Play-store signing documented as later steps.
+- **User-side to finish 4.2** ([docs/mobile/capacitor-android.md](../mobile/capacitor-android.md)): add the Android app in the Firebase console → `google-services.json` into `android/app/` (gitignored), build in Android Studio, flip `push-notifications`, verify via `POST /api/admin/push-test`. iOS + Play-store signing documented as later steps.
 
 ### Cross-cutting
 - **Exists:** structured winston logging. **Missing:** Sentry/error-tracking; dedicated staging target.

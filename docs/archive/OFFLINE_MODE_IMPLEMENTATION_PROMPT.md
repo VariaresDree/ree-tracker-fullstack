@@ -1,5 +1,7 @@
 # Implementation prompt: Offline-first mode for REE Tracker
 
+> **Archived 2026-12-23. History, not instructions.** The original offline brief. Its "locked-in" Dexie design was **rejected**: the app uses `idb-keyval` (see `docs/decisions/ADR-002-delta-sync-content-delivery.md`). What to do next is in [`NEXT_STEPS.md`](../NEXT_STEPS.md).
+
 Paste this whole document into Claude Code (or hand it to a developer) as the task brief. It is sequenced so each phase can be executed and verified before the next begins.
 
 ---

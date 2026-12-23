@@ -1,5 +1,7 @@
 # Audit prompt: REE Tracker — bugs, UI/UX, performance, and security
 
+> **Archived 2026-12-23. History, not instructions.** The July 2026 audit brief. Its description of the app is out of date. What to do next is in [`NEXT_STEPS.md`](../NEXT_STEPS.md).
+
 Paste this whole document as the task brief for an agent with full repository access (clone `VariaresDree/ree-tracker-fullstack`, branch `main`). It extends the prior functional/security audits to cover design and performance, and it assumes the offline-mode implementation from `OFFLINE_MODE_IMPLEMENTATION_PROMPT.md` may already be landed or in progress — check for it and audit it too if present.
 
 ---

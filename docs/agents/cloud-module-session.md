@@ -28,7 +28,7 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
    - each set's title, item count and time;
    - the change list: keys you changed from the official key and why, wording fixes, items that repeat another, and items you're unsure of.
 
-Don't change the app's code in this session unless I ask. If something in the module doesn't fit the recipe (no answer key, figures the text can't carry, a part split across files), ask me before guessing.
+Don't change the app's code in this session unless I ask. If something in the module doesn't fit the recipe (no answer key, a part split across files), ask me before guessing.
 
 ---
 
@@ -36,7 +36,7 @@ Don't change the app's code in this session unless I ask. If something in the mo
 
 **When there is no answer key:** solve every item and use your solutions as the key. Put the items you are less than sure of on the change list, so I can check them against my notes.
 
-**When a question needs its figure:** describe the figure in words in the question when that is enough to solve it. Otherwise leave the item out and list it on the change list. The app has no image upload for questions yet.
+**When a question needs its figure:** describe the figure in words in the question when that is enough to solve it. Otherwise put the picture in the pack, as "Pictures" in `docs/module-packs.md` says. If you can't get a clear picture, leave the item out and list it on the change list.
 
 **After I import:**
 - The app's preview shows the questions as new or already in the bank, and the sets with their sizes. Import writes them in one go.
