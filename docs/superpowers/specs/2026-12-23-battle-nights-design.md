@@ -8,7 +8,9 @@ Part F of the [improvement list](2026-12-22-improvement-list-and-phases.md), mov
 
 Weekly answers fell from 3,216 (15 learners) to 217 (5 learners). The three biggest battle days had 12 to 15 learners, against 4 to 8 on other busy days. A set time gives the class a reason to come back together.
 
-From the 21 battles played so far: 14 were on a Sunday, the biggest around 9 PM, and all 21 were Math. So the form starts on **Sunday, 9:00 PM, every week**.
+From the 21 battles played so far: 14 were on a Sunday, the biggest around 9 PM. So the form starts on **Sunday, 9:00 PM, every week**.
+
+All 21 were Math, and so were 96% of the last 30 days' answers (ESAS 2%, EE 2%). On the board, EE is 45%, ESAS 30% and Math 25%. A weekly night repeats its settings, so a Math night would widen that gap. The form therefore starts on a **mix by board weight**: of 20 questions, 9 EE, 6 ESAS and 5 Math. The admin can still pick one subject.
 
 ## What people see
 
@@ -17,7 +19,7 @@ From the 21 battles played so far: 14 were on a Sunday, the biggest around 9 PM,
 ```
 Battle night                          in 3 days
 Sunday, 27 December, 9:00 PM
-Mathematics · 20 questions · 30 min · every week
+Mixed · 20 questions · 30 min · every week
 6 going: Ana, Ben, Carlo and 3 more
 [ I'm in ]   Share
 ```
@@ -35,7 +37,7 @@ Mathematics · 20 questions · 30 min · every week
 
 **The results** show "Next battle night: Sunday, 3 January, 9:00 PM" with I'm in. Rematch still works and makes an ordinary battle.
 
-**Exams › Battles** lists the coming nights. An admin also gets **Set a battle night**, **Change** and **Remove**. The form is the Host form plus a date, a time and "Every week".
+**Exams › Battles** lists the coming nights. An admin also gets **Set a battle night**, **Change** and **Remove**. The form is the Host form plus a date, a time, "Every week", and a **Mixed** format of any length (today's mixed format is always 100 questions).
 
 ## Rules
 
@@ -49,12 +51,13 @@ My calls, for the owner to check:
 
 1. **Only an admin sets a night,** because it shows on every learner's Today. Anyone can still host an ordinary battle.
 2. **Fewer than three at the start:** the lobby waits up to 10 more minutes and starts, with the full time, when the third player arrives. After that it is called off and says when the next one is.
-3. **A late joiner is ranked and rated like everyone else,** and sees the minutes left before joining. Joining closes when the battle ends, which is early if everyone has finished.
+3. **A late joiner gets a place, but their rating doesn't change.** With less time they would often come last, which costs about 15 points against equal players: a penalty for turning up. This changes "ranked" in the outline for them only. Late means not connected at the start, a phone that locked in the lobby included. They see the minutes left before joining. Joining closes when the battle ends, which is early if everyone has finished.
 4. **"I'm in" is a sign-up, not a ticket.** Anyone can come without it. Names of those going show to the class.
 5. **A weekly night avoids last week's questions,** as a rematch does.
 6. **Nobody can start a night early,** the admin included. The admin can still remove a player from the lobby.
 7. **To skip a week,** the admin changes the date to a later one. The link stays the same. A night can't be changed or removed while its lobby is open or it is running.
-8. **The player limit goes from 32 to 40,** so the whole class of 36 fits.
+8. **The player limit goes from 32 to 40** for every battle, so the whole class of 36 fits.
+9. **The form starts on the mix by board weight,** as above. Math alone may draw more players at first; the mix is what the board tests.
 
 ## How
 
@@ -62,7 +65,7 @@ My calls, for the owner to check:
 - **Dates are worked out, not stored.** Manila has no clock changes, so a weekly night's next date is the first one plus whole weeks. No job has to roll it forward.
 - **The first person to arrive makes the battle.** Opening the lobby asks the server for that date's battle, which wakes it if it is asleep. Two people at once get the same one, by the rule that already gives a battle one rematch.
 - **Three things can start it,** and only one succeeds: a timer set when the lobby loads, the check the server already runs every minute, and anyone joining at or after the time. A restart in the lobby loses nothing.
-- **The questions stay on the server until the start.** The battle request sends them to a waiting player today; for a night it won't.
+- **The questions stay on the server until the start.** The battle request sends them to a waiting player today; for a night, no reply will.
 - **New screens load when opened,** the Today card included. The first download stays under 700 kB.
 
 ## Approaches
@@ -79,6 +82,16 @@ My calls, for the owner to check:
 
 ## Checks
 
-Tests first: date sums across weeks; the start with 2, 3 and late players; two people arriving at once; a restart in the lobby; a late joiner's time and place; admin-only changes. Then the full suites, lint, build, first-download size and audits, and `FEATURES.md` in the same commit.
+Tests first:
+
+- dates across weeks, and two people arriving at once;
+- the start with two and with three players, and the third arriving right at the end of the 10-minute wait;
+- a phone that locks in the lobby and reconnects just after the start;
+- a server restart in the lobby, and one at the start time itself;
+- a late joiner's time, place and unchanged rating, and the others' ratings worked out without them;
+- no questions in any reply a waiting player gets, over the web or the live connection;
+- admin-only changes, and the mix's counts.
+
+Then the full suites, lint, build, first-download size and audits, and `FEATURES.md` in the same commit.
 
 **What would show it worked:** players on the first four nights, and answers in those weeks, against 217 answers from 5 learners now.
