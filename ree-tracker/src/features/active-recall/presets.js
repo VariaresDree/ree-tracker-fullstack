@@ -65,6 +65,9 @@ export const subtopicDrillPreset = ({ subject, topic, subtopicId, subtopicName, 
  */
 export const adaptivePreset = ({ subject = 'All', count = 20 } = {}) => ({ ...BASE, subject, count, source: 'adaptive' });
 
+/** Today after a gap: five questions, on one subject or across the board. */
+export const easyStartPreset = (subject) => (subject ? adaptivePreset({ subject, count: 5 }) : quickReviewPreset(5));
+
 /** A set on several of a subject's topics, drawn evenly across them (syllabus/topicPick). */
 export const topicsPreset = ({ subject, topics, count = 20 }) => {
   const fields = topicFields(topics);

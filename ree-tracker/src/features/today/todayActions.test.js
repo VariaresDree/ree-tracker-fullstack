@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { todayManila, dayBefore } from '@ree/shared';
-import { buildTodayActions, dailyProgress, daysToExam, isBoardDay, neglectedSubject, pickPlanTask, readinessTrend } from './todayActions';
+import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, isBoardDay, neglectedSubject, pickPlanTask, readinessTrend } from './todayActions';
 
 // "What should I do next?" — one ordered shortlist assembled from the review
 // queue, the forecast's prescription, today's target and the exam calendar.
@@ -346,5 +346,119 @@ describe('a neglected subject', () => {
     expect(done.some((a) => a.key === 'balance')).toBe(false);
     const floored = buildTodayActions({ neglected, answered: 200, floor: { mode: 'practice', subject: 'EE', reason: 'floor', expected: 40 } });
     expect(floored.map((a) => a.key)).toEqual(['floor', 'mock']);
+  });
+});
+
+describe('the short subject, by the last week of study', () => {
+  const week = (Mathematics, ESAS, EE) => ({ Mathematics, ESAS, EE });
+  const balanced = { a: { subject: 'Mathematics', attempts: 250 }, b: { subject: 'ESAS', attempts: 300 }, c: { subject: 'EE', attempts: 450 } };
+
+  it('is the one missing the most of the board, not the lowest ratio', () => {
+    expect(neglectedSubject(balanced, week(91, 3, 6))).toEqual({ subject: 'EE', share: 6, weight: 45, week: true });
+    expect(neglectedSubject(balanced, week(50, 5, 45))).toEqual({ subject: 'ESAS', share: 5, weight: 30, week: true });
+  });
+
+  it('needs 20 answers in the week', () => {
+    expect(neglectedSubject(balanced, week(20, 0, 0))).toMatchObject({ subject: 'EE', week: true });
+    expect(neglectedSubject(balanced, week(19, 0, 0))).toBeNull();
+  });
+
+  it('a week near the board’s weights, or none sent (an older server), leaves the all-time rule', () => {
+    const mostlyMath = { a: { subject: 'Mathematics', attempts: 970 }, b: { subject: 'ESAS', attempts: 20 }, c: { subject: 'EE', attempts: 10 } };
+    for (const w of [week(25, 30, 45), undefined, null]) {
+      expect(neglectedSubject(balanced, w)).toBeNull();
+      expect(neglectedSubject(mostlyMath, w)).toEqual({ subject: 'EE', share: 1, weight: 45 });
+    }
+  });
+
+  const neglected = { subject: 'EE', share: 6, weight: 45, week: true };
+  const loop = { items: [{ id: 'q1' }], counts: { due: 1, mistakes: 0 } };
+  const keys = (input) => buildTodayActions({ loop, neglected, answered: 200, ...input }).map((a) => a.key);
+
+  it('leads, ahead of today’s loop, and says why in one line', () => {
+    const [first, second] = buildTodayActions({ loop, neglected, answered: 200 });
+    expect(first).toMatchObject({ key: 'balance', title: 'Give EE some time', preset: { source: 'adaptive', subject: 'EE', count: 20 } });
+    expect(first.detail).toBe('EE is 45% of the board but 6% of your answers in your last week of study. An adaptive set on EE, picked to match your level.');
+    expect(second.key).toBe('loop');
+  });
+
+  it('gives the lead back once today’s answers include 20 on it', () => {
+    const daily = (dailyEE) => ({ done: dailyEE, target: 50, counts: { dailyMath: 0, dailyESAS: 0, dailyEE } });
+    expect(keys({ daily: daily(19) })[0]).toBe('balance');
+    expect(keys({ daily: daily(20) })).not.toContain('balance');
+    expect(keys({ daily: daily(20) })[0]).toBe('loop');
+  });
+
+  it('is offered once when the forecast’s floor is the same subject; another subject’s floor follows', () => {
+    const floor = (subject) => ({ mode: 'practice', subject, reason: 'floor', expected: 40 });
+    expect(keys({ floor: floor('EE') }).slice(0, 2)).toEqual(['balance', 'loop']);
+    expect(keys({ floor: floor('EE') })).not.toContain('floor');
+    expect(keys({ floor: floor('ESAS') }).slice(0, 3)).toEqual(['balance', 'loop', 'floor']);
+  });
+
+  it('a running exam, a rest day and the new learner’s placement start still go first', () => {
+    expect(keys({ unfinished: { title: null, summary: '3 of 100 answered' } })[0]).toBe('resume');
+    expect(keys({ calendar: { rest: true, preboard: null } })[0]).toBe('rest');
+    expect(keys({ answered: 25 })).not.toContain('balance');
+  });
+});
+
+describe('back after a gap: an easy start', () => {
+  it('counts the days since the last day with answers, never from an app open', () => {
+    const today = '2026-12-23';
+    expect(daysSinceStudy({ activityCalendar: { '2026-12-01': 4, '2026-12-16': 9 }, lastActive: '2026-12-23T01:00:00Z' }, today)).toBe(7);
+    expect(daysSinceStudy({ activityCalendar: { '2026-12-17': 9 } }, today)).toBe(6);
+    expect(daysSinceStudy({ activityCalendar: { '2026-12-01': 9 }, lastActiveDate: today }, today)).toBe(0);
+    expect(daysSinceStudy({ activityCalendar: {} }, today)).toBeNull();
+    expect(daysSinceStudy(null, today)).toBeNull();
+  });
+
+  const neglected = { subject: 'EE', share: 6, weight: 45, week: true };
+  const loop = { items: [{ id: 'q1' }], counts: { due: 1, mistakes: 0 } };
+  const planTask = { id: 'p1', kind: 'drill', topic: 'Protection', subject: 'EE', topicId: 't', targetCount: 15, dueDate: '2026-12-23', text: 'Drill Protection' };
+  const back = (input) => buildTodayActions({ daysAway: 7, answered: 200, ...input });
+
+  it('starts at exactly seven days; six, or never having answered, changes nothing', () => {
+    expect(back({ loop })[0].key).toBe('easy');
+    for (const daysAway of [6, 0, null, undefined]) expect(buildTodayActions({ loop, answered: 200, daysAway })[0].key).toBe('loop');
+  });
+
+  it('leads with five questions on the short subject, saying why', () => {
+    const [first, second] = back({ loop, neglected });
+    expect(first).toMatchObject({ title: 'Five quick questions on EE', cta: 'Start', preset: { source: 'adaptive', subject: 'EE', count: 5 } });
+    expect(first.detail).toBe('EE is 45% of the board but 6% of your answers in your last week of study.');
+    expect(second.key).toBe('loop');
+  });
+
+  it('with no short subject, it is a mixed set', () => {
+    expect(back({ loop })[0]).toMatchObject({ title: 'Five quick questions', detail: 'A short mix from across the board exam.', preset: { source: 'library', subject: 'All', count: 5 } });
+  });
+
+  it.each([
+    ['reviews and the plan', { srs: { due: 12 }, planTask }, 'Also waiting: 12 reviews and your next plan task, Drill Protection.'],
+    ['one review', { srs: { due: 1 } }, 'Also waiting: 1 review.'],
+    ['the plan only', { srs: { due: 0 }, planTask }, 'Also waiting: your next plan task, Drill Protection.'],
+    ['nothing', {}, null],
+  ])('says what is waiting: %s', (_, input, line) => {
+    expect(back(input)[0].waiting).toBe(line);
+  });
+
+  it('never mentions the gap or a streak', () => {
+    const [first] = back({ loop, neglected, srs: { due: 12, overdue: 12 }, planTask, daysAway: 40 });
+    expect(`${first.title} ${first.detail} ${first.waiting}`).not.toMatch(/streak|overdue|days|away|missed|gap|40/i);
+  });
+
+  it('does not offer the same subject again lower down', () => {
+    const floor = { mode: 'practice', subject: 'EE', reason: 'floor', expected: 40 };
+    expect(back({ loop, neglected, floor }).map((a) => a.key)).toEqual(['easy', 'loop', 'mock']);
+    expect(back({ loop, neglected, floor: { ...floor, subject: 'ESAS' } }).map((a) => a.key)).toContain('floor');
+  });
+
+  it('a running exam and a preboard to log still go first; a rest day does not', () => {
+    expect(back({ unfinished: { title: null, summary: '3 of 100 answered' } }).slice(0, 2).map((a) => a.key)).toEqual(['resume', 'easy']);
+    expect(back({ calendar: { rest: true, preboard: { id: 'k', title: 'Preboard 1' } } }).slice(0, 2).map((a) => a.key)).toEqual(['preboard', 'easy']);
+    const rest = back({ calendar: { rest: true, preboard: null } }).map((a) => a.key);
+    expect(rest[0]).toBe('easy');
+    expect(rest).not.toContain('rest');
   });
 });

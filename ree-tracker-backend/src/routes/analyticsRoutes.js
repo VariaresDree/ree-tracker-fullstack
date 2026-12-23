@@ -112,6 +112,11 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
                 SELECT 'daily', "subject", NULL::boolean, COUNT(*)::int
                 FROM base WHERE at >= ${utcStartOfDay} GROUP BY 2
                 UNION ALL
+                -- The seven days up to the last answer, not up to now, so
+                -- Today can still name the short subject after a gap.
+                SELECT 'week', "subject", NULL::boolean, COUNT(*)::int
+                FROM base WHERE at > (SELECT MAX(at) FROM base) - INTERVAL '7 days' GROUP BY 2
+                UNION ALL
                 SELECT 'matrix', "confidenceLevel", "isCorrect", COUNT(*)::int
                 FROM base GROUP BY 2, 3
                 UNION ALL
@@ -173,6 +178,7 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
         // aggregates that used to be four separate queries; the per-bucket logic
         // below is unchanged from when each had its own.
         let dailyMath = 0, dailyESAS = 0, dailyEE = 0;
+        const weekAnswers = { Mathematics: 0, ESAS: 0, EE: 0 };
         const activityCalendar = {};
         let totalAnswered = 0;
         const matrix = { hc: 0, hw: 0, lc: 0, lw: 0 };
@@ -192,6 +198,11 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
                     if (canonical === 'Mathematics') dailyMath += r.n;
                     else if (canonical === 'ESAS') dailyESAS += r.n;
                     else if (canonical === 'EE') dailyEE += r.n;
+                    break;
+                }
+                case 'week': {
+                    const canonical = normalizeSubject(r.k1);
+                    if (canonical in weekAnswers) weekAnswers[canonical] += r.n;
                     break;
                 }
                 case 'day':
@@ -280,6 +291,7 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
                     gauntletServerTracked: !!user.gauntletUpdatedAt,
                 },
                 activityCalendar,
+                weekAnswers,
                 recentSessions: user.sessions,
                 matrix,
                 microTopics,

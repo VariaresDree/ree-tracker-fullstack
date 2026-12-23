@@ -334,3 +334,18 @@ describe('mergeGauntlet — the ladder, server and device', () => {
     expect(merged.gauntletLevel).toBe(4);
   });
 });
+
+describe('mergeServerIntoStats — the last week of study by subject', () => {
+  const week = { Mathematics: 91, ESAS: 3, EE: 6 };
+
+  it('takes the server’s, and keeps the last one from a server that sends none', () => {
+    expect(mergeServerIntoStats({}, { weekAnswers: week }, TODAY).weekAnswers).toEqual(week);
+    expect(mergeServerIntoStats({ weekAnswers: week }, {}, TODAY).weekAnswers).toEqual(week);
+    expect(mergeServerIntoStats({}, {}, TODAY).weekAnswers).toBeNull();
+  });
+
+  it('goes with the rest when analytics were deleted', () => {
+    const reset = { profile: { analyticsResetAt: '2026-11-01T00:00:00.000Z' } };
+    expect(mergeServerIntoStats({ weekAnswers: week }, reset, TODAY).weekAnswers).toBeNull();
+  });
+});

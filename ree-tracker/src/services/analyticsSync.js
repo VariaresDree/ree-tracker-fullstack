@@ -166,6 +166,8 @@ export function mergeServerIntoStats(savedStats, sqlData, today = todayManila())
       ? sqlData.thetaHistory
       : stats?.thetaHistory || [],
     activityCalendar,
+    // Answers by subject in the last week of study (Today's short subject).
+    weekAnswers: sqlData.weekAnswers || stats?.weekAnswers || null,
     dailyMath: pickMax(serverDaily(todayStats.Math, sqlData.profile?.dailyMath), localDaily.dailyMath),
     dailyESAS: pickMax(serverDaily(todayStats.ESAS, sqlData.profile?.dailyESAS), localDaily.dailyESAS),
     dailyEE: pickMax(serverDaily(todayStats.EE, sqlData.profile?.dailyEE), localDaily.dailyEE),

@@ -446,3 +446,41 @@ describe('a report answered', () => {
     expect(screen.queryByText(/you reported/)).not.toBeInTheDocument();
   });
 });
+
+describe('back after a week or more', () => {
+  const away = { dailyTarget: 50, activityCalendar: { '2026-10-01': 40 }, weekAnswers: { Mathematics: 91, ESAS: 3, EE: 6 } };
+
+  it('one tap starts five questions; what is waiting is under the button', async () => {
+    renderPanel({ readiness: null, stats: away, today: '2026-10-08' });
+    const [lead] = await actionRows();
+    expect(lead).toMatch(/Five quick questions on EE/);
+    expect(await screen.findByText('Also waiting: 6 reviews.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(lastState.preset).toMatchObject({ source: 'adaptive', subject: 'EE', count: 5 });
+  });
+
+  it('goes above the exam date card', async () => {
+    renderPanel({ readiness: null, stats: away, today: '2026-10-08' });
+    const lead = await screen.findByText('Up next');
+    expect(lead.compareDocumentPosition(screen.getByText('first-run-card')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows without waiting for the reviews, the loop or the forecast', async () => {
+    loopData = undefined;
+    cardSummary = undefined;
+    forecast = { loading: true, snapshot: null };
+    try {
+      renderPanel({ readiness: null, stats: away, today: '2026-10-08' });
+      expect(screen.getByText('Five quick questions on EE')).toBeInTheDocument();
+    } finally {
+      loopData = null;
+      cardSummary = null;
+    }
+  });
+
+  it('is back to normal after an answer today', async () => {
+    renderPanel({ readiness: null, stats: { ...away, weekAnswers: null, lastActiveDate: '2026-10-08' }, today: '2026-10-08' });
+    const [lead] = await actionRows();
+    expect(lead).toMatch(/Review 6 due questions/);
+  });
+});

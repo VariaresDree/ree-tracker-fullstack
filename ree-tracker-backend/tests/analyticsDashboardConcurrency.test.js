@@ -118,6 +118,9 @@ describe('GET /analytics/dashboard/:uid query concurrency', () => {
             .mockResolvedValueOnce([
                 { kind: 'day', k1: '2026-09-02', k2: null, n: 10 },
                 { kind: 'daily', k1: 'Mathematics', k2: null, n: 4 },
+                { kind: 'week', k1: 'Mathematics', k2: null, n: 7 },
+                { kind: 'week', k1: 'Math', k2: null, n: 1 },
+                { kind: 'week', k1: 'Electrical Engineering', k2: null, n: 2 },
                 { kind: 'matrix', k1: 'high', k2: true, n: 3 },
                 // No confidence chosen: left out of the matrix.
                 { kind: 'matrix', k1: 'UNRATED', k2: true, n: 5 },
@@ -139,6 +142,8 @@ describe('GET /analytics/dashboard/:uid query concurrency', () => {
         expect(res.status).toBe(200);
         const d = res.body.data;
         expect(d.profile.dailyMath).toBe(4);
+        // The last week of study by subject, old spellings folded in (Today's short subject).
+        expect(d.weekAnswers).toEqual({ Mathematics: 8, ESAS: 0, EE: 2 });
         // Answered reports not yet seen: Today links to Account › Your reports.
         expect(d.profile.reportsAnswered).toBe(2);
         expect(prisma.questionFlag.count).toHaveBeenCalledWith({ where: { userId: UID, resolvedAt: { not: null }, seenAt: null } });

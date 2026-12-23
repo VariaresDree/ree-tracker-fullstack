@@ -13,7 +13,7 @@
 //
 // All of it always shows. On a phone the first two tiles sit side by side and
 // the target takes the row under them.
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { lazy } from '../../utils/lazyWithRetry';
 import { Link, useNavigate } from 'react-router-dom';
 import { fetchReadinessHistory } from '../../services/dbQueries';
@@ -35,7 +35,7 @@ import { forecastPlan } from '../exams/startingPlan';
 const FirstRunTour = lazy(() => import('../onboarding/FirstRunTour'));
 
 const withSource = (plan, source) => (plan ? { ...plan, source } : null);
-import { buildTodayActions, dailyProgress, daysToExam, neglectedSubject, readinessTrend } from './todayActions';
+import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, neglectedSubject, readinessTrend } from './todayActions';
 import { useAssignedItems } from './useAssignedItems';
 import { nextExam } from '../assigned-exams/nextExam';
 import { savedSitting } from '../exams/savedRuns';
@@ -212,7 +212,7 @@ function TargetTile({ daily, leading }) {
 }
 
 // The hero's corner icon, by what the lead action is.
-const LEAD_ICON = { preboard: ClipboardList, rest: Pause, resume: Timer, balance: Compass, loop: RotateCcw, srs: RotateCcw, cards: Layers, plan: CalendarCheck, fix: Crosshair, floor: Shield, start: Compass, target: Target, mock: Timer };
+const LEAD_ICON = { preboard: ClipboardList, rest: Pause, resume: Timer, balance: Compass, easy: Compass, loop: RotateCcw, srs: RotateCcw, cards: Layers, plan: CalendarCheck, fix: Crosshair, floor: Shield, start: Compass, target: Target, mock: Timer };
 
 // How long the lead waits for a slow source before showing what it has. The
 // backend wakes slowly on its free tier; a late reorder beats a blank hero.
@@ -250,6 +250,7 @@ function LeadCard({ action, navigate }) {
         {/* A rest day's button is secondary: the day's point is not to. */}
         <ActionButton action={action} navigate={navigate} primary={!action.secondary} size="lg" className="w-full sm:w-auto" />
       </div>
+      {action.waiting && <p className="text-sm text-muted2 max-w-prose [overflow-wrap:anywhere]">{action.waiting}</p>}
     </Card>
   );
 }
@@ -307,11 +308,12 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
 
   const assigned = useAssignedItems({ enabled: isOnline });
   const [unfinished] = useState(() => savedSitting());
-  const neglected = neglectedSubject(stats?.microTopics);
+  const neglected = neglectedSubject(stats?.microTopics, stats?.weekAnswers);
 
   const actions = buildTodayActions({
     unfinished,
     neglected,
+    daysAway: daysSinceStudy(stats, today),
     exam: nextExam(assigned, neglected?.subject),
     loop,
     srs,
@@ -340,8 +342,11 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   // Nothing outranks the loop but the calendar and an exam left unfinished on
   // this device (known at once), so once both are in and the
   // loop has questions (or, offline, the device's own set), the lead is known.
-  const loopLeads = todayOnCalendar !== null && (loop?.items?.length > 0 || !isOnline || !!unfinished);
-  const settled = waitedOut || loopLeads || (
+  // So is an easy start after a gap, or the short subject of a lopsided week:
+  // both come from the stats, which are already here.
+  const fromStats = actions[0]?.key === 'easy' || (actions[0]?.key === 'balance' && neglected.week);
+  const leadKnown = todayOnCalendar !== null && (loop?.items?.length > 0 || !isOnline || !!unfinished || fromStats);
+  const settled = waitedOut || leadKnown || (
     loop !== undefined && cards !== undefined && planTask !== undefined && todayOnCalendar !== null && assigned !== undefined
     && !srsLoading && !loading && placement.settled !== false
   );
@@ -371,16 +376,18 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
     ? lead && <LeadCard key="lead" action={lead} navigate={navigate} />
     : <LeadSkeleton key="lead-loading" />;
 
+  const prompts = !showTour && (
+    <Fragment key="prompts">
+      <PlacementPrompt status={placement.status} answered={answered} dismissed={placement.dismissed} onDismiss={placement.dismiss} />
+      <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
+    </Fragment>
+  );
+  // Back after a gap, nothing stands above the easy start.
+  const easyStart = actions.some((a) => a.key === 'easy');
+
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {!showTour && (
-        <>
-          <PlacementPrompt status={placement.status} answered={answered} dismissed={placement.dismissed} onDismiss={placement.dismiss} />
-          <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
-        </>
-      )}
-
-      {underway ? [leadCard, tour] : [tour, leadCard]}
+      {easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard]}
 
       <RematchInvites />
 
