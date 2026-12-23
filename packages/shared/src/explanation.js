@@ -13,7 +13,8 @@ const NAMES = LABELS.join('|');
 const LABEL_IN_TEXT = new RegExp(`(^|[\\s.;!?)])(?:\\*\\*)?(${NAMES})(?:\\*\\*)?:(?:\\*\\*)?[ \\t]*`, 'g');
 const MARKED_LABEL = new RegExp(`^\\*\\*(${NAMES}):\\*\\*[ \\t]*`, 'gm');
 const MATH = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g;
-const STEP = /(^|\s)(\d{1,2})[.)]\s+(?=\S)/g;
+// Not a number that ends a paragraph: "so y = 2." is a value, whatever step comes next.
+const STEP = /(^|\s)(\d{1,2})[.)](?!\s*\n\s*\n)\s+(?=\S)/g;
 const LIST_LINE = /^\s*(?:\d+[.)]|[-*+])\s|^\s+\S/;
 const TABLE_LINE = /^\s*\|/;
 
