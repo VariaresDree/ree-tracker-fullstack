@@ -7,6 +7,7 @@ import { wakeBackend } from './services/wakeBackend';
 import { startConnectionWatch } from './services/connection';
 import { startUpdateWatch, onNewVersionReady } from './services/appUpdate';
 import { startAppHealth } from './services/appHealth';
+import { startInstallWatch } from './services/installPrompt';
 import { recoverFromChunkFailure } from './services/chunkRecovery';
 import { apiRequest } from './services/dbQueries';
 import { auth } from './config/firebaseDb';
@@ -21,6 +22,8 @@ wakeBackend();
 // (services/connection): fetch again when the server answers, and wake it
 // when the app returns after a long time away.
 startConnectionWatch({ wake: wakeBackend });
+// The browser offers to install the app once, early: keep it for the end of a session.
+startInstallWatch();
 // Admin > App health: this device's version, and errors nothing else caught.
 startAppHealth({ request: apiRequest, whenSignedIn: (fn) => onAuthStateChanged(auth, (user) => { if (user) fn(); }) });
 

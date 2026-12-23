@@ -383,6 +383,9 @@ every feature add, change, or removal, not on a schedule.
     - **Notifications on the web are described as they work.**
       - **The after-session offer signs the browser up (2026-12-17):** "A daily nudge at 7:00 PM with what's due, and a note when your reviewer posts an exam." **Turn on reminders** does what the switch in Settings › Alerts and privacy does (`services/webReminder.js`, shared by both): asks, registers the browser for Web Push and saves the hour. Until then it only asked for permission and said the reminder was the phone app's, so no browser was ever signed up from it and no one had a device registered. Anyone who saw that first version is asked once more (`services/optInRound.js`).
       - A slow server keeps the offer open to try again; a refusal ends it. Where a browser can't be signed up it doesn't show; in an iPhone browser tab it explains Add to Home Screen.
+    - **An install card after a finished session** (2026-12-23, `components/InstallCard.jsx`, on the practice, mock board and battle results): "Keep REE.ai one tap away", with **Install** where the browser offers it (Chrome, Edge, Samsung Internet) and the Share › Add to Home Screen steps on an iPhone or iPad.
+      - The browser makes its offer once, soon after the page opens, so `services/installPrompt.js` keeps it for the results screen.
+      - It never shows beside the reminder offer, in the installed app, or on opening the app. **Not now** ends it on that device; the browser's own way of offering is then left alone.
     - **Mode guide:** Mock board reads "Timed on the PRC clock (a custom mock gives 2 minutes a question)". A custom mock was described as on the PRC clock.
     - **Empty states say what to do next:**
       - Mistakes and Bookmarks: **Start a practice set**.

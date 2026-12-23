@@ -47,8 +47,8 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 |---|---|---|---|
 | 1 | **Set the first battle night** (owner): Battle nights are live (#466), and none is set yet. Exams › Battles › **Set a battle night**, then post its link in the group chat. Compare players and answers over the first four with the figures above | The biggest battle days had about twice the learners of other busy days | S |
 | 2 | **Measure the way back in and the subject balance** (both live, #463), about 2027-01-06: how many who open the app answer something (5 of 13), and EE's share (6%) | Says whether to go further or try something else | S |
-| 3 | **An install card** after a first finished set. Reminders are now asked for when a learner taps **I'm in**, beside **Add to calendar**, which works on every phone | An iPhone only allows web alerts from an installed app, and an icon on the Home Screen is a reminder in itself | S |
-| 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 gives it someone to reach | S |
+| 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
+| 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
 | 7 | **Phase 6, moving drawings:** pilot on Algebra and Electric Circuits 1 | Approved. The largest item, so it follows the ones that bring learners in | L |
 | 8 | **Exam date in one tap:** offer the next board dates to choose from | The countdown, phases and study plan all depend on it. Needs PRC's official dates | S |
 | 9 | **Classes** | Needed once a second review group joins. Changes the database | L |

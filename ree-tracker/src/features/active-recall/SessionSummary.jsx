@@ -15,6 +15,7 @@ import SessionActions from '../../components/exam/SessionActions';
 import { toDisplaySubject, GENERAL_AVERAGE } from '@ree/shared';
 import { scoreTone } from '../../utils/scoreTone';
 import { SectionCard } from '../analytics/sections/shared';
+import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import { formatDuration } from '../../utils/time';
 
@@ -180,6 +181,7 @@ export default function SessionSummary({ summary, loading, onAgain, onRest, rest
       {/* The one-time reminder offer after a first session, as a card here
           rather than a floating one over the buttons above. */}
       <NotificationOptIn inline />
+      <InstallCard />
 
       {byTopic.length > 0 && (
         <SectionCard eyebrow="Topics" title="How you did by topic">
