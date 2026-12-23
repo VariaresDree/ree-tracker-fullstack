@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // writeOrQueue + queuePendingWrite({ supersede }) + userCache: the offline
 // path for per-user lists the learner edits by hand (outside scores).
 // Same hermetic store setup as store/useStore.syncIntegrity.test.js.

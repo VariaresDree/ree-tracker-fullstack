@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // shouldIgnoreHotkey: the one guard every single-key shortcut goes through.
 import { describe, it, expect, afterEach } from 'vitest';
 import { shouldIgnoreHotkey } from './hotkeys';

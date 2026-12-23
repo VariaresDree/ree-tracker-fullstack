@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Accept all on 460 formula cards (2026-11-17): the server takes at most 200
 // ids a request, so the queue goes in chunks of 100, one after another.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

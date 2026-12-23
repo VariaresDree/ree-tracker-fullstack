@@ -4,7 +4,7 @@ import { auth } from '../config/firebaseDb';
 import { invalidateDashboardSeed } from './dashboardSeed';
 import { fnv1a } from '../utils/contentHash';
 import { stratifiedSample } from '../utils/shuffle';
-import { DEFAULT_SYLLABUS_WEIGHTS, OPTION_ORDER_VERSION, fallbackDisplayName, todayManila } from '@ree/shared';
+import { DEFAULT_SYLLABUS_WEIGHTS, OPTION_ORDER_VERSION } from '@ree/shared';
 import { shouldShortCircuit, noteNetworkFailure, noteBackendAnswered } from './connection';
 import { getOfflineQuestions, writeOfflinePack, getOfflinePackMeta, getOfflinePack, OFFLINE_SUBJECTS, getPackSize, packSizeOf, getReferenceCardsCache, writeReferenceCardsCache } from './offlinePack';
 
@@ -484,60 +484,8 @@ export const fetchVaultMetadata = async () => safeApiRequest('/api/metadata/vaul
 export const resyncVaultMetadata = async () => apiRequest('/api/metadata/vault/resync', 'POST');
 
 // ----------------------------------------------------------------------
-// 4. The Social Matrix (Leaderboards)
+// 4. Profile
 // ----------------------------------------------------------------------
-
-// Normalizes any agent row to the shape the UI expects: { uid, displayName, thetaRating, streak, ... }
-const normalizeAgent = (a) => ({
-    uid: a.uid || a.id,
-    displayName: a.displayName || fallbackDisplayName(a.uid || a.id),
-    role: a.role || 'USER',
-    thetaRating: typeof a.thetaRating === 'number' ? a.thetaRating : 0,
-    streak: typeof a.streak === 'number' ? a.streak : (a.globalStreak || 0),
-    globalStreak: a.globalStreak || a.streak || 0,
-    // Whether the streak was extended today: true, false, or undefined when
-    // the server doesn't say (an older one), which the row treats as no news.
-    studiedToday: typeof a.studiedToday === 'boolean' ? a.studiedToday : undefined,
-    gauntletLevel: a.gauntletLevel || 1,
-    // Ranking stats (Arena). Whitelisted here or they're dropped before the UI.
-    activeDays: typeof a.activeDays === 'number' ? a.activeDays : 0,
-    questionsAnswered: typeof a.questionsAnswered === 'number' ? a.questionsAnswered : 0,
-    accuracy: typeof a.accuracy === 'number' ? a.accuracy : 0,
-    lastActive: a.lastActive || null,
-    // The server's place for this row in the whole list (null when it has none).
-    rank: typeof a.rank === 'number' ? a.rank : null,
-    // Your own row, sent beside the first page when you're outside it
-    // (`me`), carries the answers left until you have a rank.
-    offBoard: !!a.offBoard,
-    ...(a.offBoard ? { needed: typeof a.needed === 'number' ? a.needed : null } : {}),
-});
-
-// Rankings requests name today's Manila day. The server ignores it; the
-// service worker keys its saved copy of each reply by URL and serves that copy
-// when the server takes over 2.5 s (a sleeping instance, which the first request
-// after midnight often meets). Without the day in the address, yesterday's list
-// answered today's request, yesterday's streaks included.
-export const fetchPaginatedLeaderboard = async (limitCount = 20, cursor = null) => {
-    const qs = new URLSearchParams({ limit: String(limitCount) });
-    if (cursor) qs.set('cursor', cursor);
-    qs.set('day', todayManila());
-    const data = await safeApiRequest(`/api/leaderboard/paginated?${qs}`, 'GET', null, null);
-    if (!data) return { agents: [], me: null, nextCursor: null, stale: false, failed: true };
-    return {
-        agents: (data.items || []).map(normalizeAgent),
-        me: data.me ? normalizeAgent(data.me) : null,
-        nextCursor: data.nextCursor || null,
-        stale: data.stale === true,
-        failed: false,
-    };
-};
-
-// Null when the request fails: the card says the rank isn't available. Its
-// old stand-in, { rank: null }, read as "Not ranked yet" whenever the server
-// was asleep.
-export const fetchLeaderboardMe = async () =>
-    safeApiRequest(`/api/leaderboard/me?day=${todayManila()}`, 'GET', null, null);
-
 export const updateUserProfile = async (payload) => apiRequest('/api/user/profile', 'PUT', payload);
 
 // ----------------------------------------------------------------------

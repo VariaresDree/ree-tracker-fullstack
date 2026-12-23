@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // useVaultGrid: the Question bank's rows for the current filters. Its first
 // render once read the sort order above the line that declares it, which
 // throws; and a failed load for new filters left the previous filters' rows

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { todayManila, dayBefore } from '@ree/shared';
 import { buildTodayActions, dailyProgress, daysToExam, isBoardDay, neglectedSubject, pickPlanTask, readinessTrend } from './todayActions';

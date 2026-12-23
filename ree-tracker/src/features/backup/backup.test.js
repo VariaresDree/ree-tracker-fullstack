@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // src/features/backup/backup.test.js
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';

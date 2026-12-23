@@ -2,7 +2,7 @@
 
 ## Current design (v1) — idb-keyval + Zustand persist
 
-We deliberately did **not** migrate to Dexie (see [ROADMAP.md](../../ROADMAP.md) decision 1). A three-agent gap analysis found the existing offline stack ~70% spec-complete and recently hardened (PR #40), so we adapt it rather than rewrite the data layer.
+We deliberately did **not** migrate to Dexie (see [ROADMAP.md](../archive/ROADMAP.md) decision 1). A three-agent gap analysis found the existing offline stack ~70% spec-complete and recently hardened (PR #40), so we adapt it rather than rewrite the data layer.
 
 Storage today is **key/value blobs in IndexedDB via `idb-keyval`**, behind the Zustand persist adapter (`ree-tracker/src/store/useStore.js`) plus a few direct keys:
 

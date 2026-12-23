@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // An unfinished exam on a shared browser belongs to whoever sat it. The three
 // drafts carried no owner, so the next account could resume, and submit, the
 // last account's exam.

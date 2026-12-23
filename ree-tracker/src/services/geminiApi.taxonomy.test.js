@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The AI must label questions from the LIVE taxonomy. getStrictRules used to
 // read the static fallback TOS in config/constants.js, so "All topics"
 // generation told the model to pick from a 28-topic EE list the Topic table

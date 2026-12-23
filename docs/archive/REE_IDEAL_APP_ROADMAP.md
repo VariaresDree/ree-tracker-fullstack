@@ -1,5 +1,7 @@
 # REE Tracker — The Ideal Review App: Audit Findings + Roadmap
 
+> **Archived 2026-12-23. History, not instructions.** Audit findings and plan from October 2026, finished. What to do next is in [`NEXT_STEPS.md`](../NEXT_STEPS.md).
+
 _Companion to `ROADMAP.md` (phased build history) and `REE_TRACKER_FULL_AUDIT_PROMPT.md` (audit
 lens). This document covers (1) the correctness fixes shipped in this pass, (2) audit findings
 surfaced so far across the five pillars, and (3) a prioritized feature roadmap toward an app that
@@ -12,7 +14,7 @@ are all in place. This roadmap **builds on that base**; it does not rebuild it.
 ## 0. Status after the 2026-10-02 audit
 
 Full findings, with file references and PR numbers, are in
-[`docs/audits/2026-10-02-ree-tracker-audit.md`](./docs/audits/2026-10-02-ree-tracker-audit.md).
+[`docs/audits/2026-10-02-ree-tracker-audit.md`](../audits/2026-10-02-ree-tracker-audit.md).
 That audit shipped **Wave 0** (integrity: #102–#104), **Wave 1** (connect the engines: #105–#110)
 and **Wave 2** (#112–#116). All three were **deployed on 2026-10-03** as merge `03c002b`:
 - Render applied the four additive migrations.
@@ -212,4 +214,4 @@ are optional: a self-reviewer never sees them.
 
 ## 7. Reliability round and update delivery (2026-10-31)
 
-PRs #186–#190: admin AI that finishes (JSON checked on the server, retired models skipped), back online without a reload, formula cards as formulas and constants with a Quick sheet and cards from a file, the Library tab order, and new versions that reach every device without reloading mid-exam. Status, what's verified live, owner actions and the prioritised backlog are in [`docs/NEXT_STEPS.md`](docs/NEXT_STEPS.md) §0.
+PRs #186–#190: admin AI that finishes (JSON checked on the server, retired models skipped), back online without a reload, formula cards as formulas and constants with a Quick sheet and cards from a file, the Library tab order, and new versions that reach every device without reloading mid-exam. Status, what's verified live, owner actions and the prioritised backlog are in [`docs/NEXT_STEPS.md`](../NEXT_STEPS.md) §0.

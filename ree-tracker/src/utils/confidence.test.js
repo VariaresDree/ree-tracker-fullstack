@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 
 // A confidence nobody chose leaves the request without the field: the server

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The timer's chime: Web Audio tones from a context woken inside a click.
 // Without Web Audio (tests, old WebViews) both calls do nothing and never
 // throw; a context the browser hasn't let run plays nothing.

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The questions a learner is offered next are asked for only once the answers
 // they just gave are saved (services/answerSaves), through the real requests.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

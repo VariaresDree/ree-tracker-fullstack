@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Appearance settings are device preferences: the Plain background switch
 // reaches the page at once, is remembered for the pre-paint script, and
 // survives a sign-out like the theme does.

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The browser's push registration (services/webPush.js).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 

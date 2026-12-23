@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The simulator end of "Retake missed" and the sitting review:
 //   - a retake runs exactly the handed-over questions, timed at the board's
 //     pace for each, and never stores them in the config or draft;

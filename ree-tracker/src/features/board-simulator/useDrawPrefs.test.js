@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The learner's draw choice: on the account, shown at once, queued when offline.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

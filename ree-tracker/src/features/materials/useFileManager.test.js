@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Regression coverage for 2.3: useFileManager's mutations used to swallow
 // '[OFFLINE]' errors with NO feedback at all
 // (`if (!isOfflineErr(error)) toast.error(...)` — the offline case fell

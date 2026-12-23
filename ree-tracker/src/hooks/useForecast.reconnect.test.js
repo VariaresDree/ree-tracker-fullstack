@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // A forecast that failed to load while the server was asleep used to stay
 // empty until a reload. It now loads again when the server is back.
 import { describe, it, expect, vi, beforeEach } from 'vitest';

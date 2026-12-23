@@ -1,20 +1,24 @@
-// Vitest setup — runs once before every test file. Hooks @testing-library's
-// `expect` extensions (toBeInTheDocument, toHaveAttribute, etc.) and resets
-// the DOM between tests via @testing-library/react's auto-cleanup.
+// Vitest setup: runs once before every test file. In a browser environment it
+// adds @testing-library's `expect` extensions (toBeInTheDocument,
+// toHaveAttribute, etc.) and resets the DOM between tests. Logic tests run in
+// plain node (vite.config.js) and skip all of it.
 
-import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
-import { cleanup, configure } from '@testing-library/react';
 
-afterEach(() => {
-  cleanup();
-});
+if (typeof document !== 'undefined') {
+  await import('@testing-library/jest-dom/vitest');
+  const { cleanup, configure } = await import('@testing-library/react');
 
-// findBy*/waitFor give up after 1 s by default, which a lazy chunk or a KaTeX
-// render misses whenever the machine is loaded (see testTimeout in
-// vite.config.js). A passing wait returns as soon as it's met, so a longer
-// limit costs nothing; don't add per-call { timeout } below this.
-configure({ asyncUtilTimeout: 10_000 });
+  afterEach(() => {
+    cleanup();
+  });
+
+  // findBy*/waitFor give up after 1 s by default, which a lazy chunk or a KaTeX
+  // render misses whenever the machine is loaded (see testTimeout in
+  // vite.config.js). A passing wait returns as soon as it's met, so a longer
+  // limit costs nothing; don't add per-call { timeout } below this.
+  configure({ asyncUtilTimeout: 10_000 });
+}
 
 // jsdom doesn't ship matchMedia; QuestionCard uses it via
 // prefersReducedMotion(). Default to "no preference" so tests get full

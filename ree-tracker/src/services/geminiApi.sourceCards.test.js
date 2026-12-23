@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Admin › Formula cards › From a file: a reviewer's formulas and constants
 // become draft cards, filed under the live topics, with no concept cards.
 import { describe, it, expect, vi, beforeEach } from 'vitest';

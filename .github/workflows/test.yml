@@ -1,7 +1,5 @@
-# Runs frontend + backend vitest suites on every PR and on pushes to main.
-# Kept intentionally lean — no jobs that need secrets, no lint/typecheck for
-# now (we have no TS yet, ESLint is configured but not enforced in CI). When
-# we add those gates, extend the matrix below.
+# Every check a pull request must pass; also runs on pushes to main. No job needs
+# secrets. The two slow suites (frontend tests, signed-in E2E) run in two halves.
 #
 # This is an npm WORKSPACE repo (root package.json lists ree-tracker,
 # ree-tracker-backend and packages/*). There is exactly ONE lockfile, at the
@@ -43,10 +41,10 @@ jobs:
       run:
         working-directory: ree-tracker-backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -65,8 +63,12 @@ jobs:
         run: node scripts/audit-secrets.js
 
   frontend:
-    name: Frontend (vitest)
+    name: Frontend (vitest ${{ matrix.half }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     # vite.config.js fails a PRODUCTION build when VITE_BACKEND_URL is unset,
     # because inlining http://localhost:5000 ships an app that cannot reach its
     # API. CI has no .env (it is gitignored), so it supplies an explicit
@@ -76,10 +78,10 @@ jobs:
     env:
       VITE_BACKEND_URL: http://localhost:5000
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -91,12 +93,14 @@ jobs:
       # ESLint as a ratchet: errors per rule may not rise above
       # ree-tracker/eslint-baseline.json (scripts/lintRatchet.mjs).
       - name: Lint (ratchet)
+        if: matrix.half == 1
         run: npm run lint:ratchet --workspace=ree-tracker
 
       - name: Test
-        run: npm run test --workspace=ree-tracker
+        run: npm run test --workspace=ree-tracker -- --shard=${{ matrix.half }}/2
 
       - name: Build
+        if: matrix.half == 1
         run: npm run build --workspace=ree-tracker
 
       # Reads the BUILT index.html, so it has to run after the build. Catches a
@@ -104,6 +108,7 @@ jobs:
       # import — three such regressions shipped before this existed (#90, #94,
       # and the 398 kB latex chunk this step was added with).
       - name: Boot-payload budget
+        if: matrix.half == 1
         run: npm run check:bundle --workspace=ree-tracker
 
       # Runs the service worker's route matcher OUT OF the built sw.js. Two
@@ -111,6 +116,7 @@ jobs:
       # matched nothing, then an imported predicate the worker never defined —
       # and neither was visible in the source or in a grep of the output.
       - name: Service-worker route matcher
+        if: matrix.half == 1
         run: npm run check:sw --workspace=ree-tracker
 
   backend:
@@ -123,10 +129,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://localhost:5432/dummy
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -146,22 +152,6 @@ jobs:
     # match schema.prisma only showed up on Render. This job applies every
     # migration to an empty Postgres the way the Render build does, checks the
     # result matches schema.prisma, then runs tests/integration against it.
-    services:
-      postgres:
-        # Amazon's public mirror of the official image: Docker Hub refused the
-        # anonymous pull on 2026-12-16 and both Postgres jobs failed before a test ran.
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_USER: ree
-          POSTGRES_PASSWORD: ree
-          POSTGRES_DB: ree_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ree -d ree_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       DATABASE_URL: postgresql://ree:ree@localhost:5432/ree_ci
       DATABASE_SSL: "false"
@@ -169,10 +159,10 @@ jobs:
       run:
         working-directory: ree-tracker-backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -181,6 +171,15 @@ jobs:
       - name: Install workspace
         run: npm ci --no-audit --no-fund
         working-directory: .
+
+      # The runner image's own Postgres 16. A container image had to be downloaded, and
+      # Docker Hub (2026-12-16) then Amazon's mirror (2026-12-23) refused it, failing
+      # these jobs before a test ran.
+      - name: Start Postgres
+        run: |
+          sudo systemctl start postgresql.service
+          timeout 60 sh -c 'until pg_isready -q; do sleep 1; done'
+          sudo -u postgres psql -c "CREATE ROLE ree LOGIN SUPERUSER PASSWORD 'ree'" -c "CREATE DATABASE ree_ci OWNER ree"
 
       - name: Apply migrations (prisma migrate deploy)
         run: npx prisma migrate deploy
@@ -194,35 +193,26 @@ jobs:
         run: npm run test:db
 
   e2e-authed:
-    name: E2E (signed in)
+    name: E2E (signed in ${{ matrix.half }}/2)
     runs-on: ubuntu-latest
+    # Each half has its own database, so the specs' order within a half is all that matters.
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     # Signed-in flows in a real browser: the Firebase Auth emulator (a demo-*
     # project, no credentials), the real backend on this job's Postgres, and the
     # Vite dev server (ree-tracker/playwright.authed.config.ts starts all three).
     # The specs also run axe on the signed-in screens, which CI could not reach
     # before: only the login page was testable.
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_USER: ree
-          POSTGRES_PASSWORD: ree
-          POSTGRES_DB: ree_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ree -d ree_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       DATABASE_URL: postgresql://ree:ree@localhost:5432/ree_ci
       DATABASE_SSL: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -230,13 +220,19 @@ jobs:
 
       # A pinned JDK for the Firebase emulator, rather than whatever the image ships.
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
       - name: Install workspace
         run: npm ci --no-audit --no-fund
+
+      - name: Start Postgres
+        run: |
+          sudo systemctl start postgresql.service
+          timeout 60 sh -c 'until pg_isready -q; do sleep 1; done'
+          sudo -u postgres psql -c "CREATE ROLE ree LOGIN SUPERUSER PASSWORD 'ree'" -c "CREATE DATABASE ree_ci OWNER ree"
 
       - name: Apply migrations
         run: npx prisma migrate deploy
@@ -276,13 +272,13 @@ jobs:
         working-directory: ree-tracker
 
       - name: Signed-in specs
-        run: npm run e2e:authed --workspace=ree-tracker
+        run: npm run e2e:authed --workspace=ree-tracker -- --shard=${{ matrix.half }}/2
 
       - name: Upload report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-authed
+          name: playwright-report-authed-${{ matrix.half }}
           path: ree-tracker/playwright-report-authed
           retention-days: 7
 
@@ -296,10 +292,10 @@ jobs:
       run:
         working-directory: ree-tracker
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm

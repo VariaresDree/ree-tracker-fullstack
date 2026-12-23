@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Restoring the store from IndexedDB: the timer saved by an older version is
 // migrated, and the migrated timer reaches whatever is already on screen. It
 // used to be assigned onto the restored state, which no subscriber heard, so
