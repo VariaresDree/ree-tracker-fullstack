@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // One list of themes: the picker, the browser's theme colour and the
 // pre-paint script must agree with the themes styles/index.css defines.
 import { describe, it, expect } from 'vitest';

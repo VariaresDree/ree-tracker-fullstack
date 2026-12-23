@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // A saved run says how far along it is, and how much of its running clock is left.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { draftSummary, readSavedRuns } from './savedRuns';

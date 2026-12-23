@@ -73,13 +73,15 @@ export default defineConfig(async ({ mode, command }) => {
   ssr: {
     noExternal: ['@ree/shared'],
   },
-  // Vitest config. Default environment is jsdom so React component tests can
-  // mount; pure-function suites can opt back to node via a per-file
-  // `// @vitest-environment node` pragma if they want the speed (but jsdom
-  // overhead is ~30ms once for the whole run, so it's rarely worth it).
+  // Two kinds of test. Component tests (*.test.jsx) mount in a simulated browser
+  // (jsdom). Logic tests (*.test.js) run in plain node: starting jsdom and Testing
+  // Library for each of them took longer than the tests. A logic test that needs a
+  // browser (localStorage, document) starts with `// @vitest-environment jsdom`.
   test: {
-    environment: 'jsdom',
-    include: ['src/**/*.test.{js,jsx,ts,tsx}'],
+    projects: [
+      { extends: true, test: { name: 'logic', environment: 'node', include: ['src/**/*.test.{js,ts}'] } },
+      { extends: true, test: { name: 'components', environment: 'jsdom', include: ['src/**/*.test.{jsx,tsx}'] } },
+    ],
     setupFiles: ['./src/test/setup.js'],
     globals: false,
     css: false,

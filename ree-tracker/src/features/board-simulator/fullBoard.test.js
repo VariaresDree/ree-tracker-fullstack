@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Full PRC board: Mathematics → ESAS → EE, each on its own PRC clock, one
 // server session for the three, results withheld until the end.
 import { describe, it, expect, beforeEach } from 'vitest';

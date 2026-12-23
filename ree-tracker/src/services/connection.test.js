@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The app used to need a reload after a network blip: one failure blocked
 // every request for 30 s, nothing but a successful response unblocked it, and
 // screens that fetch once never asked again. These pin the way back.

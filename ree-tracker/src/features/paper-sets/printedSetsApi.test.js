@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Printed sets on the account: drawn on the device, kept on the device at
 // once, then sent or queued; every later write for the set queues behind its
 // create. Sign-out sweeps the per-set caches.

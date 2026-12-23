@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Regression tests for the "Bad escaped character in JSON" AI-generation crash.
 // Gemini emits single-backslash LaTeX inside JSON strings (\pi, \sqrt, \()
 // despite the prompt asking for \\pi — repairJsonEscapes must fix exactly

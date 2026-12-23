@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // useReviewSession: the bookmarks source (new: bookmarks could be saved but
 // never practised) and the end-of-session summary (new: a session used to end
 // on a toast). The store and network are mocked; the hook runs for real.

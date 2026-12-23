@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Display formulas wider than their column: shrunk to fit down to 70%, and
 // past that broken into lines after their operators (shrunk again only when
 // one piece is still too wide).

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Sync integrity: nothing a learner answered may be lost to the sync pipeline
 // itself.
 //

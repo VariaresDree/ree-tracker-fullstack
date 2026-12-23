@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // How a paper's questions are picked, and the sitting that draws by it.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';

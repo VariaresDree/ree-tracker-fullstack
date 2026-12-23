@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // A deploy left a device with the app page cached under a chunk's address: the
 // module failed on its MIME type, the page stayed blank, and nothing in the app
 // could run to fix it. These run the script index.html really ships.

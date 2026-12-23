@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { pickPlanTask } from '../today/todayActions';
 import { describe, it, expect } from 'vitest';
 import { taskLaunch, isTaskDone, kindLabel } from './plannerTasks';

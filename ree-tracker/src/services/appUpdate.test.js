@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // PRs #188 and #189 were live for hours while devices kept running #187: the
 // new version waited for every app window to close. These pin how a new
 // version now reaches the device, and that it never reloads mid-exam.

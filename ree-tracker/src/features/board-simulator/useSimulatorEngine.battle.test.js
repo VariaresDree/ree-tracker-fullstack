@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The simulator end of coming back to a battle. A player who closed the app
 // mid-battle used to reopen it with blank answers and the full time limit
 // (or not at all); now:

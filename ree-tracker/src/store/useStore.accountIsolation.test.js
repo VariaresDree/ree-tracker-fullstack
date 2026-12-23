@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Regression coverage for the cross-account data leak found in the production
 // debug audit (PR1).
 //

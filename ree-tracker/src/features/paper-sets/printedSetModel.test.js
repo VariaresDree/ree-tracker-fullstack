@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The printed-set model: ids, the create body, edits laid over the drawn
 // items (the renderers and the .tex take the result), and the PATCH rules the
 // device applies the way the server does.

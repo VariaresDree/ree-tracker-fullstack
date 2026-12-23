@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Admin AI requests on free-tier keys: a whole model chain can fail in a bad
 // minute, so admin tasks try once more, and the error names what each model did.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

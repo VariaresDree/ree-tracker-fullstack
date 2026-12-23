@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The screen stays on while a paper exam runs: the lock is asked for, asked
 // for again when the page comes back (the browser drops it when hidden), and
 // released when the exam stops or the page goes. Without the API, nothing.
