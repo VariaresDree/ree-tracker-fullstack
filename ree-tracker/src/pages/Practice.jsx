@@ -8,13 +8,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { lazy } from '../utils/lazyWithRetry';
+import { Skeleton } from '../components/ui';
 import ReviewSetup from '../features/active-recall/ReviewSetup';
 import { drillPreset, itemsPreset, todayLoopPreset } from '../features/active-recall/presets';
 import { useReviewSession } from '../features/active-recall/useReviewSession';
+import { warmUp } from '../services/chunkRecovery';
 
-const loadSession = () => import('../features/active-recall/PracticeSession');
-const PracticeSession = lazy(loadSession);
-const SessionSummary = lazy(() => import('../features/active-recall/SessionSummary'));
+const loadScreens = () => import('../features/active-recall/sessionScreens');
+const PracticeSession = lazy(() => loadScreens().then((m) => ({ default: m.PracticeSession })));
+const SessionSummary = lazy(() => loadScreens().then((m) => ({ default: m.SessionSummary })));
 
 const Starting = () => (
   <div role="status" className="flex flex-col items-center justify-center gap-4 h-[60vh] text-[var(--accent-text)]">
@@ -31,9 +33,9 @@ export default function Practice() {
   const { config, session, startSession, safeTOS, lastSummary, clearSummary, savedSession, resumeSession, discardSavedSession } = review;
 
   // The setup screen is up first, and the session's code follows while it's being
-  // read, so Start opens the first question at once. One that fails is tried again on Start.
+  // read, so Start opens the first question at once.
   useEffect(() => {
-    const t = setTimeout(() => { loadSession().catch(() => {}); }, 300);
+    const t = setTimeout(() => { warmUp(loadScreens); }, 300);
     return () => clearTimeout(t);
   }, []);
 
@@ -51,8 +53,8 @@ export default function Practice() {
     if (!preset || presetLaunched.current) return;
     presetLaunched.current = true;
     navigate(location.pathname, { replace: true, state: null });
-    const launch = session.isActive || session.loading ? Promise.resolve() : startSession(preset);
-    Promise.resolve(launch).finally(() => setLaunchingPreset(false));
+    // The screen first: the question's clock starts with the session, not when it can be seen.
+    warmUp(loadScreens).then(() => (session.isActive || session.loading ? undefined : startSession(preset))).finally(() => setLaunchingPreset(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
@@ -64,7 +66,7 @@ export default function Practice() {
       const reached = new Set(lastSummary.items.map((i) => i.question.id));
       const rest = source === 'items' && keepOrder ? setItems.filter((q) => !reached.has(q.id)) : [];
       return (
-        <Suspense fallback={null}><SessionSummary
+        <Suspense fallback={<Skeleton className="h-64" />}><SessionSummary
           summary={lastSummary}
           loading={session.loading}
           onAgain={() => startSession(lastSummary.config)}

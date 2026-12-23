@@ -319,17 +319,19 @@ export const useFileManager = (currentUser, isAdmin) => {
     }
 
     const cleanTitle = customTitle || fileToUpload.name.split('.')[0];
-    let kit;
+    let uploadTask;
+    let getDownloadURL;
     try {
-      kit = await storageKit();
-    } catch {
+      const kit = await storageKit();
+      getDownloadURL = kit.getDownloadURL;
+      const storageRef = kit.ref(kit.getStorage(app), `board_materials/${currentUser.uid}/${Date.now()}_${fileToUpload.name}`);
+      uploadTask = kit.uploadBytesResumable(storageRef, fileToUpload);
+    } catch (err) {
+      console.error('Upload didn’t start:', err);
       toast.error('Couldn’t start the upload. Check your connection and try again.');
       setIsUploading(false);
       return;
     }
-    const { getDownloadURL, getStorage, ref, uploadBytesResumable } = kit;
-    const storageRef = ref(getStorage(app), `board_materials/${currentUser.uid}/${Date.now()}_${fileToUpload.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
 
     // Resolves when it's all over, so the panel stays open with "Uploading…".
     await new Promise((resolve) => uploadTask.on('state_changed',

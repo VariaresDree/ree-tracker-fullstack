@@ -49,7 +49,7 @@ router.get('/subtopics', authMiddleware, async (req, res) => {
                 select: { id: true, topicId: true, name: true, sortOrder: true, active: true, topic: { select: { name: true, subject: true } } },
                 orderBy: [{ topicId: 'asc' }, { sortOrder: 'asc' }],
             }),
-            // The same scan of the bank for everyone, on a busy path: the counts can be a few minutes old, the names can't.
+            // The same scan of the bank for everyone: the counts can be a few minutes old, the names can't.
             questionBankCache.load('subtopics', questionBankCache.TTL_MS, () => prisma.question.groupBy({ by: ['subtopicId'], where: { isFlagged: false, subtopicId: { not: null } }, _count: { _all: true } })),
         ]);
         const tagged = new Map(counts.map((c) => [c.subtopicId, c._count._all]));

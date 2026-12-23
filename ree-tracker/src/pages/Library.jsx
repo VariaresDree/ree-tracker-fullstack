@@ -23,7 +23,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 
 // Each tab loads when it's opened. The formula cards, notebook and bookmarks bring
 // the maths typesetter (116 kB), which reading a handout never needs; the quizzes
-// bring a parser. check-eager-bundle.cjs holds Library to a size.
+// bring a parser. src/test/screenDownloads.test.js holds it to that.
 const CloudVaultTab = lazy(() => import('../features/materials/CloudVaultTab'));
 const MaterialViewer = lazy(() => import('../features/materials/MaterialViewer'));
 const ReferenceBrowser = lazy(() => import('../features/reference/ReferenceBrowser'));
@@ -95,7 +95,7 @@ export default function Library() {
     <Page>
       {/* Over the list, never instead of it: the list keeps its folder and scroll. */}
       {viewingMaterial && materialId && String(viewingMaterial.id) === materialId && (
-        <Suspense fallback={null}><MaterialViewer material={viewingMaterial} onClose={closeMaterial} /></Suspense>
+        <ErrorBoundary name="Handout"><Suspense fallback={null}><MaterialViewer material={viewingMaterial} onClose={closeMaterial} /></Suspense></ErrorBoundary>
       )}
 
       <PageHeader title="Library" />

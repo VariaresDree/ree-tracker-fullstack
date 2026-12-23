@@ -39,7 +39,7 @@ export default function PracticeSession({ review, isOnline }) {
   const [showTools, setShowTools] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const currentQ = session.questions[session.currentIndex];
-  const itemRef = useItemFocus(session.currentIndex);
+  const itemRef = useItemFocus(session.currentIndex, { atOnce: true });
 
   useEffect(() => {
     const handleKeyDown = (e) => {

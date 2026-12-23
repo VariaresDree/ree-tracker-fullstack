@@ -13,7 +13,7 @@
 // around it are stubbed — so the test exercises both listeners exactly as they
 // coexist in the app.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, screen } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
 import { expectNoSkippedLevels } from '../test/headings';
@@ -151,6 +151,19 @@ describe('Practice session headings', () => {
   });
 });
 
+describe('A session that starts from low on the page', () => {
+  it('opens at its question, with the keyboard there', async () => {
+    // Practise again and Resume are pressed far down the summary or the setup.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: -400, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    await renderPage();
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+    expect(document.activeElement).toHaveTextContent('Unit of inductance?');
+    vi.restoreAllMocks();
+  });
+});
+
 describe('Practice launched from another page', () => {
   it('shows "Starting your session…" until it opens, not the setup form', async () => {
     let finish;
@@ -162,7 +175,8 @@ describe('Practice launched from another page', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Starting your session');
-    expect(startSession).toHaveBeenCalledWith({ count: 20 });
+    // Once its screen is here, so the question's clock doesn't run while it downloads.
+    await waitFor(() => expect(startSession).toHaveBeenCalledWith({ count: 20 }));
     await act(async () => { finish(); });
     expect(screen.queryByText('Starting your session…')).not.toBeInTheDocument();
   });

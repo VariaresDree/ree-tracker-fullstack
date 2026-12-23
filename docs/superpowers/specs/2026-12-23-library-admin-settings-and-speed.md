@@ -22,9 +22,9 @@ the live database's own counters, read only.
 
 | # | Improvement | Size |
 |---|---|---|
-| A1 | **Each Library tab loads when it's opened.** Handouts: 233 kB → 24 kB. My files: 69 → 29 | Done |
+| A1 | **Each Library tab loads when it's opened.** Opening on Handouts: 233 kB → 24 kB, and 8 kB more for *Your links* under them | Done |
 | A2 | **Practice's setup screen doesn't wait for the question screen.** 199 kB → 40 kB; the rest follows while you choose | Done |
-| A3 | **One count of the bank shared by everyone** instead of one each time someone opens Practice | Done |
+| A3 | **One count of the bank shared by everyone** instead of one each time someone opens Lessons or picks a topic for a set | Done |
 | A4 | **Today in one request** instead of thirteen, with the old ones kept for apps not yet updated | M |
 | A5 | **Mock board** the same way as Practice: 233 kB before the setup shows, printing included | S |
 | A6 | **Room in the first download:** 98.7% of its limit is used. Find 30 kB that can load later | S |
