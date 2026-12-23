@@ -20,14 +20,15 @@ The owner's direction (2026-11-04):
 | A quantity's tile (icon, short name) | Add to `UNIT_TILES`; a test fails on a gap | `unitTiles.js` |
 | A board equivalent | Add a row: it's worked out from the table | `equivalents.js` |
 | A constant | Add it to `CONSTANTS`, as reviewers quote it | `equivalents.js` |
-| A tool | Put the arithmetic in `boardMath.js` with worked examples, then add a component, a `TOOLS` row and its icon in `TOOL_ICONS`. Show its formula with `Formula` | `BoardTools.jsx` |
+| A tool | Describe it as data: its values, and its formula turned round for each one it can find, as text the calculator can read. `solve.js` says what an equation holds. Then add a row to `TOOLS` and an icon to `TOOL_ICONS`, and a published example to `tools.test.js`, which also checks every formula against itself both ways round and in both unit systems. A drawing goes in `EquationDrawing.jsx` | `equations/electrical.js`, `equations/allied.js`, `toolList.js` |
+| A tool that isn't a formula | Put the arithmetic in `boardMath.js` with worked examples, and add a component to `TOOL_VIEW` | `BoardTools.jsx` |
 | A formula card's link | Add its symbol to `BY_SYMBOL` | `unitLink.js` |
 | A shape | Add an entry to its section in `SHAPE_SECTIONS`: `name`, `figure`, `formulas` (label and LaTeX), and `calcs` whose `solve` returns `out(...)` rows (formula, numbers put in, value) or `fail(message)`. Draw it in `FIGURES`, or give a flat solid's corners in `POLYHEDRA` and the faces are found for you. Test it against known values | `shapes/shapes.js`, `shapes/ShapeFigure.jsx`, `shapes/shapes.test.js` |
 | A section to jump to | Give its heading an `id`, `tabIndex={-1}` and `JUMP_TARGET`, and list it in the view's `OnThisPage` | `OnThisPage.jsx` |
 
 **Every number needs a test against a published value,** not the code's own factor (`conversion.test.js`). Tests already check that each unit has a system, each category's first conversion crosses systems, every pair round-trips, and every pair can explain itself.
 
-**Everything stays lazy.** The boot download is at 99.3% of its budget. Icons come through the `components/ui/icons` barrel. `@ree/shared/units` is never re-exported from `client.js`.
+**Everything stays lazy.** The boot download is at 98.7% of its budget. Icons come through the `components/ui/icons` barrel. `@ree/shared/units` is never re-exported from `client.js`.
 
 ## What could come next
 
@@ -35,8 +36,7 @@ Roughly in order of how much it would help on the board. None of this is built.
 
 ### Thermodynamics
 
-- **Ideal gas:** PV = mRT in either unit system, solving for whichever is blank, with the gas constant to match.
-- **Gas processes:** isothermal, isobaric, isochoric, isentropic, polytropic: end states, work and heat.
+- **Gas processes:** heat and change in internal energy, beside today's end states and work.
 - **Steam tables:** saturation and superheated lookups with interpolation. A real data set, and it needs a source we can cite.
 - **Cycles:** Carnot, Otto, Diesel and Rankine efficiency.
 - **Heat transfer:** conduction through a wall, and thermal resistance in series.
@@ -45,22 +45,18 @@ Roughly in order of how much it would help on the board. None of this is built.
 
 ### Mechanics and fluids
 
-- **Bernoulli and continuity,** head loss, Reynolds number, and pump power.
+- **Pump power.**
 - **Hydrostatics:** pressure at depth, and gauge against absolute pressure.
-- **Stress and strain,** Young's modulus, and thermal stress.
 - **Section properties:** centroid and second moment of area for common shapes.
-- **Beams:** reactions, shear and moment for standard loads.
+- **Beams:** a load anywhere along the span, fixed ends, and more than one load.
 - **Kinematics:** the constant-acceleration equations, solving for the blank.
 - **More quantities:** impulse and momentum, stiffness, moment of inertia of a mass.
 
 ### Electrical
 
-- **Voltage drop** and conductor sizing, from the wire gauge table and resistivity.
 - **Resistance with temperature,** and resistance from resistivity, length and area.
-- **Power factor correction:** the capacitor kVAR to reach a target.
-- **Machines:** synchronous speed, slip, transformer turns ratio and regulation.
+- **Machines:** regulation from a transformer's percent R and X, DC motors, and torque-slip.
 - **Short circuit** on a per-unit system.
-- **Series and parallel:** R, L and C, and resonance.
 - **Larger conductor sizes** beside AWG: 250 to 1000 MCM, and mm² metric sizes.
 
 ### Calculator
@@ -74,7 +70,7 @@ Roughly in order of how much it would help on the board. None of this is built.
 
 ### Engineering economics
 
-- **Compound interest factors:** F/P, P/F, A/P, P/A, gradient and effective rate.
+- **Gradients,** perpetuities and capitalized cost.
 - **Depreciation:** straight line, sum of years' digits, declining balance, sinking fund.
 - **Break-even analysis.**
 
