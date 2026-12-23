@@ -189,6 +189,7 @@ export function mergeServerIntoStats(savedStats, sqlData, today = todayManila())
     // The learner's picture (sidebar, phone menu). The account's, so a change on
     // another device reaches this one.
     avatar: sqlData.profile && 'avatar' in sqlData.profile ? sqlData.profile.avatar : (stats?.avatar ?? null),
+    photoRemoved: !!sqlData.profile?.photoRemoved, // an admin took their photo down (Today says so)
     // Reports an admin answered that the learner hasn't looked at (Today links
     // to Account › Your reports). The server's count, or none.
     reportsAnswered: Number(sqlData.profile?.reportsAnswered) || 0,
@@ -312,7 +313,7 @@ export function renormalizeDashboardStats(uid) {
 
 /** The learner picked a picture: the kept payload gets it too, or re-hydrating from it would bring the old one back. */
 export function noteOwnAvatar(avatar) {
-  if (lastRawDashboard?.profile) lastRawDashboard = { ...lastRawDashboard, profile: { ...lastRawDashboard.profile, avatar } };
+  if (lastRawDashboard?.profile) lastRawDashboard = { ...lastRawDashboard, profile: { ...lastRawDashboard.profile, avatar, photoRemoved: false } };
 }
 
 // Memo for cachedDashboardStats: the same payload and TOS give the same

@@ -35,6 +35,8 @@ const OWN_ROWS = {
     flags: () => prisma.questionFlag,
     keyDates: () => prisma.keyDate,
     links: () => prisma.userLink,
+    profilePhoto: () => prisma.profilePhoto,
+    profileReports: () => prisma.profileReport, // sent, not received: who reported them stays private
     subtopics: () => prisma.userSubtopic,
     battles: () => prisma.battleParticipant,
     battleOutcomes: () => prisma.battleOutcome,
@@ -56,7 +58,10 @@ const exportLimiter = rateLimit({
 
 const withoutOwner = ({ userId: _userId, ...row }) => row;
 // Which admin closed a report is theirs, not the learner's: the note and the outcome stay.
-const TIDY = { flags: ({ resolvedBy: _by, ...row }) => row };
+const TIDY = {
+    flags: ({ resolvedBy: _by, ...row }) => row,
+    profilePhoto: ({ bytes, ...row }) => (bytes ? { ...row, jpegBase64: Buffer.from(bytes).toString('base64') } : row),
+};
 
 router.get('/export', authMiddleware, exportLimiter, async (req, res) => {
     const userId = req.user.id;

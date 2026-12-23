@@ -7,7 +7,7 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const dashboardCache = require('../services/dashboardCache');
 const { fallbackDisplayName } = require('@ree/shared');
-const { noteAvatar } = require('../services/people');
+const { choosePicture } = require('../services/people');
 
 const emailPrefix = (email) => (email && email.includes('@') ? email.split('@')[0] : null);
 
@@ -24,6 +24,7 @@ const profileView = (u) => ({
     bio: u.bio ?? null,
     school: u.school ?? null,
     showExam: !!u.showExam,
+    photoRemovedAt: u.photoRemovedAt ?? null,
     role: u.role,
     examDate: u.examDate,
     dailyTarget: u.dailyTarget,
@@ -73,13 +74,10 @@ router.get('/profile', authMiddleware, async (req, res) => {
 router.put('/profile', authMiddleware, validate(profileUpdateSchema), async (req, res) => {
     try {
         const { displayName, avatar, bio, school, showExam } = req.body;
-        const sent = Object.entries({ displayName, avatar, bio, school, showExam }).filter(([, v]) => v !== undefined);
-        const user = await prisma.user.update({ where: { id: req.user.id }, data: Object.fromEntries(sent) });
-        if (avatar !== undefined) {
-            noteAvatar(req.user.id, avatar);
-            // The dashboard carries it back, and its 30 s cache would undo it.
-            dashboardCache.invalidate(req.user.id);
-        }
+        const data = Object.fromEntries(Object.entries({ displayName, bio, school, showExam }).filter(([, v]) => v !== undefined));
+        const user = avatar === undefined
+            ? await prisma.user.update({ where: { id: req.user.id }, data })
+            : await choosePicture(req.user.id, avatar, { data });
         res.status(200).json({ success: true, user: profileView(user) });
     } catch (error) {
         logger.error('User profile update error', { error: error.message });

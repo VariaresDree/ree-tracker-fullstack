@@ -11,8 +11,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiRequest } from '../../services/dbQueries';
 import Avatar from '../../components/Avatar';
 import { Button, Modal, Skeleton } from '../../components/ui';
-import { CalendarDays, GraduationCap, Pencil } from '../../components/ui/icons';
+import { CalendarDays, Flag, GraduationCap, Pencil } from '../../components/ui/icons';
 
+const REASONS = [['picture', 'The picture'], ['name', 'The name'], ['words', 'The bio or school']];
 const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, children }) {
@@ -21,6 +22,7 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null); // { attempt, card } or { attempt, error }
   const [clearing, setClearing] = useState(null); // null, 'ask' or 'busy'
+  const [report, setReport] = useState(null); // null, 'ask', 'busy' or 'sent'
 
   useEffect(() => {
     let live = true;
@@ -42,6 +44,17 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
       toast.error('Couldn’t clear it. Try again.');
     }
     setClearing(null);
+  };
+
+  const sendReport = async (about) => {
+    setReport('busy');
+    try {
+      await apiRequest(`/api/people/${encodeURIComponent(uid)}/report`, 'POST', { about });
+      setReport('sent');
+    } catch (err) {
+      toast.error(err?.message === '[OFFLINE]' ? 'Reconnect to send a report.' : 'Couldn’t send your report. Try again.');
+      setReport('ask');
+    }
   };
 
   return (
@@ -80,6 +93,18 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
               <Button size="sm" variant="ghost" onClick={() => setClearing(null)} disabled={clearing === 'busy'}>Keep</Button>
             </div>
           ) : <Button size="sm" variant="ghost" tone="danger" className="self-start" onClick={() => setClearing('ask')}>Clear bio and school</Button>
+        )}
+        {!me && card && (
+          report === 'sent' ? <p role="status" className="text-sm text-muted2">Sent. Your reviewer will look at it. The learner isn’t told who sent it.</p>
+            : report ? (
+              <div role="group" aria-label="What’s wrong with this profile?" className="flex flex-col gap-2">
+                <p className="text-sm text-textMain">What’s wrong with this profile?</p>
+                <div className="flex flex-wrap gap-2">
+                  {REASONS.map(([about, label]) => <Button key={about} size="sm" variant="secondary" disabled={report === 'busy'} onClick={() => sendReport(about)}>{label}</Button>)}
+                  <Button size="sm" variant="ghost" disabled={report === 'busy'} onClick={() => setReport(null)}>Cancel</Button>
+                </div>
+              </div>
+            ) : <Button size="sm" variant="ghost" className="self-start text-muted2" onClick={() => setReport('ask')}><Flag size={14} strokeWidth={1.75} aria-hidden="true" /> Report</Button>
         )}
       </div>
     </Modal>

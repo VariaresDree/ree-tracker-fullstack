@@ -24,11 +24,16 @@ model User {
   displayName      String?
   photoURL         String?
   // The profile other learners see (services/people.js). `avatar` is 'pic:<id>'
-  // or 'tint:<id>' from @ree/shared/profile; null is the plain initial.
+  // or 'tint:<id>' from @ree/shared/profile, or 'photo:<ProfilePhoto.id>'; null
+  // is the plain initial.
   avatar           String?
   bio              String?
   school           String?
   showExam         Boolean  @default(false) // the exam's month, never its date
+  photoRemovedAt   DateTime? // an admin removed their photo; cleared by the next pick
+  photo            ProfilePhoto?
+  reportsMade      ProfileReport[] @relation("reporter")
+  reportsAbout     ProfileReport[] @relation("reported")
   role             Role     @default(USER)
   globalStreak     Int      @default(0)
   thetaRating      Float    @default(0.0)
@@ -300,6 +305,29 @@ model Figure {
   width     Int
   height    Int
   createdAt DateTime @default(now())
+}
+
+// A learner's own photo: a 192-pixel JPEG the device made (utils/photos.js), one
+// each. The id is random, since it is the photo's public address.
+model ProfilePhoto {
+  id        String   @id
+  userId    String   @unique
+  bytes     Bytes
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// `userId` reported the profile of `aboutId`. Never shown to the one reported.
+model ProfileReport {
+  userId    String
+  aboutId   String
+  about     String   // 'picture' | 'name' | 'words'
+  createdAt DateTime @default(now())
+  reporter  User     @relation("reporter", fields: [userId], references: [id], onDelete: Cascade)
+  reported  User     @relation("reported", fields: [aboutId], references: [id], onDelete: Cascade)
+
+  @@id([userId, aboutId])
+  @@index([aboutId])
 }
 
 model QuestionVersion {

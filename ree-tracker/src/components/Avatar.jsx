@@ -1,21 +1,22 @@
 // src/components/Avatar.jsx
 //
-// A learner's picture in a circle: one drawn for the app, or their initial on a
-// colour. `avatar` is 'pic:<id>' (public/avatars/<id>.svg) or 'tint:<id>'
-// (@ree/shared/profile); without one, the initial on the theme's own colours.
+// A learner's picture in a circle: one drawn for the app, their own photo, or
+// their initial on a colour. `avatar` is 'pic:<id>' (public/avatars/<id>.svg),
+// 'tint:<id>' (@ree/shared/profile) or 'photo:<id>'; without one, the initial on the theme's own colours.
 // Decoration: the name is always beside it.
 import { useState } from 'react';
 import { TINTS } from './avatarTints';
 
-const parse = (avatar) => /^(pic|tint):([a-z-]+)$/.exec(avatar || '')?.slice(1) || [];
+const parse = (avatar) => /^(?:(pic|tint):([a-z-]+)|(photo):([0-9a-f]{32}))$/.exec(avatar || '')?.slice(1).filter(Boolean) || [];
+const FILE = { pic: (id) => `/avatars/${id}.svg`, photo: (id) => `/photos/${id}.jpg` };
 
 export default function Avatar({ name, avatar, className = '' }) {
   const [kind, id] = parse(avatar);
   const [failed, setFailed] = useState(null); // the picture whose file didn't load
   const tint = kind === 'tint' && TINTS[id];
   const shape = `w-9 h-9 shrink-0 rounded-full ${className}`;
-  if (kind === 'pic' && failed !== id) {
-    return <img src={`/avatars/${id}.svg`} alt="" aria-hidden="true" draggable="false" onError={() => setFailed(id)} className={`${shape} object-cover`} />;
+  if (FILE[kind] && failed !== id) {
+    return <img src={FILE[kind](id)} alt="" aria-hidden="true" draggable="false" onError={() => setFailed(id)} className={`${shape} object-cover`} />;
   }
   return (
     <span

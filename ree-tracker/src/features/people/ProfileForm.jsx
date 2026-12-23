@@ -32,6 +32,7 @@ export default function ProfileForm() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(null); // 'picture' or 'words'
   const [open, setOpen] = useState(null); // 'picker' or 'card'
+  const [removedAt, setRemovedAt] = useState(null); // their photo, by an admin
 
   useEffect(() => {
     let live = true;
@@ -42,6 +43,7 @@ export default function ProfileForm() {
         if (!r?.user || !('bio' in r.user)) { setFailed(true); return; }
         setSaved(wordsOf(r.user));
         setWords(wordsOf(r.user));
+        setRemovedAt(r.user.photoRemovedAt ?? null);
       })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
@@ -54,14 +56,15 @@ export default function ProfileForm() {
   };
   const set = (key) => (value) => setWords((w) => ({ ...w, [key]: value }));
 
-  const choose = async (next) => {
-    if (next === avatar) { setOpen(null); return; }
+  // `send` gives back the picture now on the account.
+  const change = async (send) => {
     setBusy('picture');
     try {
-      await updateUserProfile({ avatar: next });
+      const next = await send();
       const { stats, setStats } = useStore.getState();
-      setStats({ ...stats, avatar: next });
+      setStats({ ...stats, avatar: next, photoRemoved: false });
       noteOwnAvatar(next);
+      setRemovedAt(null);
       setOpen(null);
       toast.success('Picture updated.');
     } catch (err) {
@@ -69,6 +72,12 @@ export default function ProfileForm() {
     }
     setBusy(null);
   };
+
+  const choose = (next) => {
+    if (next === avatar) setOpen(null);
+    else change(() => updateUserProfile({ avatar: next }).then(() => next));
+  };
+  const usePhoto = (data) => change(() => apiRequest('/api/people/me/photo', 'POST', { data }).then((r) => r.avatar));
 
   const save = async (e) => {
     e.preventDefault();
@@ -101,6 +110,8 @@ export default function ProfileForm() {
         </div>
       </div>
 
+      {removedAt && <p role="status" className="text-sm text-textMain">Your reviewer removed your photo. Pick a picture, or use a different photo.</p>}
+
       <form onSubmit={save} className="flex flex-col gap-4">
         <FormField label="Display name" hint="Also on your readiness certificate.">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={DISPLAY_NAME_MAX} disabled={saving} autoComplete="name" />
@@ -122,7 +133,7 @@ export default function ProfileForm() {
       </form>
 
       <Suspense fallback={null}>
-        {open === 'picker' && <PicturePicker name={savedName || currentUser?.email} current={avatar} busy={busy === 'picture'} onUse={choose} onClose={() => setOpen(null)} />}
+        {open === 'picker' && <PicturePicker name={savedName || currentUser?.email} current={avatar} busy={busy === 'picture'} onUse={choose} onUsePhoto={usePhoto} onClose={() => setOpen(null)} />}
         {open === 'card' && <ProfileCard uid={currentUser?.uid} name={savedName || 'You'} avatar={avatar} onClose={() => setOpen(null)} />}
       </Suspense>
     </div>
