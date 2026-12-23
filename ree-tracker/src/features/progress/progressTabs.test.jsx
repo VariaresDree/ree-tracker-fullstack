@@ -33,6 +33,8 @@ vi.mock('../../services/dbQueries', () => ({
   // Overview › Your journey (its own tests are JourneyCard.test.jsx).
   fetchReadinessHistory: () => Promise.resolve(null),
   fetchForecastHistory: () => Promise.resolve(null),
+  // Overview › Achievements.
+  fetchMockHistory: () => Promise.resolve([{ id: 'm1' }]),
 }));
 
 const { default: OverviewTab } = await import('./OverviewTab');

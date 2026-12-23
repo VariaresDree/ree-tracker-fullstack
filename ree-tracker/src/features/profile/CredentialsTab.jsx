@@ -1,6 +1,6 @@
 // src/features/profile/CredentialsTab.jsx
 //
-// Account › Achievements: the readiness certificate, unlocked at a Board
+// Progress › Overview, under Achievements: the readiness certificate, unlocked at a Board
 // Readiness Index of 70 — the same composite the Today card shows
 // (/api/readiness). It used to fall back to an ability-only (θ+3)/6 figure
 // while the real score loaded, or whenever it couldn't, so the button could

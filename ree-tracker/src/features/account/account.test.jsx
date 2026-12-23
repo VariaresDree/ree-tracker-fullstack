@@ -64,6 +64,17 @@ describe('ExamPlanForm — the one editor for the exam date and daily target', (
         await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
     });
 
+    it('in Settings, offers to save only once there is something to', async () => {
+        render(<ExamPlanForm offerPlan saveWhenChanged />);
+        expect(screen.queryByRole('button', { name: 'Save exam plan' })).toBeNull();
+        fireEvent.change(screen.getByLabelText('Daily target'), { target: { value: '80' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save exam plan' }));
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Save exam plan' })).toBeNull());
+        // Asking for a plan with nothing else changed is something to save, too.
+        fireEvent.click(screen.getByRole('checkbox', { name: /Plan my weeks/ }));
+        expect(screen.getByRole('button', { name: 'Save exam plan' })).toBeInTheDocument();
+    });
+
     it('shows the per-subject split of the target', () => {
         render(<ExamPlanForm />);
         expect(screen.getByText(/Mathematics 12 · ESAS 15 · EE 23/)).toBeInTheDocument();

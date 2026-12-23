@@ -1,5 +1,5 @@
 // src/hooks/useAppearance.js
-// Keeps the page in the chosen theme and background (Account › Appearance):
+// Keeps the page in the chosen theme and background (Settings › Look):
 // the data-theme and data-texture attributes on <html> that styles/index.css
 // keys on. The pre-paint script in index.html applies them first; this
 // re-applies them when the store restores or changes them. Used by every

@@ -193,7 +193,7 @@ export function mergeServerIntoStats(savedStats, sqlData, today = todayManila())
     avatar: sqlData.profile && 'avatar' in sqlData.profile ? sqlData.profile.avatar : (stats?.avatar ?? null),
     photoRemoved: !!sqlData.profile?.photoRemoved, // an admin took their photo down (Today says so)
     // Reports an admin answered that the learner hasn't looked at (Today links
-    // to Account › Your reports). The server's count, or none.
+    // to Library › Notebook › Reports). The server's count, or none.
     reportsAnswered: Number(sqlData.profile?.reportsAnswered) || 0,
     ...mergeGauntlet(stats, sqlData.profile),
     cloudTimestamp: Date.now(),

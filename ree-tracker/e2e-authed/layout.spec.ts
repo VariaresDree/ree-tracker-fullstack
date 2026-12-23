@@ -60,9 +60,9 @@ test("on a phone, the account menu opens over a session's toolbar", async ({ pag
   // Scrolled, so the sticky toolbar sits just under the header, where the menu opens.
   await page.evaluate(() => window.scrollTo(0, 300));
   await page.getByRole('button', { name: 'Account menu' }).click();
-  const account = page.getByRole('link', { name: 'Account', exact: true });
+  const account = page.getByRole('link', { name: 'Settings', exact: true });
   await expect(account).toBeVisible();
   const box = (await account.boundingBox())!;
   const onTop = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.textContent?.trim(), [box.x + box.width / 2, box.y + box.height / 2]);
-  expect(onTop).toBe('Account');
+  expect(onTop).toBe('Settings');
 });

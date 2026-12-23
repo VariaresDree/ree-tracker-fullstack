@@ -168,7 +168,7 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
             }),
 
             // This learner's reports an admin has answered that they haven't
-            // looked at yet: Today links to Account › Your reports.
+            // looked at yet: Today links to Library › Notebook › Reports.
             prisma.questionFlag.count({ where: { userId: uid, resolvedAt: { not: null }, seenAt: null } }),
         ]);
 

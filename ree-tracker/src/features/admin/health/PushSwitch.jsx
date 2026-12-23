@@ -42,7 +42,7 @@ export default function PushSwitch() {
         <div className="min-w-0">
           <h3 id="health-push" className="text-h3 text-textMain">Push reminders</h3>
           <p className="text-xs text-muted2 mt-1">
-            The daily reminder learners turn on in Account › Notifications: a streak about to break, the reviews due, or today’s plan, at their hour. Off, nothing is sent.
+            The daily reminder learners turn on in Settings › Alerts and privacy: a streak about to break, the reviews due, or today’s plan, at their hour. Off, nothing is sent.
           </p>
         </div>
         {on !== null && (

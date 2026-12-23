@@ -2,7 +2,7 @@
 //
 // Today's first-run step for a new learner with no exam date: the date (the
 // countdown and the study plan run from it) and the daily target (it was a
-// silent 50 nobody chose). The same form as Account › Exam plan, with the
+// silent 50 nobody chose). The same form as Settings › You, with the
 // offer to build the study plan. Shown after the placement prompt, never
 // beside it; "Later" hides it for this account on this device.
 import { useState } from 'react';

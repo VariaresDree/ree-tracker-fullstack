@@ -1,6 +1,6 @@
 # The next list: speed, Library, Admin, Settings and structure
 
-Asked for by the owner on 2026-12-23. **Status: waiting for the owner's approval**, except part A's first three rows, which are done.
+Asked for by the owner on 2026-12-23. **Status: approved** (merged with the list on 2026-12-23, "continue"). Part A's first three rows are done, and phase 1, Settings, is [designed](2026-12-23-settings-pages-design.md) and built.
 
 It rests on a look at every screen on a phone (390 px) and a desktop (1280 px), taken with made-up data, a real build, and
 the live database's own counters, read only.
@@ -82,4 +82,4 @@ Units and tools' second batch and the moving drawings are already approved and g
 
 [`NEXT_STEPS.md`](../../NEXT_STEPS.md) shows five learners answered anything in the last two weeks. This list makes the app
 better for whoever is there. What brings people back is separate: **a way back in** and **the short subject first** are
-merged (#463), and **battle nights** is still queued. My advice is to build battle nights before phase 1.
+merged (#463), and so is **battle nights** (#466): an admin sets the first one in Exams › Battles.

@@ -1,6 +1,6 @@
 // src/features/account/AppVersion.jsx
 //
-// Account › About this app: which build this device is running, and a way to
+// Settings › Sign-in › About this app: which build this device is running, and a way to
 // ask for a newer one now. A device that missed an update used to look
 // exactly like one that had it (services/appUpdate.js).
 import { useState } from 'react';

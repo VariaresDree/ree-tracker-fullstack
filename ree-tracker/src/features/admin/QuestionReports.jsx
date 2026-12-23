@@ -64,7 +64,7 @@ function ReportCard({ item, busy, onEdit, onResolve }) {
             <div className="mt-2 leading-relaxed min-w-0"><ExplanationBody text={q.fixedExplanation} /></div>
           </details>
         )}
-        <FormField label="Note to the learners (optional)" hint="They see it in Account › Your reports, with what you did.">
+        <FormField label="Note to the learners (optional)" hint="They see it in Library › Notebook › Reports, with what you did.">
           <Input value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder="The key is now B: the old one used the wrong formula." />
         </FormField>
         <div className="flex flex-wrap gap-2">
@@ -157,7 +157,7 @@ export default function QuestionReports({ onCount, onClosed }) {
           <Flag size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-reeAmber-text)' }} /> Learners’ reports
         </h3>
         <p className="text-xs text-muted2">
-          Every question a learner reported, most-reported first. Three reports take a question out of the bank on their own; one or two wait here. Closing them keeps the record, and the learners see what you did in Account › Your reports.
+          Every question a learner reported, most-reported first. Three reports take a question out of the bank on their own; one or two wait here. Closing them keeps the record, and the learners see what you did in Library › Notebook › Reports.
         </p>
       </header>
       <SegmentedControl label="Subject" size="sm" value={subject} onChange={(s) => { setPage({ status: 'loading', items: [], total: 0 }); setSubject(s); }} options={SUBJECTS} />

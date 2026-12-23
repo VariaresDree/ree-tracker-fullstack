@@ -87,7 +87,7 @@ export default function Sidebar() {
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const name = currentUser?.displayName || 'Reviewer';
   // Log out was only in the phone header's menu; on a desktop it took a trip
-  // to Account › Sign-in & security.
+  // to Settings › Sign-in.
   const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   return (
@@ -135,7 +135,7 @@ export default function Sidebar() {
         )}
       </nav>
 
-      {/* Nothing here while all is well; the panel is in Account › Offline & sync. */}
+      {/* Nothing here while all is well; the panel is in Settings › Offline and storage. */}
       <div className={cn('shrink-0 flex justify-center', connection.notice && 'border-t border-border2 px-3 py-2')}>
         <ConnectionNotice status={connection} rail={collapsed} />
       </div>

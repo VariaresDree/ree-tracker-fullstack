@@ -1,6 +1,6 @@
 // src/features/backup/BackupSettings.jsx
 //
-// Account › Your data: one file holding your device files, quizzes and account records,
+// Settings › Your data: one file holding your device files, quizzes and account records,
 // and a way back from it. A restore shows what it would do first, adds only what's
 // missing, and never brings back graded answers.
 import { useEffect, useState } from 'react';

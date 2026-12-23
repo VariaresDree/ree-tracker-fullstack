@@ -8,7 +8,7 @@
 // Platform behavior:
 //   • Native (Capacitor): applyDailyReminder, from the server or the device.
 //   • A browser that can: signs it up for Web Push (services/webReminder), the
-//     same as Account › Notifications. It also gets the push a new assigned
+//     same as Settings › Alerts and privacy. It also gets the push a new assigned
 //     exam sends.
 //   • iOS in a browser tab: no push there, so it explains Add to Home Screen.
 //   • Any other browser has nothing to turn on, so nothing shows.

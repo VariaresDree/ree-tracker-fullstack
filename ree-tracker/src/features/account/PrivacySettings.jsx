@@ -1,6 +1,6 @@
 // src/features/account/PrivacySettings.jsx
 //
-// Account › Privacy: whether others see you as "Online" and "Active
+// Settings › Alerts and privacy: whether others see you as "Online" and "Active
 // today" in Rankings, and its Today list (being on it says you studied
 // today). You still appear in This week and Overall.
 // The saved value comes from the profile (GET /api/user/profile replies

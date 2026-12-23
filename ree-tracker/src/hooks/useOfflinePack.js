@@ -3,9 +3,9 @@
 // first use (when online) it silently builds/refreshes the pack if it's missing
 // or stale, so a user who later goes offline already has questions cached,
 // unless they turned automatic downloads off. Also exposes a manual refresh for
-// Account › Offline & sync.
+// Settings › Offline and storage.
 //
-// One state for the whole app. The shell and Account › Offline & sync used to
+// One state for the whole app. The shell and Settings › Offline and storage used to
 // keep their own: both could start a download of the same pack
 // at once, and one said "Syncing…" while the other didn't.
 import { useEffect, useSyncExternalStore } from 'react';

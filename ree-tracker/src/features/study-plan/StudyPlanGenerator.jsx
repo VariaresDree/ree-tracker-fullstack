@@ -1,7 +1,7 @@
 // src/features/study-plan/StudyPlanGenerator.jsx
 //
 // Progress › Study plan: builds the next six weeks of tasks from mastery and
-// the PRC weights. The exam date is read here and set in Account › Exam plan.
+// the PRC weights. The exam date is read here and set in Settings › You.
 //
 // "Clear plan" asks first (it deletes every generated task, ticked or not, in
 // one tap), the subject chips say whether they're on, and it is built from the

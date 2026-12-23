@@ -21,7 +21,7 @@ import { planTopics } from '../study-plan/planTopics';
 const MIN_TARGET = 10;
 const MAX_TARGET = 500;
 
-export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Save exam plan', offerPlan = false }) {
+export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Save exam plan', offerPlan = false, saveWhenChanged = false }) {
   const { stats, saveExamConfig, dynamicTOS } = useStore(useShallow((s) => ({ stats: s.stats, saveExamConfig: s.saveExamConfig, dynamicTOS: s.dynamicTOS })));
   const [examDate, setExamDate] = useState(stats?.examDate || '');
   const [dailyTarget, setDailyTarget] = useState(String(stats?.dailyTarget || 50));
@@ -29,6 +29,8 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
   // have a plan they've been working through, and saving shouldn't replace it
   // unasked.
   const [makePlan, setMakePlan] = useState(() => !stats?.examDate);
+  // What's saved, to tell whether there is anything to save.
+  const [start, setStart] = useState({ examDate, dailyTarget, makePlan });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +38,8 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
   const validTarget = Number.isInteger(target) && target >= MIN_TARGET && target <= MAX_TARGET;
   const split = validTarget ? apportionItems(target, DEFAULT_SYLLABUS_WEIGHTS) : null;
   const days = examDate ? daysToExam(examDate) : null;
+
+  const changed = examDate !== start.examDate || dailyTarget !== start.dailyTarget || makePlan !== start.makePlan;
 
   const save = async (e) => {
     e.preventDefault();
@@ -48,6 +52,7 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
     try {
       const saved = await saveExamConfig({ examDate: examDate || null, dailyTarget: target });
       onDirtyChange?.(false);
+      setStart({ examDate, dailyTarget, makePlan });
       let planned = null;
       // The plan needs the date and a connection; the exam plan itself doesn't.
       if (offerPlan && makePlan && examDate && days > 0 && !saved?.queued) {
@@ -87,7 +92,7 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
           </span>
         </label>
       )}
-      <Button type="submit" loading={saving} disabled={saving} className="self-start">{submitLabel}</Button>
+      {(!saveWhenChanged || saving || changed) && <Button type="submit" loading={saving} disabled={saving} className="self-start">{submitLabel}</Button>}
     </form>
   );
 }

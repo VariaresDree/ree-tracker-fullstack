@@ -1,6 +1,6 @@
 // src/features/people/ProfileForm.jsx
 //
-// Account › Your profile: what other learners see. The picture saves when it's
+// Settings › You: what other learners see. The picture saves when it's
 // picked; the words have one Save. The bio and school are read from the account
 // first, and stay closed when that fails, so blanks can't be saved over them.
 import { Suspense, useEffect, useState } from 'react';
@@ -129,7 +129,7 @@ export default function ProfileForm() {
           on={saved && !saving ? words.showExam : null}
           onChange={() => { if (saved) set('showExam')(!words.showExam); }}
         />
-        <Button type="submit" className="self-start" loading={saving} disabled={!!busy || (!wanted && !!savedName) || Object.keys(changes).length === 0}>Save profile</Button>
+        {(saving || Object.keys(changes).length > 0) && <Button type="submit" className="self-start" loading={saving} disabled={!!busy || (!wanted && !!savedName)}>Save profile</Button>}
       </form>
 
       <Suspense fallback={null}>

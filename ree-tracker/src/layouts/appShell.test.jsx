@@ -93,7 +93,7 @@ describe('phone shell', () => {
         const avatar = screen.getByRole('button', { name: 'Account menu' });
         fireEvent.click(avatar);
         expect(avatar).toHaveAttribute('aria-expanded', 'true');
-        expect(document.activeElement).toHaveTextContent('Account');
+        expect(document.activeElement).toHaveTextContent('Settings');
         expect(screen.queryByRole('link', { name: /admin/i })).toBeNull();
 
         fireEvent.keyDown(document, { key: 'Escape' });

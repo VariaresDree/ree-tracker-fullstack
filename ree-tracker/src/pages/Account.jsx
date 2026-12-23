@@ -1,30 +1,28 @@
 // src/pages/Account.jsx
 //
-// Everything about you and this device, in one place: profile, exam plan (the
-// only editor for the exam date and daily target), appearance, notifications,
-// offline & sync, the placement test, achievements, your data, and sign-in &
-// security. It replaces Profile, which mixed these settings in with analytics
-// and the planner (now in Progress) and an admin tool (now in Admin).
-// Sections have anchors (/account#offline) so other screens can link straight
-// to one.
+// Settings, as a list of short pages. It was one page of eleven sections, eight and a
+// half screens long on a phone. A phone shows the list, then the page picked; a wide
+// screen keeps the list beside it. Sections keep their old links (/account#offline),
+// which the rest of the app and notices already on people's phones use: the page they
+// are on now opens. The exam plan here is the only editor for the exam date and target.
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useShallow } from 'zustand/react/shallow';
 import { useAuth } from '../contexts/AuthContext';
 import { useStore } from '../store/useStore';
-import { useDragScroll } from '../hooks/useDragScroll';
+import { useOpened } from '../hooks/useOpened';
 import { syncDashboardStats } from '../services/analyticsSync';
-import { Page, PageHeader, Card, CardTitle, Button, Skeleton } from '../components/ui';
+import { THEMES } from '../theme/themes';
+import { Page, PageHeader, Card, CardTitle, Button, Skeleton, cn } from '../components/ui';
+import { Bell, ChevronLeft, ChevronRight, Cloud, Download, Lock, Palette, Shield, User } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { lazy } from '../utils/lazyWithRetry';
-import { fadeMask, useScrollFades } from '../components/ui/scrollFade';
+import { daysToExam } from '../features/today/todayActions';
 import ThemingArchitecture from '../features/profile/ThemingArchitecture';
-import CredentialsTab from '../features/profile/CredentialsTab';
 import ExamPlanForm from '../features/account/ExamPlanForm';
 import NotificationSettings from '../features/account/NotificationSettings';
 import OfflineSyncSettings from '../features/account/OfflineSyncSettings';
-import Milestones from '../features/account/Milestones';
 import DataSettings from '../features/account/DataSettings';
 import ProfileForm from '../features/people/ProfileForm';
 import PrivacySettings from '../features/account/PrivacySettings';
@@ -32,27 +30,23 @@ import SecuritySettings from '../features/account/SecuritySettings';
 import AppVersion from '../features/account/AppVersion';
 import { forgetTourSeen, tourSeen } from '../features/onboarding/tourKey';
 
-// Lazy: it brings the quiz parser, and most visits to Account never use it.
+// Lazy: it brings the quiz parser, and most visits to Settings never use it.
 const BackupSettings = lazy(() => import('../features/backup/BackupSettings'));
-const YourReports = lazy(() => import('../features/account/YourReports'));
 
-// Jump links to each section: Account is nine sections long, and on a phone
-// "Sign-in & security" was a long scroll down with no way to see what was there.
-// One row that scrolls sideways and stays in view, so you can jump from anywhere.
-// They wrapped to 200px at the top of the page and were gone once you scrolled.
-// Touch scrolls the row and a mouse drags it. The edges fade where there's more.
-const SECTIONS = [
-  ['profile', 'Profile'],
-  ['exam-plan', 'Exam plan'],
-  ['appearance', 'Appearance'],
-  ['notifications', 'Notifications'],
-  ['privacy', 'Privacy'],
-  ['offline', 'Offline & sync'],
-  ['placement', 'Placement test'],
-  ['achievements', 'Achievements'],
-  ['reports', 'Your reports'],
-  ['data', 'Your data'],
-  ['security', 'Sign-in & security'],
+// `sections`: the links that open each page. The first is the page's own.
+const PAGES = [
+  { id: 'you', label: 'You', icon: User, sections: ['profile', 'exam-plan'] },
+  { id: 'look', label: 'Look', icon: Palette, sections: ['appearance'] },
+  { id: 'alerts', label: 'Alerts and privacy', icon: Bell, sections: ['notifications', 'privacy'] },
+  { id: 'storage', label: 'Offline and storage', icon: Cloud, sections: ['offline'] },
+  { id: 'data', label: 'Your data', icon: Download, sections: ['data'] },
+  { id: 'sign-in', label: 'Sign-in', icon: Lock, sections: ['security', 'about'] },
+];
+// Not settings, so they live with what they're about (2026-12-23). Old links follow them.
+const MOVED = [
+  { id: 'achievements', label: 'Achievements', to: '/progress?tab=overview#achievements' },
+  { id: 'reports', label: 'Your reports', to: '/library?tab=notebook&view=reports' },
+  { id: 'placement', label: 'Placement test', to: '/diagnostic' },
 ];
 
 // Getting started back on Today, on every device (it's kept on the account).
@@ -79,9 +73,10 @@ function TourAgain({ uid, skipped }) {
   );
 }
 
-function Section({ id, title, description, children }) {
+// `first`: the page around it carries its link, so opening it starts at the page's top.
+function Section({ id, title, description, first = false, children }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-[calc(var(--sticky-top,0.75rem)+3.75rem)]">
+    <section id={first ? undefined : id} aria-labelledby={`${id}-title`} className="scroll-mt-20">
       <Card className="p-4 sm:p-5 flex flex-col gap-3">
         <div>
           <CardTitle size="lg" id={`${id}-title`}>{title}</CardTitle>
@@ -93,15 +88,48 @@ function Section({ id, title, description, children }) {
   );
 }
 
+function examLine(examDate) {
+  const days = examDate ? daysToExam(examDate) : null;
+  if (days === null) return 'Profile, and your exam date to set';
+  if (days < 0) return 'Your exam date has passed';
+  return days === 0 ? 'Your exam is today' : `${days} ${days === 1 ? 'day' : 'days'} to your exam`;
+}
+
+const ROW = 'group flex items-center gap-3 min-h-14 px-3 py-2 rounded-[var(--radius-default)] border border-transparent text-left transition-colors hover:bg-surface2 aria-[current]:lg:bg-surface2 aria-[current]:lg:border-border';
+
+function Row({ icon: Icon, label, detail, ...link }) {
+  return (
+    <Link className={ROW} {...link}>
+      <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted2 group-aria-[current]:lg:text-[var(--accent-text)]" />
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-medium text-textMain">{label}</span>{' '}
+        <span className="block text-xs text-muted2 [overflow-wrap:anywhere]">{detail}</span>
+      </span>
+      <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted lg:hidden" />
+    </Link>
+  );
+}
+
 export default function Account() {
   const { currentUser, isAdmin } = useAuth();
   const { hash } = useLocation();
-  const stripRef = useRef(null);
-  const drag = useDragScroll();
-  const { fade, onScroll } = useScrollFades(stripRef);
   const { stats, theme, setTheme, plainBackground, setPlainBackground } = useStore(useShallow((s) => ({
     stats: s.stats, theme: s.theme, setTheme: s.setTheme, plainBackground: s.plainBackground, setPlainBackground: s.setPlainBackground,
   })));
+
+  const section = hash.slice(1);
+  const picked = PAGES.find((p) => p.sections.includes(section));
+  const page = picked || PAGES[0]; // beside the list on a wide screen, before anything is picked
+  const opened = useOpened(page.id);
+
+  // The keyboard follows to a page opened from the list, not to the one a visit starts on.
+  const pageRef = useRef(null);
+  const shown = useRef(picked?.id);
+  useEffect(() => {
+    if (shown.current === picked?.id) return;
+    shown.current = picked?.id;
+    if (picked) pageRef.current?.focus({ preventScroll: true });
+  }, [picked]);
 
   // The exam plan form is keyed on the saved values, so a change saved
   // elsewhere re-seeds it — but not while it's being edited: stats landing
@@ -111,75 +139,49 @@ export default function Account() {
   const [planKey, setPlanKey] = useState(liveKey);
   if (!planDirty && planKey !== liveKey) setPlanKey(liveKey);
 
-  // Achievements and the exam plan read store stats; hydrate them from the
-  // server aggregate so a new device isn't blank.
+  // The exam plan reads store stats; hydrate them from the server aggregate so
+  // a new device isn't blank.
   useEffect(() => {
     if (currentUser?.uid && navigator.onLine) syncDashboardStats(currentUser.uid).catch(() => {});
   }, [currentUser?.uid]);
 
-  return (
-    <Page width="narrow">
-      <PageHeader title="Account" subtitle={currentUser?.email || undefined} />
+  const moved = MOVED.find((m) => m.id === section);
+  if (moved) return <Navigate to={moved.to} replace />;
 
-      {/* The fade is on the inner row, so the sticky background behind it stays
-          whole and the page doesn't show through as it scrolls under. */}
-      <nav aria-label="Account sections" className="sticky top-[var(--sticky-top,0.75rem)] z-20 py-2 rounded-[var(--radius-default)] bg-bg/90 backdrop-blur-sm reduce-transparency:bg-bg reduce-transparency:backdrop-blur-none">
-        <div ref={stripRef} onScroll={onScroll} {...drag} style={fadeMask(fade)} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[...SECTIONS, ...(isAdmin ? [['admin', 'Admin']] : [])].map(([id, label]) => (
-            <Link
-              key={id}
-              to={{ hash: id }}
-              aria-current={hash === `#${id}` ? 'location' : undefined}
-              className="touch-target shrink-0 whitespace-nowrap inline-flex items-center px-3 py-1.5 rounded-full border border-border bg-surface2 text-xs font-medium text-muted2 hover:text-textMain hover:bg-surface3 aria-[current]:text-[var(--accent-text)] aria-[current]:border-[color-mix(in_srgb,var(--accent)_45%,transparent)] transition-colors"
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
-      </nav>
+  const details = {
+    you: examLine(stats?.examDate),
+    look: THEMES.find((t) => t.id === theme)?.label || 'Theme and background',
+    alerts: 'Reminders, and who sees you online',
+    storage: 'Questions saved here, and the space used',
+    data: 'Back up, restore or delete',
+    'sign-in': currentUser?.email || 'Password and log out',
+  };
 
-      <Section id="profile" title="Your profile" description="What other learners see when they open you in Rankings or a battle.">
-        <ProfileForm />
-      </Section>
-
-      <Section id="exam-plan" title="Exam plan" description="Your board exam date and how many questions a day you aim for. Today, the forecast and your study plan all use these.">
-        <ExamPlanForm key={planKey} onDirtyChange={setPlanDirty} offerPlan />
-      </Section>
-
-      <Section id="appearance" title="Appearance">
+  const bodies = {
+    you: (
+      <>
+        <Section first id="profile" title="Your profile" description="What other learners see when they open you in Rankings or a battle.">
+          <ProfileForm />
+        </Section>
+        <Section id="exam-plan" title="Exam plan" description="Your board exam date and how many questions a day you aim for. Today, the forecast and your study plan all use these.">
+          <ExamPlanForm key={planKey} onDirtyChange={setPlanDirty} offerPlan saveWhenChanged />
+        </Section>
+      </>
+    ),
+    look: (
+      <Section first id="appearance" title="Appearance">
         <ThemingArchitecture theme={theme} setTheme={setTheme} plainBackground={plainBackground} setPlainBackground={setPlainBackground} />
       </Section>
-
-      <Section id="notifications" title="Notifications">
-        <NotificationSettings />
-      </Section>
-
-      <Section id="privacy" title="Privacy">
-        <PrivacySettings />
-      </Section>
-
-      <Section id="offline" title="Offline & sync">
-        <OfflineSyncSettings />
-      </Section>
-
-      <Section id="placement" title="Placement test" description="About 19 adaptive questions that place each subject against the PRC passing marks. Retake it any time.">
-        <Button as={Link} to="/diagnostic" variant="secondary" className="self-start">Open placement test</Button>
-      </Section>
-
-      <Section id="achievements" title="Achievements">
-        <Milestones />
-        <CredentialsTab currentUser={currentUser} />
-      </Section>
-
-      <Section id="reports" title="Your reports" description="Questions you reported with Report a problem, and what was done about each.">
-        <ErrorBoundary name="Your reports">
-          <Suspense fallback={<Skeleton className="h-24" />}>
-            <YourReports />
-          </Suspense>
-        </ErrorBoundary>
-      </Section>
-
-      <Section id="data" title="Your data">
+    ),
+    alerts: (
+      <>
+        <Section first id="notifications" title="Notifications"><NotificationSettings /></Section>
+        <Section id="privacy" title="Privacy"><PrivacySettings /></Section>
+      </>
+    ),
+    storage: <Section first id="offline" title="Offline & sync"><OfflineSyncSettings /></Section>,
+    data: (
+      <Section first id="data" title="Your data">
         <div className="flex flex-col gap-5 min-w-0">
           <ErrorBoundary name="Backup">
             <Suspense fallback={<Skeleton className="h-40" />}>
@@ -191,21 +193,63 @@ export default function Account() {
           </div>
         </div>
       </Section>
-
-      <Section id="security" title="Sign-in & security">
-        <SecuritySettings />
-      </Section>
-
-      <Section id="about" title="About this app">
-        <TourAgain uid={currentUser?.uid} skipped={!!stats?.tourDoneAt || tourSeen(currentUser?.uid)} />
-        <AppVersion />
-      </Section>
-
-      {isAdmin && (
-        <Section id="admin" title="Admin" description="Question bank, explanation review, formula cards and handouts.">
-          <Button as={Link} to="/admin" variant="secondary" className="self-start">Open admin tools</Button>
+    ),
+    'sign-in': (
+      <>
+        <Section first id="security" title="Sign-in & security"><SecuritySettings /></Section>
+        <Section id="about" title="About this app">
+          <TourAgain uid={currentUser?.uid} skipped={!!stats?.tourDoneAt || tourSeen(currentUser?.uid)} />
+          <AppVersion />
         </Section>
-      )}
+      </>
+    ),
+  };
+
+  return (
+    <Page>
+      <PageHeader title="Settings" className={picked ? 'max-lg:hidden' : undefined} />
+      {picked && <h1 className="sr-only lg:hidden">Settings</h1>}
+
+      <div className="lg:grid lg:grid-cols-[16rem_minmax(0,42rem)] lg:gap-8 lg:items-start">
+        <nav aria-label="Settings" className={cn('flex flex-col gap-5 lg:sticky lg:top-4', picked && 'max-lg:hidden')}>
+          <ul className="flex flex-col gap-1">
+            {PAGES.map((p) => (
+              <li key={p.id}>
+                <Row icon={p.icon} label={p.label} detail={details[p.id]} to={{ pathname: '/account', hash: p.sections[0] }} aria-current={p === page ? 'page' : undefined} />
+              </li>
+            ))}
+            {isAdmin && <li><Row icon={Shield} label="Admin" detail="Questions, learners and the app’s health" to="/admin" /></li>}
+          </ul>
+          <div className="flex flex-col gap-1 px-3">
+            <p className="text-xs text-muted2">Moved out of Settings</p>
+            <ul className="flex flex-wrap gap-x-4">
+              {MOVED.map((m) => (
+                <li key={m.id}><Link to={m.to} className="inline-flex items-center pointer-coarse:min-h-11 text-sm text-[var(--accent-text)] underline underline-offset-2">{m.label}</Link></li>
+              ))}
+            </ul>
+          </div>
+        </nav>
+
+        <div data-testid="settings-page" className={cn('min-w-0', !picked && 'max-lg:hidden')}>
+          <Link to="/account" className="lg:hidden inline-flex items-center gap-1 min-h-11 mb-2 text-sm font-medium text-muted2 hover:text-textMain">
+            <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> All settings
+          </Link>
+          {PAGES.filter((p) => opened.has(p.id)).map((p) => (
+            <div
+              key={p.id}
+              id={p === page ? p.sections[0] : undefined}
+              ref={p === page ? pageRef : undefined}
+              role="region"
+              aria-label={`${p.label} settings`}
+              tabIndex={-1}
+              hidden={p !== page}
+              className={p === page ? 'flex flex-col gap-6 min-w-0 outline-hidden scroll-mt-40' : undefined}
+            >
+              {bodies[p.id]}
+            </div>
+          ))}
+        </div>
+      </div>
     </Page>
   );
 }

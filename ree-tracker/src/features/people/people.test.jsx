@@ -220,7 +220,8 @@ describe('ProfileForm', () => {
     wrap(<ProfileForm />);
     const bio = await screen.findByLabelText('Bio');
     await waitFor(() => expect(bio).toHaveValue('Hello'));
-    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    // Nothing to save yet, so nothing offering to.
+    expect(screen.queryByRole('button', { name: 'Save profile' })).toBeNull();
     fireEvent.change(bio, { target: { value: 'EE reviewee' } });
     expect(screen.getByText('149 characters left')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Rey S.' } });
@@ -233,7 +234,7 @@ describe('ProfileForm', () => {
     finish({ user: { displayName: 'Rey S.', bio: 'EE reviewee', school: null, showExam: true } });
     await waitFor(() => expect(auth.updateDisplayName).toHaveBeenCalledWith('Rey S.'));
     await waitFor(() => expect(bio).toHaveValue('EE reviewee'));
-    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save profile' })).toBeNull();
   });
 
   it('an account with no name can still save a bio', async () => {

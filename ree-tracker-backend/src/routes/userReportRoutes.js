@@ -1,5 +1,5 @@
 // A learner's own reports on questions ("Report a problem"), and what an admin
-// did with each (Account › Your reports). Before, a report went nowhere the
+// did with each (Library › Notebook › Reports). Before, a report went nowhere the
 // learner could see, and until 2026-11-12 nowhere an admin could either.
 //
 // Mounted under /api/user, so the service worker never caches it (per-user

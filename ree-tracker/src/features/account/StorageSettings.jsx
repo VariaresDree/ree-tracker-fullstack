@@ -1,6 +1,6 @@
 // src/features/account/StorageSettings.jsx
 //
-// Account › Offline & sync: what's on this device, whether the browser may clear it,
+// Settings › Offline and storage: what's on this device, whether the browser may clear it,
 // and a plain table of where each kind of data lives. The app says what isn't safe:
 // a browser can clear a whole site's data under storage pressure, and iOS can after
 // seven days without use unless the app is installed.
