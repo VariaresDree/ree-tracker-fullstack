@@ -4,9 +4,11 @@
 // boardMath.js, drawn where a picture helps. Drawn in theme colours, except the
 // resistor's bands, which are facts about the part.
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, FormField, Grid, Input, Select, SegmentedControl } from '../../components/ui';
-import { ChevronLeft, Star } from '../../components/ui/icons';
+import { ChevronLeft, Play, Star } from '../../components/ui/icons';
+import { drillPreset, launchPractice } from '../active-recall/presets';
+import EquationTool from './EquationTool';
 import IconTile from './IconTile';
 import OnThisPage, { JUMP_TARGET } from './OnThisPage';
 import { TOOL_GROUPS, TOOLS } from './toolList';
@@ -418,6 +420,7 @@ function ResistorTool() {
 
 // ---- The list ---------------------------------------------------------------
 
+// The rest are described as data and share EquationTool.
 const TOOL_VIEW = {
   equivalents: EquivalentsTool, triangle: PowerTriangleTool, phasor: PhasorTool, threephase: ThreePhaseTool,
   deltawye: DeltaWyeTool, perunit: PerUnitTool, awg: AwgTool, resistor: ResistorTool,
@@ -438,7 +441,8 @@ function ToolTiles({ id, label, tools, onTool }) {
   );
 }
 
-export default function BoardTools({ tool, onTool }) {
+export default function BoardTools({ tool, onTool, onCalculator }) {
+  const navigate = useNavigate();
   const { pinned, recent, used, togglePin } = useToolsMemory();
   const open = TOOLS.find((t) => t.id === tool);
   const openId = open?.id;
@@ -458,7 +462,15 @@ export default function BoardTools({ tool, onTool }) {
             <Star size={16} strokeWidth={1.75} fill={isPinned ? 'currentColor' : 'none'} aria-hidden="true" />
           </Button>
         </div>
-        <View key={open.id} />
+        {View ? <View key={open.id} /> : <EquationTool key={open.id} id={open.id} onCalculator={onCalculator} />}
+        {open.topic && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button variant="secondary" onClick={() => launchPractice(navigate, drillPreset({ topic: open.topic, subject: open.subject }))}>
+              <Play size={15} strokeWidth={1.75} aria-hidden="true" /> Try board problems
+            </Button>
+            <span className="text-sm text-muted2">10 from {open.topic}</span>
+          </div>
+        )}
       </div>
     );
   }

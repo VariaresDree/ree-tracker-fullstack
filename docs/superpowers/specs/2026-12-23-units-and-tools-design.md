@@ -5,16 +5,18 @@ Phase 5 of the approved [improvement list](2026-12-22-improvement-list-and-phase
 ## Batch 1: finding things, and one shape for every tool
 
 - **One search** above every view: units, tools, shapes, prefixes and constants, matching every word in any order, and what a tool is for as well as its name. A constant shows its value in the results.
-- **Tools by the kind of problem:** circuits, power systems, every subject; machines, thermodynamics, fluids, mechanics and economics join as their tools do. Pinned tools and the last four used come first, on this device.
-- **Every tool the same way:** leave one value blank and it's solved for; a drawing where one helps; the formula, then the formula with your numbers in it; copy the answer; and practise that topic.
+- **Tools by the kind of problem:** circuits, machines, power systems, thermodynamics and fluids, mechanics of materials, economics, every subject. Pinned tools and the last four used come first, on this device.
+- **One screen for every new tool:** leave one value blank and it's solved for (or pick it under Find); a drawing where one helps, redrawn as the numbers change; the formula, then the formula with your numbers in it; copy the answer or open the sum in the calculator; and board problems on that topic.
 
-## Batch 2: the first new tools
+### The first new tools
 
 Series and parallel RLC with resonance, motor speed and slip, transformer ratio and regulation, power-factor correction, voltage drop, compound-interest factors, ideal gas and its processes, Bernoulli with Reynolds and head loss, stress, strain and simple beams.
 
 Every number is checked against a published value, and each tool takes SI or English units.
 
-## Batch 3: calculator and drill
+## Batch 2: the older tools, the calculator and drill
+
+The eight older tools move to the same screen where it fits them (per unit, three-phase, the power triangle).
 
 Complex numbers, equation solver, nCr and nPr, base-N; and quick "convert this" rounds that don't count toward progress.
 

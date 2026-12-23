@@ -4,10 +4,10 @@
 // third of a phone, and a tone by group, so the groups read apart at a glance. The
 // full name stays the tile's accessible name. conversion.test.js fails on a gap.
 import {
-  Activity, ArrowDownToLine, AudioWaveform, BatteryCharging, BatteryFull, BookOpen, Box, Cable, CarFront, Clock,
+  Activity, ArrowDownToLine, AudioWaveform, BatteryCharging, BatteryFull, BookOpen, Box, Cable, CalendarDays, CarFront, Clock,
   Compass, Droplet, Droplets, Fan, FastForward, Flame, FlaskConical, Gauge, Grid3x3, HardDrive, Layers, Lightbulb,
   Magnet, MoveRight, Network, Orbit, Package, Palette, Percent, RectangleVertical, RotateCw, Ruler, Shell, Square,
-  Sun, Thermometer, ThermometerSun, Triangle, TriangleRight, Volume2, Waves, Weight, Wind, Zap,
+  Sun, Thermometer, ThermometerSun, TrendingDown, TrendingUp, Triangle, TriangleRight, Volume2, Waves, Weight, Wind, Zap,
 } from '../../components/ui/icons';
 
 export const GROUP_TONE = { mechanics: 'accent', thermo: 'danger', fluids: 'signal', electrical: 'amber', general: 'success' };
@@ -63,4 +63,18 @@ export const TOOL_ICONS = {
   threephase: AudioWaveform,
   awg: Cable,
   resistor: Palette,
+  rlc: Activity,
+  resonance: Volume2,
+  motor: Fan,
+  transformer: Magnet,
+  pfcorrection: BatteryCharging,
+  voltagedrop: TrendingDown,
+  gas: Wind,
+  gasprocess: Flame,
+  bernoulli: Droplets,
+  pipeflow: Waves,
+  stress: ArrowDownToLine,
+  beam: Ruler,
+  interest: TrendingUp,
+  annuity: CalendarDays,
 };

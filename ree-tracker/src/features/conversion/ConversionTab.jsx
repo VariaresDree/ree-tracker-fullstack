@@ -26,7 +26,7 @@ const VIEWS = [
 ];
 
 // Every address key a view uses, cleared before something found is opened.
-const CLEAR = { view: null, cat: null, from: null, to: null, v: null, tool: null, shape: null };
+const CLEAR = { view: null, cat: null, from: null, to: null, v: null, tool: null, shape: null, sum: null };
 
 export default function ConversionTab() {
   const [params, setParams] = useSearchParams();
@@ -50,7 +50,7 @@ export default function ConversionTab() {
       {searching && <SearchResults query={query} onOpen={(to) => { update({ ...CLEAR, ...to }, { push: true }); setQuery(''); setOpened((n) => n + 1); }} />}
       {/* Kept while searching: a half-filled tool is still there when the search is cleared. */}
       <div hidden={searching} className={searching ? undefined : 'flex flex-col gap-5 min-w-0'}>
-      <SegmentedControl label="Show" value={view} onChange={(next) => update({ view: next === 'units' ? null : next, shape: null }, { push: true })} options={VIEWS} stackIcons />
+      <SegmentedControl label="Show" value={view} onChange={(next) => update({ view: next === 'units' ? null : next, shape: null, sum: null }, { push: true })} options={VIEWS} stackIcons />
       {view === 'units' && (
         <UnitsPanel
           state={{ cat: params.get('cat'), from: params.get('from'), to: params.get('to'), v: params.get('v') }}
@@ -58,10 +58,10 @@ export default function ConversionTab() {
         />
       )}
       <Suspense fallback={<Skeleton className="h-64" />}>
-        {view === 'tools' && <BoardTools tool={params.get('tool')} onTool={(tool) => update({ tool }, { push: true })} />}
+        {view === 'tools' && <BoardTools tool={params.get('tool')} onTool={(tool) => update({ tool }, { push: true })} onCalculator={(sum) => update({ ...CLEAR, view: 'calculator', sum }, { push: true })} />}
         {view === 'shapes' && <ShapesPanel key={opened} shape={params.get('shape')} />}
         {view === 'prefixes' && <PrefixesPanel />}
-        {view === 'calculator' && <Calculator />}
+        {view === 'calculator' && <Calculator start={params.get('sum') || ''} />}
       </Suspense>
       </div>
     </div>

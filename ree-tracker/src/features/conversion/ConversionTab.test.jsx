@@ -386,11 +386,23 @@ describe('Board tools', () => {
   it('tools sit under headers, with a list to go to each', async () => {
     at('&view=tools');
     const nav = await screen.findByRole('navigation', { name: 'On this page' });
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Circuits', 'Power systems', 'Every subject']);
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Circuits', 'Machines', 'Power systems', 'Thermodynamics and fluids', 'Mechanics of materials', 'Economics', 'Every subject']);
     const power = within(screen.getByRole('region', { name: 'Power systems' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(power.map((label) => label.split(':')[0])).toEqual(['Power triangle', 'Three-phase', 'Per unit', 'Wire gauge']);
+    expect(power.map((label) => label.split(':')[0])).toEqual(['Power triangle', 'Correct the pf', 'Three-phase', 'Voltage drop', 'Per unit', 'Wire gauge']);
     expect(within(screen.getByRole('region', { name: 'Every subject' })).getByRole('button', { name: /^Equivalents and constants/ })).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Circuits' })).getAllByRole('button')).toHaveLength(3);
+    expect(within(screen.getByRole('region', { name: 'Circuits' })).getAllByRole('button')).toHaveLength(5);
+  });
+
+  it('a tool’s sum opens in the calculator', async () => {
+    await tool('Voltage drop');
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Vd in the calculator' }));
+    expect(await screen.findByDisplayValue('2×0.0172×24×50÷5.5')).toBeInTheDocument();
+  });
+
+  it('every tool with a board topic offers problems on it', async () => {
+    await tool('Per unit');
+    expect(screen.getByRole('button', { name: 'Try board problems' })).toBeInTheDocument();
+    expect(screen.getByText('10 from Power System Analysis')).toBeInTheDocument();
   });
 
   it('equivalents list what reviewers ask, each linked to its conversion', async () => {
