@@ -45,7 +45,7 @@ function set(key, payload, ttlMs = TTL_MS) {
  */
 function load(key, ttlMs, fn) {
     const kept = get(key);
-    if (kept) return Promise.resolve(kept);
+    if (kept !== null) return Promise.resolve(kept); // none is an answer too: a count of 0
     if (loading.has(key)) return loading.get(key);
     const run = fn()
         .then((payload) => {

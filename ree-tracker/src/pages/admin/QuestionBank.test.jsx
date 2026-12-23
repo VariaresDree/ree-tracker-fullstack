@@ -17,7 +17,8 @@ vi.mock('../../features/admin/QuestionReports', () => probe('question-reports'))
 vi.mock('../../services/dbQueries', () => ({ apiRequest: async (url) => (url === '/api/questions/reports/count' ? { open: 3 } : {}) }));
 vi.mock('../../features/admin/AnswerPositions', () => probe('answer-positions'));
 vi.mock('../../features/library/LibraryIngestion', () => probe('from-a-file'));
-vi.mock('../../features/library/LibraryOverview', () => probe('overview'));
+vi.mock('../../features/library/BankTotals', () => probe('totals'));
+vi.mock('../../features/library/TopicCounts', () => probe('topic-counts'));
 vi.mock('../../features/library/ManualIngestionForm', () => probe('manual'));
 vi.mock('../../features/library/VaultDataGrid', () => probe('grid'));
 vi.mock('../../features/library/ReviewQueue', () => probe('review-queue'));
@@ -56,7 +57,7 @@ describe('Question bank views', () => {
   it('opens on the Bank, with nothing else on the page or loaded', () => {
     show();
     expect(screen.getByRole('radio', { name: 'Bank' })).toBeChecked();
-    expect(shown('overview')).toBe(true);
+    expect(shown('totals')).toBe(true);
     expect(shown('grid')).toBe(true);
     for (const name of ['generator', 'import', 'from-a-file', 'manual', 'review-queue', 'fix-with-ai', 'answer-positions', 'tag-subtopics', 'question-reports']) {
       expect(mounted).not.toHaveBeenCalledWith(name);

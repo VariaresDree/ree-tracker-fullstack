@@ -1,11 +1,15 @@
 // The hub pages of the 2026-10 reorganization: Exams, the learner Library and
 // Admin. Their tabs live in ?tab=; heavy children are mocked so these tests
 // pin the wiring, not the children.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../test/headings';
 
+const apiRequest = vi.hoisted(() => vi.fn());
+vi.mock('../services/dbQueries', async (original) => ({ ...(await original()), apiRequest }));
+vi.mock('../features/admin/learners/LearnersPanel', () => ({ default: () => <p>learners</p> }));
+vi.mock('../features/admin/learners/ProfilesPanel', () => ({ default: () => null }));
 vi.mock('../features/exams/GauntletTab', () => ({ default: () => <p>exams:gauntlet</p> }));
 vi.mock('../features/assigned-exams/AssignedExamsTab', () => ({ default: () => <p>exams:assigned</p> }));
 const listAssignedBoard = vi.hoisted(() => vi.fn(async () => ({ items: [], seenAt: '2026-12-10T00:00:00Z' })));
@@ -234,12 +238,59 @@ describe('Library handout viewer', () => {
 });
 
 describe('Admin', () => {
-    it('opens on the question bank, with the other content tools as tabs', async () => {
-        at('/admin', Admin);
+    const NEEDS = { counts: { reports: 2, profiles: 0, questions: 0, cards: 0, explanations: 0, keyChecks: 5, errors: 0, nights: 1, active: 4, quiet: 18, newlyQuiet: 0 }, jobs: [] };
+    beforeEach(() => { apiRequest.mockReset(); apiRequest.mockResolvedValue(NEEDS); });
+
+    it('opens on what needs you, then every screen in three groups', async () => {
+        const { container } = at('/admin', Admin);
         expect(screen.getByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
-        expect(await screen.findByText('question-bank')).toBeInTheDocument();
-        const tabs = within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent);
-        expect(tabs).toEqual(['Question bank', 'Assigned exams', 'Learners', 'Explanation review', 'Formula cards', 'Syllabus', 'Handouts', 'AI models', 'App health']);
+        expect(await screen.findByRole('link', { name: /^2 questions reported by learners/ })).toHaveAttribute('href', '/admin?tab=questions&view=reports');
+        expect(screen.getByRole('link', { name: /^5 questions may have a wrong key/ })).toHaveAttribute('href', '/admin?tab=questions&view=fix');
+        const names = (group) => within(screen.getByRole('region', { name: group })).getAllByRole('link').map((a) => a.getAttribute('href'));
+        expect(names('Content')).toEqual(['questions', 'explanations', 'references', 'handouts', 'syllabus'].map((t) => `/admin?tab=${t}`));
+        expect(names('Class')).toEqual(['/admin?tab=learners', '/admin?tab=exams']);
+        expect(names('System')).toEqual(['/admin?tab=ai', '/admin?tab=health']);
+        expect(screen.getByRole('link', { name: /^Question bank .* 7 waiting$/ })).toBeInTheDocument();
+        expect(screen.getByText('4 active this week, 18 quiet')).toBeInTheDocument();
+        expect(screen.queryByText('question-bank')).toBeNull();
+        expectNoSkippedLevels(container);
+    });
+
+    it('opened by a link, Admin leads to the front page and Back doesn’t return to it', async () => {
+        at('/admin?tab=questions&view=reports', Admin);
+        fireEvent.click(await screen.findByRole('tab', { name: 'Handouts' }));
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/admin\?tab=handouts$/); // not the last screen's view
+        fireEvent.click(screen.getByRole('link', { name: 'Admin' }));
+        expect(await screen.findByText('What needs you')).toBeInTheDocument();
+    });
+
+    it('says so when nothing is waiting', async () => {
+        apiRequest.mockResolvedValue({ counts: { ...NEEDS.counts, reports: 0, keyChecks: 0 }, jobs: [] });
+        at('/admin', Admin);
+        expect(await screen.findByText('Nothing is waiting for you.')).toBeInTheDocument();
+    });
+
+    it('still opens every screen when it can’t be checked, and tries again', async () => {
+        apiRequest.mockRejectedValueOnce(new Error('[OFFLINE]'));
+        at('/admin', Admin);
+        const again = await screen.findByRole('button', { name: 'Try again' });
+        expect(screen.getByRole('link', { name: /^Question bank/ })).toBeInTheDocument();
+        fireEvent.click(again);
+        expect(await screen.findByRole('link', { name: /^2 questions reported/ })).toBeInTheDocument();
+    });
+
+    it('a screen has its own group’s tabs, and one step back to the front page', async () => {
+        at('/admin', Admin);
+        fireEvent.click(await screen.findByRole('link', { name: /^Learners/ }));
+        expect(screen.getByRole('heading', { level: 1, name: 'Class' })).toBeInTheDocument();
+        expect(within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Learners', 'Assigned exams']);
+        expect(screen.getByRole('group', { name: 'Class' })).toHaveFocus();
+        fireEvent.click(screen.getByRole('tab', { name: 'Assigned exams' }));
+        expect(await screen.findByText('assigned-exams')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: 'Admin' }));
+        await waitFor(() => expect(screen.getByTestId('url')).toHaveTextContent(/^\/admin$/));
+        expect(await screen.findByText('What needs you')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^Assigned exams/ })).toHaveFocus();
     });
 
     it('?tab=exams gives the assigned exams', async () => {

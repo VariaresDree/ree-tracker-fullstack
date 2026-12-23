@@ -4,7 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import LatexRenderer from '../../components/LatexRenderer';
 import { useStore } from '../../store/useStore';
 import { fetchFlaggedQuestions } from '../../services/dbQueries';
-import { Button, Modal, FormField, Select, Input, Badge, StatusPill, EmptyState } from '../../components/ui';
+import { Button, Modal, FormField, Select, Input, Badge, SegmentedControl, StatusPill, EmptyState } from '../../components/ui';
 import { Calculator, Brain, Pencil, X, Check, Shield, TriangleAlert, Search } from '../../components/ui/icons';
 import QuestionEditModal from './QuestionEditModal';
 import { difficultyOf, difficultyTone } from './difficulty';
@@ -24,9 +24,9 @@ export default function VaultDataGrid({
 }) {
 
   const SORT_OPTIONS = [
-    { key: 'recent', label: 'Newest' },
-    { key: 'oldest', label: 'Oldest' },
-    { key: 'random', label: 'Random' },
+    { value: 'recent', label: 'Newest' },
+    { value: 'oldest', label: 'Oldest' },
+    { value: 'random', label: 'Random' },
   ];
 
   // 🚀 Replaced static import with dynamicTOS from your store
@@ -96,9 +96,9 @@ export default function VaultDataGrid({
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-2">
 
       {/* Filters & flagged toggle */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 bg-surface border border-border p-4 rounded-[var(--radius-lg)] shadow-sm sm:items-end">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-4 bg-surface border border-border p-4 rounded-[var(--radius-lg)] shadow-sm sm:items-end">
         {isAdmin && !showOnlyFlagged && (
-          <FormField label="Search" hint="Words in the question, or its ID" className="flex-[2] min-w-[14rem]">
+          <FormField label="Search" hint="Words in the question, or its ID" className="col-span-2 flex-[2] min-w-[14rem]">
             <Input
               type="search"
               value={searchDraft}
@@ -107,7 +107,7 @@ export default function VaultDataGrid({
             />
           </FormField>
         )}
-        <FormField label="Subject" className="flex-1">
+        <FormField label="Subject" className="flex-1 min-w-0">
           <Select
             value={filterSubject}
             onChange={(e) => { setFilterSubject(e.target.value); setFilterSubtopic('All'); }}
@@ -119,7 +119,7 @@ export default function VaultDataGrid({
           </Select>
         </FormField>
 
-        <FormField label="Topic" className="flex-1">
+        <FormField label="Topic" className="flex-1 min-w-0">
           <Select
             value={filterSubtopic}
             onChange={(e) => setFilterSubtopic(e.target.value)}
@@ -138,6 +138,7 @@ export default function VaultDataGrid({
                 tone={showOnlyFlagged ? 'amber' : undefined}
                 onClick={() => setShowOnlyFlagged(!showOnlyFlagged)}
                 aria-pressed={showOnlyFlagged}
+                className="col-span-2"
             >
                 <Shield size={14} strokeWidth={1.75} aria-hidden="true" />
                 {showOnlyFlagged ? 'Showing reported only' : 'Show reported only'}
@@ -149,22 +150,7 @@ export default function VaultDataGrid({
           items are easy to review. Hidden in flagged-only mode (that view is
           always newest-first via its own endpoint). */}
       {!showOnlyFlagged && (
-        <div className="flex items-center gap-1.5 -mt-2">
-          <span className="text-xs font-bold text-muted2 uppercase tracking-widest mr-1">Sort</span>
-          {SORT_OPTIONS.map(opt => (
-            <button
-              key={opt.key}
-              onClick={() => setSortOrder(opt.key)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                sortOrder === opt.key
-                  ? 'bg-reeBlue/10 border-reeBlue/50 text-reeBlue-text shadow-sm'
-                  : 'bg-bg border-border2 text-muted hover:text-textMain hover:border-reeBlue/40'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl label="Sort" size="sm" className="self-start -mt-2" value={sortOrder} onChange={setSortOrder} options={SORT_OPTIONS} />
       )}
 
       {/* --- VIRTUALIZED SCROLL CONTAINER --- */}
