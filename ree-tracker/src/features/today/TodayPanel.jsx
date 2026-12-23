@@ -44,7 +44,7 @@ import { usePlanCalendar } from '../study-plan/usePlanCalendar';
 import { todayManila } from '../../utils/manilaDate';
 import { launchPractice } from '../active-recall/presets';
 import { apportionItems, DEFAULT_SYLLABUS_WEIGHTS, isRestDay, keyDayMap } from '@ree/shared';
-import { ArrowRight, Flag, CalendarCheck, ClipboardList, Compass, Crosshair, Layers, Pause, RotateCcw, Shield, Target, Timer } from '../../components/ui/icons';
+import { ArrowRight, Camera, Flag, CalendarCheck, ClipboardList, Compass, Crosshair, Layers, Pause, RotateCcw, Shield, Target, Timer } from '../../components/ui/icons';
 
 // The calendar is read at most this often here: Today is the boot screen.
 const CALENDAR_FRESH_MS = 30 * 60 * 1000;
@@ -383,6 +383,14 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
       {underway ? [leadCard, tour] : [tour, leadCard]}
 
       <RematchInvites />
+
+      {stats?.photoRemoved && (
+        <Link to="/account#profile" className="self-start inline-flex items-center gap-2 pointer-coarse:min-h-11 text-sm text-textMain hover:underline underline-offset-2">
+          <Camera size={15} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-reeAmber-text)' }} />
+          Your reviewer removed your profile photo. Pick another picture
+          <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
+        </Link>
+      )}
 
       {stats?.reportsAnswered > 0 && (
         <Link to="/account#reports" className="self-start inline-flex items-center gap-2 pointer-coarse:min-h-11 text-sm text-textMain hover:underline underline-offset-2">

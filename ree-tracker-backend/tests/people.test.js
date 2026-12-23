@@ -27,6 +27,8 @@ beforeEach(() => {
     app.use('/api/user', require('../src/routes/userRoutes'));
     vi.spyOn(prisma.user, 'upsert').mockResolvedValue(ana());
     vi.spyOn(prisma.leaderboardEntry, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma, '$transaction').mockImplementation((fn) => fn({ user: prisma.user, profilePhoto: { deleteMany: vi.fn() } }));
+    vi.spyOn(prisma.profileReport, 'deleteMany').mockResolvedValue({ count: 0 });
 });
 afterEach(() => vi.restoreAllMocks());
 

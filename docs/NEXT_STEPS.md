@@ -21,7 +21,7 @@ gets a short design, then its own pull request. Phase 1, navigation and status, 
 [merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/452), as are phase 3, lessons
 ([#453](https://github.com/VariaresDree/ree-tracker-fullstack/pull/453)), the mastery words in Topics (#454), and Habits,
 Ways to study and the end of Sets (#455). Phase 4 is in two parts:
-[profiles and drawn pictures](superpowers/specs/2026-12-23-profiles-design.md) first, then learners' own photos with an
+[profiles and drawn pictures](superpowers/specs/2026-12-23-profiles-design.md) first, then [learners' own photos](superpowers/specs/2026-12-23-profile-photos-design.md) with an
 admin page and Report. Phases 5 (units and tools) and 6 (moving drawings) follow, and battle nights are queued.
 
 - The empty `PracticeSet` table is unused since #455. Dropping it needs the owner's yes.

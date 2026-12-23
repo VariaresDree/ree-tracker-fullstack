@@ -48,8 +48,9 @@ export default defineConfig(async ({ mode, command }) => {
     );
   }
 
-  // Vercel passes /figures to the API (vercel.json); dev and preview do it here.
-  const proxy = { '/figures': { target: env.VITE_BACKEND_URL || 'http://localhost:5000', changeOrigin: true, rewrite: (p) => `/api${p}` } };
+  // Vercel passes these to the API (vercel.json); dev and preview do it here.
+  const toApi = { target: env.VITE_BACKEND_URL || 'http://localhost:5000', changeOrigin: true, rewrite: (p) => `/api${p}` };
+  const proxy = { '/figures': toApi, '/photos': toApi };
 
   return {
   server: { proxy },
@@ -321,7 +322,9 @@ export default defineConfig(async ({ mode, command }) => {
           {
             // Question / explanation images: cache-first with a bounded, expiring
             // cache so storage can't grow without limit on a low-end device.
-            urlPattern: ({ request }) => request.destination === 'image',
+            // Never a learner's photo: an admin may remove one, and this store
+            // would show it for another month.
+            urlPattern: ({ request, url }) => request.destination === 'image' && !url.pathname.startsWith('/photos/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'images',

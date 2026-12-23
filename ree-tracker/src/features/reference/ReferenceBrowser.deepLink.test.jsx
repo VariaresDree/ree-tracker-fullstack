@@ -18,6 +18,8 @@ vi.mock('./useCardReviews', async (orig) => ({
 vi.mock('./Flashcard', () => ({ default: ({ card }) => <p>card {card.name}</p> }));
 
 const { default: ReferenceBrowser } = await import('./ReferenceBrowser');
+// Loaded on demand in the app. Here first, or a busy machine's load time counts against the test's.
+await Promise.all([import('./drill/FormulaDrill'), import('./QuickSheet')]);
 
 describe('ReferenceBrowser — opened at a topic', () => {
   it("shows that topic's cards straight away, whatever was open before", async () => {

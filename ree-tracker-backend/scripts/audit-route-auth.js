@@ -42,6 +42,9 @@ const PUBLIC_ALLOWLIST = new Set([
   // A picture in a question: an <img> can't send a sign-in token. The address
   // holds a 128-bit hash of the bytes, so it can't be guessed or listed.
   'figureRoutes.js GET /:file',
+  // Learners' photos: an <img> can't send a sign-in, so the address is the key (128 random bits),
+  // and no shared cache keeps one.
+  'photoRoutes.js GET /:file',
 ]);
 
 // Parameterized writes that are deliberately NOT owner-scoped. Every entry needs

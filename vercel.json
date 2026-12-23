@@ -10,6 +10,10 @@
       "destination": "https://ree-tracker-backend.onrender.com/api/figures/:file"
     },
     {
+      "source": "/photos/:file",
+      "destination": "https://ree-tracker-backend.onrender.com/api/photos/:file"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }

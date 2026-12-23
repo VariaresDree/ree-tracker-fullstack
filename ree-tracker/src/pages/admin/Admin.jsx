@@ -2,8 +2,8 @@
 //
 // Content tools, in one place and out of the learners' way: the question bank
 // (AI/PDF ingestion, manual entry, review queue, syllabus), assigned exams
-// (papers put together from the bank for every learner), the learners (who is
-// studying and who has gone quiet), the explanation
+// (papers put together from the bank for every learner), the learners (their
+// photos and reported profiles, who is studying and who has gone quiet), the explanation
 // review queue, formula-card management, the syllabus (topics, the board's items
 // per topic, suggested subtopics), handout uploads, and the AI model
 // status (which model answers each AI feature, and whether it is healthy), and
@@ -29,6 +29,7 @@ const SyllabusAdmin = lazy(() => import('../../features/admin/syllabus/SyllabusA
 const AiStatusPanel = lazy(() => import('../../features/admin/ai/AiStatusPanel'));
 const AppHealthPanel = lazy(() => import('../../features/admin/health/AppHealthPanel'));
 const LearnersPanel = lazy(() => import('../../features/admin/learners/LearnersPanel'));
+const ProfilesPanel = lazy(() => import('../../features/admin/learners/ProfilesPanel'));
 const AssignedExamsAdmin = lazy(() => import('../../features/assigned-exams/admin/AssignedExamsAdmin'));
 
 const TABS = [
@@ -64,7 +65,7 @@ export default function Admin() {
 
           {tab === 'exams' && <AssignedExamsAdmin />}
 
-          {tab === 'learners' && <LearnersPanel />}
+          {tab === 'learners' && <div className="flex flex-col gap-6"><ProfilesPanel /><LearnersPanel /></div>}
 
           {tab === 'explanations' && <ExplanationReview />}
 
