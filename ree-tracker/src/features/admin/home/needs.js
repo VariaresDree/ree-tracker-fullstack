@@ -12,7 +12,7 @@ const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? 
 export function needsOf({ counts: c, jobs }) {
   return [
     c.reports > 0 && { id: 'reports', urgent: true, icon: Flag, title: `${plural(c.reports, 'question')} reported by learners`, detail: 'They see what you decide.', to: '/admin?tab=questions&view=reports' },
-    c.profiles > 0 && { id: 'profiles', urgent: true, icon: Users, title: `${plural(c.profiles, 'profile')} reported`, detail: 'A picture, a name or a bio.', to: '/admin?tab=learners#profiles' },
+    c.profiles > 0 && { id: 'profiles', urgent: true, icon: Users, title: `${plural(c.profiles, 'profile')} reported`, detail: 'A picture, a name or a bio.', to: '/admin?tab=learners&view=profiles' },
     ...(jobs || []).map((j) => ({
       id: `job-${j.job}`, urgent: true, icon: Clock,
       title: j.state === 'failed' ? `${JOBS[j.job] || j.job} failed last time` : `${JOBS[j.job] || j.job} hasn’t run on time`,

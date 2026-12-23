@@ -24,15 +24,19 @@ function aiLine(status) {
   if (down.length) return { state: 'bad', text: `No model can answer for ${list(down)}.` };
   const strained = by('backup', 'slow', 'degraded');
   if (strained.length) return { state: 'look', text: `${list(strained)}: slow, or on a backup model. Still answering.` };
-  return { state: 'good', text: `All ${tasks.length} features can answer.` };
+  // The server remembers calls only since it started, and calls a model nobody has used fine.
+  const used = tasks.filter((t) => t.chain?.some((m) => m.calls > 0)).length;
+  if (!used) return { state: 'unknown', text: 'Not used since the server started. AI models can test them.' };
+  return { state: 'good', text: `${used} of ${tasks.length} features used since the server started, and answering.` };
 }
 
-function jobsLine(jobs) {
+function jobsLine(jobs, pushOn) {
   if (!jobs?.length) return { state: 'unknown', text: 'Not checked yet.' };
   const named = (tone) => jobs.filter((j) => jobStatus(j).tone === tone).map((j) => JOB_LABEL[j.job] || j.job);
   const [failed, late, never] = ['danger', 'amber', 'neutral'].map(named);
   if (failed.length) return { state: 'bad', text: `${list(failed)} failed last time.` };
   if (late.length) return { state: 'look', text: `${list(late)}: no run for over two hours.` };
+  if (pushOn === false) return { state: 'look', text: 'Running, but push reminders are off, so none are sent.' };
   if (never.length) return { state: 'look', text: `${list(never)}: no run recorded yet.` };
   return { state: 'good', text: `All ${jobs.length} on time.` };
 }
@@ -53,10 +57,10 @@ function errorsLine(errors, now) {
 }
 
 /** @returns {Array<{ id: string, label: string, state: 'good' | 'look' | 'bad' | 'unknown', text: string }>} */
-export function glanceOf({ ai, jobs, versions, errors, current, now }) {
+export function glanceOf({ ai, jobs, pushOn, versions, errors, current, now }) {
   return [
     { id: 'ai', label: 'AI', ...aiLine(ai) },
-    { id: 'jobs', label: 'Scheduled jobs', ...jobsLine(jobs) },
+    { id: 'jobs', label: 'Scheduled jobs', ...jobsLine(jobs, pushOn) },
     { id: 'versions', label: 'App versions', ...versionsLine(versions, current) },
     { id: 'errors', label: 'Errors', ...errorsLine(errors, now) },
   ];
@@ -66,6 +70,8 @@ export function glanceOf({ ai, jobs, versions, errors, current, now }) {
 export function verdictOf(lines) {
   const bad = lines.filter((l) => l.state === 'bad').length;
   const look = lines.filter((l) => l.state === 'look').length;
+  const unknown = lines.filter((l) => l.state === 'unknown').length;
   if (bad) return `${plural(bad, 'thing')} not working`;
-  return look ? `Working, with ${plural(look, 'thing')} to look at` : 'Everything is working';
+  if (look) return `Working, with ${plural(look, 'thing')} to look at`;
+  return unknown ? `Nothing wrong found, ${unknown} not checked` : 'Everything is working';
 }

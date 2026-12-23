@@ -12,7 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { lazy } from '../../utils/lazyWithRetry';
 import { useAuth } from '../../contexts/AuthContext';
 import useTabParam from '../../hooks/useTabParam';
-import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../../components/ui';
+import { Page, PageHeader, SegmentedControl, Tabs, TabPanel, Skeleton } from '../../components/ui';
 import { ChevronLeft } from '../../components/ui/icons';
 import AdminHome from '../../features/admin/home/AdminHome';
 import { EXAM_SCREENS, GROUPS, groupOf } from '../../features/admin/sections';
@@ -31,6 +31,18 @@ const ProfilesPanel = lazy(() => import('../../features/admin/learners/ProfilesP
 const AssignedExamsAdmin = lazy(() => import('../../features/assigned-exams/admin/AssignedExamsAdmin'));
 
 const IDS = GROUPS.flatMap((g) => g.sections.map((s) => s.id));
+
+const LEARNER_VIEWS = [{ value: 'study', label: 'Who’s studying' }, { value: 'profiles', label: 'Profiles' }];
+
+function LearnersTab() {
+  const [view, setView] = useTabParam(LEARNER_VIEWS.map((v) => v.value), 'study', 'view');
+  return (
+    <div className="flex flex-col gap-6">
+      <SegmentedControl label="Learners view" className="self-start" value={view} onChange={setView} options={LEARNER_VIEWS} />
+      {view === 'profiles' ? <ProfilesPanel /> : <LearnersPanel />}
+    </div>
+  );
+}
 
 const TabFallback = () => (
   <div className="flex flex-col gap-3"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64" /></div>
@@ -94,7 +106,7 @@ export default function Admin() {
 
           {tab === 'exams' && <AssignedExamsAdmin />}
 
-          {tab === 'learners' && <div className="flex flex-col gap-6"><LearnersPanel /><div id="profiles" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><ProfilesPanel /></div></div>}
+          {tab === 'learners' && <LearnersTab />}
 
           {tab === 'explanations' && <ExplanationReview />}
 

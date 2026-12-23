@@ -99,15 +99,16 @@ describe('admin reads', () => {
         expect(del).not.toHaveBeenCalled();
     });
 
-    it('sums versions per week, and clears what’s past keeping', async () => {
+    it('counts each person once, under the version they used last this week, and clears what’s past keeping', async () => {
         const errDel = vi.spyOn(prisma.appError, 'deleteMany').mockResolvedValue({ count: 0 });
         vi.spyOn(prisma.appVersionSeen, 'deleteMany').mockResolvedValue({ count: 0 });
         const seen = new Date('2026-11-03T00:00:00Z');
-        const group = vi.spyOn(prisma.appVersionSeen, 'groupBy').mockResolvedValue([{ version: 'v1', _count: { _all: 3 }, _max: { lastSeenAt: seen } }]);
+        const rows = [['ana', 'v2'], ['ben', 'v2'], ['ana', 'v1'], ['cara', 'v1']].map(([userId, version]) => ({ userId, version, lastSeenAt: seen }));
+        const group = vi.spyOn(prisma.appVersionSeen, 'findMany').mockResolvedValue(rows);
         vi.spyOn(prisma.appError, 'findMany').mockResolvedValue([]);
         const now = new Date('2026-11-03T00:00:00Z');
         const out = await healthSummary(now);
-        expect(out.versions).toEqual([{ version: 'v1', people: 3, lastSeenAt: seen }]);
+        expect(out.versions).toEqual([{ version: 'v2', people: 2, lastSeenAt: seen }, { version: 'v1', people: 1, lastSeenAt: seen }]);
         expect(group.mock.calls[0][0].where.lastSeenAt.gte).toEqual(new Date('2026-10-27T00:00:00Z'));
         expect(errDel.mock.calls[0][0].where.lastSeenAt.lt).toEqual(new Date('2026-09-04T00:00:00Z'));
     });

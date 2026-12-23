@@ -43,7 +43,7 @@ const columns = (now, onOpen) => [
 
 function Name({ learner, onOpen }) {
   return (
-    <button type="button" onClick={() => onOpen(learner)} className="min-h-11 sm:min-h-0 max-w-full text-left text-sm font-medium text-textMain [overflow-wrap:anywhere] underline decoration-border2 underline-offset-4 hover:decoration-current">
+    <button type="button" onClick={() => onOpen(learner)} className="min-h-11 @3xl:min-h-0 max-w-full text-left text-sm font-medium text-textMain [overflow-wrap:anywhere] underline decoration-border2 underline-offset-4 hover:decoration-current">
       {learner.displayName}
     </button>
   );
@@ -135,17 +135,18 @@ export default function LearnersPanel() {
           Lessons, last {data.lessons.days} days: {data.lessons.learners === 0 ? 'no one has ticked a subtopic yet.' : `${data.lessons.learners} ${data.lessons.learners === 1 ? 'learner' : 'learners'} ticked ${data.lessons.subtopics} ${data.lessons.subtopics === 1 ? 'subtopic' : 'subtopics'} as read.`}
         </p>
       )}
-      <Card padding="md" className="flex flex-col gap-4">
+      <Card padding="md">
+      <div className="@container flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="Show learners" size="sm" value={group} onChange={setGroup} options={GROUPS.map(([value, label]) => ({ value, label: `${label} · ${by[value].length}` }))} />
           {rows.length > 0 && (
-            <div className="flex items-end gap-3 max-sm:w-full">
-              <FormField label="Sort by" className="sm:hidden flex-1 min-w-0">
+            <div className="flex items-end gap-3 @max-3xl:w-full">
+              <FormField label="Sort by" className="@3xl:hidden flex-1 min-w-0">
                 <Select value={sort} onChange={(e) => setSort(e.target.value)}>
                   {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </Select>
               </FormField>
-              <Button size="sm" variant="secondary" onClick={copyNames} className="max-sm:min-h-11">
+              <Button size="sm" variant="secondary" onClick={copyNames} className="@max-3xl:min-h-11">
                 <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy names
               </Button>
             </div>
@@ -156,6 +157,7 @@ export default function LearnersPanel() {
           initialSort={{ key: sort, dir: SORTS.find((o) => o.value === sort).dir }}
           phoneRow={(l) => <PhoneRow learner={l} now={now} onOpen={setOpen} />}
         />
+      </div>
       </Card>
       {open && <ProfileCard uid={open.userId} name={open.displayName} eyebrow={`Last answered: ${lastLine(open, now).toLowerCase()}`} onClose={() => setOpen(null)} />}
     </div>

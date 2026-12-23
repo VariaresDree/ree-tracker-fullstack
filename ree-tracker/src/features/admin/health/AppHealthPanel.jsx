@@ -116,7 +116,8 @@ export default function AppHealthPanel() {
   return (
     <div className="flex flex-col gap-6">
       {header}
-      <Glance lines={glanceOf({ ai, jobs: data.jobs, versions: data.versions, errors: data.errors, current: APP_VERSION, now: data.at })} />
+      {failed && <p role="status" className="text-sm text-muted2">Couldn’t refresh. This is from {when(data.at)}.</p>}
+      <Glance lines={glanceOf({ ai, jobs: data.jobs, pushOn: data.pushOn, versions: data.versions, errors: data.errors, current: APP_VERSION, now: data.at })} />
       <PushSwitch />
       <ScheduledJobs jobs={data.jobs} />
       <section aria-labelledby="health-versions" className="flex flex-col gap-3">

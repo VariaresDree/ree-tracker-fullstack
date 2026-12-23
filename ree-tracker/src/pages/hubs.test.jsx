@@ -9,7 +9,7 @@ import { expectNoSkippedLevels } from '../test/headings';
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('../services/dbQueries', async (original) => ({ ...(await original()), apiRequest }));
 vi.mock('../features/admin/learners/LearnersPanel', () => ({ default: () => <p>learners</p> }));
-vi.mock('../features/admin/learners/ProfilesPanel', () => ({ default: () => null }));
+vi.mock('../features/admin/learners/ProfilesPanel', () => ({ default: () => <p>profiles</p> }));
 vi.mock('../features/exams/GauntletTab', () => ({ default: () => <p>exams:gauntlet</p> }));
 vi.mock('../features/assigned-exams/AssignedExamsTab', () => ({ default: () => <p>exams:assigned</p> }));
 const listAssignedBoard = vi.hoisted(() => vi.fn(async () => ({ items: [], seenAt: '2026-12-10T00:00:00Z' })));
@@ -287,6 +287,13 @@ describe('Admin', () => {
         expect(from).toBe(3);
         expect(window.history.state.idx).toBe(0);
         expect(window.history.length).toBe(start + 3);
+    });
+
+    it('a reported profile opens on Profiles, one tap from who’s studying', async () => {
+        at('/admin?tab=learners&view=profiles', Admin);
+        expect(await screen.findByText('profiles')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', { name: 'Who’s studying' }));
+        expect(await screen.findByText('learners')).toBeInTheDocument();
     });
 
     it('says so when nothing is waiting', async () => {

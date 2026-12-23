@@ -7,7 +7,8 @@ import { ChevronDown, ChevronUp, ChevronsUpDown } from './icons';
 //   { key, label, align?('left'|'right'|'center'), sortable?, render?(row), sortAccessor?(row),
 //     wrap? (long text: two lines on a phone card instead of one cut off) }
 // `phoneRow(row)` replaces the phone card's label/value pairs, for a long list whose
-// rows say themselves in a line or two.
+// rows say themselves in a line or two. Such a table has many columns, so its cards stay
+// until it has 48rem of its own, not of the window: the sidebar takes 18 of that.
 export function DataTable({
   columns = [],
   rows = [],
@@ -66,9 +67,9 @@ export function DataTable({
   }
 
   return (
-    <div className={cn('w-full', className)}>
+    <div className={cn('w-full', phoneRow && '@container', className)}>
       {/* Desktop / tablet: semantic table */}
-      <table className="hidden sm:table w-full border-collapse">
+      <table className={cn('hidden w-full border-collapse', phoneRow ? '@3xl:table' : 'sm:table')}>
         <thead>
           <tr className="border-b border-border">
             {columns.map((col) => (
@@ -127,7 +128,7 @@ export function DataTable({
       </table>
 
       {/* Mobile: stacked cards */}
-      <div className="sm:hidden flex flex-col gap-2">
+      <div className={cn('flex flex-col gap-2', phoneRow ? '@3xl:hidden' : 'sm:hidden')}>
         {sorted.map((r, i) => (
           <div
             key={keyOf(r, i)}

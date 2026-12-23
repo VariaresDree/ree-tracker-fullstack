@@ -51,6 +51,14 @@ describe('App health', () => {
     expect(screen.getByText('Server')).toBeInTheDocument();
   });
 
+  it('says so when a refresh fails, and keeps what it had', async () => {
+    apiRequest.mockResolvedValueOnce(SUMMARY).mockRejectedValueOnce(new Error('Server asleep.'));
+    render(<MemoryRouter><AppHealthPanel /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText(/^Couldn’t refresh\. This is from/)).toBeInTheDocument();
+    expect(screen.getByText('Cannot read x')).toBeInTheDocument();
+  });
+
   it('dismisses an error', async () => {
     apiRequest.mockResolvedValue(SUMMARY);
     render(<MemoryRouter><AppHealthPanel /></MemoryRouter>);

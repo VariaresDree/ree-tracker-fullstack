@@ -22,14 +22,14 @@ afterAll(async () => {
 });
 
 describe('app health', () => {
-    it('counts people per version', async () => {
+    it('counts each person under the version they used last', async () => {
         await recordVersion('health-a', 'v1');
         await recordVersion('health-a', 'v1');
         await recordVersion('health-b', 'v1');
         await recordVersion('health-b', 'v2');
         const { versions } = await healthSummary();
         const people = Object.fromEntries(versions.map((v) => [v.version, v.people]));
-        expect(people).toEqual({ v1: 2, v2: 1 });
+        expect(people).toEqual({ v1: 1, v2: 1 });
     });
 
     it('adds repeats to one row, and a dismissed error comes back when it recurs', async () => {

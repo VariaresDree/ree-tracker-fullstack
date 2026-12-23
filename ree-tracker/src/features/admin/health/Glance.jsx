@@ -15,11 +15,10 @@ const LOOK = {
 };
 
 const goTo = (id) => (e) => {
-  const target = document.getElementById(`health-${id}`);
-  if (!target) return;
   e.preventDefault();
-  target.scrollIntoView?.({ block: 'start' });
-  target.focus?.({ preventScroll: true });
+  const target = document.getElementById(`health-${id}`);
+  target?.scrollIntoView?.({ block: 'start' });
+  target?.focus?.({ preventScroll: true });
 };
 
 export default function Glance({ lines }) {

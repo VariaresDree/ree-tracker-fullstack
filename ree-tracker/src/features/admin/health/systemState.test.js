@@ -3,9 +3,9 @@ import { glanceOf, jobStatus, verdictOf } from './systemState';
 
 const NOW = Date.parse('2026-12-24T04:00:00Z');
 const ran = (job, over = {}) => ({ job, last: { ok: true }, late: false, ...over });
-const task = (label, state) => ({ label, state });
+const task = (label, state, calls = 2) => ({ label, state, chain: [{ calls }] });
 const GOOD = {
-  ai: { tasks: { a: task('Practice questions', 'ok'), b: task('Explanations', 'unknown') } },
+  ai: { tasks: { a: task('Practice questions', 'ok'), b: task('Explanations', 'ok', 0) } },
   jobs: [ran('reminders'), ran('subtopic-tags')],
   versions: [{ version: 'new', people: 4 }], errors: [], current: 'new', now: NOW,
 };
@@ -25,7 +25,18 @@ describe('glanceOf', () => {
     expect(line('ai', { ai: { tasks } }).state).toBe('look');
   });
 
+  it('doesn’t vouch for AI nobody has used since the server started', () => {
+    expect(line('ai', { ai: { tasks: { a: task('Explanations', 'ok', 0) } } }).state).toBe('unknown');
+    expect(line('ai', {}).text).toBe('1 of 2 features used since the server started, and answering.');
+  });
+
+  it('says when the reminders run but none can be sent', () => {
+    expect(line('jobs', { pushOn: false })).toMatchObject({ state: 'look', text: 'Running, but push reminders are off, so none are sent.' });
+    expect(line('jobs', { pushOn: true }).state).toBe('good');
+  });
+
   it('never calls what it couldn’t read good', () => {
+    expect(verdictOf(glanceOf({ ...GOOD, ai: null }))).toBe('Nothing wrong found, 1 not checked');
     expect(line('ai', { ai: null }).state).toBe('unknown');
     expect(line('jobs', { jobs: undefined }).state).toBe('unknown');
   });
