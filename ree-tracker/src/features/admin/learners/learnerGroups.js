@@ -19,12 +19,11 @@ export function lastLine(l, now) {
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
 }
 
-/** "96 · 2 · 2": Math, ESAS and EE as shares of their answers; a dash for none. */
-export function splitLine(l) {
-  const n = [l.subjects.Mathematics, l.subjects.ESAS, l.subjects.EE];
-  const all = n[0] + n[1] + n[2];
-  return all ? n.map((x) => Math.round((x / all) * 100)).join(' · ') : '—';
-}
+/** One learner's answers by subject, as shares in percent; null for none. */
+export const splitOf = (l) => classSplit([l]);
+
+/** Right answers of all, in percent; null for none. */
+export const rightOf = (l) => (l.answers ? Math.round((l.right / l.answers) * 100) : null);
 
 /** The class's answers by subject, as shares: { Mathematics, ESAS, EE } in percent; null for none. */
 export function classSplit(learners) {

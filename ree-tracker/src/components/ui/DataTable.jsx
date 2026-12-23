@@ -6,6 +6,8 @@ import { ChevronDown, ChevronUp, ChevronsUpDown } from './icons';
 // hover rows) and reflows to stacked label/value cards on mobile. Columns:
 //   { key, label, align?('left'|'right'|'center'), sortable?, render?(row), sortAccessor?(row),
 //     wrap? (long text: two lines on a phone card instead of one cut off) }
+// `phoneRow(row)` replaces the phone card's label/value pairs, for a long list whose
+// rows say themselves in a line or two.
 export function DataTable({
   columns = [],
   rows = [],
@@ -14,6 +16,7 @@ export function DataTable({
   rowKey,
   emptyMessage = 'No records yet.',
   className,
+  phoneRow,
 }) {
   const [sort, setSort] = useState(initialSort);
 
@@ -22,15 +25,15 @@ export function DataTable({
     const col = columns.find((c) => c.key === sort.key);
     if (!col) return rows;
     const acc = col.sortAccessor || ((r) => r[sort.key]);
-    const arr = [...rows].sort((a, b) => {
+    const way = sort.dir === 'desc' ? -1 : 1;
+    return [...rows].sort((a, b) => {
       const av = acc(a);
       const bv = acc(b);
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === 'number' && typeof bv === 'number') return av - bv;
-      return String(av).localeCompare(String(bv));
+      // Nothing to compare goes last, whichever way it's sorted.
+      if (av == null || bv == null) return (av == null) - (bv == null);
+      if (typeof av === 'number' && typeof bv === 'number') return way * (av - bv);
+      return way * String(av).localeCompare(String(bv));
     });
-    return sort.dir === 'desc' ? arr.reverse() : arr;
   }, [rows, sort, columns]);
 
   const toggleSort = (key) =>
@@ -135,7 +138,7 @@ export function DataTable({
               onRowClick && 'cursor-pointer active:bg-surface2/60'
             )}
           >
-            {columns.map((col) => (
+            {phoneRow ? phoneRow(r) : columns.map((col) => (
               <div key={col.key} className="flex items-center justify-between gap-3">
                 <span className="text-micro font-mono uppercase tracking-wider text-muted shrink-0">{col.label}</span>
                 <span className={cn('text-sm text-textMain text-right tabular-nums min-w-0', col.wrap ? 'line-clamp-2 break-words' : 'truncate')}>

@@ -10,6 +10,9 @@ import { apiRequest } from '../../../services/dbQueries';
 import { APP_VERSION } from '../../../services/appUpdate';
 import { Button, Card, Disclosure, EmptyState, SectionHeader, Skeleton, StatusPill } from '../../../components/ui';
 import { Check, RefreshCw, TriangleAlert } from '../../../components/ui/icons';
+import { useAiStatus } from '../../../hooks/useAiStatus';
+import Glance from './Glance';
+import { glanceOf } from './systemState';
 import PushSwitch from './PushSwitch';
 import ScheduledJobs from './ScheduledJobs';
 
@@ -71,11 +74,12 @@ export default function AppHealthPanel() {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(null);
   const [nonce, setNonce] = useState(0);
+  const { status: ai, refresh: refreshAi } = useAiStatus();
 
   useEffect(() => {
     let live = true;
     apiRequest('/api/admin/app-health', 'GET', null, { timeoutMs: 30_000 })
-      .then((res) => { if (live) { setData(res); setFailed(null); } })
+      .then((res) => { if (live) { setData({ ...res, at: Date.now() }); setFailed(null); } })
       .catch((err) => { if (live) setFailed(err.message || 'Could not load app health.'); });
     return () => { live = false; };
   }, [nonce]);
@@ -88,9 +92,9 @@ export default function AppHealthPanel() {
   const header = (
     <SectionHeader
       title="App health"
-      description="Which versions people are running, the scheduled jobs, and the errors the app and the server hit."
+      description="Whether everything is working, and the details behind it."
       actions={(
-        <Button variant="secondary" size="sm" onClick={() => setNonce((n) => n + 1)}>
+        <Button variant="secondary" size="sm" onClick={() => { setNonce((n) => n + 1); refreshAi(); }}>
           <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" /> Refresh
         </Button>
       )}
@@ -112,14 +116,15 @@ export default function AppHealthPanel() {
   return (
     <div className="flex flex-col gap-6">
       {header}
+      <Glance lines={glanceOf({ ai, jobs: data.jobs, versions: data.versions, errors: data.errors, current: APP_VERSION, now: data.at })} />
       <PushSwitch />
       <ScheduledJobs jobs={data.jobs} />
       <section aria-labelledby="health-versions" className="flex flex-col gap-3">
-        <h3 id="health-versions" className="text-h3 text-textMain">Versions, last 7 days</h3>
+        <h3 id="health-versions" tabIndex={-1} className="text-h3 text-textMain scroll-mt-20 outline-hidden">Versions, last 7 days</h3>
         <Versions versions={data.versions} />
       </section>
       <section aria-labelledby="health-errors" className="flex flex-col gap-3">
-        <h3 id="health-errors" className="text-h3 text-textMain">Errors</h3>
+        <h3 id="health-errors" tabIndex={-1} className="text-h3 text-textMain scroll-mt-20 outline-hidden">Errors</h3>
         {data.errors.length === 0 ? (
           <EmptyState compact icon={Check} title="No errors" description="Nothing has been reported. Dismissed errors come back if they happen again." />
         ) : (

@@ -252,7 +252,7 @@ describe('Admin', () => {
         const names = (group) => within(screen.getByRole('region', { name: group })).getAllByRole('link').map((a) => a.getAttribute('href'));
         expect(names('Content')).toEqual(['questions', 'explanations', 'references', 'handouts', 'syllabus'].map((t) => `/admin?tab=${t}`));
         expect(names('Class')).toEqual(['/admin?tab=learners', '/admin?tab=exams']);
-        expect(names('System')).toEqual(['/admin?tab=ai', '/admin?tab=health']);
+        expect(names('System')).toEqual(['/admin?tab=health', '/admin?tab=ai']);
         expect(screen.getByRole('link', { name: /^Question bank .* 7 waiting$/ })).toBeInTheDocument();
         expect(screen.getByText('4 active this week, 18 quiet')).toBeInTheDocument();
         expect(screen.queryByText('question-bank')).toBeNull();

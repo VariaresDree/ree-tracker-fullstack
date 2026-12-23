@@ -94,7 +94,7 @@ export default function Admin() {
 
           {tab === 'exams' && <AssignedExamsAdmin />}
 
-          {tab === 'learners' && <div className="flex flex-col gap-6"><ProfilesPanel /><div id="who-studies" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><LearnersPanel /></div></div>}
+          {tab === 'learners' && <div className="flex flex-col gap-6"><LearnersPanel /><div id="profiles" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><ProfilesPanel /></div></div>}
 
           {tab === 'explanations' && <ExplanationReview />}
 

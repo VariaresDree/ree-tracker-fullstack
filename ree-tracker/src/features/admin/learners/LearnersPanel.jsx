@@ -7,31 +7,74 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { apiRequest } from '../../../services/dbQueries';
-import { Button, Card, DataTable, EmptyState, Grid, KpiTile, SectionHeader, SegmentedControl, Skeleton, StatusPill } from '../../../components/ui';
+import { Button, Card, DataTable, EmptyState, FormField, Grid, KpiTile, SectionHeader, SegmentedControl, Select, Skeleton, StatusPill } from '../../../components/ui';
 import { Copy, Share2 } from '../../../components/ui/icons';
 import { APP_URL, canShare, shareText } from '../../../utils/shareText';
-import { classSplit, groupOf, lastLine, QUIET_DAYS, splitLine } from './learnerGroups';
+import useTabParam from '../../../hooks/useTabParam';
+import ProfileCard from '../../people/ProfileCard';
+import Balance from './Balance';
+import { classSplit, groupOf, lastLine, QUIET_DAYS, rightOf, splitOf } from './learnerGroups';
 
-const GROUPS = [['quiet', 'Quiet'], ['new', 'New'], ['active', 'Active'], ['all', 'All']];
+const GROUPS = [['all', 'All'], ['active', 'Active'], ['quiet', 'Quiet'], ['new', 'New']];
 const EMPTY = { quiet: 'No one has gone quiet.', new: 'Every learner has answered something.', active: 'No one has answered anything in the last 7 days.', all: 'No learners yet.' };
 const MESSAGE = `Review time! Ten minutes on REE.ai today keeps your answers fresh.\n${APP_URL}`;
 
-const columns = (now) => [
-  { key: 'displayName', label: 'Learner', sortable: true, wrap: true, render: (l) => <span className="font-medium break-words">{l.displayName}</span> },
+// A phone has no column headings to tap, so it sorts from here. Each starts with the end
+// worth looking at: the latest, the most, the least EE.
+const SORTS = [
+  { value: 'last', label: 'Last answered', dir: 'desc' },
+  { value: 'week', label: 'Answers this week', dir: 'desc' },
+  { value: 'ee', label: 'Least EE', dir: 'asc' },
+  { value: 'exams', label: 'Sets taken', dir: 'desc' },
+  { value: 'right', label: 'Share right', dir: 'asc' },
+  { value: 'displayName', label: 'Name', dir: 'asc' },
+];
+
+const columns = (now, onOpen) => [
+  { key: 'displayName', label: 'Learner', sortable: true, render: (l) => <Name learner={l} onOpen={onOpen} /> },
   { key: 'last', label: 'Last answered', sortable: true, sortAccessor: (l) => (l.lastAnsweredAt ? new Date(l.lastAnsweredAt).getTime() : 0), render: (l) => lastLine(l, now) },
   { key: 'week', label: '7 days', align: 'right', sortable: true },
   { key: 'answers', label: 'Answers', align: 'right', sortable: true, render: (l) => l.answers.toLocaleString() },
-  { key: 'pct', label: 'Right', align: 'right', sortable: true, sortAccessor: (l) => (l.answers ? l.right / l.answers : null), render: (l) => (l.answers ? `${Math.round((l.right / l.answers) * 100)}%` : '—') },
-  { key: 'split', label: 'Math · ESAS · EE %', align: 'right', render: splitLine },
-  { key: 'exams', label: 'Exams', align: 'right', sortable: true },
+  { key: 'right', label: 'Right', align: 'right', sortable: true, sortAccessor: rightOf, render: (l) => (l.answers ? `${rightOf(l)}%` : '—') },
+  { key: 'ee', label: 'Balance', sortable: true, sortAccessor: (l) => splitOf(l)?.EE ?? null, render: (l) => <Balance learner={l} /> },
+  { key: 'exams', label: 'Sets', align: 'right', sortable: true },
   { key: 'notifications', label: 'Alerts', render: (l) => <StatusPill tone={l.notifications ? 'success' : 'neutral'}>{l.notifications ? 'On' : 'Off'}</StatusPill> },
 ];
+
+function Name({ learner, onOpen }) {
+  return (
+    <button type="button" onClick={() => onOpen(learner)} className="min-h-11 sm:min-h-0 max-w-full text-left text-sm font-medium text-textMain [overflow-wrap:anywhere] underline decoration-border2 underline-offset-4 hover:decoration-current">
+      {learner.displayName}
+    </button>
+  );
+}
+
+const plural = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
+
+function PhoneRow({ learner: l, now, onOpen }) {
+  return (
+    <div className="flex flex-col gap-1.5 -my-1">
+      <div className="flex items-center justify-between gap-3">
+        <Name learner={l} onOpen={onOpen} />
+        <span className="shrink-0 text-xs text-muted2">{lastLine(l, now)}</span>
+      </div>
+      {l.answers > 0 && (
+        <>
+          <p className="text-xs text-textMain tabular-nums">{l.week.toLocaleString()} this week · {plural(l.answers, 'answer')}, {rightOf(l)}% right · {plural(l.exams, 'set')}</p>
+          <Balance learner={l} />
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function LearnersPanel() {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState('');
   const [nonce, setNonce] = useState(0);
-  const [group, setGroup] = useState('quiet');
+  const [group, setGroup] = useTabParam(GROUPS.map(([id]) => id), 'all', 'show');
+  const [sort, setSort] = useState('last');
+  const [open, setOpen] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -47,7 +90,7 @@ export default function LearnersPanel() {
     for (const l of out.all) out[groupOf(l, now)].push(l);
     return out;
   }, [data, now]);
-  const cols = useMemo(() => columns(now), [now]);
+  const cols = useMemo(() => columns(now, setOpen), [now]);
 
   if (failed && !data) return <EmptyState title="Couldn’t load the learners" description={failed} action={<Button variant="secondary" onClick={() => setNonce((n) => n + 1)}>Try again</Button>} />;
   if (!data) return <div className="flex flex-col gap-3"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-24" /><Skeleton className="h-64" /></div>;
@@ -96,13 +139,25 @@ export default function LearnersPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="Show learners" size="sm" value={group} onChange={setGroup} options={GROUPS.map(([value, label]) => ({ value, label: `${label} · ${by[value].length}` }))} />
           {rows.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={copyNames}>
-              <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy names
-            </Button>
+            <div className="flex items-end gap-3 max-sm:w-full">
+              <FormField label="Sort by" className="sm:hidden flex-1 min-w-0">
+                <Select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </Select>
+              </FormField>
+              <Button size="sm" variant="secondary" onClick={copyNames} className="max-sm:min-h-11">
+                <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy names
+              </Button>
+            </div>
           )}
         </div>
-        <DataTable key={group} columns={cols} rows={rows} rowKey={(l) => l.userId} emptyMessage={EMPTY[group]} />
+        <DataTable
+          key={`${group}-${sort}`} columns={cols} rows={rows} rowKey={(l) => l.userId} emptyMessage={EMPTY[group]}
+          initialSort={{ key: sort, dir: SORTS.find((o) => o.value === sort).dir }}
+          phoneRow={(l) => <PhoneRow learner={l} now={now} onOpen={setOpen} />}
+        />
       </Card>
+      {open && <ProfileCard uid={open.userId} name={open.displayName} eyebrow={`Last answered: ${lastLine(open, now).toLowerCase()}`} onClose={() => setOpen(null)} />}
     </div>
   );
 }
