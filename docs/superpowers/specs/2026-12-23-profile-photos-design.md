@@ -10,7 +10,7 @@ A learner's photo shows at once, with no approval. An admin can remove one after
 
 - **Your own photo:** choose one, drag and zoom it in a circle, use it. The device crops it to 192 pixels and makes a new JPEG, so the location and camera details in the original never leave it.
 - **Report** on another learner's card: their picture, name, or bio and school.
-- **Admin › Learners › Profiles:** every posted photo, newest first, with reported profiles at the top. **Remove photo**, **Clear bio and school**, or **Keep** settles the reports.
+- **Admin › Learners › Profiles:** every posted photo, newest first, with reported profiles at the top. **Remove photo**, **Clear bio and school**, or **Keep**.
 - **The learner is told** on Today and in Account when a photo was removed. Picking another picture clears it.
 
 ## Rules
@@ -22,7 +22,7 @@ A learner's photo shows at once, with no approval. An admin can remove one after
 
 ## How
 
-- `ProfilePhoto` and `ProfileReport` tables and `User.photoRemovedAt` (additive, with row-level security). Photos are held in server memory after the first read.
+- `ProfilePhoto` and `ProfileReport` tables and `User.photoRemovedAt` (additive, with row-level security). Photos are read from the database each time, never kept in server memory: a kept copy could outlive its removal.
 - `/photos/<id>.jpg` on the app's own address passes to the API, as `/figures` does, without its year-long caching.
 
 ## Approaches

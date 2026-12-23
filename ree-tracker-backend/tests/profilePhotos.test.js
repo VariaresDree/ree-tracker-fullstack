@@ -76,14 +76,15 @@ describe('POST /api/people/me/photo', () => {
 
 describe('GET /api/photos/:file', () => {
     const ID = 'a'.repeat(32);
-    it('serves the photo for a day, from memory after the first read', async () => {
+    it('serves the photo for a day, and never from a copy of its own', async () => {
         const find = vi.spyOn(prisma.profilePhoto, 'findUnique').mockResolvedValue({ id: ID, bytes: jpeg() });
         const res = await request(app).get(`/api/photos/${ID}.jpg`);
         expect(res.status).toBe(200);
         expect(res.headers['content-type']).toBe('image/jpeg');
         expect(res.headers['cache-control']).toBe('private, max-age=86400');
-        await request(app).get(`/api/photos/${ID}.jpg`);
-        expect(find).toHaveBeenCalledTimes(1);
+        // Removed since: gone at once, whatever was served before.
+        find.mockResolvedValue(null);
+        expect((await request(app).get(`/api/photos/${ID}.jpg`)).status).toBe(404);
     });
 
     it('is gone, and never kept as gone, for one that was removed or never was', async () => {
@@ -97,18 +98,34 @@ describe('GET /api/photos/:file', () => {
 });
 
 describe('an admin', () => {
-    it('removes a photo: the default picture is back, the bytes are gone, the learner is told', async () => {
-        vi.spyOn(prisma.profilePhoto, 'findUnique').mockResolvedValue({ id: 'b'.repeat(32), bytes: jpeg() });
-        await request(app).get(`/api/photos/${'b'.repeat(32)}.jpg`); // in memory now
-        people.noteAvatar('ana', `photo:${'b'.repeat(32)}`);
-        const res = await request(app).delete('/api/people/ana/photo').set(as('boss1'));
+    const PHOTO = 'b'.repeat(32);
+    it('removes the photo they saw: the initial is back, the learner is told, its reports are settled', async () => {
+        people.noteAvatar('ana', `photo:${PHOTO}`);
+        const res = await request(app).delete(`/api/people/ana/photo/${PHOTO}`).set(as('boss1'));
         expect(res.status).toBe(200);
-        expect(db.profilePhoto.deleteMany).toHaveBeenCalledWith({ where: { userId: 'ana' } });
-        expect(db.user.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'ana', avatar: { startsWith: 'photo:' } }, data: { avatar: null, photoRemovedAt: expect.any(Date) } });
-        expect(db.profileReport.deleteMany).toHaveBeenCalledWith({ where: { aboutId: 'ana' } });
-        expect(people.avatarOf('ana')).toBeNull();
-        prisma.profilePhoto.findUnique.mockResolvedValue(null);
-        expect((await request(app).get(`/api/photos/${'b'.repeat(32)}.jpg`)).status).toBe(404);
+        expect(db.profilePhoto.deleteMany).toHaveBeenCalledWith({ where: { userId: 'ana', id: PHOTO } });
+        expect(db.user.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'ana', avatar: `photo:${PHOTO}` }, data: { avatar: null, photoRemovedAt: expect.any(Date) } });
+        // A report about the bio still waits.
+        expect(db.profileReport.deleteMany).toHaveBeenCalledWith({ where: { aboutId: 'ana', about: 'picture' } });
+        // Lists ask again rather than trust memory.
+        const find = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', avatar: null }]);
+        expect((await people.avatarsFor(['ana'])).get('ana')).toBeNull();
+        expect(find).toHaveBeenCalled();
+    });
+
+    it('never removes a newer photo they haven’t seen', async () => {
+        db.profilePhoto.deleteMany.mockResolvedValue({ count: 0 });
+        const res = await request(app).delete(`/api/people/ana/photo/${PHOTO}`).set(as('boss5'));
+        expect(res.status).toBe(409);
+        expect(db.user.updateMany).not.toHaveBeenCalled();
+        expect(db.profileReport.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('clearing the words settles only the reports about them', async () => {
+        vi.spyOn(prisma.user, 'updateMany').mockResolvedValue({ count: 1 });
+        const del = vi.spyOn(prisma.profileReport, 'deleteMany').mockResolvedValue({ count: 1 });
+        await request(app).delete('/api/people/ana/words').set(as('boss6'));
+        expect(del).toHaveBeenCalledWith({ where: { aboutId: 'ana', about: 'words' } });
     });
 
     it('sees reported profiles first, then the newest photos, and not who reported', async () => {
@@ -131,7 +148,7 @@ describe('an admin', () => {
     });
 
     it('is the only one who can', async () => {
-        const calls = [['get', '/api/people/photos'], ['delete', '/api/people/ana/photo'], ['delete', '/api/people/ana/reports']];
+        const calls = [['get', '/api/people/photos'], ['delete', `/api/people/ana/photo/${PHOTO}`], ['delete', '/api/people/ana/reports']];
         for (const [method, path] of calls) expect((await request(app)[method](path).set(as('ben'))).status, path).toBe(403);
         expect(db.profilePhoto.deleteMany).not.toHaveBeenCalled();
     });

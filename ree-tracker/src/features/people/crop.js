@@ -19,3 +19,11 @@ export function cutOf(photo, place) {
   const side = BOX / scale;
   return { sx: (photo.w - side) / 2 - x / scale, sy: (photo.h - side) / 2 - y / scale, side };
 }
+
+/** The same place at another zoom, keeping what is in the middle there. */
+export function zoomed(photo, place, zoom) {
+  const at = placed(photo, place);
+  const by = zoom / place.zoom;
+  const next = placed(photo, { zoom, x: at.x * by, y: at.y * by });
+  return { zoom, x: next.x, y: next.y };
+}

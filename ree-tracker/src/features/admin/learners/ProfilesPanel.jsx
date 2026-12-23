@@ -13,11 +13,17 @@ const REASON = { picture: 'picture', name: 'name', words: 'bio or school' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
 const reportLine = (p) => `Reported ${p.count === 1 ? 'once' : `${p.count} times`}: ${Object.entries(p.reports).sort((a, b) => b[1] - a[1]).map(([about, n]) => `${REASON[about]} ${n}`).join(', ')}`;
 
-// What each button sends, and what is left of the row after it (null: nothing to check).
+// The profile once reports about one thing are settled, or null with nothing left to check.
+function settled(p, about, change) {
+  const reports = Object.fromEntries(Object.entries(p.reports).filter(([k]) => about !== 'all' && k !== about));
+  const left = { ...p, ...change, reports, count: Object.values(reports).reduce((a, b) => a + b, 0) };
+  return left.postedAt || left.count > 0 ? left : null;
+}
+
 const ACTIONS = {
-  photo: { path: 'photo', ask: 'Remove this photo? The learner is told, and their initial shows instead.', yes: 'Yes, remove it', done: 'Photo removed.', after: () => null },
-  words: { path: 'words', ask: 'Clear the bio and school for good?', yes: 'Yes, clear them', done: 'Bio and school cleared.', after: (p) => (p.postedAt ? { ...p, bio: null, school: null, reports: {}, count: 0 } : null) },
-  keep: { path: 'reports', done: 'Kept. Its reports are settled.', after: (p) => (p.postedAt ? { ...p, reports: {}, count: 0 } : null) },
+  photo: { path: (p) => `photo/${p.avatar?.slice('photo:'.length)}`, ask: 'Remove this photo? The learner is told, and their initial shows instead.', yes: 'Yes, remove it', done: 'Photo removed.', after: (p) => settled(p, 'picture', { postedAt: null, avatar: null }) },
+  words: { path: () => 'words', ask: 'Clear the bio and school for good?', yes: 'Yes, clear them', done: 'Bio and school cleared.', after: (p) => settled(p, 'words', { bio: null, school: null }) },
+  keep: { path: () => 'reports', done: 'Kept. Its reports are settled.', after: (p) => settled(p, 'all', {}) },
 };
 
 function Row({ profile: p, onDone }) {
@@ -27,11 +33,11 @@ function Row({ profile: p, onDone }) {
     const a = ACTIONS[kind];
     setBusy(true);
     try {
-      await apiRequest(`/api/people/${encodeURIComponent(p.uid)}/${a.path}`, 'DELETE');
+      await apiRequest(`/api/people/${encodeURIComponent(p.uid)}/${a.path(p)}`, 'DELETE');
       toast.success(a.done);
       onDone(p.uid, a.after(p));
-    } catch {
-      toast.error('That didn’t go through. Try again.');
+    } catch (err) {
+      toast.error(err?.status === 409 ? err.message : 'That didn’t go through. Try again.');
       setBusy(false);
       return;
     }

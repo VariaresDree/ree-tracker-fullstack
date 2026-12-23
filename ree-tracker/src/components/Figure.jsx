@@ -4,8 +4,8 @@
 // handout's drawing is black ink. Its space is kept before it loads. Tapping
 // it opens it full screen with zoom: a circuit is hard to read at 375 px.
 import { Suspense, lazy, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { parseFigurePath } from '@ree/shared/figures';
+import { apiAsset } from '../utils/apiAsset';
 import { Modal } from './ui';
 
 const ZoomableImage = lazy(() => import('./ZoomableImage'));
@@ -13,7 +13,6 @@ const ZoomableImage = lazy(() => import('./ZoomableImage'));
 // px; a choice's picture is smaller, so the four fit a phone.
 const MAX_HEIGHT = 320;
 const CHOICE_HEIGHT = 140;
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 // Raster only. A data: picture is a pack's, shown in its preview before it is saved.
 const DATA_IMAGE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
 
@@ -21,9 +20,7 @@ const DATA_IMAGE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
 // eslint-disable-next-line react-refresh/only-export-components
 export const isFigureSrc = (src) => !!parseFigurePath(src) || DATA_IMAGE.test(src || '');
 
-// On the web the site's own address, which Vercel caches (vercel.json). The
-// Android app's pages aren't on that site, so it asks the API.
-const urlOf = (src) => (src.startsWith('/figures/') && Capacitor.isNativePlatform() ? `${BACKEND_URL}/api${src}` : src);
+const urlOf = (src) => (src.startsWith('/figures/') ? apiAsset(src) : src);
 
 export default function Figure({ src, alt, zoomable = true }) {
   const [open, setOpen] = useState(false);

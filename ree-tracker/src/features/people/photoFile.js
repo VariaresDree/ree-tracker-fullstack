@@ -9,9 +9,19 @@ const MAX_BYTES = 40 * 1024; // the server's limit (utils/photos.js)
 
 /** { src, w, h, img, close }: `src` to show, `img` to draw from. Rejects when it isn't a picture this device can open. */
 export async function openPhoto(file) {
-  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const src = URL.createObjectURL(file);
-  return { src, w: img.width, h: img.height, img, close: () => { URL.revokeObjectURL(src); img.close?.(); } };
+  const close = () => URL.revokeObjectURL(src);
+  try {
+    // One picture element to show and to draw from, so a phone photo that is
+    // stored on its side is turned the same way in both.
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return { src, w: img.naturalWidth, h: img.naturalHeight, img, close };
+  } catch (err) {
+    close();
+    throw err;
+  }
 }
 
 /** The part of the photo in the circle, as base64 JPEG. */

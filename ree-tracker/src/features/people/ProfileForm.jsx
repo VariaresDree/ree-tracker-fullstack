@@ -74,7 +74,7 @@ export default function ProfileForm() {
   };
 
   const choose = (next) => {
-    if (next === avatar) setOpen(null);
+    if (next === avatar && !removedAt) setOpen(null);
     else change(() => updateUserProfile({ avatar: next }).then(() => next));
   };
   const usePhoto = (data) => change(() => apiRequest('/api/people/me/photo', 'POST', { data }).then((r) => r.avatar));

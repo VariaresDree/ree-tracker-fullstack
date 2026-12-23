@@ -39,7 +39,9 @@ describe('photos and reports', () => {
         await prisma.user.create({ data: { id: R, email: `${R}@example.test` } });
         await prisma.profileReport.create({ data: { userId: R, aboutId: U, about: 'picture' } });
         expect((await people.profilesToCheck()).find((p) => p.uid === U)).toMatchObject({ count: 1, reports: { picture: 1 } });
-        await people.removePhoto(U);
+        await prisma.profileReport.update({ where: { userId_aboutId: { userId: R, aboutId: U } }, data: { about: 'picture' } });
+        expect(await people.removePhoto(U, jpeg.id)).toBe(false); // the one it replaced
+        expect(await people.removePhoto(U, next.id)).toBe(true);
         expect(await prisma.user.findUnique({ where: { id: U }, select: { avatar: true, photoRemovedAt: true } })).toEqual({ avatar: null, photoRemovedAt: expect.any(Date) });
         expect(await people.photoBytes(next.id)).toBeNull();
         expect(await prisma.profileReport.count({ where: { aboutId: U } })).toBe(0);

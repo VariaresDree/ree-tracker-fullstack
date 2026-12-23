@@ -70,6 +70,37 @@ describe('a learner’s own photo', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', `/photos/${id}.jpg`);
   });
 
+  it('after one was removed, keeping the initial still clears the notice', async () => {
+    apiRequest.mockResolvedValue({ user: { bio: null, photoRemovedAt: '2026-12-23T02:00:00.000Z' } });
+    updateUserProfile.mockResolvedValue({});
+    wrap(<ProfileForm />);
+    await screen.findByText(/Your reviewer removed your photo/);
+    fireEvent.click(screen.getByRole('button', { name: 'Change picture' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Use this picture' }));
+    await waitFor(() => expect(updateUserProfile).toHaveBeenCalledWith({ avatar: null }));
+    await waitFor(() => expect(screen.queryByText(/Your reviewer removed your photo/)).toBeNull());
+  });
+
+  it('of two chosen in a hurry, the later one is placed and the other let go', async () => {
+    apiRequest.mockResolvedValue({ user: { bio: null } });
+    const slow = { src: 'blob:slow', w: 10, h: 10, img: {}, close: vi.fn() };
+    let land;
+    openPhoto.mockReturnValueOnce(new Promise((r) => { land = r; })).mockResolvedValueOnce({ src: 'blob:fast', w: 10, h: 10, img: {}, close: vi.fn() });
+    wrap(<ProfileForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change picture' }));
+    const input = await screen.findByLabelText('Choose a photo');
+    const picker = screen.getByRole('dialog', { name: 'Your picture' });
+    fireEvent.change(input, { target: { files: [new File(['a'], 'a.jpg')] } });
+    fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg')] } });
+    const dialog = await screen.findByRole('dialog', { name: 'Place your photo' });
+    land(slow);
+    await waitFor(() => expect(slow.close).toHaveBeenCalled());
+    expect(dialog.querySelector('img')).toHaveAttribute('src', 'blob:fast');
+    // A new sheet, not the old one relabelled: opening one is what moves the
+    // keyboard into it (jsdom can't see focus here, since it lays nothing out).
+    expect(dialog).not.toBe(picker);
+  });
+
   it('is chosen, placed and used, and shows at once', async () => {
     apiRequest.mockImplementation(async (url) => (url === '/api/people/me/photo' ? { avatar: 'photo:' + 'cd'.repeat(16) } : { success: true, user: { bio: null } }));
     openPhoto.mockResolvedValue({ src: 'blob:x', w: 1200, h: 800, img: {}, close: vi.fn() });

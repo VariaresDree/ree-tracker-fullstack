@@ -50,7 +50,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
 router.delete('/:id/words', authMiddleware, requireAdmin, async (req, res) => {
     try {
         await prisma.user.updateMany({ where: { id: req.params.id }, data: { bio: null, school: null } });
-        await prisma.profileReport.deleteMany({ where: { aboutId: req.params.id } });
+        await prisma.profileReport.deleteMany({ where: { aboutId: req.params.id, about: 'words' } });
         logger.info('profile words cleared', { by: req.user.id, learner: req.params.id });
         return res.status(200).json({ success: true });
     } catch (error) {
@@ -59,9 +59,9 @@ router.delete('/:id/words', authMiddleware, requireAdmin, async (req, res) => {
     }
 });
 
-router.delete('/:id/photo', authMiddleware, requireAdmin, async (req, res) => {
+router.delete('/:id/photo/:photoId', authMiddleware, requireAdmin, async (req, res) => {
     try {
-        await removePhoto(req.params.id);
+        if (!(await removePhoto(req.params.id, req.params.photoId))) return res.status(409).json({ error: 'They have changed their picture since. Open this page again to see it.' });
         logger.info('profile photo removed', { by: req.user.id, learner: req.params.id });
         return res.status(200).json({ success: true });
     } catch (error) {

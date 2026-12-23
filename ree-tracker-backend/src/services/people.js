@@ -55,32 +55,13 @@ async function profileCard(id) {
     };
 }
 
-// Photos in memory, most lately asked for last: about 12 kB each.
-const MAX_PHOTOS = 300;
-const photos = new Map(); // photo id -> Buffer
-
-/** A photo's bytes, or null. One that isn't there is asked for again next time. */
+/**
+ * A photo's bytes, or null. Read each time, not kept in memory: they are small, a
+ * browser holds one for a day, and a kept copy could outlive its removal.
+ */
 async function photoBytes(id) {
-    const kept = photos.get(id);
-    if (kept) {
-        photos.delete(id);
-        photos.set(id, kept);
-        return kept;
-    }
     const row = await prisma.profilePhoto.findUnique({ where: { id }, select: { bytes: true } });
-    if (!row) return null;
-    const bytes = Buffer.from(row.bytes);
-    if (photos.size >= MAX_PHOTOS) photos.delete(photos.keys().next().value);
-    photos.set(id, bytes);
-    return bytes;
-}
-
-// After any change of picture: lists, the dashboard and the photo store follow.
-function pictureChanged(userId, avatar) {
-    const old = avatarOf(userId);
-    if (old?.startsWith('photo:') && old !== avatar) photos.delete(old.slice(6));
-    noteAvatar(userId, avatar);
-    dashboardCache.invalidate(userId);
+    return row && Buffer.from(row.bytes);
 }
 
 /** The learner's own choice of picture. A photo it replaces is deleted, not hidden. */
@@ -90,20 +71,26 @@ async function choosePicture(userId, avatar, { photo = null, data = {} } = {}) {
         if (photo) await db.profilePhoto.create({ data: { id: photo.id, userId, bytes: photo.bytes } });
         return db.user.update({ where: { id: userId }, data: { ...data, avatar, photoRemovedAt: null } });
     });
-    pictureChanged(userId, avatar);
+    noteAvatar(userId, avatar);
+    dashboardCache.invalidate(userId); // it carries the picture too
     return user;
 }
 
-/** An admin takes a photo down: the plain initial is back and the learner is told. */
-async function removePhoto(userId) {
-    await prisma.$transaction(async (db) => {
-        await db.profilePhoto.deleteMany({ where: { userId } });
-        await db.user.updateMany({ where: { id: userId, avatar: { startsWith: 'photo:' } }, data: { avatar: null, photoRemovedAt: new Date() } });
-        await db.profileReport.deleteMany({ where: { aboutId: userId } });
+/**
+ * An admin takes down the photo they saw: the plain initial is back and the
+ * learner is told. False when the learner has changed it since.
+ */
+async function removePhoto(userId, photoId) {
+    const removed = await prisma.$transaction(async (db) => {
+        const { count } = await db.profilePhoto.deleteMany({ where: { userId, id: photoId } });
+        if (count === 0) return false;
+        await db.user.updateMany({ where: { id: userId, avatar: `photo:${photoId}` }, data: { avatar: null, photoRemovedAt: new Date() } });
+        await db.profileReport.deleteMany({ where: { aboutId: userId, about: 'picture' } });
+        return true;
     });
-    // What memory holds may predate a new pick; ask again rather than guess.
-    const old = avatarOf(userId);
-    if (!old || old.startsWith('photo:')) pictureChanged(userId, null);
+    avatars.delete(userId); // asked for again: a new pick may be landing now
+    dashboardCache.invalidate(userId);
+    return removed;
 }
 
 const MAX_LISTED = 200;
@@ -132,5 +119,5 @@ async function profilesToCheck() {
 
 module.exports = {
     avatarOf, avatarsFor, noteAvatar, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck,
-    _reset: () => { avatars.clear(); photos.clear(); },
+    _reset: () => avatars.clear(),
 };

@@ -42,25 +42,32 @@ export default function PicturePicker({ name, current, busy, onUse, onUsePhoto, 
   const [photo, setPhoto] = useState(null);
   const [place, setPlace] = useState(MIDDLE);
   const [problem, setProblem] = useState(false);
+  const [opening, setOpening] = useState(false);
   const fileRef = useRef(null);
+  const latest = useRef(0); // the last file chosen; 0 once this is closed
   const group = useId();
   useEffect(() => () => photo?.close(), [photo]);
+  useEffect(() => () => { latest.current = 0; }, []);
 
   const choose = async (file) => {
     if (!file) return;
+    const turn = performance.now();
+    latest.current = turn;
     setProblem(false);
-    try {
-      const next = await openPhoto(file);
-      setPlace(MIDDLE);
-      setPhoto(next);
-    } catch {
-      setProblem(true);
-    }
+    setOpening(true);
+    const next = await openPhoto(file).catch(() => null);
+    if (latest.current !== turn) { next?.close(); return; } // another was chosen, or this closed
+    setOpening(false);
+    if (!next) { setProblem(true); return; }
+    setPlace(MIDDLE);
+    setPhoto(next);
   };
 
   if (photo) {
     return (
+      // Its own key: a new sheet, so the keyboard moves into it and it's read out.
       <Modal
+        key="place"
         open
         onClose={onClose}
         size="lg"
@@ -79,6 +86,7 @@ export default function PicturePicker({ name, current, busy, onUse, onUsePhoto, 
 
   return (
     <Modal
+      key="pick"
       open
       onClose={onClose}
       size="lg"
@@ -92,11 +100,10 @@ export default function PicturePicker({ name, current, busy, onUse, onUsePhoto, 
             type="file"
             accept="image/*"
             aria-label="Choose a photo"
-            tabIndex={-1}
-            className="sr-only"
+            hidden
             onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }}
           />
-          <Button variant="secondary" onClick={() => fileRef.current?.click()}><Camera size={16} strokeWidth={1.75} aria-hidden="true" /> Use your own photo</Button>
+          <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={opening}><Camera size={16} strokeWidth={1.75} aria-hidden="true" /> Use your own photo</Button>
           {problem && <p role="alert" className="text-sm text-danger">This device can’t open that file as a picture. Try a JPEG or PNG.</p>}
         </div>
         <Choices legend="Pictures" options={PICTURES} group={group} name={name} picked={picked} onPick={setPicked} />

@@ -2,7 +2,7 @@
 //
 // Fit a photo to the picture circle: drag it (or the arrow keys), and zoom.
 import { useRef } from 'react';
-import { BOX, MAX_ZOOM, placed } from './crop';
+import { BOX, MAX_ZOOM, placed, zoomed } from './crop';
 
 const STEP = 10;
 const ARROWS = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
@@ -10,9 +10,9 @@ const ARROWS = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STE
 export default function PhotoPlacer({ photo, place, onPlace }) {
   const from = useRef(null); // where a drag began
   const at = placed(photo, place);
-  const move = (x, y, zoom = place.zoom) => {
-    const next = placed(photo, { zoom, x, y });
-    onPlace({ zoom, x: next.x, y: next.y });
+  const move = (x, y) => {
+    const next = placed(photo, { zoom: place.zoom, x, y });
+    onPlace({ zoom: place.zoom, x: next.x, y: next.y });
   };
   return (
     <div className="flex flex-col items-center gap-5">
@@ -46,7 +46,7 @@ export default function PhotoPlacer({ photo, place, onPlace }) {
       </div>
       <label className="w-full max-w-64 flex items-center gap-3 min-h-11 text-sm text-textMain">
         Zoom
-        <input type="range" min={1} max={MAX_ZOOM} step={0.05} value={place.zoom} onChange={(e) => move(at.x, at.y, Number(e.target.value))} className="flex-1 min-h-11 accent-[var(--accent)] cursor-pointer" />
+        <input type="range" min={1} max={MAX_ZOOM} step={0.05} value={place.zoom} onChange={(e) => onPlace(zoomed(photo, place, Number(e.target.value)))} className="flex-1 min-h-11 accent-[var(--accent)] cursor-pointer" />
       </label>
       <p className="text-xs text-muted2 text-center">Drag the photo to place it. Only this circle is sent, and others see it as soon as you use it.</p>
     </div>
