@@ -35,7 +35,7 @@ const annuity = [
     id: 'present', label: 'Present worth', formula: 'P = A [1 − (1 + i)⁻ⁿ] ÷ i',
     vars: [money('P', 'P', 'Present worth', ''), PAY, RATE, PERIODS],
     forms: { P: `{A}*(1-${G}^(-{n}))/({i}/100)`, A: `{P}*({i}/100)/(1-${G}^(-{n}))`, n: `-ln(1-{P}*({i}/100)/{A})/ln${G}` },
-    none: 'Each payment is less than the interest, so the loan would never be paid off.',
+    none: 'Each payment only covers the interest, or less, so the loan would never be paid off.',
     note: 'The first payment comes at the end of the first period (an ordinary annuity).',
   },
   {
@@ -70,7 +70,7 @@ const gas = [
       temp('T', 'T', 'Temperature', { si: '27', en: '70' }),
     ],
     forms: { P: '{m}*{R}*{T}/{V}', V: '{m}*{R}*{T}/{P}', m: '{P}*{V}/({R}*{T})', R: '{P}*{V}/({m}*{T})', T: '{P}*{V}/({m}*{R})' },
-    note: `R here is for air. For another gas, R = 8.314 ÷ its molar mass. ${ABSOLUTE}`,
+    note: `R here is for air. For another gas, R is 8.314 ÷ its molar mass in SI, or 1545 ÷ its molar mass in English units. ${ABSOLUTE}`,
   },
   {
     id: 'states', label: 'Two states', formula: 'P₁V₁ ÷ T₁ = P₂V₂ ÷ T₂', systems: true, first: 'P2',
@@ -85,8 +85,8 @@ const gas = [
     note: `Give V₁ and V₂ the same number for a rigid tank. ${ABSOLUTE}`,
   },
 ];
-const WORK = { k: 'W', sym: 'W', name: 'Work done by the gas', cat: 'energy', base: { si: 'kJ', en: 'ft·lbf' } };
-const workSign = ({ W }) => (W < 0 ? 'Below zero: work is done on the gas, as it’s squeezed.' : 'Above zero: the gas does the work, as it expands.');
+const WORK = { any: true, k: 'W', sym: 'W', name: 'Work done by the gas', cat: 'energy', base: { si: 'kJ', en: 'ft·lbf' } };
+const workSign = ({ W }) => (Math.abs(W) < 1e-9 ? 'No work: the volume doesn’t change.' : W < 0 ? 'Below zero: work is done on the gas, as it’s squeezed.' : 'Above zero: the gas does the work, as it expands.');
 const P1 = press('P1', 'P₁', 'First pressure', { si: '100', en: '14.7' });
 const V1 = vol('V1', 'V₁', 'First volume', { si: '0.4', en: '10' });
 const V2 = vol('V2', 'V₂', 'Second volume', { si: '0.1', en: '2.5' });
@@ -137,6 +137,7 @@ const bernoulli = [{
     z2: withG('{z1}-{hL}+({P1}-{P2})/{w}+({v1}^2-{v2}^2)/(2*@)'),
     hL: withG('({P1}-{P2})/{w}+({v1}^2-{v2}^2)/(2*@)+{z1}-{z2}'),
   },
+  say: ({ hL }) => (hL < 0 ? 'Head lost below zero means energy is added on the way, as a pump does.' : null),
   none: 'There isn’t enough energy for that flow. Check the pressures, the heights and the head lost.',
   note: 'An open surface is P = 0 (gauge), and a big tank’s surface is v = 0. γ here is for water.',
 }];
@@ -174,15 +175,15 @@ const small = (k, sym, name, start) => ({ k, sym, name, cat: 'length', base: { s
 const LONG = { ...small('L', 'L', 'Length', { si: '2', en: '6' }), show: { si: 'm', en: 'ft' } };
 const STRAIN = { k: 'e', sym: 'ε', name: 'Strain' };
 const ALPHA = { k: 'a', sym: 'α', name: 'Expansion coefficient', base: { si: 'per °C', en: 'per °F' }, start: { si: '11.7e-6', en: '6.5e-6' }, across: { en: (x) => x / 1.8, si: (x) => x * 1.8 } };
-const WARMING = { k: 'dT', sym: 'ΔT', name: 'Temperature change', cat: 'tempdiff', base: { si: 'Δ°C', en: 'Δ°F' }, start: { si: '40', en: '72' } };
+const WARMING = { k: 'dT', sym: 'ΔT', name: 'Temperature change', cat: 'tempdiff', base: { si: 'Δ°C', en: 'Δ°F' }, start: { si: '40', en: '72' }, any: true };
 const STEEL = 'E and α here are for steel.';
 const stress = [
   { id: 'normal', label: 'Stress', formula: 'σ = P ÷ A', systems: true, vars: [{ ...STRESS, start: '' }, load({ si: '50', en: '10000' }), AREA], forms: { s: '{P}/{A}', P: '{s}*{A}', A: '{P}/{s}' } },
   { id: 'strain', label: 'Strain', formula: 'ε = δ ÷ L', systems: true, vars: [{ ...STRAIN, start: '' }, small('d', 'δ', 'Stretch', { si: '1', en: '0.04' }), LONG], forms: { e: '{d}/{L}', d: '{e}*{L}', L: '{d}/{e}' } },
   { id: 'hooke', label: 'Hooke’s law', formula: 'σ = E ε', systems: true, vars: [{ ...STRESS, start: '' }, MODULUS, { ...STRAIN, start: '0.0005' }], forms: { s: '{E}*{e}', E: '{s}/{e}', e: '{s}/{E}' }, note: 'Good up to the proportional limit. E here is for steel.' },
   { id: 'stretch', label: 'Stretch under load', formula: 'δ = P L ÷ (A E)', systems: true, vars: [small('d', 'δ', 'Stretch', ''), load({ si: '50', en: '10000' }), LONG, AREA, MODULUS], forms: { d: '{P}*{L}/({A}*{E})', P: '{d}*{A}*{E}/{L}', L: '{d}*{A}*{E}/{P}', A: '{P}*{L}/({d}*{E})', E: '{P}*{L}/({A}*{d})' }, note: 'E here is for steel.' },
-  { id: 'expand', label: 'Heat, free to grow', formula: 'δ = α L ΔT', systems: true, vars: [small('d', 'δ', 'Growth', ''), ALPHA, LONG, WARMING], forms: { d: '{a}*{L}*{dT}', a: '{d}/({L}*{dT})', L: '{d}/({a}*{dT})', dT: '{d}/({a}*{L})' }, note: 'α here is for steel.' },
-  { id: 'heat', label: 'Heat, held still', formula: 'σ = E α ΔT', systems: true, vars: [{ ...STRESS, start: '' }, MODULUS, ALPHA, WARMING], forms: { s: '{E}*{a}*{dT}', E: '{s}/({a}*{dT})', a: '{s}/({E}*{dT})', dT: '{s}/({E}*{a})' }, note: `Held at both ends, warming squeezes the bar and cooling pulls it. ${STEEL}` },
+  { id: 'expand', label: 'Heat, free to grow', formula: 'δ = α L ΔT', systems: true, vars: [{ ...small('d', 'δ', 'Growth', ''), any: true }, ALPHA, LONG, WARMING], forms: { d: '{a}*{L}*{dT}', a: '{d}/({L}*{dT})', L: '{d}/({a}*{dT})', dT: '{d}/({a}*{L})' }, note: 'α here is for steel.' },
+  { id: 'heat', label: 'Heat, held still', formula: 'σ = E α ΔT', systems: true, vars: [{ ...STRESS, start: '', any: true }, MODULUS, ALPHA, WARMING], forms: { s: '{E}*{a}*{dT}', E: '{s}/({a}*{dT})', a: '{s}/({E}*{dT})', dT: '{s}/({E}*{a})' }, note: `Held at both ends, warming squeezes the bar and cooling pulls it. ${STEEL}` },
   {
     id: 'shaft', label: 'Solid shaft', formula: 'τ = 16T ÷ (πd³)', systems: true,
     vars: [{ k: 't', sym: 'τ', name: 'Largest shear stress', cat: 'pressure', base: { si: 'MPa', en: 'psi' }, start: '' }, { k: 'T', sym: 'T', name: 'Torque', cat: 'torque', base: { si: 'N·m', en: 'lb·in' }, show: { si: 'N·m', en: 'lb·ft' }, start: { si: '1000', en: '700' } }, small('d', 'd', 'Diameter', { si: '50', en: '2' })],

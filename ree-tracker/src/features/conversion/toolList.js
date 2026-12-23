@@ -45,6 +45,6 @@ export const TOOLS = [
   { id: 'stress', group: 'mechanics', label: 'Stress and strain', about: 'Stretch, heat, shafts', words: 'hooke elongation deformation thermal expansion torsion shear young modulus', ...MATERIALS },
   { id: 'beam', group: 'mechanics', label: 'Simple beams', about: 'Moment and deflection', words: 'cantilever supported uniform load shear bending', ...MATERIALS },
   { id: 'interest', group: 'economics', label: 'Interest', about: 'Compound, simple, effective', words: 'future present worth nominal rate money', ...ECONOMICS },
-  { id: 'annuity', group: 'economics', label: 'Annuity', about: 'Payments and table factors', words: 'sinking fund capital recovery loan amortization f/a p/a compound interest factors', ...ECONOMICS },
+  { id: 'annuity', group: 'economics', label: 'Annuity', about: 'Payments and table factors', words: 'sinking fund capital recovery loan amortization f/p p/f f/a a/f p/a a/p compound interest factors', ...ECONOMICS },
   { id: 'equivalents', group: 'general', label: 'Equivalents and constants', about: 'atm, hp, BTU, kcal, g, R', words: 'known by heart gravity gas water air' },
 ];

@@ -399,6 +399,15 @@ describe('Board tools', () => {
     expect(await screen.findByDisplayValue('2×0.0172×24×50÷5.5')).toBeInTheDocument();
   });
 
+  it('and coming back from the calculator finds the numbers as they were', async () => {
+    await tool('Voltage drop');
+    fireEvent.change(await screen.findByLabelText('Current, I'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open Vd in the calculator' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Tools' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Voltage drop/ }))[0]); // also under Recent now
+    expect(await screen.findByLabelText('Current, I')).toHaveValue('30');
+  });
+
   it('every tool with a board topic offers problems on it', async () => {
     await tool('Per unit');
     expect(screen.getByRole('button', { name: 'Try board problems' })).toBeInTheDocument();

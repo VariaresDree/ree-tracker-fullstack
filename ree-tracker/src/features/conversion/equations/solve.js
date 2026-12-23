@@ -61,6 +61,7 @@ export function solveFor(eq, state, k, found = foundText(eq, state)) {
 
 /** The same quantities in the other system's units. */
 export function switchSystem(eq, state, system) {
+  if (system === state.system) return state;
   const next = { ...state, system, text: { ...state.text }, units: { ...state.units } };
   for (const v of fieldsOf(eq)) {
     const unit = shownIn(v, system);
@@ -82,6 +83,17 @@ const minus = (s) => s.replace('-', '−');
 // As the calculator's own keys would type it.
 const typed = (s) => s.replace(/\bpi\b/g, 'π').replace(/sqrt\(/g, '√(').replace(/\*/g, '×').replace(/\//g, '÷');
 const fill = (form, put) => form.replace(/\{(\w+)\}/g, (_, k) => put(k));
+
+/** A change of unit as a sum: "50 kN × 1000", "25 °C + 273.15", "(70 °F + 459.67) ÷ 1.8". */
+function change(cat, value, from, unit) {
+  const zero = convert(cat, 0, from, unit);
+  const scale = convert(cat, 1, from, unit) - zero;
+  const add = zero / scale;
+  const start = `${minus(f(value))}${unitAfter(from)}`;
+  const shifted = Math.abs(add) < 1e-9 ? start : `${start} ${add > 0 ? '+' : '−'} ${f(Math.abs(add))}`;
+  if (Math.abs(scale - 1) < 1e-9) return shifted;
+  return `${shifted === start ? start : `(${shifted})`} ${scale > 1 ? `× ${f(scale)}` : `÷ ${f(1 / scale)}`}`;
+}
 
 /** One value from its form. Every number goes in whole, in brackets when it's below zero. */
 function work(form, values) {
@@ -108,18 +120,20 @@ export function answer(eq, state) {
   }
   if (missing.length > 0) return { waiting: `Fill in ${list(missing)}${find ? ` to find ${sym[find]}` : ''}.` };
   const low = given.find((v) => !v.any && !(values[v.k] > 0));
-  if (low) return { problem: `${low.sym} has to be above zero.` };
+  if (low) return { problem: `${low.sym} has to be above ${low.cat === 'temperature' ? 'absolute zero' : 'zero'}.` };
   const wrong = eq.check?.(values, find);
   if (wrong) return { problem: wrong };
 
   const same = given.filter((v) => v.cat && state.units[v.k] !== baseOf(v, system))
-    .map((v) => `${v.sym} = ${minus(f(read(state.text[v.k])))} ${state.units[v.k]} = ${minus(f(values[v.k]))} ${baseOf(v, system)}`);
+    .map((v) => `${v.sym} = ${change(v.cat, read(state.text[v.k]), state.units[v.k], baseOf(v, system))} = ${minus(f(values[v.k]))} ${baseOf(v, system)}`);
 
   const outs = [];
   for (const v of wanted) {
     const form = inSystem(v.form, system);
-    const got = work(form, values);
-    if (got === null) return { problem: eq.none || `Those values don’t give a ${v.name.toLowerCase()}. Check them against each other.` };
+    const raw = work(form, values);
+    // One that may truly be zero shouldn't show a float's leftovers for it.
+    const got = v.any && Math.abs(raw) < 1e-7 ? 0 : raw;
+    if (raw === null) return { problem: eq.none || `Those values don’t give a ${v.name.toLowerCase()}. Check them against each other.` };
     values[v.k] = got;
     const base = baseOf(v, system);
     const unit = state.units[v.k];
@@ -129,7 +143,8 @@ export function answer(eq, state) {
     outs.push({
       k: v.k, sym: v.sym, name: v.name, cat: v.cat, unit, value,
       symbols: `${v.sym} = ${pretty(fill(form, (k) => sym[k]))}`,
-      working: `${v.sym} = ${plain ? '' : `${numbers} = `}${minus(f(got))}${unitAfter(base)}${unit !== base ? ` = ${minus(f(value))}${unitAfter(unit)}` : ''}`,
+      working: `${v.sym} = ${plain ? '' : `${numbers} = `}${minus(f(got))}${unitAfter(base)}`,
+      change: unit !== base ? `${change(v.cat, got, base, unit)} = ${minus(f(value))}${unitAfter(unit)}` : null,
       sum: typed(fill(form, (k) => (values[k] < 0 ? `(${formatNumber(values[k])})` : formatNumber(values[k])))),
     });
   }

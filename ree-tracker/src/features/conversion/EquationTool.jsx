@@ -35,9 +35,9 @@ function Choice({ label, value, options, onChange, most = 3 }) {
 }
 
 function UnitPicker({ v, unit, onChange }) {
-  if (!v.cat) return unit ? <span className="w-28 shrink-0 px-3 text-sm text-muted2">{unit}</span> : null;
+  if (!v.cat) return null;
   return (
-    <div className="w-28 shrink-0">
+    <div className="w-32 shrink-0">
       <Select aria-label={`Unit for ${v.name}`} value={unit} onChange={(e) => onChange(e.target.value)}>
         {categoryById(v.cat).units.map((u) => <option key={u.id} value={u.id}>{u.id}</option>)}
       </Select>
@@ -49,10 +49,11 @@ function Value({ v, text, unit, onText, onUnit, onFocus, onLeave }) {
   const typed = evaluate(text);
   const error = text.trim() && !typed.ok && !typed.incomplete ? typed.error : undefined;
   // Moving on to this value's own unit isn't leaving it.
-  const leave = (e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); };
+  // Another window taking over blurs the box too, but it isn't done with.
+  const leave = (e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave({ done: !!e.relatedTarget || document.hasFocus() }); };
   return (
     <div onBlur={leave} className="min-w-0">
-      <FormField label={`${v.name}, ${v.sym}`} error={error}>
+      <FormField label={`${v.name}, ${v.sym}${!v.cat && unit ? ` (${unit})` : ''}`} error={error}>
         {(field) => (
           <div className="flex items-center gap-2 min-w-0">
             <Input {...field} className="min-w-0 flex-1" value={text} autoComplete="off" spellCheck={false} onFocus={onFocus} onChange={(e) => onText(e.target.value)} />
@@ -83,22 +84,39 @@ function CopyButton({ text }) {
 
 const shown = (o) => `${formatNumber(o.value, 6).replace('-', '−')}${unitAfter(o.unit)}`;
 
-export default function EquationTool({ id, onCalculator }) {
+/**
+ * `work`, `onWork`: what's been entered, kept by whoever holds the tool so that it's
+ * still there after a look at the calculator. Without them it keeps its own.
+ */
+export default function EquationTool({ id, onCalculator, work, onWork }) {
   const equations = EQUATION_TOOLS[id];
-  const [openId, setOpenId] = useState(equations[0].id);
-  const [states, setStates] = useState({});
+  const [own, setOwn] = useState(null);
   const [lastFound, setLastFound] = useState(null);
+  const [typing, setTyping] = useState(false);
   const workedId = useId();
-  const eq = equations.find((e) => e.id === openId);
-  const state = states[openId] || startOf(eq);
-  const set = (next) => setStates((all) => ({ ...all, [openId]: next }));
+  const kept = (onWork ? work : own) || { openId: equations[0].id, system: 'si', states: {} };
+  const keep = (patch) => (onWork || setOwn)({ ...kept, ...patch });
+
+  const eq = equations.find((e) => e.id === kept.openId);
+  const system = eq.systems ? kept.system : 'si';
+  const entered = kept.states[eq.id];
+  // Untouched, it opens on that system's own example, in round numbers.
+  const state = entered ? switchSystem(eq, entered, system) : startOf(eq, system);
+  const set = (next) => keep({ states: { ...kept.states, [eq.id]: next } });
   const choices = findable(eq);
   const result = answer(eq, state);
   const [first] = result.outs || [];
 
+  const enter = () => {
+    setTyping(true);
+    const found = foundText(eq, state);
+    if (found !== null) setLastFound(found);
+  };
   // An emptied box becomes the one to solve for once it's left: not while it's being
   // retyped, and not if another is empty too.
-  const leave = (v) => {
+  const leave = (v, done) => {
+    setTyping(false);
+    if (!done) return;
     const blank = (k) => !state.text[k].trim();
     if (!blank(v.k) || !eq.forms?.[v.k] || lastFound === null) return;
     if (eq.vars.some((o) => o.k !== v.k && o.k !== state.find && blank(o.k))) return;
@@ -107,9 +125,9 @@ export default function EquationTool({ id, onCalculator }) {
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
-      {equations.length > 1 && <Choice label="Which formula" value={openId} onChange={(next) => { setOpenId(next); setLastFound(null); }} options={equations.map((e) => ({ value: e.id, label: e.label }))} />}
+      {equations.length > 1 && <Choice label="Which formula" value={eq.id} onChange={(next) => { keep({ openId: next }); setLastFound(null); }} options={equations.map((e) => ({ value: e.id, label: e.label }))} />}
       {choices.length > 1 && <Choice label="Find" most={5} value={state.find} onChange={(k) => set(solveFor(eq, state, k))} options={choices.map((v) => ({ value: v.k, label: choices.length > 5 ? `${v.name}, ${v.sym}` : v.sym }))} />}
-      {eq.systems && <SegmentedControl label="Units" value={state.system} onChange={(s) => set(switchSystem(eq, state, s))} options={SYSTEMS} />}
+      {eq.systems && <SegmentedControl label="Units" value={system} onChange={(next) => { keep({ system: next }); setLastFound(null); }} options={SYSTEMS} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
         {eq.vars.map((v) => (v.k === state.find ? (
@@ -122,14 +140,14 @@ export default function EquationTool({ id, onCalculator }) {
             key={v.k} v={v} text={state.text[v.k]} unit={state.units[v.k]}
             onText={(text) => set({ ...state, text: { ...state.text, [v.k]: text } })}
             onUnit={(unit) => set({ ...state, units: { ...state.units, [v.k]: unit } })}
-            onFocus={() => setLastFound(foundText(eq, state))}
-            onLeave={() => leave(v)}
+            onFocus={enter}
+            onLeave={({ done }) => leave(v, done)}
           />
         )))}
       </div>
       {choices.length > 1 && <p className="text-xs text-muted2">Empty any box and move on to solve for that one instead.</p>}
 
-      {!result.outs && <p role="status" className="text-sm text-muted2">{result.waiting || result.problem}</p>}
+      {!result.outs && <p role="status" className="text-sm text-muted2">{result.waiting || (typing ? 'Keep going…' : result.problem)}</p>}
       {result.outs && state.find && (
         <Card variant="inset" padding="sm" className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -143,11 +161,12 @@ export default function EquationTool({ id, onCalculator }) {
         </Card>
       )}
       {result.outs && !state.find && (
-        <Grid kind="tiles" gap="sm" as="dl">
+        <Grid kind="tiles" gap="sm" as="dl" aria-live="polite">
           {result.outs.map((o) => (
             <Card key={o.k} variant="inset" padding="sm" className="min-w-0">
               <dt className="text-eyebrow">{o.name}</dt>
               <dd className="text-lg font-semibold text-textMain tabular-nums [overflow-wrap:anywhere]">{shown(o)}</dd>
+              {o.cat && <dd className="mt-2"><UnitPicker v={o} unit={o.unit} onChange={(unit) => set({ ...state, units: { ...state.units, [o.k]: unit } })} /></dd>}
             </Card>
           ))}
         </Grid>
@@ -168,6 +187,7 @@ export default function EquationTool({ id, onCalculator }) {
             <div className="flex-1 min-w-0 py-1 text-sm">
               {o.symbols !== eq.formula && <p className="text-muted2 [overflow-wrap:anywhere]">{o.symbols}</p>}
               <p className="text-textMain tabular-nums [overflow-wrap:anywhere]">{o.working}</p>
+              {o.change && <p className="text-textMain tabular-nums [overflow-wrap:anywhere]">{o.change}</p>}
             </div>
             {onCalculator && (
               <Button size="icon" variant="ghost" className="shrink-0" aria-label={`Open ${o.sym} in the calculator`} title="Open in the calculator" onClick={() => onCalculator(o.sum)}>

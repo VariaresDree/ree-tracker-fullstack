@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BOARD_GROUPS } from '@ree/shared/boardItems';
+import { evaluate } from '../calc';
 import { categoryById, convert, unitIn } from '@ree/shared/units';
 import { TOOL_GROUPS, TOOLS } from '../toolList';
 import { TOOL_ICONS } from '../unitTiles';
@@ -33,6 +34,17 @@ describe('published examples', () => {
     expect(r.Z).toBeCloseTo(19.4, 1);
     expect(r.I).toBeCloseTo(5.17, 1);
     expect(r.th).toBeCloseTo(51.9, 1);
+  });
+  it('a circuit without one of the parts: 3 Ω with 4 Ω of either is 5 Ω, 53.13° one way or the other', () => {
+    const rl = work('rlc', 'seriesRL', { given: { R: '3', L: [String(4 / (2 * Math.PI * 60)), 'H'], V: '100', f: '60' } });
+    expect([rl.Z, rl.I, rl.th].map((x) => +x.toFixed(2))).toEqual([5, 20, 53.13]);
+    const rc = work('rlc', 'seriesRC', { given: { R: '3', C: [String(1 / (2 * Math.PI * 60 * 4)), 'F'], V: '100', f: '60' } });
+    expect([rc.Z, rc.I, rc.th].map((x) => +x.toFixed(2))).toEqual([5, 20, -53.13]);
+    // In parallel the same two make 1 ÷ √(1/9 + 1/16) = 2.4 Ω, and the angle is 36.87°.
+    const pl = work('rlc', 'parallelRL', { given: { R: '3', L: [String(4 / (2 * Math.PI * 60)), 'H'], V: '100', f: '60' } });
+    expect([pl.Z, pl.th].map((x) => +x.toFixed(2))).toEqual([2.4, 36.87]);
+    const pc = work('rlc', 'parallelRC', { given: { R: '3', C: [String(1 / (2 * Math.PI * 60 * 4)), 'F'], V: '100', f: '60' } });
+    expect([pc.Z, pc.th].map((x) => +x.toFixed(2))).toEqual([2.4, -36.87]);
   });
   it('parallel RLC: 1 kΩ, 142 mH, 160 µF on 240 V, 60 Hz', () => {
     const r = work('rlc', 'parallel', { given: { R: ['1', 'kΩ'], L: ['142', 'mH'], C: ['160', 'µF'], V: '240', f: '60' } });
@@ -135,6 +147,11 @@ describe('published examples', () => {
     expect(work('stress', 'shaft', { find: 't', given: { T: ['1', 'kN·m'], d: ['50', 'mm'] } }).t).toBeCloseTo(40.74, 1);
   });
 
+  it('cooling pulls a held bar and shortens a free one', () => {
+    expect(work('stress', 'heat', { find: 's', given: { E: ['200', 'GPa'], a: '11.7e-6', dT: '-40' } }).s).toBeCloseTo(-93.6, 1);
+    expect(work('stress', 'expand', { find: 'd', given: { a: '11.7e-6', L: ['2', 'm'], dT: '-40' } }).d).toBeCloseTo(-0.936, 3);
+  });
+
   it('the four beams on every formula sheet', () => {
     const point = { P: '10', L: '4', E: ['200', 'GPa'], I: ['1e7', 'mm⁴'] };
     const mid = work('beam', 'midpoint', { given: point });
@@ -159,20 +176,42 @@ describe('every equation', () => {
           expect(unitIn(categoryById(v.cat), typeof unit === 'object' ? unit[system] : unit), `${v.k}`).toBeTruthy();
         }
       }
-      for (const o of got.outs) expect(o.working, o.k).not.toMatch(/NaN|undefined|\{|\*/);
+      for (const o of got.outs) {
+        expect(o.working, o.k).not.toMatch(/NaN|undefined|\{|\*/);
+        // What goes to the calculator comes out as the same number there.
+        const there = evaluate(o.sum).value;
+        expect(Math.abs(there - got.values[o.k]), o.sum).toBeLessThanOrEqual(1e-6 * Math.abs(there));
+      }
     }
   });
 
   // Whatever way round it's asked, the same numbers come back: this catches a formula turned round wrongly.
   it.each(everyEquation.filter(([, eq]) => eq.forms))('%s agrees with itself whichever value is asked for', (_, eq) => {
+    for (const system of eq.systems ? ['si', 'en'] : ['si']) {
+      const start = startOf(eq, system);
+      const first = answer(eq, start).outs[0];
+      const full = { ...start, text: { ...start.text, [first.k]: String(first.value) } };
+      for (const v of findable(eq)) {
+        const got = answer(eq, { ...full, find: v.k });
+        expect(got.outs, `${system} ${v.k}: ${got.problem || got.waiting}`).toBeTruthy();
+        const was = v.k === first.k ? first.value : evaluate(start.text[v.k]).value;
+        // Against its own size, so a small one like α can't be wrong and pass.
+        expect(Math.abs(got.outs[0].value - was), `${system} ${v.k}`).toBeLessThanOrEqual(1e-6 * (Math.abs(was) || 1));
+      }
+    }
+  });
+
+  // And in SI against English, each way round: a wrong constant agrees with itself.
+  it.each(everyEquation.filter(([, eq]) => eq.systems && eq.forms))('%s finds each value the same in both systems', (_, eq) => {
     const start = startOf(eq);
     const first = answer(eq, start).outs[0];
     const full = { ...start, text: { ...start.text, [first.k]: String(first.value) } };
     for (const v of findable(eq)) {
-      const got = answer(eq, { ...full, find: v.k });
-      expect(got.outs, `${v.k}: ${got.problem || got.waiting}`).toBeTruthy();
-      const was = v.k === first.k ? first.value : Number(start.text[v.k]);
-      expect(Math.abs(got.outs[0].value - was), v.k).toBeLessThanOrEqual(1e-6 * Math.max(1, Math.abs(was)));
+      const si = { ...full, find: v.k };
+      const a = answer(eq, si).outs[0];
+      const b = answer(eq, switchSystem(eq, si, 'en')).outs[0];
+      const back = v.cat ? convert(v.cat, b.value, b.unit, a.unit) : v.across ? v.across.si(b.value) : b.value;
+      expect(Math.abs(back - a.value), v.k).toBeLessThanOrEqual(0.005 * (Math.abs(a.value) || 1));
     }
   });
 
@@ -189,6 +228,16 @@ describe('every equation', () => {
 });
 
 describe('the list of tools', () => {
+  it('has words for the cases a student would stop at', () => {
+    const say = (tool, id, ...args) => eqOf(tool, id).say(...args);
+    expect(say('gasprocess', 'isobaric', { W: 0 })).toMatch(/^No work/);
+    expect(say('motor', 'sync', { P: 4.114 }, 'P')).toMatch(/Poles come in pairs/);
+    expect(say('motor', 'sync', { P: 4.0000000001 }, 'P')).toBe(null);
+    expect(say('bernoulli', 'energy', { hL: -2 })).toMatch(/pump/);
+    // Interest of 1000 on a payment of 1000 never pays anything off, and the words have to fit that too.
+    expect(work('annuity', 'present', { find: 'n', given: { P: '10000', A: '1000', i: '10' } }).problem).toMatch(/only covers the interest, or less/);
+  });
+
   it('has an icon, a group and a real board topic for each, and an equation for each new one', () => {
     const topics = Object.entries(BOARD_GROUPS).flatMap(([subject, groups]) => groups.flatMap((g) => g.topics.map((t) => `${subject}/${t}`)));
     for (const t of TOOLS) {

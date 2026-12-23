@@ -25,17 +25,20 @@ function Triangle({ label, across, sides, names }) {
   const x0 = 36;
   const y0 = down ? 30 : 140;
   const x1 = x0 + across * k;
+  // Two close together would print over each other.
+  const labels = sides.map((s) => (down ? Math.max(y0 - s.size * k, y0 + 12) : Math.min(y0 - s.size * k, y0 - 4)) + 4);
+  if (labels.length > 1 && labels[0] - labels[1] < 18) labels[0] = labels[1] + 18;
   return (
     <Frame label={label}>
       <path d={`M${x0} ${y0}H${x1}`} stroke="var(--accent-success)" strokeWidth="3" />
       <Text x={(x0 + x1) / 2} y={down ? y0 - 8 : y0 + 20}>{names.across}</Text>
-      {sides.map((s) => {
+      {sides.map((s, i) => {
         const y1 = y0 - s.size * k;
         return (
           <g key={s.up}>
             <path d={`M${x1} ${y0}V${y1}`} stroke="var(--accent-danger)" strokeWidth="3" />
             <path d={`M${x0} ${y0}L${x1} ${y1}`} stroke="var(--accent)" strokeWidth="3" strokeDasharray={s.dashed ? '4 6' : undefined} />
-            <Text x={x1 + 8} y={(down ? Math.max(y1, y0 + 12) : Math.min(y1, y0 - 4)) + 4} at="start">{s.up}</Text>
+            <Text x={x1 + 8} y={labels[i]} at="start">{s.up}</Text>
           </g>
         );
       })}
@@ -49,15 +52,17 @@ function Response({ values, height }) {
   const X = (r) => 30 + ((r - 0.4) / 1.4) * 270;
   const Y = (h) => 130 - h * 100;
   const edge = (sign) => Math.sqrt(1 + 1 / (4 * Q * Q)) + sign / (2 * Q);
+  // Evenly along, and closely about the peak, which can be far narrower than a step.
+  const sampled = [...steps(90, (t) => 0.4 + 1.4 * t), ...steps(40, (t) => 1 + (6 * t - 3) / Math.max(Q, 5))].filter((r) => r >= 0.4 && r <= 1.8).sort((a, b) => a - b);
   const inside = [edge(-1), edge(1)].map((r) => Math.min(1.8, Math.max(0.4, r)));
   return (
     <Frame label={`${height} against frequency: it peaks at ${f(f0)} hertz and is ${f(BW)} hertz wide at 70.7% of the peak`}>
       <path d="M30 130H300M30 130V22" stroke="currentColor" />
-      <path d={line(steps(90, (t) => { const r = 0.4 + 1.4 * t; return [X(r), Y(at(r))]; }))} stroke="var(--accent)" strokeWidth="3" />
+      <path d={line(sampled.map((r) => [X(r), Y(at(r))]))} stroke="var(--accent)" strokeWidth="3" />
       <path d={`M${X(1)} 130V30`} stroke="currentColor" strokeDasharray="3 4" />
       <path d={`M${X(inside[0])} ${Y(Math.SQRT1_2)}H${X(inside[1])}`} stroke="var(--accent-danger)" strokeWidth="3" />
       <Text x={X(1)} y={150}>f₀</Text>
-      <Text x={X(inside[1]) + 8} y={Y(Math.SQRT1_2) + 5} at={inside[1] > 1.5 ? 'end' : 'start'}>BW</Text>
+      {inside[1] > 1.5 ? <Text x={X(inside[1]) - 4} y={Y(Math.SQRT1_2) + 20} at="end">BW</Text> : <Text x={X(inside[1]) + 8} y={Y(Math.SQRT1_2) + 5} at="start">BW</Text>}
       <Text x={36} y={18} at="start">{height}</Text>
     </Frame>
   );
@@ -71,7 +76,7 @@ function PV({ values, n }) {
   const curve = steps(50, (t) => at(V1 + (V2 - V1) * t));
   const [a, b] = [at(V1), at(V2)];
   return (
-    <Frame label={`Pressure against volume, from ${f(V1)} to ${f(V2)}: the shaded area under the curve is the work`}>
+    <Frame label={`Pressure against volume from state 1 to state 2, which has ${V2 < V1 ? 'less' : 'more'} volume. The shaded area under the curve is the work`}>
       <path d={`${line(curve)}L${b[0]} 140L${a[0]} 140Z`} fill="var(--accent)" opacity="0.18" />
       <path d="M36 140H304M36 140V18" stroke="currentColor" />
       <path d={line(curve)} stroke="var(--accent)" strokeWidth="3" />
@@ -116,9 +121,10 @@ function Beam({ kind, values, outs }) {
 }
 
 export default function EquationDrawing({ tool, equation, values, outs }) {
-  if (tool === 'rlc' && equation === 'series') {
-    const X = values.XL - values.XC;
-    return <Triangle label={`Impedance triangle: R ${f(values.R)}, X ${f(X)}, Z ${f(values.Z)} ohms at ${f(values.th)} degrees`} across={values.R} sides={[{ size: X, up: 'XL − XC' }]} names={{ across: 'R' }} />;
+  if (tool === 'rlc' && equation.startsWith('series')) {
+    const { XL = 0, XC = 0 } = values;
+    const X = XL - XC;
+    return <Triangle label={`Impedance triangle: R ${f(values.R)}, X ${f(X)}, Z ${f(values.Z)} ohms at ${f(values.th)} degrees`} across={values.R} sides={[{ size: X, up: XL && XC ? 'XL − XC' : XL ? 'XL' : 'XC' }]} names={{ across: 'R' }} />;
   }
   if (tool === 'pfcorrection') {
     const { P, t1, t2, a, b } = values;

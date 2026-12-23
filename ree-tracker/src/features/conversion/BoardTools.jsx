@@ -441,7 +441,8 @@ function ToolTiles({ id, label, tools, onTool }) {
   );
 }
 
-export default function BoardTools({ tool, onTool, onCalculator }) {
+/** `work`, `onWork`: what's entered in each tool, by its id, so it outlives a look at the calculator. */
+export default function BoardTools({ tool, onTool, onCalculator, work, onWork }) {
   const navigate = useNavigate();
   const { pinned, recent, used, togglePin } = useToolsMemory();
   const open = TOOLS.find((t) => t.id === tool);
@@ -462,7 +463,7 @@ export default function BoardTools({ tool, onTool, onCalculator }) {
             <Star size={16} strokeWidth={1.75} fill={isPinned ? 'currentColor' : 'none'} aria-hidden="true" />
           </Button>
         </div>
-        {View ? <View key={open.id} /> : <EquationTool key={open.id} id={open.id} onCalculator={onCalculator} />}
+        {View ? <View key={open.id} /> : <EquationTool key={open.id} id={open.id} onCalculator={onCalculator} work={work[open.id]} onWork={(next) => onWork({ ...work, [open.id]: next })} />}
         {open.topic && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button variant="secondary" onClick={() => launchPractice(navigate, drillPreset({ topic: open.topic, subject: open.subject }))}>

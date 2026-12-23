@@ -26,6 +26,7 @@ export default function SearchResults({ query, onOpen }) {
               </li>
             ))}
           </ul>
+          {g.more > 0 && <p className="px-3 text-xs text-muted2">And {g.more} more. Type more of the name to narrow it down.</p>}
         </section>
       ))}
     </div>

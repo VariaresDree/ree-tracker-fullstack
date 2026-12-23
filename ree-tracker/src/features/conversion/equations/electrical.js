@@ -10,34 +10,41 @@ const REACTANCES = [
 ];
 const V = { k: 'V', sym: 'V', name: 'Voltage', cat: 'voltage', base: 'V', start: '100' };
 const CURRENT = { k: 'I', sym: 'I', name: 'Current', cat: 'current', base: 'A', form: '{V}/{Z}' };
-const lagOrLead = ({ th }) => (Math.abs(th) < 0.01 ? 'In step: this is resonance, at unity power factor.' : th > 0 ? 'Lagging: the inductor wins, and current comes after voltage.' : 'Leading: the capacitor wins, and current comes before voltage.');
 const pfOver1 = (...keys) => (v) => (keys.some((k) => v[k] > 1) ? 'Power factor can’t be more than 1.' : null);
 
+// Each circuit with all three parts, or without its capacitor or its inductor.
+const [XL, XC] = REACTANCES;
+const rlcCircuit = (id, label, { l, c, parallel }) => {
+  const x = parallel ? { both: '(1/{XL}-1/{XC})', l: '(1/{XL})', c: '(-1/{XC})' } : { both: '({XL}-{XC})', l: '{XL}', c: '(-{XC})' };
+  const net = l && c ? x.both : l ? x.l : x.c;
+  const size = l && c ? net : l ? x.l : parallel ? '(1/{XC})' : '{XC}'; // squared, so its sign doesn't matter
+  const inFormula = parallel ? [l && '1 ÷ XL', c && '1 ÷ XC'] : [l && 'XL', c && 'XC'];
+  const part = inFormula.filter(Boolean).join(' − ');
+  const many = part.includes(' ');
+  return {
+    id, label, parallel, formula: parallel ? `1 ÷ Z = √((1 ÷ R)² + (${part})²)` : `Z = √(R² + ${many ? `(${part})` : part}²)`,
+    vars: [
+      { ...R, start: parallel ? '100' : '12' },
+      l && { ...L, start: parallel ? '142' : '150' }, c && { ...C, start: parallel ? '20' : '100' },
+      V, hz,
+    ].filter(Boolean),
+    outs: [
+      l && XL, c && XC,
+      { k: 'Z', sym: 'Z', name: 'Impedance', cat: 'resistance', base: 'Ω', form: parallel ? `1/sqrt((1/{R})^2+${size}^2)` : `sqrt({R}^2+${size}^2)` },
+      CURRENT,
+      { k: 'th', sym: 'θ', name: 'Phase angle', base: '°', any: true, form: parallel ? `atan({R}*${net})` : `atan(${net}/{R})` },
+      { k: 'pf', sym: 'pf', name: 'Power factor', form: parallel ? '{Z}/{R}' : '{R}/{Z}' },
+    ].filter(Boolean),
+    say: ({ th }) => (Math.abs(th) < 0.01 ? 'In step: this is resonance, at unity power factor.' : th > 0 ? 'Lagging: current comes after voltage.' : 'Leading: current comes before voltage.'),
+  };
+};
 const rlc = [
-  {
-    id: 'series', label: 'Series', formula: 'Z = √(R² + (XL − XC)²)',
-    vars: [{ ...R, start: '12' }, { ...L, start: '150' }, { ...C, start: '100' }, V, { ...hz, start: '50' }],
-    outs: [
-      ...REACTANCES,
-      { k: 'Z', sym: 'Z', name: 'Impedance', cat: 'resistance', base: 'Ω', form: 'sqrt({R}^2+({XL}-{XC})^2)' },
-      CURRENT,
-      { k: 'th', sym: 'θ', name: 'Phase angle', base: '°', form: 'atan(({XL}-{XC})/{R})' },
-      { k: 'pf', sym: 'pf', name: 'Power factor', form: '{R}/{Z}' },
-    ],
-    say: lagOrLead,
-  },
-  {
-    id: 'parallel', label: 'Parallel', formula: '1 ÷ Z = √((1 ÷ R)² + (1 ÷ XL − 1 ÷ XC)²)',
-    vars: [{ ...R, start: '100' }, { ...L, start: '142' }, { ...C, start: '20' }, V, hz],
-    outs: [
-      ...REACTANCES,
-      { k: 'Z', sym: 'Z', name: 'Impedance', cat: 'resistance', base: 'Ω', form: '1/sqrt((1/{R})^2+(1/{XL}-1/{XC})^2)' },
-      CURRENT,
-      { k: 'th', sym: 'θ', name: 'Phase angle', base: '°', form: 'atan({R}*(1/{XL}-1/{XC}))' },
-      { k: 'pf', sym: 'pf', name: 'Power factor', form: '{Z}/{R}' },
-    ],
-    say: lagOrLead,
-  },
+  rlcCircuit('series', 'Series R, L and C', { l: true, c: true }),
+  rlcCircuit('seriesRL', 'Series R and L', { l: true }),
+  rlcCircuit('seriesRC', 'Series R and C', { c: true }),
+  rlcCircuit('parallel', 'Parallel R, L and C', { l: true, c: true, parallel: true }),
+  rlcCircuit('parallelRL', 'Parallel R and L', { l: true, parallel: true }),
+  rlcCircuit('parallelRC', 'Parallel R and C', { c: true, parallel: true }),
 ];
 
 const F0 = { k: 'f0', sym: 'f₀', name: 'Resonant frequency', cat: 'frequency', base: 'Hz', form: '1/(2*pi*sqrt({L}*{C}))' };
@@ -70,6 +77,7 @@ const motor = [
     vars: [SYNC, { k: 'f', sym: 'f', name: 'Frequency', base: 'Hz', start: '60' }, { k: 'P', sym: 'P', name: 'Poles', start: '4' }],
     forms: { Ns: '120*{f}/{P}', f: '{Ns}*{P}/120', P: '120*{f}/{Ns}' },
     check: ({ P }, find) => (find !== 'P' && P % 2 !== 0 ? 'Poles come in pairs, so P is 2, 4, 6…' : null),
+    say: ({ P }, find) => (find === 'P' && Math.abs(P / 2 - Math.round(P / 2)) > 1e-6 ? 'Poles come in pairs, so no motor has this synchronous speed. If it’s the rotor’s speed, take the next synchronous speed above it.' : null),
   },
   {
     id: 'slip', label: 'Slip', formula: 's = (Ns − N) ÷ Ns',

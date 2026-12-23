@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EquationTool from './EquationTool';
 
@@ -11,7 +11,7 @@ describe('EquationTool', () => {
     render(<EquationTool id="stress" />);
     expect(answerText()).toMatch(/Stress.*100/);
     expect(screen.getByText('σ = P ÷ A', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText('P = 50 kN = 50000 N')).toBeInTheDocument();
+    expect(screen.getByText('P = 50 kN × 1000 = 50000 N')).toBeInTheDocument();
     expect(screen.getByText('σ = 50000 ÷ 500 = 100 MPa')).toBeInTheDocument();
   });
 
@@ -47,6 +47,8 @@ describe('EquationTool', () => {
   it('works in English units, on the same quantities', async () => {
     const user = userEvent.setup();
     render(<EquationTool id="stress" />);
+    await user.clear(field('Load, P'));
+    await user.type(field('Load, P'), '50');
     await user.click(screen.getByRole('radio', { name: 'English' }));
     expect(field('Load, P')).toHaveValue('11240.447');
     expect(screen.getByRole('combobox', { name: 'Unit for Load' })).toHaveValue('lbf');
@@ -78,7 +80,62 @@ describe('EquationTool', () => {
     render(<EquationTool id="motor" />);
     await user.clear(field('Poles, P'));
     await user.type(field('Poles, P'), '3');
+    // On the way to 36, say. Told only once the box is left.
+    expect(answerText()).toBe('Keep going…');
+    await user.tab();
     expect(answerText()).toMatch(/Poles come in pairs/);
+  });
+
+  it('never tells anyone off on the way to 0.7', async () => {
+    const user = userEvent.setup();
+    render(<EquationTool id="pfcorrection" />);
+    const box = field('Power factor now (lagging), pf₁');
+    await user.clear(box);
+    for (const key of '0.7') {
+      await user.type(box, key);
+      expect(document.body.textContent).not.toMatch(/has to be/);
+    }
+  });
+
+  it('opens in English on an English example, and stays in it from formula to formula', async () => {
+    const user = userEvent.setup();
+    render(<EquationTool id="beam" />);
+    await user.click(screen.getByRole('radio', { name: 'English' }));
+    expect(field('Length, L')).toHaveValue('12');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Which formula' }), 'Two supports, load spread evenly');
+    expect(screen.getByRole('radio', { name: 'English' })).toBeChecked();
+    expect(field('Load on each length, w (lbf/ft)')).toHaveValue('600');
+    await user.click(screen.getByRole('radio', { name: 'English' }));
+    expect(field('Load on each length, w (lbf/ft)')).toHaveValue('600');
+  });
+
+  it('still solves for a box emptied, left for its unit, and come back to', async () => {
+    const user = userEvent.setup();
+    render(<EquationTool id="stress" />);
+    await user.clear(field('Load, P'));
+    await user.tab();
+    await user.tab({ shift: true });
+    await user.tab();
+    await user.tab();
+    expect(answerText()).toMatch(/Load.*50/);
+  });
+
+  it('keeps an emptied box when it’s the window that lost focus', () => {
+    render(<EquationTool id="stress" />);
+    const box = field('Load, P');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    const away = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(box);
+    away.mockRestore();
+    expect(field('Load, P')).toBeInTheDocument();
+  });
+
+  it('gives each of several answers in the unit asked for', async () => {
+    const user = userEvent.setup();
+    render(<EquationTool id="gasprocess" />);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unit for Work done by the gas' }), 'BTU');
+    expect(screen.getByText(/^−70\.\d+ BTU$/)).toBeInTheDocument();
   });
 
   it('gives several answers where the values settle several, and draws them', () => {

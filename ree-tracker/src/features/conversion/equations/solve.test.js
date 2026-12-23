@@ -25,11 +25,13 @@ describe('answer', () => {
     expect(outs[0].symbols).toBe('R = V ÷ I');
     expect(outs[0].working).toBe('R = 1200 ÷ 2 = 600 Ω');
     // The units first: that is the step the board trips people on.
-    expect(same).toEqual(['V = 1.2 kV = 1200 V', 'I = 2000 mA = 2 A']);
+    expect(same).toEqual(['V = 1.2 kV × 1000 = 1200 V', 'I = 2000 mA ÷ 1000 = 2 A']);
   });
 
-  it('gives the last step when the answer is in another unit', () => {
-    expect(run(OHM, 'I').outs[0].working).toBe('I = 12 ÷ 6 = 2 A = 2000 mA');
+  it('changes the answer’s unit as a step of its own, with its multiplier', () => {
+    expect(run(OHM, 'I').outs[0].working).toBe('I = 12 ÷ 6 = 2 A');
+    expect(run(OHM, 'I').outs[0].change).toBe('2 A × 1000 = 2000 mA');
+    expect(run(OHM, 'V').outs[0].change).toBe(null);
   });
 
   it('waits for a number that isn’t finished, without calling it wrong', () => {
@@ -94,6 +96,19 @@ describe('several answers from the same values', () => {
   });
 });
 
+describe('temperatures', () => {
+  const EQ = { id: 't', label: 'T', formula: 'x', vars: [{ k: 'T', sym: 'T', name: 'Temperature', cat: 'temperature', base: 'K', show: '°C', start: '25' }], outs: [{ k: 'b', sym: 'b', name: 'B', form: '2*{T}' }] };
+  const at = (text, unit) => { const s = startOf(EQ); return answer(EQ, { ...s, text: { T: text }, units: { ...s.units, T: unit } }); };
+  it('show what’s added, and the scale where that changes too', () => {
+    expect(at('25', '°C').same).toEqual(['T = 25 °C + 273.15 = 298.15 K']);
+    expect(at('70', '°F').same).toEqual(['T = (70 °F + 459.67) ÷ 1.8 = 294.261 K']);
+  });
+  it('may be below zero, but not below absolute zero', () => {
+    expect(at('-40', '°C').outs[0].value).toBeCloseTo(466.3);
+    expect(at('-300', '°C').problem).toBe('T has to be above absolute zero.');
+  });
+});
+
 describe('SI and English', () => {
   const EQ = {
     id: 'p', label: 'P', formula: 'σ = P ÷ A', systems: true,
@@ -104,6 +119,10 @@ describe('SI and English', () => {
     ],
     forms: { s: '{P}/{A}' },
   };
+  it('choosing the system it’s already in changes nothing', () => {
+    const si = startOf(EQ);
+    expect(switchSystem(EQ, si, 'si')).toBe(si);
+  });
   it('switching keeps the same quantities, in the other units, and the same answer', () => {
     const si = { ...startOf(EQ), find: 's' };
     const en = switchSystem(EQ, si, 'en');
