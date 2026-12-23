@@ -15,7 +15,7 @@ const packQuestionSchema = z.object({
     ref,
     text: z.string().trim().min(1).max(20000),
     options: z.array(z.string().trim().min(1).max(2000)).min(2).max(6),
-    // The option's text, or its letter (A to F) when no option reads exactly so.
+    // The option's text, or its letter (A to F). See answerOf for a choice that is itself a letter.
     answer: z.string().trim().min(1).max(2000),
     explanation: z.string().trim().min(1).max(20000),
     type: z.enum(['calculation', 'conceptual']).optional(),
@@ -70,14 +70,23 @@ const modulePackSchema = z.object({
 
 const LETTERS = 'ABCDEF';
 
-/** Pure: the option an answer names, by its text or (failing that) its letter; null when none. */
-function answerOf(answer, options) {
+/**
+ * Pure: the option an answer names, by its text or (failing that) its letter;
+ * null when none. When a choice itself reads "C", the answer "C" could mean it
+ * or the third choice: the explanation's **Answer:** line then settles it.
+ */
+function answerOf(answer, options, explanation = '') {
     const byText = matchOption(answer, options);
-    if (byText) return byText;
     const letter = /^\(?([A-Fa-f])[).]?$/.exec(String(answer).trim());
-    const at = letter ? LETTERS.indexOf(letter[1].toUpperCase()) : -1;
-    return at >= 0 && at < options.length ? options[at] : null;
+    const byLetter = (letter && options[LETTERS.indexOf(letter[1].toUpperCase())]) || null;
+    if (!byText || !byLetter || byText === byLetter) return byText || byLetter;
+    const line = normMath(answerLineOf(explanation));
+    const [text, other] = [normMath(byText), normMath(byLetter)];
+    // "2C/3" also contains "C", so the longer of two choices the line gives is the one it means.
+    return containsMath(line, other) && (other.length > text.length || !containsMath(line, text)) ? byLetter : byText;
 }
+
+const answerLineOf = (explanation) => explanationSections(structureExplanation(explanation)).find((s) => s.label === 'Answer')?.body || '';
 
 /**
  * Pure: what keeps an explanation from the app's layout (aiPrompts

@@ -41,7 +41,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
 **Question fields:**
 - `ref`: the handout's item number. It must be unique in the pack.
 - `options`: 2 to 6 choices, in the handout's order, all different.
-- `answer`: the key, as the choice's text or its letter (`A` to `F`).
+- `answer`: the key, as the choice's text or its letter (`A` to `F`). When a choice is itself a letter (`C`, `2C`, `2C/3`), the explanation's `**Answer:**` line settles which one is meant; giving the choice's full text is clearest.
 - `explanation`: required, in the app's layout (see [Explanations](#explanations)). Its `**Answer:**` line must give the key.
 - `type`: `calculation` (the default) or `conceptual`.
 - `difficulty`: optional, 1 to 3.

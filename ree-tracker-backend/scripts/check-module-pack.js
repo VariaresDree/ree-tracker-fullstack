@@ -38,7 +38,7 @@ function checkPack(raw) {
         const label = `Item ${q.ref}`;
         if (refs.has(String(q.ref))) problems.push(`${label} appears twice.`);
         refs.add(String(q.ref));
-        const answer = answerOf(q.answer, q.options);
+        const answer = answerOf(q.answer, q.options, q.explanation);
         itself.set(String(q.ref), `${q.text.toLowerCase().replace(/[\s$]/g, '')}>${choicesKey(q.options, answer)}`);
         if (!answer) problems.push(`${label}: the answer "${q.answer}" is none of its choices.`);
         if (new Set(q.options).size !== q.options.length) problems.push(`${label}: two choices read the same.`);
