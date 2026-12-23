@@ -216,7 +216,7 @@ export default function VaultDataGrid({
                     }}
                   >
                     <div
-                      className="p-4 bg-surface border rounded-[var(--radius-lg)] shadow-sm transition-colors flex items-start gap-4 relative group focus-within:border-[color-mix(in_srgb,var(--accent)_40%,transparent)]"
+                      className="p-4 bg-surface border border-border rounded-[var(--radius-lg)] shadow-sm transition-colors flex items-start gap-4 relative group focus-within:border-[color-mix(in_srgb,var(--accent)_40%,transparent)]"
                       style={q.isFlagged
                         ? { borderColor: 'color-mix(in srgb, var(--color-reeAmber) 50%, transparent)', background: 'color-mix(in srgb, var(--color-reeAmber) 5%, var(--bg-surface))' }
                         : undefined}

@@ -20,6 +20,9 @@ const ALIASES = {
 
 const IMPORT_RE = /(?:import\s+(?:[\s\S]*?)\s+from\s+|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g;
 
+// Only what comes down with the file itself, not what it asks for later with import().
+const STATIC_RE = /(?:^|\n)\s*(?:import|export)\s+(?:[\w*{][\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+
 export function listFilesRecursive(dir) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -45,7 +48,10 @@ function resolveSpecifier(spec, fromFile) {
   return null;
 }
 
-export function walkImports(entryFiles) {
+/** `staticOnly`: follow what is downloaded with each file, and not its lazy imports. */
+export function walkImports(entryFiles, { staticOnly = false } = {}) {
+  const pattern = staticOnly ? STATIC_RE : IMPORT_RE;
+  const packages = new Set();
   const visited = new Set();
   const queue = [...entryFiles];
   const edges = []; // for readable failure messages: [fromFile, toFile]
@@ -57,13 +63,13 @@ export function walkImports(entryFiles) {
     if (!existsSync(file)) continue;
     const source = readFileSync(file, 'utf-8');
     let match;
-    IMPORT_RE.lastIndex = 0;
-    while ((match = IMPORT_RE.exec(source))) {
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(source))) {
       const resolved = resolveSpecifier(match[1], file);
-      if (!resolved) continue;
+      if (!resolved) { packages.add(match[1]); continue; }
       edges.push([file, resolved]);
       if (!visited.has(resolved)) queue.push(resolved);
     }
   }
-  return { visited, edges };
+  return { visited, edges, packages };
 }

@@ -41,11 +41,13 @@ vi.mock('../../services/dbQueries', () => ({
 
 vi.mock('../../config/firebaseDb', () => ({ app: {} }));
 const deleteObjectMock = vi.fn(() => Promise.resolve());
+// A finished upload, or one that fails with what it's given.
+const uploadMock = vi.fn((ref) => ({ snapshot: { ref: { fullPath: ref.path } }, on: (_event, _progress, _failed, done) => { done(); } }));
 vi.mock('firebase/storage', () => ({
   getStorage: vi.fn(() => ({})),
   ref: vi.fn((_storage, path) => ({ path })),
-  uploadBytesResumable: vi.fn(),
-  getDownloadURL: vi.fn(),
+  uploadBytesResumable: (...args) => uploadMock(...args),
+  getDownloadURL: vi.fn(async () => 'https://files.example/notes.pdf'),
   deleteObject: (...args) => deleteObjectMock(...args),
 }));
 vi.mock('browser-image-compression', () => ({ default: vi.fn() }));
@@ -90,6 +92,25 @@ describe('useFileManager — offline mutations never fail silently', () => {
 
     expect(queuePendingWrite).toHaveBeenCalledWith('/api/materials/m1', 'DELETE', null);
     expect(result.current.materials.find((m) => m.id === 'm1')).toBeUndefined();
+  });
+
+  it('uploading puts the file in storage, then saves its record', async () => {
+    const result = await bootHook([], []);
+    commitMaterialLinkMock.mockResolvedValueOnce({});
+    apiRequestMock = vi.fn().mockResolvedValue({ folders: [], materials: [] });
+    await act(async () => { await result.current.uploadAndCommitMaterial(new File(['x'], 'notes.pdf', { type: 'application/pdf' })); });
+    expect(uploadMock).toHaveBeenCalledTimes(1);
+    expect(commitMaterialLinkMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'notes', url: 'https://files.example/notes.pdf', storagePath: expect.stringMatching(/^board_materials\/user-1\/\d+_notes\.pdf$/) }));
+    expect(result.current.isUploading).toBe(false);
+  });
+
+  it('an upload that can’t start says so, and leaves the button ready again', async () => {
+    const result = await bootHook([], []);
+    uploadMock.mockImplementationOnce(() => { throw new Error('no storage'); });
+    const errorToastSpy = vi.spyOn(toast, 'error');
+    await act(async () => { await result.current.uploadAndCommitMaterial(new File(['x'], 'notes.pdf', { type: 'application/pdf' })); });
+    expect(errorToastSpy).toHaveBeenCalledWith(expect.stringMatching(/Couldn’t start the upload/));
+    expect(result.current.isUploading).toBe(false);
   });
 
   it('deleting an uploaded handout also deletes its file', async () => {

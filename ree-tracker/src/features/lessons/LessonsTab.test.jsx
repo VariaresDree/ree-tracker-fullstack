@@ -74,15 +74,14 @@ const at = (url) => render(
 beforeEach(() => { rowsNow = rows; savedPlaces = null; __resetLessonPlaces(); navigated.length = 0; setDone.mockClear(); saveTopic.mockClear(); });
 
 describe('Lessons', () => {
-  it('subjects, then topics with whether each lesson is ready, kept in the URL', () => {
+  it('subjects and topics with how much is read, kept in the URL', () => {
     at('/library?tab=lessons');
     const maths = screen.getByRole('button', { name: /^Mathematics/ });
     expect(within(maths).getByText('2 topics')).toBeInTheDocument();
-    expect(within(maths).getByText('1 of 2 lessons written')).toBeInTheDocument();
+    expect(within(maths).getByText('1 of 2 subtopics read')).toBeInTheDocument();
     fireEvent.click(maths);
     expect(screen.getByTestId('where').textContent).toContain('subject=Mathematics');
     const algebra = screen.getByRole('button', { name: /Algebra/ });
-    expect(within(algebra).getByText('Lesson ready')).toBeInTheDocument();
     // Read progress counts the subtopics that are switched on (Venn Diagram is off).
     expect(within(algebra).getByText('1 of 2 read')).toBeInTheDocument();
     expect(within(algebra).getByRole('progressbar')).toBeInTheDocument();

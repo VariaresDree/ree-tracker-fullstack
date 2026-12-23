@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const healStuckWorker = vi.fn(async () => true);
 vi.mock('./appUpdate', () => ({ APP_VERSION: 'build-1', healStuckWorker: (...a) => healStuckWorker(...a) }));
 
-const { failedChunkUrl, isChunkLoadError, recoverFromChunkFailure, recoveryWasTried, refreshChunk, __resetChunkRecovery } = await import('./chunkRecovery');
+const { failedChunkUrl, isChunkLoadError, recoverFromChunkFailure, recoveryWasTried, refreshChunk, warmUp, __resetChunkRecovery } = await import('./chunkRecovery');
 
 const ORIGIN = window.location.origin;
 const LIBRARY = `${ORIGIN}/assets/v2-Library-abc.js`;
@@ -117,6 +117,16 @@ describe('recoverFromChunkFailure', () => {
     await recoverFromChunkFailure(failure, { reload, fetchImpl, now: () => 1_000_000 + 61_000 });
     expect(reload).toHaveBeenCalledTimes(2);
     expect(healStuckWorker).not.toHaveBeenCalled();
+  });
+
+  it('code fetched ahead of need fails quietly, and is recovered once it is needed', async () => {
+    const fetchImpl = makeFetch();
+    const when = { reload, fetchImpl, now: () => 1_000_000 };
+    // Vite reports the failed import before its promise rejects.
+    await warmUp(async () => { await recoverFromChunkFailure(failure, when); throw failure; });
+    expect(reload).not.toHaveBeenCalled();
+    await recoverFromChunkFailure(failure, when);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('a slow server can’t hold the reload up for long', async () => {

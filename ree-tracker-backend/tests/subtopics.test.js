@@ -14,6 +14,7 @@ const { invalidateRole } = require('../src/middlewares/roleMiddleware');
 const userRoutes = require('../src/routes/userSubtopicRoutes');
 const adminRoutes = require('../src/routes/adminSubtopicRoutes');
 const configRoutes = require('../src/routes/configRoutes');
+const questionBankCache = require('../src/services/questionBankCache');
 const { mergeSubtopics, subtopicProgress, userSubtopicErrors, BOARD_GROUPS, UNITEMIZED, boardItemsFor, boardItemSplit, boardWeightedPick } = require('@ree/shared');
 
 const ADMIN = 'uid-admin';
@@ -33,6 +34,7 @@ beforeEach(() => {
     vi.spyOn(prisma.user, 'findUnique').mockImplementation(async ({ where }) => ({ role: where.id === ADMIN ? 'ADMIN' : 'USER' }));
     invalidateRole(ADMIN);
     invalidateRole(USER);
+    questionBankCache.invalidateAll(); // the counts are kept between requests
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -232,6 +234,19 @@ describe('GET /api/config/subtopics', () => {
         const res = await request(app).get('/api/config/subtopics').set(as(USER));
         expect(res.body.items.map((i) => [i.id, i.questions])).toEqual([['a', 14], ['b', 0]]);
         expect(group.mock.calls[0][0].where).toEqual({ isFlagged: false, subtopicId: { not: null } });
+    });
+
+    it('counts the bank once for everyone until it changes, and reads the names each time', async () => {
+        const names = vi.spyOn(prisma.syllabusSubtopic, 'findMany').mockResolvedValue([{ id: 'a', topicId: 't', name: 'AC', sortOrder: 0, active: true, topic: { name: 'Circuits', subject: 'EE' } }]);
+        const group = vi.spyOn(prisma.question, 'groupBy').mockResolvedValue([{ subtopicId: 'a', _count: { _all: 14 } }]);
+        const ask = async () => (await request(app).get('/api/config/subtopics').set(as(USER))).body.items[0];
+        await ask();
+        names.mockResolvedValue([{ id: 'a', topicId: 't', name: 'AC circuits', sortOrder: 0, active: true, topic: { name: 'Circuits', subject: 'EE' } }]);
+        expect(await ask()).toMatchObject({ name: 'AC circuits', questions: 14 });
+        expect(group).toHaveBeenCalledTimes(1);
+        questionBankCache.invalidateAll();
+        group.mockResolvedValue([{ subtopicId: 'a', _count: { _all: 15 } }]);
+        expect((await ask()).questions).toBe(15);
     });
 });
 

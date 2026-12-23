@@ -47,6 +47,13 @@ const serverAnswers = async (fetchImpl) => {
 };
 
 let recovering = false;
+let warming = 0;
+
+/** Fetch a screen's code before it's needed. If that fails nothing happens: it's asked for again when it is needed. */
+export function warmUp(load) {
+  warming += 1;
+  return load().catch(() => {}).finally(() => { warming -= 1; });
+}
 
 /** Vite reports each retried import, so only the first of a page's reports acts. */
 export async function recoverFromChunkFailure(err, {
@@ -55,7 +62,7 @@ export async function recoverFromChunkFailure(err, {
   now = Date.now,
   refreshLimitMs = REFRESH_LIMIT_MS,
 } = {}) {
-  if (recovering) return;
+  if (recovering || warming > 0) return;
   recovering = true;
   let last;
   try {

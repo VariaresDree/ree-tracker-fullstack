@@ -11,9 +11,10 @@ import { useEffect, useRef } from 'react';
 // Clears the session bar when it scrolls to the top.
 export const ITEM_FOCUS_CLASS = 'min-w-0 outline-hidden scroll-mt-[calc(var(--sticky-top,0.75rem)+4rem)]';
 
-export function useItemFocus(itemKey) {
+/** `atOnce`: for a screen that opens on an item, wherever the one before it was scrolled to. */
+export function useItemFocus(itemKey, { atOnce = false } = {}) {
   const ref = useRef(null);
-  const first = useRef(true);
+  const first = useRef(!atOnce);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     const el = ref.current;

@@ -2,8 +2,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { app } from '../../config/firebaseDb';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
-import imageCompression from 'browser-image-compression';
 import toast from 'react-hot-toast';
 import {
   apiRequest,
@@ -42,6 +40,9 @@ const deriveType = (file) => {
 };
 
 const isOfflineErr = (e) => e?.message?.includes('[OFFLINE]');
+
+// Uploading is an admin's job, and learners open the same list: its code loads on the first upload or delete.
+const storageKit = () => import('firebase/storage');
 
 export const useFileManager = (currentUser, isAdmin) => {
   const [folders, setFolders] = useState([]);
@@ -190,7 +191,10 @@ export const useFileManager = (currentUser, isAdmin) => {
       if (isFolder) await deleteFolder(id); else await deleteMaterial(id);
       // The row is gone, so a file that won't delete can't fail the delete. A
       // delete queued offline (below) leaves its file behind.
-      files.forEach((path) => deleteObject(ref(getStorage(app), path)).catch((err) => console.warn('Handout file not deleted', err)));
+      if (files.length > 0) {
+        storageKit().then(({ deleteObject, getStorage, ref }) => Promise.all(files.map((path) => deleteObject(ref(getStorage(app), path)))))
+          .catch((err) => console.warn('Handout file not deleted', err));
+      }
       await fetchContents();
       toast.success('Deleted.');
     } catch (error) {
@@ -307,6 +311,7 @@ export const useFileManager = (currentUser, isAdmin) => {
     if (file.type.includes('image')) {
         try {
             const options = { maxSizeMB: 0.5, maxWidthOrHeight: 1920, useWebWorker: true };
+            const { default: imageCompression } = await import('browser-image-compression');
             fileToUpload = await imageCompression(file, options);
         } catch (err) {
             console.warn("Compression failed, using original.", err);
@@ -314,9 +319,19 @@ export const useFileManager = (currentUser, isAdmin) => {
     }
 
     const cleanTitle = customTitle || fileToUpload.name.split('.')[0];
-    // Storage starts here, on the first upload: it used to load with the app shell.
-    const storageRef = ref(getStorage(app), `board_materials/${currentUser.uid}/${Date.now()}_${fileToUpload.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+    let uploadTask;
+    let getDownloadURL;
+    try {
+      const kit = await storageKit();
+      getDownloadURL = kit.getDownloadURL;
+      const storageRef = kit.ref(kit.getStorage(app), `board_materials/${currentUser.uid}/${Date.now()}_${fileToUpload.name}`);
+      uploadTask = kit.uploadBytesResumable(storageRef, fileToUpload);
+    } catch (err) {
+      console.error('Upload didn’t start:', err);
+      toast.error('Couldn’t start the upload. Check your connection and try again.');
+      setIsUploading(false);
+      return;
+    }
 
     // Resolves when it's all over, so the panel stays open with "Uploading…".
     await new Promise((resolve) => uploadTask.on('state_changed',

@@ -20,14 +20,15 @@ import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
 import { Cloud, BookOpen, Bookmark, Calculator, FileUp, FolderOpen, GraduationCap, NotebookPen } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
 
-import BookmarkVaultTab from '../features/vault/BookmarkVaultTab';
-import NotebookTab from '../features/notebook/NotebookTab';
-import CloudVaultTab from '../features/materials/CloudVaultTab';
-import ReferenceBrowser from '../features/reference/ReferenceBrowser';
-import MaterialViewer from '../features/materials/MaterialViewer';
 
-// Lazy, not eagerly imported like the tabs above: this pulls in fflate and
-// the CAQ parser, which most Library visitors will never touch.
+// Each tab loads when it's opened. The formula cards, notebook and bookmarks bring
+// the maths typesetter (116 kB), which reading a handout never needs; the quizzes
+// bring a parser. src/test/screenDownloads.test.js holds it to that.
+const CloudVaultTab = lazy(() => import('../features/materials/CloudVaultTab'));
+const MaterialViewer = lazy(() => import('../features/materials/MaterialViewer'));
+const ReferenceBrowser = lazy(() => import('../features/reference/ReferenceBrowser'));
+const NotebookTab = lazy(() => import('../features/notebook/NotebookTab'));
+const BookmarkVaultTab = lazy(() => import('../features/vault/BookmarkVaultTab'));
 const QuizLauncherTab = lazy(() => import('../features/quiz-launcher/QuizLauncherTab'));
 const SharedQuizzes = lazy(() => import('../features/shared-quizzes/SharedQuizzes'));
 // The learner's own links (CELE round), under the handouts: lazy, like the quizzes.
@@ -46,6 +47,8 @@ const TABS = [
   { id: 'notebook', label: 'Notebook', icon: NotebookPen },
   { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
 ];
+
+const TabFallback = () => <div className="flex flex-col gap-3"><Skeleton className="h-10 w-48" /><Skeleton className="h-40" /></div>;
 
 export default function Library() {
   const { currentUser } = useAuth();
@@ -92,7 +95,7 @@ export default function Library() {
     <Page>
       {/* Over the list, never instead of it: the list keeps its folder and scroll. */}
       {viewingMaterial && materialId && String(viewingMaterial.id) === materialId && (
-        <MaterialViewer material={viewingMaterial} onClose={closeMaterial} />
+        <ErrorBoundary name="Handout"><Suspense fallback={null}><MaterialViewer material={viewingMaterial} onClose={closeMaterial} /></Suspense></ErrorBoundary>
       )}
 
       <PageHeader title="Library" />
@@ -107,20 +110,20 @@ export default function Library() {
               readers' heading list, and the topic headings of the quick
               sheet (h3) sit under it. */}
           <h2 className="sr-only">Formula cards</h2>
-          <ReferenceBrowser
+          <ErrorBoundary name="Formula cards"><Suspense fallback={<TabFallback />}><ReferenceBrowser
             // A new deep link opens afresh, even with Formula cards already open.
             key={deepLink.topic ? `${deepLink.subject}|${deepLink.topic}` : deepLink.search || 'browse'}
             initialSearch={deepLink.search || ''}
             initialKind={deepLink.kind || 'all'}
             initialSubject={deepLink.subject || null}
             initialTopic={deepLink.topic || null}
-          />
+          /></Suspense></ErrorBoundary>
         </div>
       )}
 
       {tab === 'lessons' && (
         <ErrorBoundary name="Lessons">
-          <Suspense fallback={<div className="flex flex-col gap-3"><Skeleton className="h-10 w-48" /><Skeleton className="h-40" /></div>}>
+          <Suspense fallback={<TabFallback />}>
             <LessonsTab />
           </Suspense>
         </ErrorBoundary>
@@ -128,7 +131,7 @@ export default function Library() {
 
       {tab === 'handouts' && (
         <div className="flex flex-col gap-10">
-          <CloudVaultTab currentUser={currentUser} isAdmin={false} onViewMaterial={openMaterial} openMaterialId={materialId} />
+          <ErrorBoundary name="Handouts"><Suspense fallback={<TabFallback />}><CloudVaultTab currentUser={currentUser} isAdmin={false} onViewMaterial={openMaterial} openMaterialId={materialId} /></Suspense></ErrorBoundary>
           {/* Your own links sit with the handouts: what your reviewer shares
               above, what you keep below. */}
           <div ref={linksRef} id="your-links" className="scroll-mt-24">
@@ -142,11 +145,11 @@ export default function Library() {
       )}
 
       {tab === 'bookmarks' && (
-        <BookmarkVaultTab currentUser={currentUser} isOnline={isOnline} />
+        <ErrorBoundary name="Bookmarks"><Suspense fallback={<TabFallback />}><BookmarkVaultTab currentUser={currentUser} isOnline={isOnline} /></Suspense></ErrorBoundary>
       )}
 
       {tab === 'notebook' && (
-        <NotebookTab currentUser={currentUser} isOnline={isOnline} />
+        <ErrorBoundary name="Notebook"><Suspense fallback={<TabFallback />}><NotebookTab currentUser={currentUser} isOnline={isOnline} /></Suspense></ErrorBoundary>
       )}
 
       {tab === 'files' && (

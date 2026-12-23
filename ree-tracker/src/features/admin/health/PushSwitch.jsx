@@ -56,9 +56,10 @@ export default function PushSwitch() {
         )}
       </div>
       {!KEY_IN_BUILD && (
-        <StatusPill tone="amber">
+        <p className="text-sm text-textMain [overflow-wrap:anywhere]">
+          <StatusPill tone="amber">Phone app only</StatusPill>{' '}
           Browsers can’t sign up yet: add VITE_FIREBASE_VAPID_KEY in Vercel and redeploy.
-        </StatusPill>
+        </p>
       )}
     </Card>
   );

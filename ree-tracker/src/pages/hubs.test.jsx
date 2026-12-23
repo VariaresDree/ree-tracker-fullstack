@@ -168,7 +168,7 @@ describe('Library (learner)', () => {
 
     it('Handouts, with your own links under them', async () => {
         at('/library?tab=handouts', Library);
-        expect(screen.getByText(/handouts admin=false/)).toBeInTheDocument();
+        expect(await screen.findByText(/handouts admin=false/)).toBeInTheDocument();
         expect(await screen.findByRole('heading', { name: 'Your links' })).toBeInTheDocument();
     });
 
@@ -189,15 +189,15 @@ describe('Library (learner)', () => {
         expect(await screen.findByText('conversion')).toBeInTheDocument();
     });
 
-    it('opens formula cards from an old /materials deep link, keeping its search', () => {
+    it('opens formula cards from an old /materials deep link, keeping its search', async () => {
         at({ pathname: '/library', search: '?tab=formulas', state: { search: 'Ohm', kind: 'formula' } }, Library);
         expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
-        expect(screen.getByText('formula-cards search=Ohm kind=formula')).toBeInTheDocument();
+        expect(await screen.findByText('formula-cards search=Ohm kind=formula')).toBeInTheDocument();
     });
 
-    it('handouts are read-only, and there is no admin tab', () => {
+    it('handouts are read-only, and there is no admin tab', async () => {
         at('/library?tab=handouts', Library);
-        expect(screen.getByText(/handouts admin=false/)).toBeInTheDocument();
+        expect(await screen.findByText(/handouts admin=false/)).toBeInTheDocument();
         const tabs = within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent);
         expect(tabs).toEqual(['Handouts', 'My files', 'Quizzes', 'Lessons', 'Formula cards', 'Units and tools', 'Notebook', 'Bookmarks']);
     });
@@ -215,10 +215,10 @@ describe('Library headings', () => {
 });
 
 describe('Library handout viewer', () => {
-    it('an open handout is in the URL, and closing it goes back to the list', () => {
+    it('an open handout is in the URL, and closing it goes back to the list', async () => {
         at('/library?tab=handouts', Library);
-        fireEvent.click(screen.getByRole('button', { name: 'open m1' }));
-        expect(screen.getByText('viewing AC notes')).toBeInTheDocument();
+        fireEvent.click(await screen.findByRole('button', { name: 'open m1' }));
+        expect(await screen.findByText('viewing AC notes')).toBeInTheDocument();
         // Over the list, not instead of it: that's what keeps the folder and scroll.
         expect(screen.getByText(/handouts admin=false/)).toBeInTheDocument();
         expect(screen.getByTestId('url')).toHaveTextContent('material=m1');
@@ -227,9 +227,9 @@ describe('Library handout viewer', () => {
         expect(screen.getByTestId('url')).not.toHaveTextContent('material=');
     });
 
-    it('a link with ?material= asks the handouts list to open it', () => {
+    it('a link with ?material= asks the handouts list to open it', async () => {
         at('/library?tab=handouts&material=m7', Library);
-        expect(screen.getByText('handouts admin=false open=m7')).toBeInTheDocument();
+        expect(await screen.findByText('handouts admin=false open=m7')).toBeInTheDocument();
     });
 });
 
