@@ -220,15 +220,36 @@ describe('Units', () => {
 
   it('search finds a unit by name and opens it', () => {
     at();
-    fireEvent.change(screen.getByLabelText('Search units'), { target: { value: 'circular mil' } });
+    fireEvent.change(screen.getByLabelText('Search units and tools'), { target: { value: 'circular mil' } });
     fireEvent.click(screen.getByRole('button', { name: /^Circular mil \(cmil\)/ }));
     expect(screen.getByLabelText('From unit')).toHaveValue('cmil');
   });
 
   it('search says when there’s nothing', () => {
     at();
-    fireEvent.change(screen.getByLabelText('Search units'), { target: { value: 'zzz' } });
-    expect(screen.getByRole('status')).toHaveTextContent('No unit by that name.');
+    fireEvent.change(screen.getByLabelText('Search units and tools'), { target: { value: 'zzz' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing by that name.');
+  });
+
+  it('one search reaches every view, and opens what was found', async () => {
+    at('&view=calculator');
+    const box = screen.getByLabelText('Search units and tools');
+    fireEvent.change(box, { target: { value: 'power factor' } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Tools' })).getByRole('button', { name: /^Power triangle/ }));
+    expect(await screen.findByRole('heading', { name: 'Power triangle' })).toBeInTheDocument();
+    expect(screen.getByTestId('where').textContent).toBe('?tab=conversion&view=tools&tool=triangle');
+    expect(box).toHaveValue('');
+  });
+
+  it('a shape found opens Shapes at that shape', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    at();
+    fireEvent.change(screen.getByLabelText('Search units and tools'), { target: { value: 'rhombus' } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Shapes' })).getByRole('button', { name: /^Rhombus/ }));
+    const heading = await screen.findByRole('heading', { name: 'Rhombus' });
+    await waitFor(() => expect(scrolled.mock.contexts).toContain(heading));
+    delete Element.prototype.scrollIntoView;
   });
 
   it('a favourite stays on the device and opens from the front', () => {
@@ -289,7 +310,7 @@ describe('Units', () => {
       fireEvent.click(screen.getByRole('radio', { name: 'A–Z' }));
       expect(screen.queryByRole('navigation', { name: 'On this page' })).toBeNull();
       fireEvent.click(screen.getByRole('radio', { name: 'Groups' }));
-      fireEvent.change(screen.getByLabelText('Search units'), { target: { value: 'psi' } });
+      fireEvent.change(screen.getByLabelText('Search units and tools'), { target: { value: 'psi' } });
       expect(screen.queryByRole('navigation', { name: 'On this page' })).toBeNull();
     });
 
@@ -365,11 +386,11 @@ describe('Board tools', () => {
   it('tools sit under headers, with a list to go to each', async () => {
     at('&view=tools');
     const nav = await screen.findByRole('navigation', { name: 'On this page' });
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Every subject', 'AC and power systems', 'Wires and parts']);
-    const ac = within(screen.getByRole('region', { name: 'AC and power systems' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(ac.map((label) => label.split(':')[0])).toEqual(['Power triangle', 'Phasor', 'Three-phase', 'Δ and Y', 'Per unit']);
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Circuits', 'Power systems', 'Every subject']);
+    const power = within(screen.getByRole('region', { name: 'Power systems' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(power.map((label) => label.split(':')[0])).toEqual(['Power triangle', 'Three-phase', 'Per unit', 'Wire gauge']);
     expect(within(screen.getByRole('region', { name: 'Every subject' })).getByRole('button', { name: /^Equivalents and constants/ })).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Wires and parts' })).getAllByRole('button')).toHaveLength(2);
+    expect(within(screen.getByRole('region', { name: 'Circuits' })).getAllByRole('button')).toHaveLength(3);
   });
 
   it('equivalents list what reviewers ask, each linked to its conversion', async () => {
@@ -451,6 +472,21 @@ describe('Board tools', () => {
     fireEvent.click(screen.getByRole('radio', { name: '5 bands' }));
     expect(screen.getByLabelText('Digit 3')).toBeInTheDocument();
     expect(screen.getByText('47 kΩ ±5%')).toBeInTheDocument();
+  });
+
+  it('a pinned tool and the last ones used come first, on this device', async () => {
+    localStorage.removeItem('ree:tools');
+    const view = at('&view=tools&tool=phasor');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pin Phasor' }));
+    expect(screen.getByRole('button', { name: 'Unpin Phasor' })).toHaveAttribute('aria-pressed', 'true');
+    view.unmount();
+    at('&view=tools&tool=awg').unmount();
+    at('&view=tools');
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    expect(within(pinned).getByRole('button', { name: /^Phasor/ })).toBeInTheDocument();
+    // Not the pinned one twice.
+    expect(within(screen.getByRole('region', { name: 'Recent' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Wire gauge: AWG to mm² and cmil']);
+    localStorage.removeItem('ree:tools');
   });
 
   it('a tool is in the URL, and All tools goes back', async () => {

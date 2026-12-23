@@ -8,12 +8,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UNIT_CATEGORIES, UNIT_GROUPS, UNIT_SYSTEMS, categoryById, convert, convertAll, inSiUnit, searchUnits, unitIn } from '@ree/shared/units';
 import { Button, Card, FormField, Grid, Input, SegmentedControl, Select, StatusPill } from '../../components/ui';
-import { ArrowLeftRight, Check, ChevronLeft, Copy, Search, Star, Trash2 } from '../../components/ui/icons';
+import { ArrowLeftRight, Check, ChevronLeft, Copy, Star, Trash2 } from '../../components/ui/icons';
 import { evaluate, formatNumber } from './calc';
 import { explain } from './explain';
 import IconTile from './IconTile';
 import OnThisPage, { JUMP_TARGET } from './OnThisPage';
 import PrefixSlider from './PrefixSlider';
+import SearchField from './SearchField';
 import { useUnitsMemory } from './unitsMemory';
 import { GROUP_TONE, UNIT_TILES } from './unitTiles';
 
@@ -240,7 +241,7 @@ function CategoryTile({ category, onOpen }) {
   );
 }
 
-function Landing({ onChange, memory }) {
+function Landing({ onChange, memory, search }) {
   const [query, setQuery] = useState('');
   const hits = useMemo(() => searchUnits(query).slice(0, 24), [query]);
   const open = (cat, from, to, v = '1') => onChange({ cat, from, to, v }, { push: true });
@@ -256,14 +257,7 @@ function Landing({ onChange, memory }) {
 
   return (
     <div className="flex flex-col gap-5 min-w-0">
-      <FormField label="Search units">
-        {(field) => (
-          <div className="relative">
-            <Search size={15} strokeWidth={1.75} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <Input {...field} className="pl-9" value={query} placeholder="psi, BTU, centipoise…" autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
-          </div>
-        )}
-      </FormField>
+      {search && <SearchField label="Search units" placeholder="psi, BTU, centipoise…" value={query} onChange={setQuery} />}
 
       {query.trim() ? (
         hits.length > 0 ? (
@@ -356,9 +350,10 @@ function Landing({ onChange, memory }) {
   );
 }
 
-export default function UnitsPanel({ state, onChange }) {
+/** `search`: its own search box, where the page around it has none (Practice's tools sheet). */
+export default function UnitsPanel({ state, onChange, search = false }) {
   const memory = useUnitsMemory();
   return categoryById(state.cat)
     ? <Converter key={state.cat} state={state} onChange={onChange} memory={memory} />
-    : <Landing onChange={onChange} memory={memory} />;
+    : <Landing onChange={onChange} memory={memory} search={search} />;
 }

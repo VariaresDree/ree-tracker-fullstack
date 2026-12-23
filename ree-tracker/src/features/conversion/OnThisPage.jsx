@@ -6,17 +6,10 @@
 // in the query string, and a hash would add a Back step. A long list (a
 // section's own shapes) is a select instead, so it stays one line on a phone.
 import { Button, FormField, Select } from '../../components/ui';
-import { prefersReducedMotion } from '../../motion/presets';
+import { jumpTo } from './jumpTo';
 
 // For the element a link lands on: clear of the phone header, and focusable.
 export const JUMP_TARGET = 'scroll-mt-[calc(var(--sticky-top,0px)+0.75rem)] focus:outline-hidden';
-
-function jumpTo(id) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  target.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  target.focus?.({ preventScroll: true });
-}
 
 export default function OnThisPage({ items, label = 'On this page', select = false }) {
   if (items.length < 2) return null;

@@ -17,7 +17,7 @@ export default function ToolsSheet({ onClose, category = null }) {
         <SegmentedControl label="Show" value={view} onChange={setView} options={[{ value: 'calculator', label: 'Calculator' }, { value: 'units', label: 'Units' }]} />
         {view === 'calculator'
           ? <Calculator />
-          : <UnitsPanel state={units} onChange={(patch) => setUnits((u) => ({ ...u, ...patch }))} />}
+          : <UnitsPanel search state={units} onChange={(patch) => setUnits((u) => ({ ...u, ...patch }))} />}
       </div>
     </Modal>
   );
