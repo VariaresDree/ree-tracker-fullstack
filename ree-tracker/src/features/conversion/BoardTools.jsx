@@ -8,6 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, FormField, Grid, Input, Select, SegmentedControl } from '../../components/ui';
 import { ChevronLeft, Play, Star } from '../../components/ui/icons';
 import { drillPreset, launchPractice } from '../active-recall/presets';
+import ConvertDrill from './ConvertDrill';
 import EquationTool from './EquationTool';
 import IconTile from './IconTile';
 import OnThisPage, { JUMP_TARGET } from './OnThisPage';
@@ -15,8 +16,8 @@ import { TOOL_GROUPS, TOOLS } from './toolList';
 import { useToolsMemory } from './toolsMemory';
 import { TOOL_ICONS } from './unitTiles';
 import {
-  AWG_TABLE, BAND_COLOURS, changeBase, deltaToWye, formatPolar, formatRect, polarToRect, powerTriangle,
-  rectToPolar, resistorValue, threePhase, withPrefix, wyeToDelta,
+  AWG_TABLE, BAND_COLOURS, deltaToWye, formatPolar, formatRect, polarToRect, powerTriangle,
+  rectToPolar, resistorValue, withPrefix, wyeToDelta,
 } from './boardMath';
 import { evaluate, formatNumber } from './calc';
 import { CONSTANTS, EQUIVALENTS, readRow } from './equivalents';
@@ -234,64 +235,6 @@ function DeltaWyeTool() {
   );
 }
 
-// ---- Per unit ---------------------------------------------------------------
-
-function PerUnitTool() {
-  const [v, setV] = useState({ zPu: '0.1', sOld: '100', vOld: '230', sNew: '50', vNew: '230' });
-  const field = (key, label) => <NumField label={label} value={v[key]} onChange={(next) => setV((all) => ({ ...all, [key]: next }))} />;
-  const out = changeBase({ zPu: num(v.zPu), sOld: num(v.sOld), vOld: num(v.vOld), sNew: num(v.sNew), vNew: num(v.vNew) });
-  return (
-    <div className="flex flex-col gap-4 min-w-0">
-      {field('zPu', 'Z on the old base (pu)')}
-      <div className={fields}>
-        {field('sOld', 'Old base (MVA)')}
-        {field('vOld', 'Old base (kV)')}
-        {field('sNew', 'New base (MVA)')}
-        {field('vNew', 'New base (kV)')}
-      </div>
-      {out && Number.isFinite(out.zPuNew) ? (
-        <Results items={[
-          ['Z on the new base', `${formatNumber(out.zPuNew, 6)} pu`],
-          ['In ohms', `${formatNumber(out.ohms, 6)} Ω`],
-          ['Old base Z', `${formatNumber(out.zBaseOld, 6)} Ω`],
-          ['New base Z', `${formatNumber(out.zBaseNew, 6)} Ω`],
-        ]} />
-      ) : <Needs>Bases have to be above zero.</Needs>}
-      <Formula>{['Z new = Z old × (S new ÷ S old) × (V old ÷ V new)²', 'Z base = kV² ÷ MVA']}</Formula>
-    </div>
-  );
-}
-
-// ---- Three-phase ------------------------------------------------------------
-
-function ThreePhaseTool() {
-  const [connection, setConnection] = useState('wye');
-  const [vLine, setVLine] = useState('480');
-  const [iLine, setILine] = useState('100');
-  const [pf, setPf] = useState('0.8');
-  const out = threePhase({ connection, vLine: num(vLine), iLine: num(iLine), pf: num(pf) });
-  return (
-    <div className="flex flex-col gap-4 min-w-0">
-      <SegmentedControl label="Connection" value={connection} onChange={setConnection} options={[{ value: 'wye', label: 'Wye (Y)' }, { value: 'delta', label: 'Delta (Δ)' }]} />
-      <div className={fields}>
-        <NumField label="Line voltage (V)" value={vLine} onChange={setVLine} />
-        <NumField label="Line current (A)" value={iLine} onChange={setILine} />
-      </div>
-      <NumField label="Power factor" value={pf} onChange={setPf} />
-      {out ? (
-        <Results items={[
-          ['Phase voltage', withPrefix(out.vPhase, 'V')],
-          ['Phase current', withPrefix(out.iPhase, 'A')],
-          ['Apparent', withPrefix(out.S, 'VA')],
-          ['Real', withPrefix(out.P, 'W')],
-          ['Reactive', withPrefix(out.Q, 'VAR')],
-        ]} />
-      ) : <Needs>Voltage has to be above zero, and power factor from 0 to 1.</Needs>}
-      <Formula>{[connection === 'wye' ? 'Wye: V phase = V line ÷ √3, I phase = I line' : 'Delta: V phase = V line, I phase = I line ÷ √3', 'S = √3 × V line × I line', 'P = S × pf, Q = S × sin θ']}</Formula>
-    </div>
-  );
-}
-
 // ---- Wire gauge -------------------------------------------------------------
 
 function AwgTool() {
@@ -422,8 +365,8 @@ function ResistorTool() {
 
 // The rest are described as data and share EquationTool.
 const TOOL_VIEW = {
-  equivalents: EquivalentsTool, triangle: PowerTriangleTool, phasor: PhasorTool, threephase: ThreePhaseTool,
-  deltawye: DeltaWyeTool, perunit: PerUnitTool, awg: AwgTool, resistor: ResistorTool,
+  equivalents: EquivalentsTool, triangle: PowerTriangleTool, phasor: PhasorTool,
+  deltawye: DeltaWyeTool, drill: ConvertDrill, awg: AwgTool, resistor: ResistorTool,
 };
 const toneOf = (tool) => TOOL_GROUPS.find((g) => g.id === tool.group).tone;
 

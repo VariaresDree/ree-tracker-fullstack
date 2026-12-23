@@ -15,9 +15,9 @@ export default function ToolsSheet({ onClose, category = null }) {
     <Modal open onClose={onClose} title="Calculator and units" size="lg">
       <div className="flex flex-col gap-4 min-w-0">
         <SegmentedControl label="Show" value={view} onChange={setView} options={[{ value: 'calculator', label: 'Calculator' }, { value: 'units', label: 'Units' }]} />
-        {view === 'calculator'
-          ? <Calculator />
-          : <UnitsPanel search state={units} onChange={(patch) => setUnits((u) => ({ ...u, ...patch }))} />}
+        {/* Both stay, so a half-typed sum or a set of equations is there after a look at the other. */}
+        <div hidden={view !== 'calculator'}><Calculator /></div>
+        <div hidden={view !== 'units'}><UnitsPanel search state={units} onChange={(patch) => setUnits((u) => ({ ...u, ...patch }))} /></div>
       </div>
     </Modal>
   );

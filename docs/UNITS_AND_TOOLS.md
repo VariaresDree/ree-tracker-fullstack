@@ -22,6 +22,7 @@ The owner's direction (2026-11-04):
 | A constant | Add it to `CONSTANTS`, as reviewers quote it | `equivalents.js` |
 | A tool | Describe it as data: its values, and its formula turned round for each one it can find, as text the calculator can read. `solve.js` says what an equation holds. Then add a row to `TOOLS` and an icon to `TOOL_ICONS`, and a published example to `tools.test.js`, which also checks every formula against itself both ways round and in both unit systems. A drawing goes in `EquationDrawing.jsx` | `equations/electrical.js`, `equations/allied.js`, `toolList.js` |
 | A tool that isn't a formula | Put the arithmetic in `boardMath.js` with worked examples, and add a component to `TOOL_VIEW` | `BoardTools.jsx` |
+| A calculator mode | Another kind of number for `calc.js` (as `COMPLEX` in `calcModes.js`), or a screen of its own in `VIEWS` | `Calculator.jsx`, `calcModes.js`, `solvers.js` |
 | A formula card's link | Add its symbol to `BY_SYMBOL` | `unitLink.js` |
 | A shape | Add an entry to its section in `SHAPE_SECTIONS`: `name`, `figure`, `formulas` (label and LaTeX), and `calcs` whose `solve` returns `out(...)` rows (formula, numbers put in, value) or `fail(message)`. Draw it in `FIGURES`, or give a flat solid's corners in `POLYHEDRA` and the faces are found for you. Test it against known values | `shapes/shapes.js`, `shapes/ShapeFigure.jsx`, `shapes/shapes.test.js` |
 | A section to jump to | Give its heading an `id`, `tabIndex={-1}` and `JUMP_TARGET`, and list it in the view's `OnThisPage` | `OnThisPage.jsx` |
@@ -61,10 +62,8 @@ Roughly in order of how much it would help on the board. None of this is built.
 
 ### Calculator
 
-- **Complex mode,** like a CASIO fx-991 in CMPLX. The Phasor tool covers one value today.
-- **Equation solvers:** simultaneous equations, quadratics and polynomials.
-- **Statistics, and nCr and nPr,** for the Mathematics part.
-- **Base-N:** binary, octal and hex, for Microprocessor Systems and Logic Circuits.
+- **Statistics,** for the Mathematics part.
+- **Base-N arithmetic:** adding in binary, two's complement, AND and OR.
 - **Matrix** determinants and inverses.
 - **Memory keys,** and degree-minute-second entry.
 
@@ -84,7 +83,6 @@ Roughly in order of how much it would help on the board. None of this is built.
 ### The screens
 
 - **A worked problem** under each tool: a board-style question with its steps.
-- **Drill mode:** "convert this", from the same table, as a quick self-test. It would need deciding whether it counts toward progress.
 - **Compound units from parts:** combine a length, a mass and a time by hand, for a unit that has no row.
 - **Linked from the question:** a Practice question naming a unit opens that conversion in the tools sheet.
 - **A rounding setting:** significant figures, or the board's 2 or 4 decimal places.

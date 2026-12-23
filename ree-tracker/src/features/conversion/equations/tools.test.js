@@ -86,6 +86,23 @@ describe('published examples', () => {
     expect(r.xm).toBeCloseTo(50);
   });
 
+  it('0.1 pu on 100 MVA is 0.05 on 50; on half the voltage, four times; 230 kV and 100 MVA is 529 Ω and 251 A', () => {
+    const old = { Zo: '0.1', So: '100', Vo: '230' };
+    expect(work('perunit', 'change', { find: 'Zn', given: { ...old, Sn: '50', Vn: '230' } }).Zn).toBeCloseTo(0.05);
+    expect(work('perunit', 'change', { find: 'Zn', given: { ...old, Sn: '100', Vn: '115' } }).Zn).toBeCloseTo(0.4);
+    expect(work('perunit', 'ohms', { find: 'Zr', given: { Zp: '0.1', V: '230', S: '100' } }).Zr).toBeCloseTo(52.9);
+    const b = work('perunit', 'bases', { given: { S: '100', V: '230' } });
+    expect(b.Zb).toBeCloseTo(529);
+    expect(b.Ib).toBeCloseTo(251.02, 1);
+  });
+  it('480 V, 100 A at 0.8: 83.1 kVA, 66.5 kW, 49.9 kVAR, and the phase values each way', () => {
+    const y = work('threephase', 'wye', { given: { VL: '480', IL: '100', pf: '0.8' } });
+    expect([y.S, y.P, y.Q, y.Vp, y.Ip].map((x) => +x.toFixed(3))).toEqual([83.138, 66.511, 49.883, 277.128, 100]);
+    const d = work('threephase', 'delta', { given: { VL: '480', IL: '100', pf: '0.8' } });
+    expect([d.Vp, d.Ip].map((x) => +x.toFixed(3))).toEqual([480, 57.735]);
+    expect(work('threephase', 'wye', { given: { VL: '480', IL: '100', pf: '1.5' } }).problem).toMatch(/0 to 1/);
+    expect(work('threephase', 'wye', { given: { VL: '480', IL: '100', pf: '0' } }).P).toBe(0);
+  });
   it('4 kW from 0.8 to 0.95 lagging on 120 V, 60 Hz takes 1685 VAR, 310.5 µF', () => {
     const r = work('pfcorrection', 'capacitor', { given: { P: ['4', 'kW'], a: '0.8', b: '0.95', V: ['120', 'V'], f: '60' }, inUnit: { Qc: 'VAR', C: 'µF' } });
     expect(Math.abs(r.Qc - 1685.6)).toBeLessThan(1);

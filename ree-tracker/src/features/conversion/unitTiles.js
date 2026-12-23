@@ -63,6 +63,7 @@ export const TOOL_ICONS = {
   threephase: AudioWaveform,
   awg: Cable,
   resistor: Palette,
+  drill: Zap,
   rlc: Activity,
   resonance: Volume2,
   motor: Fan,

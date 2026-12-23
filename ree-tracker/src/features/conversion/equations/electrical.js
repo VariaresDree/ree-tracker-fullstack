@@ -196,4 +196,58 @@ const voltagedrop = [
   },
 ];
 
-export const ELECTRICAL = { rlc, resonance, motor, transformer, pfcorrection, voltagedrop };
+const MVA = (k, sym, name, start) => ({ k, sym, name, cat: 'apparent', base: 'MVA', start });
+const KV = (k, sym, name, start) => ({ k, sym, name, cat: 'voltage', base: 'kV', start });
+const PU = (k, sym, name, start) => ({ k, sym, name, base: 'pu', start });
+const perunit = [
+  {
+    id: 'change', label: 'Change of base', formula: 'Zn = Zo (Sn ÷ So) (Vo ÷ Vn)²',
+    vars: [PU('Zn', 'Zn', 'Z on the new base', ''), PU('Zo', 'Zo', 'Z on the old base', '0.1'), MVA('So', 'So', 'Old base power', '100'), KV('Vo', 'Vo', 'Old base voltage', '230'), MVA('Sn', 'Sn', 'New base power', '50'), KV('Vn', 'Vn', 'New base voltage', '230')],
+    forms: { Zn: '{Zo}*({Sn}/{So})*({Vo}/{Vn})^2', Zo: '{Zn}*({So}/{Sn})*({Vn}/{Vo})^2', Sn: '{Zn}*{So}/{Zo}*({Vn}/{Vo})^2', Vn: '{Vo}*sqrt({Zo}*{Sn}/({Zn}*{So}))' },
+    note: 'A bigger new MVA makes the per-unit impedance bigger; a bigger new kV makes it smaller.',
+  },
+  {
+    id: 'ohms', label: 'Per unit and ohms', formula: 'ZΩ = Zpu × kV² ÷ MVA',
+    vars: [{ k: 'Zr', sym: 'ZΩ', name: 'In ohms', cat: 'resistance', base: 'Ω', start: '' }, PU('Zp', 'Zpu', 'In per unit', '0.1'), KV('V', 'V', 'Base voltage', '230'), MVA('S', 'S', 'Base power', '100')],
+    forms: { Zr: '{Zp}*{V}^2/{S}', Zp: '{Zr}*{S}/{V}^2' },
+  },
+  {
+    id: 'bases', label: 'Base values', formula: 'Zb = kV² ÷ MVA, Ib = MVA ÷ (√3 kV)',
+    vars: [MVA('S', 'S', 'Base power', '100'), KV('V', 'V', 'Base voltage', '230')],
+    outs: [
+      { k: 'Zb', sym: 'Zb', name: 'Base impedance', cat: 'resistance', base: 'Ω', form: '{V}^2/{S}' },
+      { k: 'Ib', sym: 'Ib', name: 'Base current', cat: 'current', base: 'kA', show: 'A', form: '{S}/(sqrt(3)*{V})' },
+    ],
+    note: 'Three-phase: the MVA of all three phases, and the line voltage.',
+  },
+];
+
+const VL = { k: 'VL', sym: 'VL', name: 'Line voltage', cat: 'voltage', base: 'V', start: '480' };
+const IL = { k: 'IL', sym: 'IL', name: 'Line current', cat: 'current', base: 'A', start: '100', any: true };
+const PF = { k: 'pf', sym: 'pf', name: 'Power factor', start: '0.8', any: true };
+const pfRange = ({ pf, IL: amps }) => (amps < 0 ? 'Current can’t be below zero.' : pf < 0 || pf > 1 ? 'Power factor runs from 0 to 1.' : null);
+const phases = (id, label, formula, vph, iph) => ({
+  id, label, formula, vars: [VL, IL, PF],
+  outs: [
+    { k: 'Vp', sym: 'Vph', name: 'Phase voltage', cat: 'voltage', base: 'V', form: vph },
+    { k: 'Ip', sym: 'Iph', name: 'Phase current', cat: 'current', base: 'A', form: iph },
+    { k: 'S', sym: 'S', name: 'Apparent power', cat: 'apparent', base: 'VA', show: 'kVA', form: 'sqrt(3)*{VL}*{IL}' },
+    { k: 'P', sym: 'P', name: 'Real power', cat: 'power', base: 'W', show: 'kW', form: '{S}*{pf}' },
+    { k: 'Q', sym: 'Q', name: 'Reactive power', cat: 'reactive', base: 'VAR', show: 'kVAR', form: '{S}*sqrt(1-{pf}^2)', any: true },
+  ],
+  check: pfRange,
+});
+const threephase = [
+  phases('wye', 'Wye (Y)', 'Vph = VL ÷ √3, Iph = IL', '{VL}/sqrt(3)', '{IL}'),
+  phases('delta', 'Delta (Δ)', 'Vph = VL, Iph = IL ÷ √3', '{VL}', '{IL}/sqrt(3)'),
+  {
+    id: 'power', label: 'Power', formula: 'P = √3 VL IL pf',
+    vars: [{ k: 'P', sym: 'P', name: 'Real power', cat: 'power', base: 'W', show: 'kW', start: '' }, VL, IL, { ...PF, any: false }],
+    forms: { P: 'sqrt(3)*{VL}*{IL}*{pf}', VL: '{P}/(sqrt(3)*{IL}*{pf})', IL: '{P}/(sqrt(3)*{VL}*{pf})', pf: '{P}/(sqrt(3)*{VL}*{IL})' },
+    check: (v, find) => (find === 'pf' ? null : pfRange(v)),
+    say: ({ pf }, find) => (find === 'pf' && pf > 1.000001 ? 'Above 1, which can’t be: check P against the volts and amps.' : null),
+  },
+];
+
+export const ELECTRICAL = {
+  perunit, threephase, rlc, resonance, motor, transformer, pfcorrection, voltagedrop };
