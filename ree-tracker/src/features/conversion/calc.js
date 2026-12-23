@@ -141,15 +141,37 @@ export function evaluate(source, { angle = 'deg', ans, numbers = REAL } = {}) {
         else return value;
       }
     };
+    const goesOn = () => ['num', 'word', '('].includes(peek()?.type);
     const term = () => {
-      let value = unary();
+      let value = grouped();
       for (;;) {
-        if (accept('*')) value = mul(value, unary());
-        else if (accept('/')) value = div(value, unary());
+        if (accept('*')) value = mul(value, grouped());
+        else if (accept('/')) value = div(value, grouped());
         // 2pi, 3(4), (1)(2), 2sin(30), but not 2 3 or 1.2.3
         else if (peek()?.type === 'num' && tokens[at - 1]?.type === 'num') throw new Error('Something’s out of place in that.');
-        else if (['num', 'word', '('].includes(peek()?.type)) value = mul(value, power());
+        else if (goesOn()) value = mul(value, choices());
         else return value;
+      }
+    };
+    // A CASIO's order: powers and factorials, then nCr, nPr and ∠, then × and ÷.
+    const grouped = () => nested(() => {
+      if (accept('-')) return neg(grouped());
+      if (accept('+')) return grouped();
+      return choices();
+    });
+    const choices = () => {
+      let value = power();
+      for (;;) {
+        const word = peek()?.type === 'word' ? peek().value.toUpperCase() : null;
+        if (word === 'C' || word === 'P') {
+          at += 1;
+          value = of(choose(plain(value, 'nCr'), plain(unary(), 'nCr'), word === 'P'));
+        } else if (polar && accept('∠')) {
+          // 10∠2pi is at 2π, not 10∠2 times π.
+          let turn = unary();
+          while (goesOn()) turn = mul(turn, power());
+          value = polar(value, plain(turn, 'An angle'), angle);
+        } else return value;
       }
     };
     const unary = () => nested(() => {
@@ -159,15 +181,7 @@ export function evaluate(source, { angle = 'deg', ans, numbers = REAL } = {}) {
     });
     const power = () => {
       let base = primary();
-      for (;;) {
-        const word = peek()?.type === 'word' ? peek().value : null;
-        if (accept('!')) base = of(factorial(plain(base, 'A factorial')));
-        else if (word === 'C' || word === 'P') {
-          at += 1;
-          base = of(choose(plain(base, 'nCr'), plain(primary(), 'nCr'), word === 'P'));
-        } else break;
-      }
-      if (polar && accept('∠')) base = polar(base, unary(), angle);
+      while (accept('!')) base = of(factorial(plain(base, 'A factorial')));
       return accept('^') ? pow(base, unary()) : base;
     };
     const primary = () => {
@@ -179,7 +193,12 @@ export function evaluate(source, { angle = 'deg', ans, numbers = REAL } = {}) {
         if (name === 'ans') return ans ?? of(0);
         if (Object.hasOwn(names, name)) return names[name];
         if (Object.hasOwn(CONSTANTS, name)) return of(CONSTANTS[name]);
-        if (!Object.hasOwn(functions, name) && !Object.hasOwn(FUNCTIONS, name)) throw new Error(`“${word.value}” isn’t something I can calculate.`);
+        if (!Object.hasOwn(functions, name) && !Object.hasOwn(FUNCTIONS, name)) {
+          const known = [names, functions, FUNCTIONS, CONSTANTS, { ans: 0 }].some((list) => Object.keys(list).some((k) => k.startsWith(name)));
+          // On the way to sqrt, say.
+          if (known && !peek()) throw unfinished('That sum isn’t finished yet.');
+          throw new Error(`“${word.value}” isn’t something I can calculate.`);
+        }
         if (!accept('(')) {
           const message = `${name} needs brackets, like ${name}(30).`;
           throw peek() ? new Error(message) : unfinished(message);

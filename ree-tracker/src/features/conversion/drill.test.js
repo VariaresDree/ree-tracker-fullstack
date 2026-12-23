@@ -16,7 +16,7 @@ describe('the conversion drill', () => {
           expect(new Set(q.choices).size, JSON.stringify(q)).toBe(4);
           expect(q.choices).toContain(q.answer);
           const right = convert(q.cat, q.value, q.from, q.to);
-          expect(Math.abs(Number(q.answer.replace('−', '-')) - right)).toBeLessThanOrEqual(Math.abs(right) * 6e-4 + 1e-12);
+          expect(Math.abs(Number(q.answer.replace('−', '-')) - right)).toBeLessThanOrEqual(Math.abs(right) * (q.cat === 'temperature' ? 1e-5 : 6e-4) + 1e-12);
           // A wrong choice has to be wrong by more than rounding.
           for (const c of q.choices) if (c !== q.answer) expect(Math.abs(Number(c.replace('−', '-')) - right) / Math.max(Math.abs(right), 1e-9), JSON.stringify(q)).toBeGreaterThan(0.02);
         }

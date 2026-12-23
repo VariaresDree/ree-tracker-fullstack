@@ -223,9 +223,9 @@ const perunit = [
 ];
 
 const VL = { k: 'VL', sym: 'VL', name: 'Line voltage', cat: 'voltage', base: 'V', start: '480' };
-const IL = { k: 'IL', sym: 'IL', name: 'Line current', cat: 'current', base: 'A', start: '100' };
+const IL = { k: 'IL', sym: 'IL', name: 'Line current', cat: 'current', base: 'A', start: '100', any: true };
 const PF = { k: 'pf', sym: 'pf', name: 'Power factor', start: '0.8', any: true };
-const pfRange = ({ pf }) => (pf < 0 || pf > 1 ? 'Power factor runs from 0 to 1.' : null);
+const pfRange = ({ pf, IL: amps }) => (amps < 0 ? 'Current can’t be below zero.' : pf < 0 || pf > 1 ? 'Power factor runs from 0 to 1.' : null);
 const phases = (id, label, formula, vph, iph) => ({
   id, label, formula, vars: [VL, IL, PF],
   outs: [

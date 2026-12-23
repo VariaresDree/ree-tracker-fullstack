@@ -24,9 +24,11 @@ const Line = ({ children }) => <p className="rounded-[var(--radius-default)] bg-
 
 function Box({ label, value, onChange }) {
   const typed = evaluate(value);
+  const [here, setHere] = useState(false);
+  // Said once the box is left: 1/0 is on the way to 1/0.5.
   return (
-    <FormField label={label} error={value.trim() && !typed.ok && !typed.incomplete ? typed.error : undefined}>
-      <Input value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+    <FormField label={label} error={!here && value.trim() && !typed.ok && !typed.incomplete ? typed.error : undefined}>
+      <Input value={value} autoComplete="off" spellCheck={false} onFocus={() => setHere(true)} onBlur={() => setHere(false)} onChange={(e) => onChange(e.target.value)} />
     </FormField>
   );
 }
@@ -71,6 +73,10 @@ function Linear({ kind, values, onChange }) {
   const ready = numbers.flat().every((n) => n !== null);
   const solved = ready ? solveLinear(numbers) : null;
   const columns = [...kind.names, '='];
+  const nameOf = (r, i) => `Equation ${r + 1}, ${i === kind.names.length ? 'adds up to' : kind.names[i]}`;
+  const [here, setHere] = useState(null);
+  // The first box that can't be read, once it's left.
+  const wrong = values.flatMap((row, r) => row.map((text, i) => ({ name: nameOf(r, i), text, ...evaluate(text) }))).find((v) => v.text.trim() && !v.ok && !v.incomplete && v.name !== here);
   return (
     <>
       {values.map((row, r) => (
@@ -80,13 +86,13 @@ function Linear({ kind, values, onChange }) {
             {columns.map((name, i) => (
               <label key={name} className="flex flex-col gap-1 min-w-0">
                 <span className="text-xs text-muted2" aria-hidden="true">{name}</span>
-                <Input aria-label={`Equation ${r + 1}, ${name === '=' ? 'adds up to' : name}`} className="px-2" value={row[i]} autoComplete="off" spellCheck={false} onChange={(e) => onChange(values.map((old, j) => (j === r ? old.map((v, k) => (k === i ? e.target.value : v)) : old)))} />
+                <Input aria-label={nameOf(r, i)} aria-invalid={wrong?.name === nameOf(r, i) || undefined} onFocus={() => setHere(nameOf(r, i))} onBlur={() => setHere(null)} className="px-2" value={row[i]} autoComplete="off" spellCheck={false} onChange={(e) => onChange(values.map((old, j) => (j === r ? old.map((v, k) => (k === i ? e.target.value : v)) : old)))} />
               </label>
             ))}
           </div>
         </fieldset>
       ))}
-      <Answers problem={ready ? solved.problem : 'Fill in every box. Use 0 for an unknown that isn’t there.'} lines={(solved?.x || []).map((v, i) => `${kind.names[i]} = ${f(v)}`)} />
+      <Answers problem={wrong ? `${wrong.name}: ${wrong.error}` : ready ? solved.problem : 'Fill in every box. Use 0 for an unknown that isn’t there.'} lines={(solved?.x || []).map((v, i) => `${kind.names[i]} = ${f(v)}`)} />
       {solved?.x && (
         <>
           <Line>By determinants (Cramer’s rule): D = {f(solved.D)}</Line>

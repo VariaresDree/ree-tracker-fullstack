@@ -47,16 +47,18 @@ function UnitPicker({ v, unit, onChange }) {
 
 function Value({ v, text, unit, onText, onUnit, onFocus, onLeave }) {
   const typed = evaluate(text);
-  const error = text.trim() && !typed.ok && !typed.incomplete ? typed.error : undefined;
+  const [here, setHere] = useState(false);
+  // Said once the box is left: 1/0 is on the way to 1/0.5.
+  const error = !here && text.trim() && !typed.ok && !typed.incomplete ? typed.error : undefined;
   // Moving on to this value's own unit isn't leaving it.
   // Another window taking over blurs the box too, but it isn't done with.
-  const leave = (e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave({ done: !!e.relatedTarget || document.hasFocus() }); };
+  const leave = (e) => { if (e.currentTarget.contains(e.relatedTarget)) return; setHere(false); onLeave({ done: !!e.relatedTarget || document.hasFocus() }); };
   return (
     <div onBlur={leave} className="min-w-0">
       <FormField label={`${v.name}, ${v.sym}${!v.cat && unit ? ` (${unit})` : ''}`} error={error}>
         {(field) => (
           <div className="flex items-center gap-2 min-w-0">
-            <Input {...field} className="min-w-0 flex-1" value={text} autoComplete="off" spellCheck={false} onFocus={onFocus} onChange={(e) => onText(e.target.value)} />
+            <Input {...field} className="min-w-0 flex-1" value={text} autoComplete="off" spellCheck={false} onFocus={() => { setHere(true); onFocus(); }} onChange={(e) => onText(e.target.value)} />
             <UnitPicker v={v} unit={unit} onChange={onUnit} />
           </div>
         )}

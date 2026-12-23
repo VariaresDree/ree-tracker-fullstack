@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, FormField, Input, SegmentedControl } from '../../components/ui';
 import { evaluate, formatNumber, preview } from './calc';
-import { COMPLEX, formatComplex } from './calcModes';
+import { COMPLEX, formatComplex, typeComplex } from './calcModes';
 import EquationSolver from './EquationSolver';
 import NumberBases from './NumberBases';
 
@@ -48,8 +48,7 @@ const touchScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.
 /** What a mode does differently: its numbers, its keys and how it reads an answer out. */
 const MODES = {
   standard: { keys: KEYS, numbers: undefined, show: (v) => [formatNumber(v)], text: (v) => formatNumber(v, 15) },
-  // Written in brackets, so ×2 or ^2 next takes the whole of it.
-  complex: { keys: COMPLEX_KEYS, numbers: COMPLEX, show: (v) => { const { rect, polar } = formatComplex(v); return [rect, polar]; }, text: () => 'ans' },
+  complex: { keys: COMPLEX_KEYS, numbers: COMPLEX, show: (v) => { const { rect, polar } = formatComplex(v); return [rect, polar]; }, text: typeComplex },
 };
 
 function Keypad({ mode, start = '' }) {

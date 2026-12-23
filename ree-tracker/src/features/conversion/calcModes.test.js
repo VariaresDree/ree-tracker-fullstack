@@ -18,7 +18,19 @@ describe('counting', () => {
     expect(real('2*4C2').value).toBe(12);
     expect(real('4C2/6').value).toBe(1);
     expect(real('3!^2').value).toBe(36);
+    // In a CASIO's order: powers and factorials first, then nCr, then × and ÷.
+    expect(real('4C2^2').value).toBe(1);
+    expect(real('6C3!').value).toBe(1);
+    expect(real('2(5)C3').value).toBe(20);
+    expect(real('-5C3').value).toBe(-10);
+    expect(real('10c3').value).toBe(120);
+    near(cx('10∠2pi', { angle: 'rad' }), [10, 0]);
     expect(real('-3!').value).toBe(-6);
+  });
+  it('waits for a name to be finished, too', () => {
+    for (const s of ['s', 'sq', 'sqr', '2+co', '3*p']) expect(real(s).incomplete, s).toBe(true);
+    expect(real('x').incomplete).toBe(false);
+    expect(preview('2+s')).toBe(2);
   });
   it('says what it needs, and waits for the rest', () => {
     expect(real('3C5')).toMatchObject({ ok: false, incomplete: false, error: expect.stringMatching(/whole numbers/) });
@@ -42,6 +54,25 @@ describe('complex numbers', () => {
     near(cx('2∠(pi/2)', { angle: 'rad' }), [0, 2]);
     // An impedance sum the board asks: 100∠0 over 3 + j4 is 20∠−53.13°.
     near(cx('100∠0/(3+j4)'), [12, -16]);
+  });
+  it('a negative number is at +180°, however it’s made', () => {
+    expect(formatComplex(evaluate('-5', { numbers: COMPLEX }).value).polar).toBe('5 ∠ 180°');
+    near(cx('ln(-1)'), [0, Math.PI]);
+    near(cx('arg(-1)'), [180, 0]);
+    near(cx('arg(1/-1)'), [180, 0]);
+    near(cx('(-8)^(1/3)'), [1, Math.sqrt(3)]);
+    near(cx('(-1)^0.5'), [0, 1]);
+  });
+  it('a balanced three-phase set adds up to nothing', () => {
+    expect(cx('230∠0+230∠-120+230∠120')).toEqual([0, 0]);
+    // But a small part that's really there stays.
+    near(cx('1000000+0.000001i'), [1000000, 0.000001]);
+  });
+  it('very large and very small divide, and nothing to a power below zero doesn’t', () => {
+    near(cx('1e200/1e200'), [1, 0]);
+    near(cx('1e-200/1e-200'), [1, 0]);
+    expect(cx('0^(-0.5)').ok).toBe(false);
+    expect(cx('10∠i')).toMatchObject({ ok: false, error: expect.stringMatching(/real number/) });
   });
   it('roots, conjugate, size and angle', () => {
     near(cx('sqrt(-4)'), [0, 2]);
@@ -76,7 +107,35 @@ describe('equations', () => {
     roots(1, -6, 11, -6).forEach(([re, im], i) => { expect(re).toBeCloseTo([3, 2, 1][i], 9); expect(im).toBe(0); });
     const [a, b, c] = roots(1, 0, 0, -1);
     near(a, [1, 0]); near(b, [-0.5, Math.sqrt(3) / 2]); near(c, [-0.5, -Math.sqrt(3) / 2]);
-    roots(1, -3, 3, -1).forEach(([re]) => expect(re).toBeCloseTo(1, 5));
+  });
+  // Every cubic with these roots, one decimal place each: a repeated root is where the usual formula breaks down.
+  it('finds the roots a cubic was made from, equal ones included', () => {
+    const list = [-9, -5.4, -1.1, -0.3, 0, 0.1, 0.7, 1.1, 2, 5.4, 12.5];
+    let worst = 0;
+    for (const p of list) for (const q of list) for (const r of list) {
+      if (p < q || q < r) continue;
+      const got = roots(1, -(p + q + r), p * q + p * r + q * r, -p * q * r);
+      const want = [p, q, r];
+      got.forEach(([re, im], i) => { worst = Math.max(worst, Math.abs(re - want[i]), Math.abs(im)); });
+    }
+    expect(worst).toBeLessThan(1e-7);
+  });
+  it('keeps small roots beside large ones, and doesn’t invent any at zero', () => {
+    const spread = roots(1, -1000000, 1, 0);
+    expect(spread[0][0]).toBeCloseTo(999999.999999, 5);
+    expect(spread[1][0]).toBeCloseTo(0.000001, 12);
+    expect(spread[2]).toEqual([0, 0]);
+    expect(roots(1, 1, -7.04, 0)[1]).toEqual([0, 0]);
+    expect(roots(2, 0, 0, 0)).toEqual([[0, 0], [0, 0], [0, 0]]);
+  });
+  it('knows a perfect square, whatever its decimals', () => {
+    for (let k = -500; k <= 500; k += 1) {
+      const { disc, roots: found } = solvePolynomial([1, (-2 * k) / 10, (k / 10) * (k / 10)]);
+      expect(disc, `k ${k}`).toBe(0);
+      expect(found.every((r) => r.im === 0 && Math.abs(r.re - k / 10) < 1e-9), `k ${k}`).toBe(true);
+    }
+    // Close, but not equal.
+    expect(solvePolynomial([1, -2, 0.9999]).disc).toBeGreaterThan(0);
   });
   it('a zero first number makes it the smaller equation, or none', () => {
     expect(roots(0, 2, -8)).toEqual([[4, 0]]);
@@ -90,6 +149,15 @@ describe('equations', () => {
   it('says when there’s no single answer', () => {
     expect(solveLinear([[1, 1, 2], [2, 2, 4]]).problem).toMatch(/without end/);
     expect(solveLinear([[1, 1, 2], [2, 2, 5]]).problem).toMatch(/never meet/);
+    for (const rows of [[[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 1, 3]], [[1, 1, 1, 1], [2, 2, 2, 2], [1, 1, 1, 5]], [[0, 0, 5], [1, 1, 2]], [[1, 1, 1, 2], [1, -1, 0, 1], [2, 0, 1, 5]]]) expect(solveLinear(rows).problem, JSON.stringify(rows)).toMatch(/never meet/);
+    for (const rows of [[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3]], [[0, 0, 0], [1, 1, 2]], [[1, 1, 1, 2], [1, -1, 0, 1], [2, 0, 1, 3]], [[0.1, 0.2, 0.3], [0.3, 0.6, 0.9]]]) expect(solveLinear(rows).problem, JSON.stringify(rows)).toMatch(/without end/);
+  });
+  it('doesn’t mind the size of the numbers', () => {
+    // A million at 5% and 8%, to earn 65 000.
+    const close = (rows, want) => solveLinear(rows).x.forEach((v, i) => expect(Math.abs(v / want[i] - 1)).toBeLessThan(1e-9));
+    close([[1, 1, 1000000], [0.05, 0.08, 65000]], [500000, 500000]);
+    close([[1, 1, 10000000], [1, 2, 15000000]], [5000000, 5000000]);
+    close([[1e-6, 2e-6, 3], [3e-6, 1e-6, 2]], [200000, 1400000]);
   });
 });
 

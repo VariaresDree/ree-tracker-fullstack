@@ -40,15 +40,15 @@ describe('Calculator modes', () => {
 
   it('equations: a quadratic with its discriminant', async () => {
     const user = await setup('Equations');
-    for (const [name, v] of [['x²', '1'], ['x', '-5'], ['Number', '6']]) {
+    for (const [name, v] of [['x²', '1'], ['x', '-1.4'], ['Number', '0.45']]) {
       const box = screen.getByRole('textbox', { name });
       await user.clear(box);
       await user.type(box, v);
     }
     const out = within(screen.getByRole('status'));
-    expect(out.getByText('x₁ = 3')).toBeInTheDocument();
-    expect(out.getByText('x₂ = 2')).toBeInTheDocument();
-    expect(screen.getByText(/b² − 4ac = 1, above zero: two different real roots/)).toBeInTheDocument();
+    expect(out.getByText('x₁ = 0.9')).toBeInTheDocument();
+    expect(out.getByText('x₂ = 0.5')).toBeInTheDocument();
+    expect(screen.getByText(/b² − 4ac = 0.16, above zero: two different real roots/)).toBeInTheDocument();
   });
 
   it('equations: two unknowns, and none of them told off while half filled', async () => {
@@ -57,6 +57,26 @@ describe('Calculator modes', () => {
     expect(screen.getByRole('status')).toHaveTextContent('x = 2');
     await user.clear(screen.getByRole('textbox', { name: 'Equation 1, x' }));
     expect(screen.getByRole('status')).toHaveTextContent('Fill in every box');
+  });
+
+  it('says nothing is wrong with a value while it’s being typed, only once it’s left', async () => {
+    const user = await setup('Equations');
+    const box = screen.getByRole('textbox', { name: 'x²' });
+    await user.clear(box);
+    for (const key of '1/0.5') { await user.type(box, key); expect(document.body.textContent).not.toMatch(/finite|calculate/); }
+    await user.clear(box);
+    await user.type(box, '1/0');
+    await user.tab();
+    expect(screen.getByText('That has no finite answer.')).toBeInTheDocument();
+  });
+
+  it('complex: an earlier sum comes back as it was', async () => {
+    const user = await setup('Complex');
+    await user.type(screen.getByRole('textbox', { name: 'Sum' }), '3+j4');
+    await press(user, 'Equals', 'Multiply', '2', 'Equals', 'Multiply', '2', 'Equals');
+    const earlier = screen.getByRole('button', { name: /= 6 \+ j8$/ });
+    await user.click(earlier);
+    expect(answer()).toHaveTextContent('6 + j8');
   });
 
   it('bases: one number in all four, with the method', async () => {

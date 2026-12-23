@@ -4,7 +4,7 @@
 // `pairs`). The wrong choices are the slips people make: dividing for multiplying, a
 // decimal place out, the right number in another unit. Nothing here is saved or scored
 // toward progress.
-import { UNIT_CATEGORIES, categoryById, convert } from '@ree/shared/units';
+import { UNIT_CATEGORIES, categoryById, convert, unitIn } from '@ree/shared/units';
 import { formatNumber } from './calc';
 import { explain } from './explain';
 
@@ -20,7 +20,8 @@ const VALUES = [1, 2, 3, 5, 8, 10, 12, 15, 20, 25, 40, 50, 60, 75, 100, 120, 150
 const TEMPERATURES = { '°F': [32, 50, 68, 77, 100, 140, 212, 350], '°C': [0, 20, 25, 37, 60, 100, 150, 200], K: [273.15, 300, 350, 400, 500, 600] };
 const LEFT_OUT = ['ratio', 'data']; // a logarithm, and a pair one part in twenty apart
 
-const shown = (n) => formatNumber(n, 4).replace('-', '−');
+// Four figures, or six where the 273.15 has to show.
+const shown = (n, cat) => formatNumber(n, cat === 'temperature' ? 6 : 4).replace('-', '−');
 const pick = (list, rand) => list[Math.floor(rand() * list.length)];
 const shuffle = (list, rand) => {
   const out = [...list];
@@ -39,7 +40,7 @@ function choicesFor({ cat, from, to, value }, rand) {
   const far = (n) => Number.isFinite(n) && [right, ...wrong].every((m) => Math.abs(n - m) > 0.03 * Math.max(Math.abs(m), Math.abs(n), 1e-12));
   // The first three slips are the likeliest; the rest fill in where one lands on the answer.
   for (const n of [...shuffle(slips.slice(0, 3), rand), ...slips.slice(3)]) if (wrong.length < 3 && far(n)) wrong.push(n);
-  return { answer: shown(right), choices: shuffle([right, ...wrong], rand).map(shown) };
+  return { answer: shown(right, cat), choices: shuffle([right, ...wrong], rand).map((n) => shown(n, cat)) };
 }
 
 /** Ten questions: { cat, from, to, value, answer, choices }. */
@@ -60,6 +61,12 @@ export function makeRound(group = 'all', rand = Math.random) {
     round.push({ ...pair, value, ...choicesFor({ ...pair, value }, rand) });
   }
   return round;
+}
+
+/** The units by name: ton and t sound the same, and St or kl may be new. */
+export function nameUnits({ cat, from, to }) {
+  const category = categoryById(cat);
+  return `${unitIn(category, from).name} to ${unitIn(category, to).name.toLowerCase()}`;
 }
 
 /** The line that settles it: the multiplier, or the formula. */

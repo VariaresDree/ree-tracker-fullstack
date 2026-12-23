@@ -37,6 +37,7 @@ export default function NumberBases() {
           </Card>
         ))}
       </Grid>
+      {read.ok && working.length === 0 && <p className="text-sm text-muted2">The method by hand is shown for numbers up to {LONG} binary digits.</p>}
       {working.length > 0 && (
         <section aria-labelledby="base-working" className="flex flex-col gap-2 min-w-0">
           <h3 id="base-working" className="text-sm font-semibold text-muted2">By hand, {nameOf(from)} to {nameOf(to)}</h3>

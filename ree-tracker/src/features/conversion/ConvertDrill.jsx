@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, FormField, Select } from '../../components/ui';
 import { Check, X } from '../../components/ui/icons';
-import { GROUPS, makeRound, sayConversion } from './drill';
+import { GROUPS, makeRound, nameUnits, sayConversion } from './drill';
 
 const ask = (q) => `${q.value} ${q.from} is how many ${q.to}?`;
 
@@ -68,6 +68,7 @@ export default function ConvertDrill() {
     <div className="flex flex-col gap-4 max-w-md min-w-0">
       <p className="text-sm text-muted2 tabular-nums">{at + 1} of {round.length}</p>
       <h3 ref={headRef} tabIndex={-1} className="text-xl font-semibold text-textMain outline-hidden [overflow-wrap:anywhere]">{ask(q)}</h3>
+      <p className="text-sm text-muted2 -mt-3">{nameUnits(q)}</p>
       <div role="group" aria-label="Choices" className="grid grid-cols-2 gap-2 min-w-0">
         {q.choices.map((c) => (
           <Button key={c} variant="secondary" tone={toneOf(c)} disabled={done} className="min-h-14 min-w-0 tabular-nums disabled:opacity-100" onClick={() => setPicks((all) => [...all, c])}>
