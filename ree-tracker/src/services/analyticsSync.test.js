@@ -44,6 +44,12 @@ describe('Getting started on the account', () => {
     expect(mergeServerIntoStats({ tourDoneAt: AT }, sql({}), TODAY).tourDoneAt).toBe(AT);
     expect(mergeServerIntoStats({}, sql({}), TODAY).tourDoneAt).toBeNull();
   });
+
+  it('the account’s picture wins, a removed one included; a server without it leaves this device’s', () => {
+    expect(mergeServerIntoStats({ avatar: 'pic:cat' }, sql({ avatar: 'pic:owl' }), TODAY).avatar).toBe('pic:owl');
+    expect(mergeServerIntoStats({ avatar: 'pic:cat' }, sql({ avatar: null }), TODAY).avatar).toBeNull();
+    expect(mergeServerIntoStats({ avatar: 'pic:cat' }, sql({}), TODAY).avatar).toBe('pic:cat');
+  });
 });
 
 describe('analytics deleted on another device', () => {

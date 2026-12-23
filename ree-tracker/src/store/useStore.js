@@ -221,10 +221,10 @@ export const useStore = create(
         // resolution and error parsing, and had no timeout or circuit-breaker
         // participation.
         const purged = await apiRequest('/api/analytics/purge', 'DELETE');
-        // The exam plan is a setting, not analytics: the server keeps
+        // The exam plan is a setting (and the picture is the learner's), not analytics: the server keeps
         // User.examDate/dailyTarget, so the local copy keeps them too (the
         // form used to show a blank date after a purge).
-        const { examDate = null, dailyTarget } = getStore().stats || {};
+        const { examDate = null, dailyTarget, avatar = null } = getStore().stats || {};
         // Reset to a clean baseline stats object instead of `null`. A null
         // stats traps Today on its skeleton until the page reloads, because
         // useDashboardStats reports `loading` while stats is null. Giving
@@ -237,6 +237,7 @@ export const useStore = create(
                 // Kept here too, so this one doesn't clear answers made after it.
                 analyticsResetAt: purged?.analyticsResetAt || null,
                 examDate,
+                avatar,
                 ...(dailyTarget ? { dailyTarget } : {}),
             },
             syncQueue: [],

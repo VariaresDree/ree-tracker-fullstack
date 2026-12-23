@@ -30,6 +30,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const leaderboardService = require('../services/leaderboardService');
 const { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayIds } = require('../services/rankingCursor');
 const presence = require('../services/presence');
+const { avatarOf, avatarsFor } = require('../services/people');
 const { manilaWeekStart } = require('../services/rankScores');
 const { toPercent, RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { fallbackDisplayName, effectiveStreak, dayBefore, manilaDateOf } = require('@ree/shared');
@@ -80,11 +81,13 @@ async function hiddenPresenceIds(ids) {
     }
 }
 
+// Pictures come from memory: avatarsFor has run for the page's ids by now.
 function itemOf(e, dots, studied, hidden = new Set()) {
     return {
         rank: e.rank,
         uid: e.userId,
         displayName: nameOf(e.userId, e.displayName),
+        avatar: avatarOf(e.userId),
         score: pct(e.rankScore),
         subjects: subjectsOf(e.subjectScores),
         change: changeOf(e.prevRank, e.rank),
@@ -105,10 +108,12 @@ async function provisionalList(now) {
         take: PROVISIONAL_MAX,
         select: { userId: true, items: true, user: { select: { displayName: true } } },
     });
-    const dots = await presence.presenceFor(rows.map((r) => r.userId), new Date(now));
+    const ids = rows.map((r) => r.userId);
+    const [dots, pictures] = await Promise.all([presence.presenceFor(ids, new Date(now)), avatarsFor(ids)]);
     return rows.map((r) => ({
         uid: r.userId,
         displayName: nameOf(r.userId, r.user?.displayName),
+        avatar: pictures.get(r.userId),
         items: r.items,
         needed: Math.max(0, RANKED_MIN_ITEMS - r.items),
         presence: dots.get(r.userId) ?? null,
@@ -175,8 +180,9 @@ async function liveOverall(req, res, limit, cursor, now) {
     if (hasMore) rows.pop();
     const ids = rows.map((r) => r.userId);
     const inIds = { userId: { in: ids } };
-    const [dots, snaps, dayRows, attemptRows, hidden] = await Promise.all([
+    const [dots, , snaps, dayRows, attemptRows, hidden] = await Promise.all([
         presence.presenceFor(ids, new Date(now)),
+        avatarsFor(ids),
         ids.length ? prisma.rankSnapshot.findMany({ where: { weekStart, ...inIds }, select: { userId: true, rank: true } }) : [],
         ids.length ? prisma.activityLog.groupBy({ by: ['userId'], where: inIds, _count: { _all: true } }) : [],
         ids.length ? prisma.questionAttempt.groupBy({ by: ['userId', 'isCorrect'], where: inIds, _count: { _all: true } }) : [],
@@ -261,8 +267,9 @@ router.get('/overall', async (req, res) => {
 
         const first = cursor.kind === 'none';
         const ids = entries.map((e) => e.userId);
-        const [dots, studied, counts, of, provisional, hidden] = await Promise.all([
+        const [dots, , studied, counts, of, provisional, hidden] = await Promise.all([
             presence.presenceFor(ids, new Date(now)),
+            avatarsFor(ids),
             studiedTodayIds(ids),
             presence.presenceCounts(new Date(now)),
             first ? prisma.leaderboardEntry.count() : Promise.resolve(0),
@@ -328,11 +335,13 @@ const periodList = (period) => async (req, res) => {
         const all = await periodRows(period, now);
         const rows = period === 'today' ? all.filter((r) => r.showPresence !== false || r.userId === req.user.id) : all;
         const shown = rows.slice(0, PERIOD_MAX);
-        const [dots, counts] = await Promise.all([presence.presenceFor(shown.map((r) => r.userId), new Date(now)), presence.presenceCounts(new Date(now))]);
+        const ids = shown.map((r) => r.userId);
+        const [dots, pictures, counts] = await Promise.all([presence.presenceFor(ids, new Date(now)), avatarsFor(ids), presence.presenceCounts(new Date(now))]);
         const items = shown.map((r, i) => ({
             rank: i + 1,
             uid: r.userId,
             displayName: nameOf(r.userId, r.displayName),
+            avatar: pictures.get(r.userId),
             right: r.right,
             answers: r.answers,
             accuracy: Math.round(r.accuracy * 100),

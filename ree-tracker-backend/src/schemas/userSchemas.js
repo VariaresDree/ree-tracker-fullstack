@@ -1,9 +1,18 @@
 const { z } = require('zod');
 const { DISPLAY_NAME_MAX } = require('@ree/shared');
+const { BIO_MAX, SCHOOL_MAX, isAvatar, oneLine } = require('@ree/shared/profile');
 
+// One line of plain text others will read; empty clears it.
+const words = (max) => z.string().max(max * 4).transform(oneLine).pipe(z.string().max(max)).transform((v) => v || null).nullable().optional();
+
+// PUT /api/user/profile: only what is sent changes.
 const profileUpdateSchema = z.object({
-    displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX),
-});
+    displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX).optional(),
+    avatar: z.string().refine(isAvatar, 'Pick one of the pictures.').nullable().optional(),
+    bio: words(BIO_MAX),
+    school: words(SCHOOL_MAX),
+    showExam: z.boolean().optional(),
+}).refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Nothing to save.' });
 
 // PUT /api/user/settings — partial update; at least one field required.
 const settingsUpdateSchema = z.object({

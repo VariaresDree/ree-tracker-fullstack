@@ -1,6 +1,6 @@
 // What all three lists share: the top three on the podium, everyone else as
 // rows, your own row pinned while it is below the screen, and the sheet a tap
-// on anyone opens. `rows` are { uid, rank, name, main, unit, detail, change,
+// on anyone opens. `rows` are { uid, rank, name, avatar, main, unit, detail, change,
 // presence, facts, subjects }.
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -25,7 +25,7 @@ export default function RankList({ rows, label }) {
           {mine && pinned && <RankRow key="pinned" {...mine} me pinned />}
         </ol>
       )}
-      <LearnerSheet row={rows.find((r) => r.uid === openUid) || null} label={label} me={openUid === uid} onClose={() => setOpenUid(null)} />
+      <LearnerSheet row={rows.find((r) => r.uid === openUid) || null} label={label} onClose={() => setOpenUid(null)} />
     </section>
   );
 }

@@ -1,19 +1,29 @@
 // src/components/Avatar.jsx
 //
-// The signed-in learner's initial in a circle: the sidebar's account card and
-// the phone header's account menu. Each drew its own copy, and they disagreed
-// on the fallback (the sidebar ignored the email).
-function avatarInitial(user) {
-  return (user?.displayName || user?.email || 'R').trim().charAt(0).toUpperCase() || 'R';
-}
+// A learner's picture in a circle: one drawn for the app, or their initial on a
+// colour. `avatar` is 'pic:<id>' (public/avatars/<id>.svg) or 'tint:<id>'
+// (@ree/shared/profile); without one, the initial on the theme's own colours.
+// Decoration: the name is always beside it.
+import { useState } from 'react';
+import { TINTS } from './avatarTints';
 
-export default function Avatar({ user, className = '' }) {
+const parse = (avatar) => /^(pic|tint):([a-z-]+)$/.exec(avatar || '')?.slice(1) || [];
+
+export default function Avatar({ name, avatar, className = '' }) {
+  const [kind, id] = parse(avatar);
+  const [failed, setFailed] = useState(null); // the picture whose file didn't load
+  const tint = kind === 'tint' && TINTS[id];
+  const shape = `w-9 h-9 shrink-0 rounded-full ${className}`;
+  if (kind === 'pic' && failed !== id) {
+    return <img src={`/avatars/${id}.svg`} alt="" aria-hidden="true" draggable="false" onError={() => setFailed(id)} className={`${shape} object-cover`} />;
+  }
   return (
     <span
       aria-hidden="true"
-      className={`w-9 h-9 shrink-0 rounded-full bg-gradient-to-tr from-[var(--accent)] to-[var(--accent-signal)] flex items-center justify-center text-white font-bold text-sm ${className}`}
+      className={`${shape} ${tint ? '' : 'bg-gradient-to-tr from-[var(--accent)] to-[var(--accent-signal)]'} flex items-center justify-center text-white font-bold text-sm`}
+      style={tint ? { background: `linear-gradient(45deg, ${tint[0]}, ${tint[1]})` } : undefined}
     >
-      {avatarInitial(user)}
+      {(name || 'R').trim().charAt(0).toUpperCase() || 'R'}
     </span>
   );
 }

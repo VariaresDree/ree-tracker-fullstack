@@ -1,7 +1,6 @@
-// One line of a ranking: place, initial, name, a small line under it, the
+// One line of a ranking: place, picture, name, a small line under it, the
 // change since last week and the main figure. With `onOpen` the whole row is a
-// button that opens the learner's details; without it (a learner with no place
-// yet, and the pinned copy of your row, which screen readers skip) it is plain.
+// button that opens the learner's details; without it (the pinned copy of your row, which screen readers skip) it is plain.
 // Who's online is said in words, first on the small line: a green dot had to be
 // explained, and colour alone said it.
 import { memo } from 'react';
@@ -28,7 +27,7 @@ export function Presence({ presence }) {
   return <span className={presence === 'online' ? 'font-semibold text-success' : undefined}>{PRESENCE[presence]}</span>;
 }
 
-export const RankRow = memo(function RankRow({ uid, rank, name, main, unit, detail, change, presence, me = false, pinned = false, rowRef, onOpen }) {
+export const RankRow = memo(function RankRow({ uid, rank, name, avatar, main, unit, detail, change, presence, me = false, pinned = false, rowRef, onOpen }) {
   const open = onOpen && !pinned;
   const Line = open ? 'button' : 'div';
   return (
@@ -46,7 +45,7 @@ export const RankRow = memo(function RankRow({ uid, rank, name, main, unit, deta
         className={`w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left rounded-[inherit] ${open ? 'cursor-pointer hover:bg-surface2' : ''}`}
       >
         <span className="shrink-0 w-6 text-center text-sm font-semibold tabular-nums text-muted2">{rank ?? '–'}</span>
-        <Avatar user={{ displayName: name }} className="!w-8 !h-8 !text-xs" />
+        <Avatar name={name} avatar={avatar} className="!w-8 !h-8 !text-xs" />
         <span className="flex-1 min-w-0 flex flex-col">
           <span className={`flex items-center gap-2 min-w-0 text-sm font-semibold ${me ? 'text-[var(--accent-text)]' : 'text-textMain'}`}>
             <span className="truncate" title={name}>{name}</span>

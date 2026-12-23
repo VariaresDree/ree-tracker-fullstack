@@ -18,8 +18,13 @@ Six phases, approved by the owner on 2026-12-22:
 [`2026-12-22-improvement-list-and-phases.md`](superpowers/specs/2026-12-22-improvement-list-and-phases.md). Each phase
 gets a short design, then its own pull request. Phase 1, navigation and status, is
 [merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/451). Phase 2, the Progress page, is
-[merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/452). Phase 3, lessons one subtopic at a time, is
-[designed here](superpowers/specs/2026-12-22-lessons-step-by-step-design.md). Battle nights are queued for after it.
+[merged](https://github.com/VariaresDree/ree-tracker-fullstack/pull/452), as are phase 3, lessons
+([#453](https://github.com/VariaresDree/ree-tracker-fullstack/pull/453)), the mastery words in Topics (#454), and Habits,
+Ways to study and the end of Sets (#455). Phase 4 is in two parts:
+[profiles and drawn pictures](superpowers/specs/2026-12-23-profiles-design.md) first, then learners' own photos with an
+admin page and Report. Phases 5 (units and tools) and 6 (moving drawings) follow, and battle nights are queued.
+
+- The empty `PracticeSet` table is unused since #455. Dropping it needs the owner's yes.
 
 ## 0n. Handoff, trustworthy forecast round of 2026-12-22
 

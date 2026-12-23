@@ -275,6 +275,16 @@ describe('concurrent flushes', () => {
   });
 });
 
+describe('deleting analytics', () => {
+  it('keeps what isn’t analytics: the exam plan and the picture', async () => {
+    seed([]);
+    useStore.setState({ stats: { avatar: 'pic:owl', examDate: '2027-04-10', dailyTarget: 60, totalAnswered: 90 } });
+    apiRequestMock.mockResolvedValueOnce({ analyticsResetAt: '2026-12-23T00:00:00.000Z' });
+    await useStore.getState().purgeAnalytics();
+    expect(useStore.getState().stats).toMatchObject({ avatar: 'pic:owl', examDate: '2027-04-10', dailyTarget: 60, totalAnswered: 0 });
+  });
+});
+
 describe('saveExamConfig offline', () => {
   it('queues the exam plan (the newest replaces an older one) and shows it at once', async () => {
     seed([]);

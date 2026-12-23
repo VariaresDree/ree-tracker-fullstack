@@ -21,7 +21,8 @@ vi.mock('../hooks/useBattleSocket', async () => {
   return { useBattleSocket: (id) => { socketCalls.push(id); const [state, set] = useState(() => socketState); setSocket = set; return state; } };
 });
 const requestRematch = vi.fn();
-vi.mock('../services/dbQueries', () => ({ requestRematch: (...a) => requestRematch(...a) }));
+const apiRequest = vi.fn(async () => ({ avatar: 'pic:owl', bio: 'EE from Cebu', school: null, examMonth: null, rank: 2 }));
+vi.mock('../services/dbQueries', () => ({ requestRematch: (...a) => requestRematch(...a), apiRequest: (...a) => apiRequest(...a) }));
 
 const { default: BattleLobby } = await import('./BattleLobby');
 
@@ -62,6 +63,20 @@ describe('BattleLobby', () => {
     renderAt();
     expect(screen.getByText('5/20')).toBeInTheDocument();
     expect(screen.getByText(/rating \+12/)).toBeInTheDocument();
+  });
+
+  it('a player’s picture and name open their card, while gathering and in the results', async () => {
+    socketState.participants = [{ id: 'ana', displayName: 'Ana', avatar: 'pic:owl', connected: true }];
+    const { unmount } = renderAt();
+    fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
+    expect(await screen.findByText('EE from Cebu')).toBeInTheDocument();
+    expect(screen.getByText('#2 overall')).toBeInTheDocument();
+    unmount();
+    finished();
+    socketState.participants = [];
+    renderAt();
+    fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
+    expect(await screen.findByRole('dialog', { name: 'Ana' })).toBeInTheDocument();
   });
 
   it('explains a refused join instead of waiting for players', () => {

@@ -33,6 +33,7 @@ const examHistory = require('./examHistory');
 const { recomputeRatings } = require('../engine/elo');
 const { buildAnswerKey, buildExplanationKey } = require('../utils/battleSanitizer');
 const { lockedQuestionIds } = require('./answerGate');
+const { avatarOf } = require('./people');
 const {
     mergeSubmitAttempts, computeElapsedSecs, rankParticipants, recount,
     battleTiming, answersToJson, answersFromJson, publicAnswers, fillBlanks, LOBBY_TTL_MS,
@@ -167,6 +168,7 @@ function serializeParticipants(lobby) {
     return Array.from(lobby.participants.values()).map((p) => {
         const out = {};
         for (const f of PUBLIC_FIELDS) if (p[f] !== undefined) out[f] = p[f];
+        out.avatar = avatarOf(p.id); // read when they joined (battleSocket)
         return out;
     });
 }
@@ -778,7 +780,7 @@ async function completionFor(battleId, userId = null) {
         prisma.battleOutcome.findMany({
             where: { battleId },
             orderBy: { placement: 'asc' },
-            include: { user: { select: { displayName: true } } },
+            include: { user: { select: { displayName: true, avatar: true } } },
         }),
         prisma.battleParticipant.findMany({ where: { battleId }, select: { userId: true, displayName: true } }),
     ]);
@@ -786,6 +788,7 @@ async function completionFor(battleId, userId = null) {
     const results = (outcomes || []).map((o) => ({
         id: o.userId,
         displayName: nameOf.get(o.userId) || o.user?.displayName || fallbackDisplayName(o.userId),
+        avatar: o.user?.avatar ?? null,
         score: o.score,
         total: o.total,
         timeTakenSecs: o.timeTakenSecs,

@@ -1,11 +1,13 @@
 // One learner's numbers, opened from the podium or a row: their place and
-// score, each subject (Overall only), and the small facts the rows leave out.
-import { Modal, ProgressIndicator } from '../../components/ui';
+// score, each subject (Overall only), and the small facts the rows leave out,
+// under who they are (features/people/ProfileCard).
+import { ProgressIndicator } from '../../components/ui';
+import ProfileCard from '../people/ProfileCard';
 
-export default function LearnerSheet({ row, label, me, onClose }) {
+export default function LearnerSheet({ row, label, onClose }) {
   if (!row) return null;
   return (
-    <Modal open onClose={onClose} size="sm" eyebrow={label} title={me ? `${row.name} (you)` : row.name}>
+    <ProfileCard key={row.uid} uid={row.uid} name={row.name} avatar={row.avatar} eyebrow={label} onClose={onClose}>
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted2 tabular-nums">
           <span className="text-h2 font-bold text-textMain">#{row.rank}</span> · {row.main} {row.unit}
@@ -32,6 +34,6 @@ export default function LearnerSheet({ row, label, me, onClose }) {
           ))}
         </dl>
       </div>
-    </Modal>
+    </ProfileCard>
   );
 }

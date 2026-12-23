@@ -261,6 +261,7 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
                 profile: {
                     uid: user.id,
                     displayName: user.displayName,
+                    avatar: user.avatar ?? null,
                     role: user.role,
                     globalStreak, thetaRating: user.thetaRating,
                     lastActive: user.lastActive, examDate: user.examDate, dailyTarget: user.dailyTarget,
