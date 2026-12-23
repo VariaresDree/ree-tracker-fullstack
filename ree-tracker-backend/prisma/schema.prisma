@@ -735,6 +735,7 @@ model BattleNightSignup {
   userId    String
   forStart  DateTime
   createdAt DateTime @default(now())
+  remindedAt DateTime? // when its push went out (services/nightReminders.js)
 
   night     BattleNight @relation(fields: [nightId], references: [id], onDelete: Cascade)
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)

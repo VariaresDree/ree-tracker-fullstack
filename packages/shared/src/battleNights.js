@@ -14,6 +14,11 @@ const LOBBY_OPENS_MS = 10 * MINUTE_MS;
 // With too few players at the start, it waits this long for more, then is called off.
 const NIGHT_WAIT_MS = 10 * MINUTE_MS;
 const NIGHT_MIN_PLAYERS = 3;
+// The push to those who are in goes out this long before the start: the job runs
+// hourly, and a window a little wider than that catches every start even when a
+// sleeping server answers a run a few minutes late.
+const NIGHT_REMINDER_SOONEST_MS = 10 * MINUTE_MS;
+const NIGHT_REMINDER_LATEST_MS = 75 * MINUTE_MS;
 // Past the last moment it could end: the battle's own grace, and a late start's seconds.
 const SLACK_MS = 2 * MINUTE_MS;
 
@@ -35,4 +40,4 @@ const A_SUNDAY_9PM = Date.parse('1970-01-04T21:00:00+08:00');
 /** The next Sunday at 9 PM, Manila: when the class's biggest battles were. */
 const usualStart = (now = Date.now()) => A_SUNDAY_9PM + (Math.floor((now - A_SUNDAY_9PM) / WEEK_MS) + 1) * WEEK_MS;
 
-module.exports = { WEEK_MS, LOBBY_OPENS_MS, NIGHT_WAIT_MS, NIGHT_MIN_PLAYERS, nightStart, followingStart, usualStart };
+module.exports = { WEEK_MS, LOBBY_OPENS_MS, NIGHT_WAIT_MS, NIGHT_MIN_PLAYERS, NIGHT_REMINDER_SOONEST_MS, NIGHT_REMINDER_LATEST_MS, nightStart, followingStart, usualStart };

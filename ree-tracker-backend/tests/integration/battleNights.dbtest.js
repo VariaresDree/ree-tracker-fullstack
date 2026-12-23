@@ -175,6 +175,24 @@ describe('opening the lobby', () => {
     });
 });
 
+describe('the reminder before it', () => {
+    it('goes once, to those who are in and have a device', async () => {
+        const pushService = require('../../src/services/pushService');
+        const { sendNightReminders } = require('../../src/services/nightReminders');
+        const send = vi.spyOn(pushService, 'sendToUser').mockResolvedValue({ delivered: 1 });
+        const n = await setNight();
+        await call('post', `/${n.id}/signup`, A, { going: true });
+        await call('post', `/${n.id}/signup`, B, { going: true });
+        await prisma.deviceToken.create({ data: { userId: A, token: `${RUN}-device`, platform: 'web' } });
+        const mine = () => send.mock.calls.filter(([, m]) => m.data.route.endsWith(n.id)).map(([userId]) => userId);
+        const now = new Date(START - 55 * MIN);
+        await sendNightReminders({ now });
+        await sendNightReminders({ now });
+        expect(mine()).toEqual([A]);
+        send.mockRestore();
+    });
+});
+
 describe('removing', () => {
     it('an account takes its sign-ups with it; a night leaves its battles', async () => {
         const gone = `${RUN}-gone`;
