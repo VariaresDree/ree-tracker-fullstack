@@ -30,6 +30,15 @@ export const SCREENS = [
   '/scan',
 ];
 
+/**
+ * Load a screen afresh. From /account#data to /account#security only the address changes:
+ * nothing loads, so waiting for the network returns at once, on a page still filling in.
+ */
+export async function visit(page: Page, screen: string) {
+  if (screen.includes('#')) await page.goto('about:blank');
+  await page.goto(screen);
+}
+
 /** Sign in through the real login form, against the Auth emulator (the learner unless told otherwise). */
 export async function signIn(page: Page, who: keyof typeof ACCOUNTS = 'learner') {
   const { email, password } = ACCOUNTS[who];

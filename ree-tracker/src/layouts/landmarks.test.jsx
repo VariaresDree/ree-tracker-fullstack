@@ -81,6 +81,28 @@ describe('MainLayout landmarks', () => {
         expect(scrolled).toHaveBeenCalled();
     });
 
+    it('keeps a section in view as the page fills in, until something else scrolls the page', async () => {
+        const scrolled = vi.fn();
+        let grow;
+        function Filling() {
+            const [rows, setRows] = React.useState(0);
+            grow = () => act(async () => { setRows((n) => n + 1); });
+            return <>{Array.from({ length: rows }, (_, i) => <p key={i}>row</p>)}<section id="offline" ref={(el) => { if (el) el.scrollIntoView = scrolled; }}>Offline</section></>;
+        }
+        window.scrollY = 0;
+        render(<MemoryRouter initialEntries={['/account#offline']}><MainLayout><Filling /></MainLayout></MemoryRouter>);
+        const first = scrolled.mock.calls.length;
+        await grow();
+        expect(scrolled.mock.calls.length).toBeGreaterThan(first);
+        // Scrolled to the end by the scrollbar, say, which is neither a wheel nor a touch.
+        window.scrollY = 640;
+        const then = scrolled.mock.calls.length;
+        await grow();
+        await grow();
+        expect(scrolled.mock.calls.length).toBe(then);
+        window.scrollY = 0;
+    });
+
     it('Skip to main content moves the keyboard and leaves the address alone', () => {
         const Where = () => <p data-testid="hash">{useLocation().hash}</p>;
         window.history.replaceState(null, '', '/account#offline');

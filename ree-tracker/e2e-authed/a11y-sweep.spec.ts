@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { SCREENS, signIn } from './helpers';
+import { SCREENS, signIn, visit } from './helpers';
 
 // Two checks only a rendered page can make, across the whole app: headings that
 // step in order, and text that can be read on what's actually behind it. The other
@@ -28,7 +28,7 @@ test('every screen: headings step in order, and text can be read, in the default
   const found: string[] = [];
   await signIn(page, 'admin');
   for (const screen of SCREENS) {
-    await page.goto(screen);
+    await visit(page, screen);
     await scan(page, screen, found);
   }
   expect(found, found.join('\n')).toEqual([]);
@@ -43,7 +43,7 @@ test('the main screens can be read in every dark theme', async ({ page }) => {
     await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: new RegExp(`^${theme}`) }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', id);
     for (const screen of MAIN_SCREENS) {
-      await page.goto(screen);
+      await visit(page, screen);
       await scan(page, `${theme} ${screen}`, found);
     }
   }

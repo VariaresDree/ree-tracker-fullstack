@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, visit } from './helpers';
 
 // The layout standard, measured in a real browser at phone and tablet widths:
 // no screen scrolls sideways, a page ends clear of the bottom bar and the
@@ -20,7 +20,7 @@ for (const width of [360, 390, 820]) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 800 });
     for (const path of SCREENS) {
-      await page.goto(path);
+      await visit(page, path);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
       expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);

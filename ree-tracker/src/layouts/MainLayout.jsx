@@ -35,7 +35,7 @@ export default function MainLayout({ children }) {
   // (/account#offline). The router keeps the old scroll position otherwise.
   // Pages are lazy, so the section is often not there yet when this runs: it
   // waits for it to mount, 10 s at most (a sleeping server), and stays with it for
-  // a moment as what's above fills in. The learner scrolling or typing ends that.
+  // a moment as what's above fills in. Any other scrolling, or typing, ends that.
   //
   // On a change of page, focus moves to the page itself, so a keyboard or
   // screen-reader user starts at its heading instead of on the link that led
@@ -49,16 +49,20 @@ export default function MainLayout({ children }) {
 
     const id = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
     if (!id) { window.scrollTo?.(0, 0); return undefined; }
+    let leftAt = 0; // where that put the page
     const scrollToSection = () => {
       const target = document.getElementById(id);
       if (!target) return false;
       target.scrollIntoView?.({ block: 'start' });
+      leftAt = window.scrollY;
       return true;
     };
     let found = scrollToSection();
     if (typeof MutationObserver === 'undefined') return undefined;
     let timer;
     const observer = new MutationObserver(() => {
+      // Moved since by something else, a dragged scrollbar say: leave it where it was put.
+      if (found && Math.abs(window.scrollY - leftAt) > 1) { stop(); return; }
       if (!scrollToSection() || found) return;
       found = true;
       clearTimeout(timer);
