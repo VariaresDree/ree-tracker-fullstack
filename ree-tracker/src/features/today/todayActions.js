@@ -4,8 +4,8 @@
 // than JSX order. Each action carries either a review `preset` or a route `to`.
 
 import { PRC_FORMAT_SUMMARY } from '../../config/examStandards';
-import { toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, SUBJECT_FLOOR, PLAN_CARRY_DAYS } from '@ree/shared';
-import { adaptivePreset, drillPreset, dueReviewPreset, quickReviewPreset, todayLoopPreset } from '../active-recall/presets';
+import { toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, SUBJECT_FLOOR, PLAN_CARRY_DAYS, lastStudyDay, todayManila } from '@ree/shared';
+import { adaptivePreset, drillPreset, dueReviewPreset, easyStartPreset, quickReviewPreset, todayLoopPreset } from '../active-recall/presets';
 import { isTaskDone, taskLaunch } from '../profile/plannerTasks';
 import { dailyCountsToday } from '../../services/analyticsSync';
 import { NEW_LEARNER_MAX } from '../exams/startingPlan';
@@ -26,6 +26,18 @@ export function dailyProgress(stats, today) {
   const counts = dailyCountsToday(stats, today);
   const done = counts.dailyMath + counts.dailyESAS + counts.dailyEE;
   return { done, target: stats?.dailyTarget || DEFAULT_TARGET, counts };
+}
+
+// This many days without an answer and Today leads with an easy start.
+export const EASY_START_AFTER_DAYS = 7;
+
+/**
+ * Whole Manila days since the last day with answers, or null with none. From
+ * the study calendar, never User.lastActive, which every app open re-stamps.
+ */
+export function daysSinceStudy(stats, today = todayManila()) {
+  const last = lastStudyDay(stats, today);
+  return last ? Math.round((Date.parse(today) - Date.parse(last)) / 86400000) : null;
 }
 
 /**
@@ -83,26 +95,40 @@ export function pickPlanTask(tasks, today) {
 
 // Under this many answers the shares say little; a set on the subject today is enough.
 const BALANCE_MIN_ANSWERS = 100;
+const BALANCE_MIN_WEEK = 20;
 const BALANCE_SET = 20;
 const DAILY_KEY = { Mathematics: 'dailyMath', ESAS: 'dailyESAS', EE: 'dailyEE' };
 
+// The subject with under half its share of the board; of two, the one missing
+// the most of it (91% Math, 3% ESAS, 6% EE is short on EE, not ESAS).
+function shortSubject(counts, atLeast) {
+  const total = counts.Mathematics + counts.ESAS + counts.EE;
+  if (total < atLeast) return null;
+  const [worst] = Object.keys(DAILY_KEY)
+    .map((subject) => ({ subject, share: (counts[subject] / total) * 100, weight: Math.round(DEFAULT_SYLLABUS_WEIGHTS[subject] * 100) }))
+    .filter((s) => s.share < s.weight / 2)
+    .sort((a, b) => (b.weight - b.share) - (a.weight - a.share));
+  return worst ? { ...worst, share: Math.round(worst.share) } : null;
+}
+
 /**
- * The subject the learner has neglected most against the board's weights, from
- * every answer so far (`microTopics`): one with under half its share. Null with
- * none, or under BALANCE_MIN_ANSWERS answers. (2026-12-17: 97% of a month's
- * answers were Math, which is 25% of the board.)
- * @returns {{ subject: string, share: number, weight: number } | null} percents
+ * The subject the learner has neglected most against the board's weights: in
+ * their last week of study (`weekAnswers`, marked `week`), else over every
+ * answer so far (`microTopics`). Null with none, or too few answers to say.
+ * (2026-12-17: 97% of a month's answers were Math, which is 25% of the board.)
+ * @returns {{ subject: string, share: number, weight: number, week?: true } | null} percents
  */
-export function neglectedSubject(microTopics) {
+export function neglectedSubject(microTopics, weekAnswers) {
+  const short = weekAnswers && shortSubject(weekAnswers, BALANCE_MIN_WEEK);
+  if (short) return { ...short, week: true };
   const counts = { Mathematics: 0, ESAS: 0, EE: 0 };
   for (const t of Object.values(microTopics || {})) if (t?.subject in counts) counts[t.subject] += t.attempts || 0;
-  const total = counts.Mathematics + counts.ESAS + counts.EE;
-  if (total < BALANCE_MIN_ANSWERS) return null;
-  const [worst] = Object.keys(counts)
-    .map((subject) => ({ subject, share: (counts[subject] / total) * 100, weight: Math.round(DEFAULT_SYLLABUS_WEIGHTS[subject] * 100) }))
-    .sort((a, b) => a.share / a.weight - b.share / b.weight);
-  return worst.share < worst.weight / 2 ? { ...worst, share: Math.round(worst.share) } : null;
+  return shortSubject(counts, BALANCE_MIN_ANSWERS);
 }
+
+// "EE is 45% of the board but 6% of your answers in your last week of study."
+const shortLine = ({ subject, share, weight, week }) =>
+  `${toDisplaySubject(subject)} is ${weight}% of the board but ${share < 1 ? 'under 1' : share}% of your answers${week ? ' in your last week of study' : ''}.`;
 
 const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
@@ -131,7 +157,8 @@ const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === Str
  *   running, so it goes before everything but the calendar
  * @param {object|null} [input.exam]  the reviewer's whole-subject exam to sit next
  *   (assigned-exams/nextExam); it takes the mock's place
- * @param {{ subject, share, weight }|null} [input.neglected]  from neglectedSubject
+ * @param {{ subject, share, weight, week }|null} [input.neglected]  from neglectedSubject
+ * @param {number|null} [input.daysAway]  from daysSinceStudy
  *
  * Order: today's loop (due reviews and open mistakes in one session; it
  * replaces the due-review action), due reviews (questions, then formula cards), today's plan task, a set on a
@@ -148,9 +175,15 @@ const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === Str
  * forecast is trusted): a subject under the 50% floor, which fails the board
  * on its own, gets an adaptive set on that subject right after the loop.
  * Nothing is added while every subject clears the floor.
+ *
+ * A last week of study that leaned away from the board (`neglected.week`) puts
+ * its set first, ahead of the loop, until today's answers include it. Back after
+ * EASY_START_AFTER_DAYS without an answer, five questions lead instead, and a
+ * rest day steps aside (owner, 2026-12-23: turn an open into a first answer).
  */
-export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily, examInDays, start = null, floor = null, answered = Infinity, calendar = null, offline = false, unfinished = null, exam = null, neglected = null } = {}) {
+export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily, examInDays, start = null, floor = null, answered = Infinity, calendar = null, offline = false, unfinished = null, exam = null, neglected = null, daysAway = null } = {}) {
   const actions = [];
+  const away = daysAway != null && daysAway >= EASY_START_AFTER_DAYS;
 
   const inLoop = loop?.items?.length || 0;
   if (inLoop > 0) {
@@ -224,16 +257,19 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
   }
 
   // Once today's answers include a set on it, the nudge has done its job.
-  const floorHere = answered >= NEW_LEARNER_MAX && floor?.reason === 'floor' && floor.subject === neglected?.subject;
-  if (neglected && !floorHere && (daily?.counts?.[DAILY_KEY[neglected.subject]] ?? 0) < BALANCE_SET) {
+  const established = answered >= NEW_LEARNER_MAX;
+  const floorHere = established && floor?.reason === 'floor' && floor.subject === neglected?.subject;
+  let balance = null;
+  if (neglected && !away && established && (neglected.week || !floorHere) && (daily?.counts?.[DAILY_KEY[neglected.subject]] ?? 0) < BALANCE_SET) {
     const name = toDisplaySubject(neglected.subject);
-    actions.push({
+    balance = {
       key: 'balance',
       title: `Give ${name} some time`,
-      detail: `${name} is ${neglected.weight}% of the board but ${neglected.share < 1 ? 'under 1' : neglected.share}% of your answers. An adaptive set on ${name}, picked to match your level.`,
+      detail: `${shortLine(neglected)} An adaptive set on ${name}, picked to match your level.`,
       cta: 'Start',
       preset: adaptivePreset({ subject: neglected.subject, count: BALANCE_SET }),
-    });
+    };
+    if (!neglected.week) actions.push(balance);
   }
 
   const fix = (forecast?.recommendedActions || []).find((a) => a.type === 'BLIND_SPOT' || a.type === 'DRILL');
@@ -281,8 +317,10 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
     });
   }
 
-  if (answered < NEW_LEARNER_MAX) followPlacement(actions, start);
-  else liftFloor(actions, floor);
+  if (!established) followPlacement(actions, start);
+  else if (!(floorHere && (away || balance))) liftFloor(actions, floor);
+  if (balance && neglected.week) actions.unshift(balance);
+  if (away) actions.unshift(easyStart({ neglected, srs, loop, planTask }));
   if (unfinished) {
     actions.unshift({
       key: 'resume',
@@ -293,11 +331,29 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
       state: RESUME,
     });
   }
-  onTheCalendar(actions, calendar);
+  onTheCalendar(actions, away ? { ...calendar, rest: false } : calendar);
   // The target is only shown when it leads (its tile says the rest), so past
   // the cap it gives its place up to something that is.
   const shown = actions.length > MAX_ACTIONS ? actions.filter((a, i) => a.key !== 'target' || i === 0) : actions;
   return shown.slice(0, MAX_ACTIONS);
+}
+
+// Back after a gap: one short set, why it is on that subject, and what else is
+// waiting. It never mentions the gap or a streak.
+function easyStart({ neglected, srs, loop, planTask }) {
+  const reviews = srs?.due || loop?.counts?.due || 0;
+  const waiting = [
+    reviews > 0 && `${reviews} review${reviews === 1 ? '' : 's'}`,
+    planTask && `your next plan task, ${planTask.text}`,
+  ].filter(Boolean).join(' and ');
+  return {
+    key: 'easy',
+    title: neglected ? `Five quick questions on ${toDisplaySubject(neglected.subject)}` : 'Five quick questions',
+    detail: neglected ? shortLine(neglected) : 'A short mix from across the board exam.',
+    waiting: waiting ? `Also waiting: ${waiting}.` : null,
+    cta: 'Start',
+    preset: easyStartPreset(neglected?.subject),
+  };
 }
 
 // Today on the learner's own calendar goes first: a preboard's score to log,

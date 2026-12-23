@@ -13,6 +13,7 @@ export const clearedAnalytics = () => ({
   blindSpots: [],
   microTopics: {},
   activityCalendar: {},
+  weekAnswers: null,
   thetaHistory: [],
   totalAnswered: 0,
   totalCorrect: 0,
