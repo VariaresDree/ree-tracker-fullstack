@@ -1,11 +1,8 @@
 // src/features/rankings/rankingsApi.js
 //
 // The Rankings page's requests (backend routes/rankingsRoutes.js). Every GET
-// names today's Manila day (day=), as fetchPaginatedLeaderboard does
-// (services/dbQueries.js). The server ignores it, and the service worker does
-// not cache /api/rankings (its user-data rule covers /api/leaderboard, not this
-// path), so it is harmless here: it only keeps each day's addresses distinct,
-// in step with the leaderboard requests.
+// names today's Manila day (day=), so a copy of a reply saved under its address
+// can't answer the next day's request. The server ignores it.
 import { todayManila } from '@ree/shared';
 import { apiRequest } from '../../services/dbQueries';
 

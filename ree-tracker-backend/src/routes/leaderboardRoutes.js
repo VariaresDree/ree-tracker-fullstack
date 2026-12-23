@@ -4,7 +4,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { isStale } = require('../services/leaderboardService');
-const { parseCursor, respondStale, snapshotFreshness, kickRefresh, studiedTodayIds } = require('../services/rankingCursor');
+const { parseCursor, respondStale, snapshotFreshness, kickRefresh } = require('../services/rankingCursor');
 const { RANKED_MIN_ITEMS } = require('../engine/rankScore');
 const { fallbackDisplayName, effectiveStreak, dayBefore, todayManila } = require('@ree/shared');
 
@@ -20,7 +20,6 @@ const SELECT_FIELDS = {
     role: true,
     thetaRating: true,
     globalStreak: true,
-    lastActive: true,
 };
 
 // Streaks on LIVE User rows. The stored streak is only rewritten when answers
@@ -49,18 +48,8 @@ function rowStreak(u) {
     return effectiveStreak(u.globalStreak, lastStudyDay, todayManila());
 }
 
-// Has this row's owner answered today? A streak alive on yesterday's answers
-// looked the same as one already extended today, which read as "the streak
-// doesn't reset" (2026-11-14); Rankings greys the flame until today's first
-// answer. A live row reads it from the ActivityLog rows it already carries; a
-// snapshot row is told (studiedTodayIds). Undefined when it isn't known, and
-// then the row says nothing: JSON drops the field.
-function rowStudiedToday(u) {
-    if (!Array.isArray(u.activityLogs)) return u.studiedToday;
-    const today = todayManila();
-    return u.activityLogs.some(({ date }) => date === today);
-}
-
+// No lastActive or "studied today": a row can't tell who turned off "Show when I'm
+// online", and only out-of-date copies of the app still read these routes.
 function toAgent(u) {
     const streak = rowStreak(u);
     return {
@@ -70,29 +59,21 @@ function toAgent(u) {
         thetaRating: u.thetaRating,
         streak,
         globalStreak: streak,
-        studiedToday: rowStudiedToday(u),
         // Ranking stats (default 0 for live-fallback User rows that don't carry
         // them; the snapshot path threads the real values via entryToAgent, and the
         // self-row paths merge computeUserStats before calling toAgent).
         activeDays: u.activeDays ?? 0,
         questionsAnswered: u.questionsAnswered ?? 0,
         accuracy: u.accuracy ?? 0,
-        lastActive: u.lastActive,
         gauntletLevel: 1,
         ...(typeof u.rank === 'number' ? { rank: u.rank } : {}),
     };
 }
 
 // Snapshot rows → the same public agent shape the live path produced.
-async function entriesToAgents(entries) {
-    const studied = await studiedTodayIds(entries.map((e) => e.userId));
-    return entries.map((e) => entryToAgent(e, studied));
-}
-
-const entryToAgent = (e, studied) => toAgent({
+const entryToAgent = (e) => toAgent({
     id: e.userId,
     rank: e.rank,
-    studiedToday: studied ? studied.has(e.userId) : undefined,
     displayName: e.displayName,
     role: e.role,
     thetaRating: e.thetaRating,
@@ -100,7 +81,6 @@ const entryToAgent = (e, studied) => toAgent({
     activeDays: e.activeDays,
     questionsAnswered: e.questionsAnswered,
     accuracy: e.accuracy,
-    lastActive: e.lastActive,
 });
 
 // Cheap per-user stats for the SELF row (not N+1 — called once for the one
@@ -209,7 +189,7 @@ router.get('/', authMiddleware, async (req, res) => {
             orderBy: { rank: 'asc' },
             take: limit,
         });
-        res.status(200).json({ success: true, leaderboard: await entriesToAgents(entries) });
+        res.status(200).json({ success: true, leaderboard: entries.map(entryToAgent) });
     } catch (error) {
         logger.error('leaderboard error', { error: error.message });
         res.status(500).json({ error: 'Failed to fetch leaderboard.' });
@@ -247,7 +227,7 @@ router.get('/paginated', authMiddleware, async (req, res) => {
         // First page: your own row rides beside the page (Discord-style "you
         // are here") when the page doesn't already hold you, so you can always
         // find yourself without scrolling through thousands of rows.
-        const items = await entriesToAgents(entries);
+        const items = entries.map(entryToAgent);
         let me = null;
         if (cursor.kind === 'none' && !items.some((u) => u.uid === req.user.id)) {
             const entry = await prisma.leaderboardEntry.findUnique({ where: { userId: req.user.id }, select: { rank: true } });

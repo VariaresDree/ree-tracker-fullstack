@@ -398,6 +398,8 @@ async function bootstrap() {
             logger.warn('Request body too large', { path: req.path, length: err.length, limit: err.limit });
             return res.status(413).json({ error: tooLargeMessage(req.path), code: 'TOO_LARGE' });
         }
+        // Malformed JSON stays a 500 on purpose: the app always sends valid JSON, so
+        // it was garbled on the way. The save queue retries a 500 but sets a 400 aside.
         logger.error('Unhandled error', { error: err.message, stack: err.stack, path: req.path });
         res.status(500).json({ error: 'Internal Server Error' });
     });
