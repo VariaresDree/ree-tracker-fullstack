@@ -65,6 +65,11 @@ describe('structureExplanation', () => {
         expect(s('Use 2) then 1) in that order.')).toBe('Use 2) then 1) in that order.');
     });
 
+    it('keeps the answer apart when the last step ends in the next step number', () => {
+        const text = '**Solution:**\n\n1. **Solve.** 4y = 8, so y = 2.\n\n**Answer:** 2';
+        expect(s(text)).toBe(text);
+    });
+
     it('only treats a capitalised label with a colon as a label', () => {
         const prose = 'Given that V is fixed, find: the current.';
         expect(s(prose)).toBe(prose);
