@@ -13,6 +13,9 @@ import { APP_URL, canShare as shareSheet, shareText } from '../utils/shareText';
 import toast from 'react-hot-toast';
 import Avatar from '../components/Avatar';
 import ProfileCard from '../features/people/ProfileCard';
+import LobbyClock from '../features/battle-nights/LobbyClock';
+import NextNight from '../features/battle-nights/NextNight';
+import { battleLabel } from '../features/exams/battleModes';
 
 const REMATCH_NEEDS_CONNECTION = 'Rematch needs a connection. Reconnect and try again.';
 
@@ -53,6 +56,8 @@ function BattleRoom({ battleId }) {
         removed,
         timing,
         rematch,
+        night = null,
+        nightOff = false,
         startBattle,
         removePlayer,
     } = useBattleSocket(battleId);
@@ -99,13 +104,13 @@ function BattleRoom({ battleId }) {
     }, [error]);
     const canShare = shareSheet();
     const isHost = participants.some(p => p.id === currentUser?.uid && p.isHost);
-    const canStart = isHost && present.length >= 2 && battleStatus === 'WAITING';
-    const waitingForHost = !isHost && battleStatus === 'WAITING' && present.length >= 2;
+    const canStart = !night && isHost && present.length >= 2 && battleStatus === 'WAITING';
+    const waitingForHost = !night && !isHost && battleStatus === 'WAITING' && present.length >= 2;
     const [starting, setStarting] = useState(false);
 
     const copyInviteLink = async () => {
         // The link opens this room (after sign-in, when they need one); the code is for typing in.
-        const text = `Join my live REE.ai Board Battle!\n${APP_URL}/battle/${battleId}\n\nBattle code: ${battleId}`;
+        const text = `${night ? 'Battle night on REE.ai is starting. Join us!' : 'Join my live REE.ai Board Battle!'}\n${APP_URL}/battle/${battleId}\n\nBattle code: ${battleId}`;
         const done = await shareText({ title: 'REE.ai battle', text });
         if (done === 'copied') toast.success('Invite copied. Send it to your opponents.');
         if (done === 'failed') toast.error(`Couldn’t copy. The code is ${battleId}.`);
@@ -170,6 +175,25 @@ function BattleRoom({ battleId }) {
             setRematching(false);
         }
     };
+
+    // Too few came: the lobby is gone, so nothing about the connection matters now.
+    if (nightOff) {
+        return (
+            <Page width="reading">
+                <Button variant="ghost" size="sm" className="self-start text-muted hover:text-textMain" onClick={() => navigate('/exams?tab=battles')}>
+                    <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Back to Exams
+                </Button>
+                <EmptyState
+                    titleAs="h1"
+                    icon={Swords}
+                    title="Called off tonight"
+                    description="Fewer than three players came. Two of you can still play: host an ordinary battle and send the code."
+                    action={<Button onClick={() => navigate('/exams?tab=battles')}>Host a battle</Button>}
+                />
+                {night?.id && <NextNight nightId={night.id} />}
+            </Page>
+        );
+    }
 
     // Can't reach the battle server (offline, or no connect within the timeout):
     // show a clear, actionable state instead of an endless "Connecting…" spinner.
@@ -249,7 +273,9 @@ function BattleRoom({ battleId }) {
                     style={{ background: 'color-mix(in srgb, var(--accent-danger) 10%, transparent)' }}
                 ></div>
                 <div className="relative z-10 text-center flex flex-col items-center">
-                    <IconChip icon={Swords} tone="danger" size="lg" round />
+                    {night?.startsAt && battleStatus === 'WAITING'
+                        ? <LobbyClock night={night} players={present.length} />
+                        : <IconChip icon={Swords} tone="danger" size="lg" round />}
 
                     <div className="mt-4 mb-2 max-w-full">
                         <span className="text-eyebrow block mb-2">Battle code</span>
@@ -273,7 +299,7 @@ function BattleRoom({ battleId }) {
                                 </Badge>
                             )}
                             <Badge tone="signal">
-                                Subject: {battleConfig.config?.mode === 'blended' ? 'Full mock' : battleConfig.config?.subject}
+                                Subject: {battleConfig.config?.mode === 'blended' ? battleLabel(battleConfig.config) : battleConfig.config?.subject}
                             </Badge>
                             {(battleConfig.config?.subtopicName || pickedTopics(battleConfig.config).length > 0) && (
                                 <Badge tone="neutral">{pickedTopics(battleConfig.config).length > 1 ? 'Topics' : 'Topic'}: {battleConfig.config.subtopicName || topicsLabel(pickedTopics(battleConfig.config), 3)}</Badge>
@@ -396,14 +422,19 @@ function BattleRoom({ battleId }) {
                                         >{idx + 1}</span>
                                         <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-3">
                                             <PersonButton person={r} onOpen={setOpened} />
-                                            {r.id === currentUser?.uid && <span className="max-sm:pl-11"><Badge tone="velocity" className="uppercase">You</Badge></span>}
+                                            {(r.id === currentUser?.uid || r.late) && (
+                                                <span className="max-sm:pl-11 flex gap-1.5">
+                                                    {r.id === currentUser?.uid && <Badge tone="velocity" className="uppercase">You</Badge>}
+                                                    {r.late && <Badge tone="neutral">Joined late</Badge>}
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="text-right shrink-0">
                                         <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-success)' }}>{r.score}/{r.total ?? battleConfig?.questionCount ?? r.itemsAnswered}</div>
                                         <div className="text-micro text-muted font-mono tabular-nums">
                                             {Math.round(r.timeTakenSecs / 60)}m
-                                            {r.elo && Number.isFinite(r.elo.delta) && <><span className="max-sm:hidden"> · </span><span className="max-sm:block">rating {r.elo.delta >= 0 ? '+' : '−'}{Math.abs(Math.round(r.elo.delta))}</span></>}
+                                            {r.elo && Number.isFinite(r.elo.delta) && <><span className="max-sm:hidden"> · </span><span className="max-sm:block">{r.late ? 'not rated' : `rating ${r.elo.delta >= 0 ? '+' : '−'}${Math.abs(Math.round(r.elo.delta))}`}</span></>}
                                         </div>
                                     </div>
                                 </div>
@@ -432,10 +463,13 @@ function BattleRoom({ battleId }) {
                 </Card>
             )}
 
-            {/* Actions */}
+            {results && night?.id && <NextNight nightId={night.id} />}
+
+            {/* Actions. Side by side they share the row; stacked on a phone, flex-1
+                would set their height to 0 and squash them. */}
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
                 {battleStatus === 'WAITING' && (
-                    <Button variant="secondary" className="flex-1" onClick={copyInviteLink}>
+                    <Button variant="secondary" className="sm:flex-1" onClick={copyInviteLink}>
                         {canShare
                             ? <><Share2 size={16} strokeWidth={1.75} aria-hidden="true" /> Invite players</>
                             : <><Copy size={16} strokeWidth={1.75} aria-hidden="true" /> Copy invite</>}
@@ -443,26 +477,26 @@ function BattleRoom({ battleId }) {
                 )}
 
                 {canStart && (
-                    <Button tone="success" className="flex-1" onClick={handleStartBattle} loading={starting} disabled={starting}>
+                    <Button tone="success" className="sm:flex-1" onClick={handleStartBattle} loading={starting} disabled={starting}>
                         Start battle ({present.length} players)
                     </Button>
                 )}
 
                 {/* Who a start would leave out, before it does. */}
-                {isHost && battleStatus === 'WAITING' && away.length > 0 && (
+                {isHost && !night && battleStatus === 'WAITING' && away.length > 0 && (
                     <p aria-live="polite" className="w-full text-xs text-muted2 text-center sm:order-last">
                         {away.length === 1 ? `${away[0].displayName} isn’t connected` : `${away.length} players aren’t connected`} and will be left out if you start now. Give them a moment to come back.
                     </p>
                 )}
 
-                {battleStatus === 'WAITING' && present.length < 2 && (
-                    <span aria-live="polite" className="flex-1 flex items-center justify-center">
+                {!night && battleStatus === 'WAITING' && present.length < 2 && (
+                    <span aria-live="polite" className="sm:flex-1 flex items-center justify-center">
                         <StatusPill tone="amber" dot>Waiting for another player to join</StatusPill>
                     </span>
                 )}
 
                 {waitingForHost && (
-                    <span aria-live="polite" className="flex-1 flex items-center justify-center">
+                    <span aria-live="polite" className="sm:flex-1 flex items-center justify-center">
                         <StatusPill tone="neutral" dot>Waiting for the host to start</StatusPill>
                     </span>
                 )}
@@ -471,13 +505,13 @@ function BattleRoom({ battleId }) {
                     Entering during WAITING dropped a non-host into the simulator
                     before `battle-started` fired (host still assembling the lobby). */}
                 {battleStatus === 'IN_PROGRESS' && !iFinished && (minsLeft == null || minsLeft > 0) && (
-                    <Button tone="danger" className="flex-1" onClick={handleEnterChamber}>
+                    <Button tone="danger" className="sm:flex-1" onClick={handleEnterChamber}>
                         Enter exam room{minsLeft != null && ` · ${minsLeft} min left`}
                     </Button>
                 )}
 
                 {battleStatus === 'IN_PROGRESS' && (iFinished || (minsLeft != null && minsLeft <= 0)) && (
-                    <span aria-live="polite" className="flex-1 flex flex-col items-center justify-center gap-1 text-center">
+                    <span aria-live="polite" className="sm:flex-1 flex flex-col items-center justify-center gap-1 text-center">
                         <StatusPill tone="success" dot>{iFinished ? 'Your answers are in' : 'Time is up'}</StatusPill>
                         {timing && (
                             <span className="text-xs text-muted2 inline-flex items-center gap-1">
@@ -489,19 +523,19 @@ function BattleRoom({ battleId }) {
                 )}
 
                 {results && myResult && (
-                    <Button as={Link} to={`/exams/sittings/${encodeURIComponent(`${battleId}:${currentUser.uid}`)}`} className="flex-1">
+                    <Button as={Link} to={`/exams/sittings/${encodeURIComponent(`${battleId}:${currentUser.uid}`)}`} className="sm:flex-1">
                         <ClipboardList size={16} strokeWidth={1.75} aria-hidden="true" /> Review your answers
                     </Button>
                 )}
 
                 {canRematch && (
-                    <Button tone="danger" variant="outline" className="flex-1" onClick={handleRematch} loading={rematching} disabled={rematching}>
+                    <Button tone="danger" variant="outline" className="sm:flex-1" onClick={handleRematch} loading={rematching} disabled={rematching}>
                         <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /> Rematch
                     </Button>
                 )}
 
                 {battleStatus === 'COMPLETED' && !results && (
-                    <span className="flex-1 flex items-center justify-center">
+                    <span className="sm:flex-1 flex items-center justify-center">
                         <StatusPill tone="success">Battle complete</StatusPill>
                     </span>
                 )}

@@ -32,6 +32,7 @@ vi.mock('../../services/dbQueries', () => ({
 // Past battles has its own tests (BattleHistory.test.jsx).
 vi.mock('./BattleHistory', () => ({ default: () => <section aria-label="Past battles" /> }));
 vi.mock('./RematchInvites', () => ({ default: () => null }));
+vi.mock('../battle-nights/NightsPanel', () => ({ default: () => null }));
 const drawPrefs = vi.hoisted(() => ({ value: { drawMode: 'even', ownCounts: {} } }));
 vi.mock('../board-simulator/useDrawPrefs', () => ({ useDrawPrefs: () => ({ prefs: drawPrefs.value, save: vi.fn() }) }));
 vi.mock('../board-simulator/DrawPicker', () => ({ default: () => <p>How questions are picked</p> }));

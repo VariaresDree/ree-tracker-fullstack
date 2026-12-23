@@ -9,7 +9,7 @@
 // against the board's pace per subject, and "Review every item" opens the
 // sitting from the server (Exams › Past sittings), all three sections of a
 // full board included.
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR, mainSubject, normalizeSubject } from '@ree/shared';
 import LatexRenderer from '../../components/LatexRenderer';
@@ -37,6 +37,9 @@ import { classLine } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
 import { scoreTone } from '../../utils/scoreTone';
 import { bySubtopic, byTopic } from './bySubtopic';
+import { lazy } from '../../utils/lazyWithRetry';
+
+const NextNight = lazy(() => import('../battle-nights/NextNight'));
 
 const VERDICT_TONE = { [VERDICT.PASSED]: 'success', [VERDICT.CONDITIONAL]: 'amber', [VERDICT.FAILED]: 'danger' };
 
@@ -225,6 +228,10 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
           </p>
         )}
       </ResultsCard>
+
+      {isBattle && !pending && engine?.config?.nightId && (
+        <Suspense fallback={null}><NextNight nightId={engine.config.nightId} /></Suspense>
+      )}
 
       {!pending && (
         <>

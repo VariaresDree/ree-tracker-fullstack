@@ -23,7 +23,7 @@ export const FULL_SIDEBAR_QUERY = '(min-width: 1024px)';
 export const PRIMARY_NAV = [
   { id: 'today', to: '/', label: 'Today', icon: CalendarCheck, desc: 'Your next step and today’s target', segments: ['', 'diagnostic'] },
   { id: 'practice', to: '/practice', label: 'Practice', icon: BrainCircuit, counts: ['review due', 'reviews due'], desc: 'Questions, flashcards, due reviews', segments: ['practice', 'review'] },
-  { id: 'exams', to: '/exams', label: 'Exams', icon: Zap, counts: ['new set', 'new sets'], desc: 'Mock boards, Gauntlet, battles', segments: ['exams', 'simulator', 'gauntlet', 'battle', 'arena'] },
+  { id: 'exams', to: '/exams', label: 'Exams', icon: Zap, counts: ['new set', 'new sets'], desc: 'Mock boards, Gauntlet, battles', segments: ['exams', 'simulator', 'gauntlet', 'battle', 'battle-night', 'arena'] },
   { id: 'progress', to: '/progress', label: 'Progress', icon: TrendingUp, desc: 'Forecast, topics, study plan', segments: ['progress'] },
   // Reached from the sidebar and the phone header's trophy; the phone's bottom bar keeps its five (`bar: false`).
   { id: 'rankings', to: '/rankings', label: 'Rankings', icon: Trophy, desc: 'Today, this week and overall', segments: ['rankings'], bar: false },

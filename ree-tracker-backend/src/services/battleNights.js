@@ -1,0 +1,164 @@
+// src/services/battleNights.js
+//
+// Battle nights: a battle an admin sets for a date and time, weekly or once.
+// Nothing here runs on its own. A night's date is worked out when someone asks
+// (@ree/shared/battleNights), and the first person to open a date's lobby makes
+// that date's Battle, so it works on a server that has been asleep. Starting
+// it is the lobby's job (battleLifecycle.nightTick).
+
+'use strict';
+
+const prisma = require('../config/db');
+// Called through the module object (not destructured) so tests can patch it.
+const battleCreate = require('./battleCreate');
+const { battleTiming } = require('../utils/battleLogic');
+const { fallbackDisplayName } = require('@ree/shared');
+const { LOBBY_OPENS_MS, NIGHT_WAIT_MS, nightStart, followingStart } = require('@ree/shared/battleNights');
+
+/** A refusal with its HTTP status, shown to the caller as it is. */
+class NightError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+}
+const GONE = 'No battle night by that link. It may have been removed.';
+
+/** Where a date's night stands: upcoming, open (the lobby), live or over. */
+function phaseOf(start, battle, now) {
+    if (battle?.status === 'COMPLETED') return 'over';
+    if (battle?.status === 'IN_PROGRESS') return battleTiming(battle, now)?.remainingMs > 0 ? 'live' : 'over';
+    if (now < start - LOBBY_OPENS_MS) return 'upcoming';
+    return now <= start + NIGHT_WAIT_MS ? 'open' : 'over';
+}
+
+/** Each night with its date now or next, that date's battle, and who is going. */
+async function withDates(rows, now) {
+    const dated = rows.map((night) => ({ night, start: nightStart(night, now) ?? night.startsAt.getTime() }));
+    if (dated.length === 0) return [];
+    const battles = await prisma.battle.findMany({
+        where: { OR: dated.map(({ night, start }) => ({ nightId: night.id, scheduledFor: new Date(start) })) },
+        select: { id: true, nightId: true, status: true, startedAt: true, timeLimitSecs: true },
+    });
+    for (const d of dated) {
+        d.battle = battles.find((b) => b.nightId === d.night.id) || null;
+        d.phase = phaseOf(d.start, d.battle, now);
+        const next = d.phase === 'over' ? followingStart(d.night, d.start) : null;
+        if (next) Object.assign(d, { start: next, battle: null, phase: phaseOf(next, null, now) });
+    }
+    const signups = await prisma.battleNightSignup.findMany({
+        where: { OR: dated.map(({ night, start }) => ({ nightId: night.id, forStart: new Date(start) })) },
+        select: { nightId: true, userId: true, user: { select: { displayName: true, avatar: true } } },
+        orderBy: { createdAt: 'asc' },
+    });
+    for (const d of dated) d.signups = signups.filter((s) => s.nightId === d.night.id);
+    return dated;
+}
+
+/** A dated night as a learner sees it. */
+function viewOf({ night, start, battle, phase, signups }, userId) {
+    const live = phase === 'live' ? battleTiming(battle) : null;
+    return {
+        id: night.id,
+        config: night.config,
+        timeLimitSecs: night.timeLimitSecs,
+        weekly: night.weekly,
+        phase,
+        startsAt: new Date(start).toISOString(),
+        startedAt: live ? new Date(live.startedAt).toISOString() : null,
+        endsAt: live ? new Date(live.endsAt).toISOString() : null,
+        goingCount: signups.length,
+        going: signups.map((s) => ({ id: s.userId, displayName: s.user?.displayName || fallbackDisplayName(s.userId), avatar: s.user?.avatar ?? null })),
+        mine: signups.some((s) => s.userId === userId),
+    };
+}
+
+/** One night, dated. Throws a 404 when there is none by that id. */
+async function dated(id, now) {
+    const night = await prisma.battleNight.findUnique({ where: { id } });
+    if (!night) throw new NightError(404, GONE);
+    return (await withDates([night], now))[0];
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/** The nights still to come (or on now), soonest first. */
+async function listNights(userId, now = api.now()) {
+    const rows = await prisma.battleNight.findMany({ where: { OR: [{ weekly: true }, { startsAt: { gt: new Date(now - DAY_MS) } }] } });
+    return (await withDates(rows, now))
+        .filter((d) => d.phase !== 'over')
+        .sort((a, b) => a.start - b.start)
+        .map((d) => viewOf(d, userId));
+}
+
+const getNight = async (id, userId, now = api.now()) => viewOf(await dated(id, now), userId);
+
+/** "I'm in" for the night's date now, or taking it back. */
+async function signUp({ nightId, userId, going }, now = api.now()) {
+    const { start, phase } = await dated(nightId, now);
+    if (phase === 'over') throw new NightError(409, 'This battle night is over.');
+    const key = { nightId, userId, forStart: new Date(start) };
+    if (going) await prisma.battleNightSignup.upsert({ where: { nightId_userId_forStart: key }, update: {}, create: key });
+    else await prisma.battleNightSignup.deleteMany({ where: key });
+    return getNight(nightId, userId, now);
+}
+
+/** The id of tonight's battle, made here by whoever arrives first. */
+async function enterNight(nightId, now = api.now()) {
+    const { night, start, phase, battle } = await dated(nightId, now);
+    if (phase === 'over') throw new NightError(409, 'This battle night is over.');
+    if (phase === 'upcoming') throw new NightError(409, 'The lobby opens 10 minutes before the start.');
+    if (battle) return battle.id;
+
+    const scheduledFor = new Date(start);
+    const last = await prisma.battle.findFirst({
+        where: { nightId, status: 'COMPLETED' }, orderBy: { scheduledFor: 'desc' }, select: { questions: true },
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+            const created = await battleCreate.createBattle({
+                hostId: night.createdById,
+                battleId: await battleCreate.mintBattleId(),
+                config: night.config,
+                timeLimitSecs: night.timeLimitSecs,
+                night: { nightId, scheduledFor },
+                avoidIds: (last?.questions || []).map((q) => q.id),
+            });
+            if (!created) throw new NightError(422, 'There are no questions for this battle night. Tell your reviewer.');
+            return created.id;
+        } catch (err) {
+            if (err?.code !== 'P2002') throw err;
+            // Someone else opened it first: theirs is the lobby. Otherwise the
+            // new id was taken in the meantime: mint another.
+            const theirs = await prisma.battle.findUnique({ where: { nightId_scheduledFor: { nightId, scheduledFor } }, select: { id: true } });
+            if (theirs) return theirs.id;
+        }
+    }
+    throw new Error('No free battle id for the night.');
+}
+
+/** Refuses a change while people are in the lobby or playing. */
+async function changeable(id, now) {
+    const { phase } = await dated(id, now);
+    if (phase === 'open' || phase === 'live') throw new NightError(409, 'This battle night is on now. Change it once it’s over.');
+}
+
+/** Set a night (`id` null), or change one: its date, its settings or both. */
+async function saveNight(id, { config, timeLimitSecs, startsAt, weekly }, adminId, now = api.now()) {
+    if (startsAt.getTime() <= now) throw new NightError(400, 'Pick a time that hasn’t passed.');
+    const data = { config, timeLimitSecs, startsAt, weekly };
+    if (id) {
+        await changeable(id, now);
+        await prisma.battleNight.update({ where: { id }, data });
+        return getNight(id, adminId, now);
+    }
+    const night = await prisma.battleNight.create({ data: { id: battleCreate.randomBattleId(), createdById: adminId, ...data } });
+    return getNight(night.id, adminId, now);
+}
+
+/** Its sign-ups go with it; battles already played stay. */
+async function removeNight(id, now = api.now()) {
+    await changeable(id, now);
+    await prisma.battleNight.deleteMany({ where: { id } });
+}
+
+// `now` is on the module so a test can set the clock.
+const api = { NightError, now: () => Date.now(), listNights, getNight, signUp, enterNight, saveNight, removeNight };
+module.exports = api;

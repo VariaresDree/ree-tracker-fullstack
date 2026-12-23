@@ -84,7 +84,7 @@ describe('deleting an account', () => {
         app.use('/api/user', userRoutes);
         verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
         vi.spyOn(prisma.user, 'upsert').mockImplementation(async ({ where }) => ({ id: where.id, role: 'USER' }));
-        for (const [table, fn] of [['questionFlag', 'deleteMany'], ['idempotencyRecord', 'deleteMany'], ['leaderboardEntry', 'deleteMany'], ['battle', 'updateMany'], ['user', 'deleteMany']]) {
+        for (const [table, fn] of [['questionFlag', 'deleteMany'], ['idempotencyRecord', 'deleteMany'], ['leaderboardEntry', 'deleteMany'], ['battle', 'updateMany'], ['battleNight', 'updateMany'], ['user', 'deleteMany']]) {
             vi.spyOn(prisma[table], fn).mockImplementation((args) => ({ table, fn, args }));
         }
         txn = vi.spyOn(prisma, '$transaction').mockResolvedValue([]);
@@ -95,10 +95,11 @@ describe('deleting an account', () => {
         const res = await request(app).delete('/api/user/profile').set(as('me'));
         expect(res.status).toBe(200);
         const ops = txn.mock.calls[0][0];
-        expect(ops.map((o) => o.table)).toEqual(['questionFlag', 'idempotencyRecord', 'leaderboardEntry', 'battle', 'user']);
+        expect(ops.map((o) => o.table)).toEqual(['questionFlag', 'idempotencyRecord', 'leaderboardEntry', 'battle', 'battleNight', 'user']);
         expect(ops[0].args.where).toEqual({ userId: 'me' });
         expect(ops[3].args).toEqual({ where: { hostId: 'me' }, data: { hostId: 'deleted-account' } });
-        expect(ops[4].args.where).toEqual({ id: 'me' });
+        expect(ops[4].args).toEqual({ where: { createdById: 'me' }, data: { createdById: 'deleted-account' } });
+        expect(ops[5].args.where).toEqual({ id: 'me' });
     });
 
     it('an account that never synced is still a success', async () => {

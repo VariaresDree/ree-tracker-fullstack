@@ -55,6 +55,11 @@ const SHARED_WRITE_ALLOWLIST = new Map([
     + 'per-user QuestionFlag row (unique on questionId+userId); the shared '
     + 'Question.isFlagged bit flips only at FLAG_THRESHOLD distinct reporters '
     + 'or on an admin flag, so one account cannot quarantine the bank.'],
+  ['battleNightRoutes.js POST /:id/enter',
+    'Shared by design: opens the class\'s one lobby for tonight. The first '
+    + 'caller makes the battle, hosted by the admin who set the night, and '
+    + 'everyone after gets the same id. Refused outside the lobby\'s hours; '
+    + 'nothing about any user is written.'],
 ]);
 
 // Middleware names that constitute authentication.

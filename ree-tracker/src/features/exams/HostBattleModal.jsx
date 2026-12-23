@@ -6,21 +6,28 @@
 // battle and mock board are the same thing. A custom battle can be on one
 // topic, as a custom mock can; the server draws only from it, and the draw
 // choice then has nothing to pick (drawModes.drawApplies, the mock's rule).
+//
+// The same form sets a battle night (`night`: {} for a new one, or the night to
+// change): a date, a time and "Every week" on top, and a Mixed set first, since
+// a weekly night on one subject would keep the class on that subject.
 import TopicPicker from '../syllabus/TopicPicker';
 import { isMultiTopic, pickedTopics, topicFields } from '../syllabus/topicPick';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { SYLLABUS_SUBJECTS, normalizeSubject } from '@ree/shared';
-import { Button, FormField, Modal, SegmentedControl, Select, cn } from '../../components/ui';
-import { Swords } from '../../components/ui/icons';
+import { Button, FormField, Input, Modal, SegmentedControl, Select, Switch, cn } from '../../components/ui';
+import { CalendarDays, Swords } from '../../components/ui/icons';
 import { useStore } from '../../store/useStore';
 import { drawApplies } from '../board-simulator/drawModes';
 import { PRC_TIMES } from '../../config/examStandards';
 import { useSubtopicChoices } from '../syllabus/subtopicChoices';
 import DrawPicker from '../board-simulator/DrawPicker';
 import { useDrawPrefs } from '../board-simulator/useDrawPrefs';
-import { BATTLE_MODES as MODES } from './battleModes';
+import { BATTLE_MODES, NIGHT_MODES } from './battleModes';
+import { usualStart } from '@ree/shared/battleNights';
+import { saveNight } from '../battle-nights/nightsApi';
+import { fromFields, toFields } from '../battle-nights/nightTime';
 
 const ORDER_OPTIONS = [
   { value: 'own', label: 'Shuffled for each player' },
@@ -31,10 +38,28 @@ const ORDER_HINT = {
   same: 'Every player gets the same order, so question 5 is the same question for all: good for going over it together.',
 };
 
-export default function HostBattleModal({ open, onClose, isOnline }) {
+/** A saved night's settings back in the form's shape. */
+function fromNight({ config, timeLimitSecs }) {
+  const mixed = config.mode === 'blended';
+  return {
+    mode: config.isPrcStandard ? (mixed ? 'blended' : 'prc') : mixed ? 'mixed' : 'custom',
+    ...(mixed ? {} : { subject: config.subject }),
+    count: config.count,
+    timeLimitMins: Math.round(timeLimitSecs / 60),
+    subtopic: config.subtopic || 'All',
+    topics: config.topics,
+    subtopicId: config.subtopicId || '',
+    order: config.sameOrder ? 'same' : 'own',
+  };
+}
+
+export default function HostBattleModal({ open, onClose, isOnline, night = null, onSaved }) {
   const navigate = useNavigate();
-  const [hostConfig, setHostConfig] = useState({
-    mode: 'custom',
+  const MODES = night ? NIGHT_MODES : BATTLE_MODES;
+  const [when, setWhen] = useState(() => (night ? { ...toFields(night.startsAt || usualStart()), weekly: night.weekly ?? true } : null));
+  const startsAt = when && fromFields(when);
+  const [hostConfig, setHostConfig] = useState(() => ({
+    mode: night ? 'mixed' : 'custom',
     subject: 'EE',
     count: 20,
     timeLimitMins: 30,
@@ -43,26 +68,34 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
     // 'own': each player's own shuffle (as battles always were); 'same': one
     // order for everyone, so question 5 is the same question for all.
     order: 'own',
-  });
+    ...(night?.config ? fromNight(night) : {}),
+  }));
+  const mixed = hostConfig.mode === 'blended' || hostConfig.mode === 'mixed';
+  const ownLength = hostConfig.mode === 'custom' || hostConfig.mode === 'mixed';
   const topics = useStore((s) => s.dynamicTOS)?.[hostConfig.subject] || [];
   // Only a custom battle is on picked topics: a PRC paper covers its subject.
   const subtopic = hostConfig.mode === 'custom' ? hostConfig.subtopic : 'All';
   const topicSet = hostConfig.mode === 'custom' && isMultiTopic(hostConfig) ? hostConfig.topics : undefined;
-  const drawShown = drawApplies({ mode: hostConfig.mode, subtopic, topics: topicSet });
+  const drawShown = drawApplies({ mode: mixed ? 'blended' : hostConfig.mode, subtopic, topics: topicSet });
   const subtopicChoices = useSubtopicChoices(hostConfig.subject, subtopic);
   const perQuestion = hostConfig.timeLimitMins / (hostConfig.count || 1);
   const pickedSub = subtopicChoices.find((s) => s.id === hostConfig.subtopicId) || null;
   // A second tap while the first request ran created a second lobby.
   const [creating, setCreating] = useState(false);
-  const { prefs: draw, save: saveDraw } = useDrawPrefs();
+  const { prefs, save: savePrefs } = useDrawPrefs();
+  // A saved night keeps its own way of picking, whatever this account last chose.
+  const [nightDraw, setNightDraw] = useState(() => (night?.config ? { drawMode: night.config.drawMode || 'even', ownCounts: night.config.ownCounts || {} } : null));
+  const draw = nightDraw || prefs;
+  const saveDraw = nightDraw ? (patch) => setNightDraw({ ...nightDraw, ...patch }) : savePrefs;
 
   const handleDeployLobby = async () => {
     if (creating) return;
-    if (!isOnline) return toast.error("You're offline — hosting a battle needs a connection.");
+    if (!isOnline) return toast.error(night ? 'You’re offline. Setting a battle night needs a connection.' : "You're offline — hosting a battle needs a connection.");
+    if (night && !startsAt) return toast.error('Pick a date and a time.');
+    if (night && Date.parse(startsAt) <= Date.now()) return toast.error('Pick a time that hasn’t passed.');
     setCreating(true);
-    const toastId = toast.loading('Creating your lobby…');
+    const toastId = toast.loading(night ? 'Saving…' : 'Creating your lobby…');
     try {
-      const { createMultiplayerBattle } = await import('../../services/dbQueries');
 
       let finalTime = hostConfig.timeLimitMins;
       // PRC schedule from @ree/shared (via examStandards): Math 5h, ESAS 4h, EE 6h.
@@ -72,8 +105,8 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
       // Send only the pool SPEC — the server samples the questions itself
       // (a client-assembled pool would require shipping answer keys).
       const finalConfig = {
-        mode: hostConfig.mode === 'blended' ? 'blended' : 'subject',
-        subject: hostConfig.mode === 'blended' ? 'Blended' : hostConfig.subject,
+        mode: mixed ? 'blended' : 'subject',
+        subject: mixed ? 'Blended' : hostConfig.subject,
         count: hostConfig.mode === 'prc' || hostConfig.mode === 'blended' ? 100 : hostConfig.count,
         timeLimitMins: finalTime,
         isPrcStandard: hostConfig.mode === 'prc' || hostConfig.mode === 'blended',
@@ -83,6 +116,15 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
         ...(hostConfig.order === 'same' ? { sameOrder: true } : {}),
       };
 
+      if (night) {
+        await saveNight(night.id || null, { config: finalConfig, timeLimitSecs: finalTime * 60, startsAt, weekly: when.weekly });
+        toast.success(night.id ? 'Battle night changed.' : 'Battle night set. Share its link with the class.', { id: toastId });
+        onSaved?.();
+        onClose();
+        return;
+      }
+
+      const { createMultiplayerBattle } = await import('../../services/dbQueries');
       const battleId = await createMultiplayerBattle(finalConfig, finalTime * 60);
 
       toast.success('Lobby created.', { id: toastId });
@@ -92,7 +134,7 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
       // Map the raw [OFFLINE] sentinel to human copy instead of leaking it.
       const msg = error?.message === '[OFFLINE]'
         ? "You're offline — hosting a battle needs a connection."
-        : (error?.message || "Couldn't create the lobby.");
+        : (error?.message || (night ? 'Couldn’t save the battle night.' : "Couldn't create the lobby."));
       toast.error(msg, { id: toastId });
     } finally {
       setCreating(false);
@@ -106,18 +148,27 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
       open={open}
       onClose={onClose}
       size="lg"
-      icon={Swords}
-      title="Host a battle"
+      icon={night ? CalendarDays : Swords}
+      title={!night ? 'Host a battle' : night.id ? 'Change this battle night' : 'Set a battle night'}
       eyebrow="Battles"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={creating}>Cancel</Button>
-          <Button onClick={handleDeployLobby} loading={creating} disabled={creating}>Create lobby</Button>
+          <Button onClick={handleDeployLobby} loading={creating} disabled={creating}>{!night ? 'Create lobby' : night.id ? 'Save changes' : 'Set battle night'}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Battle format">
+        {night && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Date"><Input type="date" value={when.date} onChange={(e) => setWhen({ ...when, date: e.target.value })} /></FormField>
+              <FormField label="Time (Manila)"><Input type="time" value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} /></FormField>
+            </div>
+            <Switch label="Every week" hint="The same day and time each week, with one link that keeps working. To skip a week, change the date to a later one." on={when.weekly} onChange={(weekly) => setWhen({ ...when, weekly })} />
+          </>
+        )}
+        <div className={cn('grid grid-cols-1 gap-3', night ? 'sm:grid-cols-2' : 'sm:grid-cols-3')} role="radiogroup" aria-label="Battle format">
           {MODES.map((m) => {
             const selected = hostConfig.mode === m.id;
             const Icon = m.icon;
@@ -147,11 +198,11 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label="Subject">
             <Select
-              disabled={hostConfig.mode === 'blended'}
-              value={hostConfig.mode === 'blended' ? 'Blended' : hostConfig.subject}
+              disabled={mixed}
+              value={mixed ? 'Blended' : hostConfig.subject}
               onChange={(e) => setHostConfig({ ...hostConfig, subject: e.target.value, subtopic: 'All', topics: undefined, subtopicId: '' })}
             >
-              {hostConfig.mode === 'blended' ? (
+              {mixed ? (
                 <option value="Blended">Math, ESAS & EE blended</option>
               ) : (
                 <>
@@ -164,8 +215,8 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
           </FormField>
           <FormField label="Questions">
             <Select
-              disabled={hostConfig.mode === 'prc' || hostConfig.mode === 'blended'}
-              value={hostConfig.mode === 'custom' ? hostConfig.count : 100}
+              disabled={!ownLength}
+              value={ownLength ? hostConfig.count : 100}
               onChange={(e) => setHostConfig({ ...hostConfig, count: parseInt(e.target.value) })}
             >
               <option value="10">10 questions (quick drill)</option>
@@ -194,7 +245,7 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
           </FormField>
         )}
 
-        {hostConfig.mode === 'custom' && (
+        {ownLength && (
           <FormField label="Time limit" className="sm:max-w-[50%]">
             <Select
               value={hostConfig.timeLimitMins}
@@ -207,7 +258,7 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
             </Select>
           </FormField>
         )}
-        {hostConfig.mode === 'custom' && (
+        {ownLength && (
           // The board allows about 2.4 minutes a question (PRC_TIMES).
           <p className={cn('-mt-2 text-xs tabular-nums', perQuestion < 1 ? 'text-[var(--color-reeAmber-text)]' : 'text-muted2')} data-pace>
             About {perQuestion < 1 ? perQuestion.toFixed(1) : Math.round(perQuestion * 10) / 10} min a question{perQuestion < 1 ? ': tighter than the board’s pace' : ''}.
@@ -231,7 +282,7 @@ export default function HostBattleModal({ open, onClose, isOnline }) {
           <DrawPicker
             prefs={draw}
             onChange={saveDraw}
-            subjects={hostConfig.mode === 'blended' ? SYLLABUS_SUBJECTS : [normalizeSubject(hostConfig.subject)]}
+            subjects={mixed ? SYLLABUS_SUBJECTS : [normalizeSubject(hostConfig.subject)]}
           />
         )}
       </div>

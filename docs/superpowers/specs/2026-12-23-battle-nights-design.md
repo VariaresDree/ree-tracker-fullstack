@@ -1,6 +1,6 @@
 # Battle nights
 
-**Status:** waiting for the owner's approval. Nothing is built yet.
+**Status:** approved by the owner on 2026-12-23.
 
 Part F of the [improvement list](2026-12-22-improvement-list-and-phases.md), moved up by the owner on 2026-12-23.
 
@@ -64,7 +64,7 @@ My calls, for the owner to check:
 - **Database (additive, with row-level security):** `BattleNight` (settings, first start, weekly or not), `BattleNightSignup` (who, for which date), and `Battle.nightId` and `Battle.scheduledFor`, unique together.
 - **Dates are worked out, not stored.** Manila has no clock changes, so a weekly night's next date is the first one plus whole weeks. No job has to roll it forward.
 - **The first person to arrive makes the battle.** Opening the lobby asks the server for that date's battle, which wakes it if it is asleep. Two people at once get the same one, by the rule that already gives a battle one rematch.
-- **Three things can start it,** and only one succeeds: a timer set when the lobby loads, the check the server already runs every minute, and anyone joining at or after the time. A restart in the lobby loses nothing.
+- **Two things can start it,** and only one succeeds: a timer set when the lobby loads (tried again if the database fails), and anyone joining at or after the time. A restart in the lobby loses nothing. A start after the scheduled time waits 10 seconds, so a restart at 9:00 doesn't leave whoever reconnects fourth marked late.
 - **The questions stay on the server until the start.** The battle request sends them to a waiting player today; for a night, no reply will.
 - **New screens load when opened,** the Today card included. The first download stays under 700 kB.
 

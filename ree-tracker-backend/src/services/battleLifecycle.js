@@ -36,10 +36,11 @@ const { lockedQuestionIds } = require('./answerGate');
 const { avatarOf } = require('./people');
 const {
     mergeSubmitAttempts, computeElapsedSecs, rankParticipants, recount,
-    battleTiming, answersToJson, answersFromJson, publicAnswers, fillBlanks, LOBBY_TTL_MS,
+    battleTiming, absentAtStart, answersToJson, answersFromJson, publicAnswers, fillBlanks, LOBBY_TTL_MS,
 } = require('../utils/battleLogic');
 const logger = require('../utils/logger');
 const { fallbackDisplayName } = require('@ree/shared');
+const { NIGHT_WAIT_MS, NIGHT_MIN_PLAYERS } = require('@ree/shared/battleNights');
 const { retryInBackground } = require('./retryInBackground');
 
 const MAX_LOBBIES = 500;
@@ -67,7 +68,7 @@ const toMs = (t) => (t == null ? null : t instanceof Date ? t.getTime() : Number
 
 const BATTLE_SELECT = {
     id: true, hostId: true, status: true, config: true, questions: true,
-    timeLimitSecs: true, startedAt: true, createdAt: true,
+    timeLimitSecs: true, startedAt: true, createdAt: true, nightId: true, scheduledFor: true,
 };
 
 // ---------------------------------------------------------------------------
@@ -151,6 +152,7 @@ function getLobby(battleId) {
             explanationKey: null,
             questionCount: 0,
             timeLimitSecs: null,
+            night: null,
             hydrated: false,
             hydrating: null,
             lastActivity: Date.now(),
@@ -163,7 +165,7 @@ function getLobby(battleId) {
 
 // Public view of a participant. A whitelist: the answers, the per-question
 // log and the finishing promise never leave the server.
-const PUBLIC_FIELDS = ['id', 'displayName', 'score', 'itemsAnswered', 'connected', 'isHost', 'finished', 'timeTakenSecs'];
+const PUBLIC_FIELDS = ['id', 'displayName', 'score', 'itemsAnswered', 'connected', 'isHost', 'finished', 'timeTakenSecs', 'late'];
 function serializeParticipants(lobby) {
     return Array.from(lobby.participants.values()).map((p) => {
         const out = {};
@@ -183,6 +185,12 @@ function applyBattleRow(lobby, battle) {
     if (battle.timeLimitSecs != null) lobby.timeLimitSecs = battle.timeLimitSecs;
     // A battle on an assigned exam: each player's sitting is tagged with it.
     if (battle.config?.assignedExamId) lobby.assignedExamId = battle.config.assignedExamId;
+    if (battle.scheduledFor && !lobby.night) {
+        const at = toMs(battle.scheduledFor);
+        const now = Date.now();
+        // Loaded seconds before the start (a restart): the others need a moment to get back.
+        lobby.night = { id: battle.nightId, at, goAt: now < at ? Math.max(at, now + NIGHT_GATHER_MS) : null };
+    }
     // Restored too — without it every post-restart submit was timed at 0s and
     // the score-tie placement (which feeds Elo) became arbitrary. A battle row
     // from before startedAt was stored counts from its creation.
@@ -196,6 +204,12 @@ function applyBattleRow(lobby, battle) {
 function lobbyTiming(lobby, now = Date.now()) {
     if (!lobby) return null;
     return battleTiming({ startedAt: lobby.startedAt, timeLimitSecs: lobby.timeLimitSecs }, now);
+}
+
+/** The server's clock for the exam room's timer, while a battle runs. */
+function timingPayload(lobby, now = Date.now()) {
+    const t = lobbyTiming(lobby, now);
+    return t ? { serverNow: now, startedAt: t.startedAt, endsAt: t.endsAt, closesAt: t.closesAt } : null;
 }
 
 // The answer key never leaves the server while the battle is live. Lazily
@@ -215,8 +229,12 @@ const perQuestionOf = (answers) => Array.from(answers.values()).map((a) => ({
     timeMs: a.timeSpentMs,
 }));
 
+/** Only a battle night takes players once it has started (they are placed, not rated). */
+const joinedLate = (row, { night, startedAt }) => !!night && !!startedAt && toMs(row.joinedAt) > startedAt;
+
 /** A lobby participant rebuilt from their BattleParticipant row. */
-function participantFromRow(row, answerKey) {
+function participantFromRow(row, lobby) {
+    const { answerKey } = lobby;
     const answers = answersFromJson(row.answers, answerKey);
     const p = {
         id: row.userId,
@@ -227,6 +245,8 @@ function participantFromRow(row, answerKey) {
         isHost: !!row.isHost,
         finished: row.finishedAt != null,
         timeTakenSecs: row.timeTakenSecs ?? undefined,
+        joinedAt: row.joinedAt,
+        late: joinedLate(row, lobby),
         answers,
     };
     recount(p);
@@ -260,12 +280,13 @@ async function hydrateLobby(battleId, { battle: given } = {}) {
             const rows = await prisma.battleParticipant.findMany({ where: { battleId } });
             for (const row of rows || []) {
                 if (lobby.participants.has(row.userId)) continue;
-                const p = participantFromRow(row, lobby.answerKey);
+                const p = participantFromRow(row, lobby);
                 p.connected = isPresent(battleId, row.userId);
                 lobby.participants.set(row.userId, p);
             }
             lobby.hydrated = true;
             if (battle.status === 'IN_PROGRESS') armDeadline(null, battleId, lobby);
+            if (battle.status === 'WAITING' && lobby.night) armNight(battleId, lobby);
             return true;
         })().finally(() => { lobby.hydrating = null; });
     }
@@ -329,6 +350,7 @@ async function writeAnswers(battleId, participant, answers) {
                 userId: participant.id,
                 displayName: participant.displayName || fallbackDisplayName(participant.id),
                 isHost: !!participant.isHost,
+                joinedAt: participant.joinedAt,
                 answers,
             },
         });
@@ -405,6 +427,7 @@ async function writeFinishedRow(battleId, participant, data) {
                 userId: participant.id,
                 displayName: participant.displayName || fallbackDisplayName(participant.id),
                 isHost: !!participant.isHost,
+                joinedAt: participant.joinedAt,
                 ...data,
             },
         });
@@ -565,7 +588,9 @@ async function completeBattle(ns, battleId, lobby) {
 
     const answerKey = lobby.answerKey || {};
     const total = lobby.questionCount || Object.keys(answerKey).length;
-    const ranked = rankParticipants(serializeParticipants(lobby).map((p) => ({
+    // Someone joining a battle night as it ends hasn't played it.
+    const played = serializeParticipants(lobby).filter((p) => p.finished || !p.late);
+    const ranked = rankParticipants(played.map((p) => ({
         ...p,
         score: p.score ?? 0,
         timeTakenSecs: p.timeTakenSecs ?? lobby.timeLimitSecs ?? 0,
@@ -586,7 +611,10 @@ async function completeBattle(ns, battleId, lobby) {
         // A player who deleted their account mid-battle has no row to rate.
         const ratingOf = new Map((users || []).map((u) => [u.id, u.eloRating ?? 1200]));
         const kept = ranked.filter((r) => ratingOf.has(r.id));
-        const deltas = recomputeRatings(kept.map((r, i) => ({ userId: r.id, rating: ratingOf.get(r.id), placement: i + 1 })));
+        // Late joiners had less time: they get a place, and the ratings are
+        // worked out as if they weren't there (a lone player's doesn't move).
+        const rate = (rs) => recomputeRatings(rs.map((r, i) => ({ userId: r.id, rating: ratingOf.get(r.id), placement: i + 1 })));
+        const deltas = [...rate(kept.filter((r) => !r.late)), ...kept.filter((r) => r.late).flatMap((r) => rate([r]))];
         const deltaByUser = Object.fromEntries(deltas.map((d) => [d.userId, d]));
 
         for (const [i, r] of kept.entries()) {
@@ -759,6 +787,120 @@ function armDeadline(ns, battleId, lobby, now = Date.now()) {
 }
 
 // ---------------------------------------------------------------------------
+// Starting
+// ---------------------------------------------------------------------------
+
+/**
+ * Start a waiting battle with whoever is connected; the rest are out. Only the
+ * call that flips WAITING → IN_PROGRESS goes on. Returns whether this one did.
+ */
+async function launchBattle(ns, battle) {
+    const battleId = battle.id;
+    const lobby = await hydrateLobby(battleId, { battle });
+    if (!lobby) return false;
+    // Whoever isn't connected now is out: they can't answer, and
+    // they used to be waited for until the end of time.
+    const absent = absentAtStart(lobby.participants);
+    const startedAt = Date.now();
+
+    const claimed = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.battle.updateMany({
+            where: { id: battleId, status: 'WAITING' },
+            // startedAt is persisted so a restart or eviction
+            // mid-battle keeps everyone's deadline.
+            data: { status: 'IN_PROGRESS', startedAt: new Date(startedAt) },
+        });
+        if (count !== 1) return false;
+        if (absent.length > 0) {
+            await tx.battleParticipant.deleteMany({ where: { battleId, userId: { in: absent } } });
+        }
+        return true;
+    });
+    if (!claimed) return false;
+
+    for (const id of absent) lobby.participants.delete(id);
+    lobby.startedAt = startedAt;
+    lobby.timeLimitSecs = battle.timeLimitSecs;
+    // Every player has a row from here on (a join's upsert may
+    // have failed), so the battle can finish without this process.
+    for (const p of lobby.participants.values()) persistAnswers(battleId, p);
+
+    const timing = timingPayload(lobby);
+    const room = emitterFor(ns).to(battleId);
+    room.emit('battle-started', { startedAt, timeLimitSecs: battle.timeLimitSecs, ...timing });
+    room.emit('lobby-update', { participants: serializeParticipants(lobby), status: 'IN_PROGRESS', timing });
+    armDeadline(ns, battleId, lobby);
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Battle nights: a lobby that starts by itself (services/battleNights.js)
+// ---------------------------------------------------------------------------
+
+// A start after the scheduled time (the third player has just come, or the
+// server restarted) gives the others this long to get in too.
+const NIGHT_GATHER_MS = 10 * 1000;
+const NIGHT_RETRY_MS = 5 * 1000;
+
+/** What a lobby shows of its night: when it starts, or until when it waits. */
+function nightPayload(lobby, now = Date.now()) {
+    if (!lobby?.night) return null;
+    const { id, at, goAt } = lobby.night;
+    return { id, startsAt: at, goAt, waitUntil: at + NIGHT_WAIT_MS, minPlayers: NIGHT_MIN_PLAYERS, serverNow: now };
+}
+
+/** (Re)arm the lobby's next look at the clock: its start, or the end of the wait. */
+function armNight(battleId, lobby, delayMs = null) {
+    clearTimeout(lobby.nightTimer);
+    const next = lobby.night.goAt ?? lobby.night.at + NIGHT_WAIT_MS + 1;
+    lobby.nightTimer = setTimeout(() => {
+        nightTick(battleId).catch((err) => {
+            logger.error('battle night start failed; trying again', { battleId, error: err.message });
+            armNight(battleId, lobby, NIGHT_RETRY_MS);
+        });
+    }, delayMs ?? Math.max(0, next - Date.now()));
+    lobby.nightTimer.unref?.();
+}
+
+/**
+ * Start a night's battle if its time has come and enough players are there;
+ * otherwise wait, or call it off once the wait is over. Run by the lobby's
+ * timer and by anyone joining at or after the time, whichever comes first.
+ */
+async function nightTick(battleId) {
+    const battle = await prisma.battle.findUnique({ where: { id: battleId }, select: BATTLE_SELECT });
+    if (!battle?.scheduledFor || battle.status !== 'WAITING') return;
+    const lobby = await hydrateLobby(battleId, { battle });
+    if (!lobby) return;
+    const { night } = lobby;
+    const now = Date.now();
+    const present = Array.from(lobby.participants.values()).filter((p) => p.connected).length;
+
+    if (now >= night.at) {
+        const had = night.goAt;
+        if (present < NIGHT_MIN_PLAYERS) night.goAt = null;
+        else night.goAt ??= now + NIGHT_GATHER_MS;
+        if (now > night.at + NIGHT_WAIT_MS && had == null) return callOff(battleId, lobby, present);
+        if (night.goAt !== had) emitterFor(null).to(battleId).emit('lobby-update', { participants: serializeParticipants(lobby), night: nightPayload(lobby) });
+        if (night.goAt != null && now >= night.goAt) {
+            if (await launchBattle(null, battle)) logger.info('Battle night started', { battleId, players: present });
+            return;
+        }
+    }
+    armNight(battleId, lobby);
+}
+
+/** Too few came: tell whoever is here, and drop the lobby (nothing was played). */
+async function callOff(battleId, lobby, players) {
+    clearTimeout(lobby.nightTimer);
+    const { count } = await prisma.battle.deleteMany({ where: { id: battleId, status: 'WAITING' } });
+    if (!count) return;
+    if (battleLobbies.get(battleId) === lobby) battleLobbies.delete(battleId);
+    emitterFor(null).to(battleId).emit('night-off', { players });
+    logger.info('Battle night called off', { battleId, players });
+}
+
+// ---------------------------------------------------------------------------
 // Reads
 // ---------------------------------------------------------------------------
 
@@ -773,7 +915,7 @@ function armDeadline(ns, battleId, lobby, now = Date.now()) {
 async function completionFor(battleId, userId = null) {
     const battle = await prisma.battle.findUnique({
         where: { id: battleId },
-        select: { status: true, questions: true, rematch: { select: { id: true, status: true, hostId: true } } },
+        select: { status: true, questions: true, startedAt: true, scheduledFor: true, rematch: { select: { id: true, status: true, hostId: true } } },
     });
     if (!battle || battle.status !== 'COMPLETED') return null;
     const [outcomes, rows] = await Promise.all([
@@ -782,8 +924,9 @@ async function completionFor(battleId, userId = null) {
             orderBy: { placement: 'asc' },
             include: { user: { select: { displayName: true, avatar: true } } },
         }),
-        prisma.battleParticipant.findMany({ where: { battleId }, select: { userId: true, displayName: true } }),
+        prisma.battleParticipant.findMany({ where: { battleId }, select: { userId: true, displayName: true, joinedAt: true } }),
     ]);
+    const lateIds = new Set((rows || []).filter((r) => joinedLate(r, { night: battle.scheduledFor, startedAt: toMs(battle.startedAt) })).map((r) => r.userId));
     const nameOf = new Map((rows || []).map((r) => [r.userId, r.displayName]));
     const results = (outcomes || []).map((o) => ({
         id: o.userId,
@@ -793,6 +936,7 @@ async function completionFor(battleId, userId = null) {
         total: o.total,
         timeTakenSecs: o.timeTakenSecs,
         finished: true,
+        late: lateIds.has(o.userId),
         placement: o.placement,
         elo: { before: o.eloBefore, after: o.eloAfter, delta: o.eloDelta },
         tier: tierOf(o),
@@ -952,6 +1096,10 @@ module.exports = {
     serializeParticipants,
     ensureAnswerKey,
     lobbyTiming,
+    timingPayload,
+    launchBattle,
+    nightPayload,
+    nightTick,
     persistAnswers,
     flushBattleWrites,
     finishParticipant,

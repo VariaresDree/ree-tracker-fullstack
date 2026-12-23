@@ -40,6 +40,7 @@ const OWN_ROWS = {
     subtopics: () => prisma.userSubtopic,
     battles: () => prisma.battleParticipant,
     battleOutcomes: () => prisma.battleOutcome,
+    battleNights: () => prisma.battleNightSignup,
 };
 
 // Far more than a real learner has: a guard against one request sinking the server.

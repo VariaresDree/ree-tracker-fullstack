@@ -875,7 +875,8 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
         source: 'library',
         timeLimitMins: Math.round(timeLimitSecs / 60),
         cognitiveFocus: 'mixed',
-        battleId
+        battleId,
+        nightId: battle.nightId || null,
       });
 
       timeSpentPerQuestion.current = {};

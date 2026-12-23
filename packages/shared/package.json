@@ -21,7 +21,8 @@
     "./boardItems": "./src/boardItems.js",
     "./units": "./src/units.js",
     "./srs": "./src/srs.js",
-    "./figures": "./src/figures.js"
+    "./figures": "./src/figures.js",
+    "./battleNights": "./src/battleNights.js"
   },
   "files": [
     "src"

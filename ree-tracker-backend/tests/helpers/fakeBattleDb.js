@@ -107,6 +107,17 @@ function installFakeBattleDb(vi, prisma) {
         return { count: 1 };
     });
 
+    vi.spyOn(prisma.battle, 'deleteMany').mockImplementation(async ({ where }) => {
+        let count = 0;
+        for (const [id, b] of state.battles) {
+            if (!matchesIn(id, where.id) || !matchesIn(b.status, where.status)) continue;
+            state.battles.delete(id);
+            for (const [k, p] of state.participants) if (p.battleId === id) state.participants.delete(k);
+            count += 1;
+        }
+        return { count };
+    });
+
     // --- BattleParticipant
     const participantWhere = (row, where = {}) => {
         if (where.battleId !== undefined && !matchesIn(row.battleId, where.battleId)) return false;
