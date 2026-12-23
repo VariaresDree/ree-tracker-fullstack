@@ -4,12 +4,13 @@
 // named, with its formulas and a small calculator that shows the numbers put
 // into the formula. The data and maths are in shapes.js. Lazy, like every view
 // here, so KaTeX and the drawings stay out of the boot download.
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button, Card, FormField, Grid, Input, SegmentedControl, Select } from '../../../components/ui';
 import { ChevronDown } from '../../../components/ui/icons';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { evaluate, formatNumber } from '../calc';
+import { jumpTo } from '../jumpTo';
 import OnThisPage, { JUMP_TARGET } from '../OnThisPage';
 import ShapeFigure from './ShapeFigure';
 import {
@@ -268,7 +269,9 @@ function ShapeCard({ shape }) {
   );
 }
 
-export default function ShapesPanel() {
+/** `shape`: the one to go to on opening (found by search). */
+export default function ShapesPanel({ shape = null }) {
+  useEffect(() => { if (shape) jumpTo(`shape-${shape}`); }, [shape]);
   return (
     <div className="flex flex-col gap-6 min-w-0">
       <p className="text-sm text-muted2">Plane figures and solids, drawn and named, with their formulas and a calculator for each. Use any one unit of length: areas come out in it squared, volumes cubed.</p>

@@ -571,20 +571,32 @@ function inSiUnit(categoryId, value, fromId) {
     return convert(categoryId, value, fromId, category.siUnit);
 }
 
-/** Categories and units matching a search, by name or symbol. */
+// Metre or meter, litre or liter: one spelling to compare by.
+const searchText = (text) => String(text || '').toLowerCase().replace(/[’']/g, '').replace(/(met|lit)re/g, '$1er');
+/** A search's words, singular and in that spelling. */
+const searchWords = (query) => searchText(query).split(/\s+/).filter(Boolean)
+    .map((w) => (w === 'feet' ? 'foot' : w.replace(/ches$/, 'ch').replace(/([a-z]{3})s$/, '$1')));
+
+/**
+ * Units matching every word of a search, in any order, by symbol, name or
+ * quantity. The one typed exactly comes first.
+ */
 function searchUnits(query) {
-    const q = String(query || '').trim().toLowerCase();
-    if (!q) return [];
-    const hits = [];
-    for (const category of UNIT_CATEGORIES) {
-        for (const u of category.units) {
-            if (u.id.toLowerCase().includes(q) || u.name.toLowerCase().includes(q)) hits.push({ category, unit: u });
-        }
-    }
-    return hits;
+    const words = searchWords(query);
+    if (words.length === 0) return [];
+    const typed = String(query).trim();
+    const phrase = words.join(' ');
+    const rank = (u) => (u.id === typed ? 0 : u.id.toLowerCase() === typed.toLowerCase() ? 1 : searchText(u.name) === phrase ? 2 : 3);
+    return UNIT_CATEGORIES
+        .flatMap((category) => category.units.map((unit) => ({ category, unit })))
+        .filter(({ category, unit }) => {
+            const text = searchText(`${unit.id} ${unit.name} ${category.label}`);
+            return words.every((w) => text.includes(w));
+        })
+        .sort((a, b) => rank(a.unit) - rank(b.unit));
 }
 
 module.exports = {
     UNIT_SYSTEMS, UNIT_GROUPS, UNIT_CATEGORIES, SI_PREFIXES,
-    categoryById, categoriesInGroup, unitIn, convert, convertAll, inSiUnit, searchUnits,
+    categoryById, categoriesInGroup, unitIn, convert, convertAll, inSiUnit, searchUnits, searchText, searchWords,
 };

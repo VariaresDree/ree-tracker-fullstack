@@ -3,13 +3,17 @@
 // Tools for the kinds of sum the board keeps asking. Each is a small form over
 // boardMath.js, drawn where a picture helps. Drawn in theme colours, except the
 // resistor's bands, which are facts about the part.
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, FormField, Grid, Input, Select, SegmentedControl } from '../../components/ui';
-import { ChevronLeft } from '../../components/ui/icons';
+import { ChevronLeft, Play, Star } from '../../components/ui/icons';
+import { drillPreset, launchPractice } from '../active-recall/presets';
+import EquationTool from './EquationTool';
 import IconTile from './IconTile';
 import OnThisPage, { JUMP_TARGET } from './OnThisPage';
-import { GROUP_TONE, TOOL_ICONS } from './unitTiles';
+import { TOOL_GROUPS, TOOLS } from './toolList';
+import { useToolsMemory } from './toolsMemory';
+import { TOOL_ICONS } from './unitTiles';
 import {
   AWG_TABLE, BAND_COLOURS, changeBase, deltaToWye, formatPolar, formatRect, polarToRect, powerTriangle,
   rectToPolar, resistorValue, threePhase, withPrefix, wyeToDelta,
@@ -416,52 +420,68 @@ function ResistorTool() {
 
 // ---- The list ---------------------------------------------------------------
 
-// Under headers, so the electrical tools read apart from the ones every subject uses.
-const TOOL_GROUPS = [
-  { id: 'general', label: 'Every subject', tone: GROUP_TONE.general },
-  { id: 'ac', label: 'AC and power systems', tone: GROUP_TONE.electrical },
-  { id: 'parts', label: 'Wires and parts', tone: GROUP_TONE.electrical },
-];
+// The rest are described as data and share EquationTool.
+const TOOL_VIEW = {
+  equivalents: EquivalentsTool, triangle: PowerTriangleTool, phasor: PhasorTool, threephase: ThreePhaseTool,
+  deltawye: DeltaWyeTool, perunit: PerUnitTool, awg: AwgTool, resistor: ResistorTool,
+};
+const toneOf = (tool) => TOOL_GROUPS.find((g) => g.id === tool.group).tone;
 
-const TOOLS = [
-  { id: 'equivalents', group: 'general', label: 'Equivalents and constants', about: 'atm, hp, BTU, kcal, g, R', Tool: EquivalentsTool },
-  { id: 'triangle', group: 'ac', label: 'Power triangle', about: 'P, Q, S and power factor', Tool: PowerTriangleTool },
-  { id: 'phasor', group: 'ac', label: 'Phasor', about: 'Polar and rectangular, drawn', Tool: PhasorTool },
-  { id: 'threephase', group: 'ac', label: 'Three-phase', about: 'Line and phase values', Tool: ThreePhaseTool },
-  { id: 'deltawye', group: 'ac', label: 'Δ and Y', about: 'Impedance, either way', Tool: DeltaWyeTool },
-  { id: 'perunit', group: 'ac', label: 'Per unit', about: 'Change of base', Tool: PerUnitTool },
-  { id: 'awg', group: 'parts', label: 'Wire gauge', about: 'AWG to mm² and cmil', Tool: AwgTool },
-  { id: 'resistor', group: 'parts', label: 'Resistor colours', about: '4 and 5 bands', Tool: ResistorTool },
-];
+function ToolTiles({ id, label, tools, onTool }) {
+  if (tools.length === 0) return null;
+  return (
+    <section aria-labelledby={`tools-group-${id}`} className="flex flex-col gap-2 min-w-0">
+      <h3 id={`tools-group-${id}`} tabIndex={-1} className={`text-sm font-semibold text-muted2 ${JUMP_TARGET}`}>{label}</h3>
+      <Grid kind="icons" gap="sm">
+        {tools.map((t) => (
+          <IconTile key={t.id} icon={TOOL_ICONS[t.id]} tone={toneOf(t)} title={t.label} detail={t.about} label={`${t.label}: ${t.about}`} onClick={() => onTool(t.id)} />
+        ))}
+      </Grid>
+    </section>
+  );
+}
 
-export default function BoardTools({ tool, onTool }) {
+/** `work`, `onWork`: what's entered in each tool, by its id, so it outlives a look at the calculator. */
+export default function BoardTools({ tool, onTool, onCalculator, work, onWork }) {
+  const navigate = useNavigate();
+  const { pinned, recent, used, togglePin } = useToolsMemory();
   const open = TOOLS.find((t) => t.id === tool);
+  const openId = open?.id;
+  useEffect(() => { if (openId) used(openId); }, [openId, used]);
+
   if (open) {
+    const View = TOOL_VIEW[open.id];
+    const isPinned = pinned.includes(open.id);
     return (
       <div className="flex flex-col gap-4 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <Button variant="ghost" size="sm" className="shrink-0" onClick={() => onTool(null)}>
             <ChevronLeft size={15} strokeWidth={1.75} aria-hidden="true" /> All tools
           </Button>
-          <h3 className="text-h3 text-textMain min-w-0">{open.label}</h3>
+          <h3 className="text-h3 text-textMain min-w-0 flex-1">{open.label}</h3>
+          <Button size="icon" variant="ghost" tone="amber" aria-pressed={isPinned} aria-label={`${isPinned ? 'Unpin' : 'Pin'} ${open.label}`} title={isPinned ? 'Unpin' : 'Pin to the top of the tools'} onClick={() => togglePin(open.id)}>
+            <Star size={16} strokeWidth={1.75} fill={isPinned ? 'currentColor' : 'none'} aria-hidden="true" />
+          </Button>
         </div>
-        <open.Tool />
+        {View ? <View key={open.id} /> : <EquationTool key={open.id} id={open.id} onCalculator={onCalculator} work={work[open.id]} onWork={(next) => onWork({ ...work, [open.id]: next })} />}
+        {open.topic && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button variant="secondary" onClick={() => launchPractice(navigate, drillPreset({ topic: open.topic, subject: open.subject }))}>
+              <Play size={15} strokeWidth={1.75} aria-hidden="true" /> Try board problems
+            </Button>
+            <span className="text-sm text-muted2">10 from {open.topic}</span>
+          </div>
+        )}
       </div>
     );
   }
+  const byId = (list) => list.map((id) => TOOLS.find((t) => t.id === id)).filter(Boolean);
   return (
     <div className="flex flex-col gap-5 min-w-0">
+      <ToolTiles id="pinned" label="Pinned" tools={byId(pinned)} onTool={onTool} />
+      <ToolTiles id="recent" label="Recent" tools={byId(recent.filter((id) => !pinned.includes(id)))} onTool={onTool} />
       <OnThisPage items={TOOL_GROUPS.map((g) => ({ id: `tools-group-${g.id}`, label: g.label }))} />
-      {TOOL_GROUPS.map((g) => (
-        <section key={g.id} aria-labelledby={`tools-group-${g.id}`} className="flex flex-col gap-2 min-w-0">
-          <h3 id={`tools-group-${g.id}`} tabIndex={-1} className={`text-sm font-semibold text-muted2 ${JUMP_TARGET}`}>{g.label}</h3>
-          <Grid kind="icons" gap="sm">
-            {TOOLS.filter((t) => t.group === g.id).map((t) => (
-              <IconTile key={t.id} icon={TOOL_ICONS[t.id]} tone={g.tone} title={t.label} detail={t.about} label={`${t.label}: ${t.about}`} onClick={() => onTool(t.id)} />
-            ))}
-          </Grid>
-        </section>
-      ))}
+      {TOOL_GROUPS.map((g) => <ToolTiles key={g.id} id={g.id} label={g.label} tools={TOOLS.filter((t) => t.group === g.id)} onTool={onTool} />)}
     </div>
   );
 }

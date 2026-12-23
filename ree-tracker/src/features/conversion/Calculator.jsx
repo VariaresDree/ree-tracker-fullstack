@@ -33,8 +33,9 @@ const WHOLE_TOKEN = /(?:asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|ln|log|exp|sqr
 
 const touchScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
-export default function Calculator() {
-  const [text, setText] = useState('');
+/** `start`: a sum to open with, sent from a tool. */
+export default function Calculator({ start = '' }) {
+  const [text, setText] = useState(start);
   const [angle, setAngle] = useState('deg');
   const [ans, setAns] = useState(0);
   const [past, setPast] = useState([]);
