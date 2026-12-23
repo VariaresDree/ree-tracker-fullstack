@@ -18,7 +18,7 @@ behind one of nine tabs, three of them out of sight on a phone.
   | A job failed or stopped | reminders or tagging | App health |
   | No battle night is set | none is coming | Exams › Battles |
   | Questions, cards or explanations to review | any | their review lists |
-  | Questions that may have a wrong key | the last check found signs | Question bank › Fix |
+  | Signs of a wrong key | the last check found some | Question bank › Fix |
   | Learners gone quiet this week | last answered 7 to 13 days ago | Learners |
   | Errors | any in the last 7 days | App health |
 
@@ -35,7 +35,8 @@ and now opens the front page.
 
 ## How
 
-`GET /api/admin/needs-you` answers with counts only, no names, in one database query, plus the jobs' own check. The words and the
+`GET /api/admin/needs-you` answers with counts only, no names, from one database query, the unchecked explanations' count (kept until
+a question changes, since it reads the whole bank), the battle nights' own list and the jobs' own check. The words and the
 order are the app's (`needs.js`).
 
 ## Approaches

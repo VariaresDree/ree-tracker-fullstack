@@ -15,7 +15,7 @@ import useTabParam from '../../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../../components/ui';
 import { ChevronLeft } from '../../components/ui/icons';
 import AdminHome from '../../features/admin/home/AdminHome';
-import { GROUPS, groupOf } from '../../features/admin/sections';
+import { EXAM_SCREENS, GROUPS, groupOf } from '../../features/admin/sections';
 import ErrorBoundary from '../../components/ErrorBoundary';
 
 const QuestionBank = lazy(() => import('./QuestionBank'));
@@ -40,17 +40,25 @@ export default function Admin() {
   const { currentUser } = useAuth();
   const [tab] = useTabParam(IDS, null);
   const group = groupOf(tab);
-  const { state } = useLocation();
+  const { state, search } = useLocation();
   const navigate = useNavigate();
-  // Another screen of the group. It keeps where you came from, and drops the last
-  // screen's own ?view=.
-  const setTab = (id) => navigate(`/admin?tab=${id}`, { replace: true, state });
-  // Opened from the front page: the way back is Back, so the history doesn't fill up.
+  // Another screen of the group. It drops the last one's own ?view=, so not on a tap on
+  // the tab already open: an exam being built is in the address too.
+  const setTab = (id) => { if (id !== tab) navigate(`/admin?tab=${id}`, { replace: true, state }); };
+  // Opened from the front page: the way back is Back, past whatever the screen opened
+  // since, so the next Back leaves Admin. `idx` is React Router's place in the history.
+  const depth = () => window.history.state?.idx ?? 0;
+  const openedAt = useRef(null);
+  useEffect(() => {
+    if (!tab) openedAt.current = null;
+    else if (state?.fromAdminHome) openedAt.current = depth();
+  }, [tab, state]);
   const toHome = (e) => {
-    if (!state?.fromAdminHome) return;
+    if (openedAt.current === null) return;
     e.preventDefault();
-    navigate(-1);
+    navigate(openedAt.current - 1 - depth());
   };
+  const deeper = tab === 'exams' && EXAM_SCREENS.some((k) => new URLSearchParams(search).has(k));
 
   // A screen opens at its top with the keyboard on it, and coming back lands on its row.
   const pageRef = useRef(null);
@@ -64,16 +72,17 @@ export default function Admin() {
     } else if (left && !tab) document.getElementById(`admin-row-${left}`)?.focus();
   }, [tab]);
 
+  const [needs, setNeeds] = useState(null);
   const [viewingMaterial, setViewingMaterial] = useState(null);
 
-  if (!group) return <Page><PageHeader title="Admin" /><AdminHome /></Page>;
+  if (!group) return <Page><PageHeader title="Admin" /><AdminHome last={needs} onRead={setNeeds} /></Page>;
 
   return (
     <Page>
       <div ref={pageRef} tabIndex={-1} aria-label={group.label} role="group" className="flex flex-col gap-2 outline-hidden">
-      <Link to="/admin" replace onClick={toHome} className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-muted2 hover:text-textMain">
+      {!deeper && <Link to="/admin" replace onClick={toHome} className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-muted2 hover:text-textMain">
         <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Admin
-      </Link>
+      </Link>}
       <PageHeader title={group.label} />
       </div>
       <Tabs id="admin" label={`${group.label} sections`} active={tab} onChange={setTab} tabs={group.sections.map(({ id, short, icon }) => ({ id, label: short, icon }))} />
@@ -85,7 +94,7 @@ export default function Admin() {
 
           {tab === 'exams' && <AssignedExamsAdmin />}
 
-          {tab === 'learners' && <div className="flex flex-col gap-6"><ProfilesPanel /><LearnersPanel /></div>}
+          {tab === 'learners' && <div className="flex flex-col gap-6"><ProfilesPanel /><div id="who-studies" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><LearnersPanel /></div></div>}
 
           {tab === 'explanations' && <ExplanationReview />}
 

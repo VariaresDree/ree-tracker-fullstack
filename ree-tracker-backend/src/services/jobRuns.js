@@ -50,8 +50,15 @@ async function withJobRun(job, fn, okOf = () => true) {
 function isLate(job, lastAt, now = new Date()) {
     const spec = JOBS[job];
     if (!spec) return false;
-    if (spec.hoursUtc && !spec.hoursUtc.includes(now.getUTCHours())) return false;
-    return !lastAt || now - new Date(lastAt) > 2 * spec.every;
+    let since = lastAt ? new Date(lastAt).getTime() : -Infinity;
+    if (spec.hoursUtc) {
+        if (!spec.hoursUtc.includes(now.getUTCHours())) return false;
+        // Off overnight: the wait counts from the hour it started again.
+        let opened = Math.floor(now / HOUR_MS) * HOUR_MS;
+        while (spec.hoursUtc.includes(new Date(opened - HOUR_MS).getUTCHours()) && now - opened < DAY_MS) opened -= HOUR_MS;
+        since = Math.max(since, opened);
+    }
+    return now - since > 2 * spec.every;
 }
 
 /** Each job's last run, last good run and the past day's count, for App health. */

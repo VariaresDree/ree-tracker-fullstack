@@ -9,7 +9,7 @@ describe('needsOf', () => {
     expect(titles({})).toEqual([]);
   });
   it('says one and many properly', () => {
-    expect(titles({ reports: 1, keyChecks: 5, newlyQuiet: 1, errors: 2 })).toEqual(['1 question reported by learners', '1 learner went quiet this week', '5 questions may have a wrong key', '2 kinds of error in the last 7 days']);
+    expect(titles({ reports: 1, keyChecks: 5, newlyQuiet: 1, errors: 2 })).toEqual(['1 question reported by learners', '1 learner went quiet this week', '5 signs of a wrong key', '2 kinds of error in the last 7 days']);
     expect(titles({ questions: 1240 })).toEqual(['1,240 new questions to review']);
   });
   it('puts what learners wait for, and what has stopped, first', () => {

@@ -25,6 +25,13 @@ describe('isLate', () => {
         expect(isLate('subtopic-tags', at('2026-11-12T15:15:00Z'), at('2026-11-12T18:30:00Z'))).toBe(false);
         expect(isLate('subtopic-tags', at('2026-11-12T09:15:00Z'), at('2026-11-12T12:30:00Z'))).toBe(true);
     });
+
+    it('tagging has two hours from its first hour of the day, not from last night', () => {
+        const lastNight = at('2026-11-12T15:15:00Z');
+        expect(isLate('subtopic-tags', lastNight, at('2026-11-12T22:05:00Z'))).toBe(false); // it runs at :15
+        expect(isLate('subtopic-tags', lastNight, at('2026-11-12T23:59:00Z'))).toBe(false);
+        expect(isLate('subtopic-tags', lastNight, at('2026-11-13T00:30:00Z'))).toBe(true);
+    });
 });
 
 describe('withJobRun', () => {

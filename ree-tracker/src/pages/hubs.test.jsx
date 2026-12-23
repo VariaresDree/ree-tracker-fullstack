@@ -3,7 +3,7 @@
 // pin the wiring, not the children.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, useLocation, useSearchParams } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../test/headings';
 
 const apiRequest = vi.hoisted(() => vi.fn());
@@ -42,7 +42,10 @@ vi.mock('../features/my-files/MyFilesTab', () => ({ default: () => <p>files</p> 
 vi.mock('../features/lessons/LessonsTab', () => ({ default: () => <section><h2>Lessons</h2><p>lessons</p></section> }));
 vi.mock('../features/links/LinksTab', () => ({ default: ({ embedded }) => <><h2>{embedded ? 'Your links' : 'Links'}</h2><p>links</p></> }));
 vi.mock('./admin/QuestionBank', () => ({ default: () => <p>question-bank</p> }));
-vi.mock('../features/assigned-exams/admin/AssignedExamsAdmin', () => ({ default: () => <p>assigned-exams</p> }));
+vi.mock('../features/assigned-exams/admin/AssignedExamsAdmin', () => ({ default: function Exams() {
+    const [, setParams] = useSearchParams();
+    return <><p>assigned-exams</p><button type="button" onClick={() => setParams({ tab: 'exams', exam: 'new' })}>build</button><button type="button" onClick={() => setParams({ tab: 'exams' })}>close builder</button></>;
+} }));
 vi.mock('../features/analytics/ExplanationReview', () => ({ default: () => <p>explanation-review</p> }));
 vi.mock('../features/reference/ReferenceAdminV2', () => ({ default: () => <p>reference-admin</p> }));
 
@@ -245,7 +248,7 @@ describe('Admin', () => {
         const { container } = at('/admin', Admin);
         expect(screen.getByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
         expect(await screen.findByRole('link', { name: /^2 questions reported by learners/ })).toHaveAttribute('href', '/admin?tab=questions&view=reports');
-        expect(screen.getByRole('link', { name: /^5 questions may have a wrong key/ })).toHaveAttribute('href', '/admin?tab=questions&view=fix');
+        expect(screen.getByRole('link', { name: /^5 signs of a wrong key/ })).toHaveAttribute('href', '/admin?tab=questions&view=fix');
         const names = (group) => within(screen.getByRole('region', { name: group })).getAllByRole('link').map((a) => a.getAttribute('href'));
         expect(names('Content')).toEqual(['questions', 'explanations', 'references', 'handouts', 'syllabus'].map((t) => `/admin?tab=${t}`));
         expect(names('Class')).toEqual(['/admin?tab=learners', '/admin?tab=exams']);
@@ -262,6 +265,28 @@ describe('Admin', () => {
         expect(screen.getByTestId('url')).toHaveTextContent(/^\/admin\?tab=handouts$/); // not the last screen's view
         fireEvent.click(screen.getByRole('link', { name: 'Admin' }));
         expect(await screen.findByText('What needs you')).toBeInTheDocument();
+    });
+
+    it('leaves an exam being built alone: its own tab does nothing, and only its own Back is there', async () => {
+        at('/admin?tab=exams&exam=new', Admin);
+        fireEvent.click(await screen.findByRole('tab', { name: 'Assigned exams' }));
+        expect(screen.getByTestId('url')).toHaveTextContent('/admin?tab=exams&exam=new');
+        expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
+    });
+
+    it('‹ Admin goes back to the front page it came from, however deep it went', async () => {
+        window.history.replaceState(null, '', '/admin');
+        const start = window.history.length;
+        render(<BrowserRouter><Admin /><UrlProbe /></BrowserRouter>);
+        fireEvent.click(await screen.findByRole('link', { name: /^Assigned exams/ }));
+        fireEvent.click(await screen.findByRole('button', { name: 'build' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'close builder' }));
+        const from = window.history.state.idx;
+        fireEvent.click(screen.getByRole('link', { name: 'Admin' }));
+        expect(await screen.findByText('What needs you')).toBeInTheDocument();
+        expect(from).toBe(3);
+        expect(window.history.state.idx).toBe(0);
+        expect(window.history.length).toBe(start + 3);
     });
 
     it('says so when nothing is waiting', async () => {

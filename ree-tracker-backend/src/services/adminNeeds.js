@@ -5,6 +5,7 @@
 'use strict';
 
 const prisma = require('../config/db');
+const battleNights = require('./battleNights');
 const { jobHealth } = require('./jobRuns');
 const questionBankCache = require('./questionBankCache');
 
@@ -24,7 +25,7 @@ const pendingExplanations = () => questionBankCache.load('pending-explanations',
 async function adminNeeds(now = new Date()) {
     const quiet = new Date(now.getTime() - QUIET_DAYS * DAY_MS);
     const longQuiet = new Date(now.getTime() - 2 * QUIET_DAYS * DAY_MS);
-    const [[counts], explanations, jobs] = await Promise.all([
+    const [[counts], explanations, nights, jobs] = await Promise.all([
         prisma.$queryRaw`
             WITH last AS (
                 SELECT MAX(a."createdAt") AS "at" FROM "QuestionAttempt" a
@@ -37,20 +38,20 @@ async function adminNeeds(now = new Date()) {
                 (SELECT COUNT(*) FROM "QuestionPendingReview" WHERE "status" = 'PENDING')::int AS "questions",
                 ((SELECT COUNT(*) FROM "ReferenceCard" WHERE "status" = 'PENDING')
                     + (SELECT COUNT(*) FROM "ReferenceCardRevision" WHERE "status" = 'PENDING'))::int AS "cards",
-                (SELECT COUNT(DISTINCT c."questionId") FROM "QuestionCheck" c
+                (SELECT COUNT(*) FROM "QuestionCheck" c
                     JOIN "Question" q ON q."id" = c."questionId" AND q."isFlagged" = false
                     WHERE c."resolvedAt" IS NULL)::int AS "keyChecks",
                 (SELECT COUNT(*) FROM "AppError" WHERE "lastSeenAt" >= ${quiet})::int AS "errors",
-                (SELECT COUNT(*) FROM "BattleNight" WHERE "weekly" OR "startsAt" > ${now})::int AS "nights",
                 (SELECT COUNT(*) FROM last WHERE "at" >= ${quiet})::int AS "active",
                 (SELECT COUNT(*) FROM last WHERE "at" < ${quiet})::int AS "quiet",
                 (SELECT COUNT(*) FROM last WHERE "at" < ${quiet} AND "at" >= ${longQuiet})::int AS "newlyQuiet"`,
         pendingExplanations(),
+        battleNights.listNights(null, now.getTime()), // the one on now included
         jobHealth(now).then((all) => all
             .map((j) => ({ job: j.job, state: j.last && !j.last.ok ? 'failed' : j.late ? 'late' : null }))
             .filter((j) => j.state)).catch(() => null),
     ]);
-    return { asOf: now.toISOString(), counts: { ...counts, explanations }, jobs };
+    return { asOf: now.toISOString(), counts: { ...counts, explanations, nights: nights.length }, jobs };
 }
 
 module.exports = { adminNeeds, QUIET_DAYS };

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../../../services/dbQueries';
 import { useReconnectKey } from '../../../hooks/useConnection';
 import NavRow from '../../../components/NavRow';
-import { Button, Card, CardTitle, Skeleton } from '../../../components/ui';
+import { Button, Card, CardTitle, Grid, Skeleton } from '../../../components/ui';
 import { CheckCircle2 } from '../../../components/ui/icons';
 import { GROUPS } from '../sections';
 import { needsOf, waitingIn } from './needs';
@@ -44,18 +44,24 @@ function Needs({ status, data, onRetry }) {
   );
 }
 
-export default function AdminHome() {
-  const [state, setState] = useState({ status: 'loading', data: null });
+/** `last`: what the page read before, shown while it reads again, so nothing jumps. */
+export default function AdminHome({ last = null, onRead = () => {} }) {
+  const [state, setState] = useState({ status: last ? 'done' : 'loading', data: last });
   const [tries, setTries] = useState(0);
   const reconnect = useReconnectKey();
   useEffect(() => {
     let live = true;
     apiRequest('/api/admin/needs-you')
-      .then((data) => { if (live) setState(data?.counts ? { status: 'done', data } : { status: 'error', data: null }); })
+      .then((data) => {
+        if (!data?.counts) throw new Error('No counts.');
+        if (!live) return;
+        setState({ status: 'done', data });
+        onRead(data);
+      })
       // What was read before is still worth showing.
       .catch(() => { if (live) setState((s) => (s.data ? s : { status: 'error', data: null })); });
     return () => { live = false; };
-  }, [tries, reconnect]);
+  }, [tries, reconnect, onRead]);
   const retry = () => { setState({ status: 'loading', data: null }); setTries((n) => n + 1); };
 
   const counts = state.data?.counts;
@@ -64,11 +70,11 @@ export default function AdminHome() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card padding="md" className="flex flex-col gap-3" aria-labelledby="needs-you">
+      <Card as="section" padding="md" className="flex flex-col gap-3" aria-labelledby="needs-you">
         <CardTitle size="lg" id="needs-you">What needs you</CardTitle>
         <Needs status={state.status} data={state.data} onRetry={retry} />
       </Card>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <Grid kind="cards" gap="lg" className="items-start">
         {GROUPS.map((g) => (
           <section key={g.id} aria-labelledby={`admin-${g.id}`} className="flex flex-col gap-1 min-w-0">
             <h2 id={`admin-${g.id}`} className="px-3 text-sm font-semibold text-muted2">{g.label}</h2>
@@ -79,7 +85,7 @@ export default function AdminHome() {
             </ul>
           </section>
         ))}
-      </div>
+      </Grid>
     </div>
   );
 }

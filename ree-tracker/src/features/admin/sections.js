@@ -7,7 +7,7 @@ export const GROUPS = [
   {
     id: 'content', label: 'Content', sections: [
       { id: 'questions', label: 'Question bank', short: 'Questions', icon: Library, about: 'Search, add, review and fix' },
-      { id: 'explanations', label: 'Explanation review', short: 'Explanations', icon: ClipboardList, about: 'Approve what the AI explained' },
+      { id: 'explanations', label: 'Explanation review', short: 'Explanations', icon: ClipboardList, about: 'Check the ones not approved yet' },
       { id: 'references', label: 'Formula cards', short: 'Formula cards', icon: BookOpen, about: 'Review, write and sort cards' },
       { id: 'handouts', label: 'Handouts', short: 'Handouts', icon: Cloud, about: 'Upload files, links and quizzes' },
       { id: 'syllabus', label: 'Syllabus', short: 'Syllabus', icon: ListChecks, about: 'Topics and the board’s items' },
@@ -26,5 +26,9 @@ export const GROUPS = [
     ],
   },
 ];
+
+// What Assigned exams opens over its list (?exam=new, ?results=<id>…). Each has its own
+// Back, and the builder's asks before it drops unsaved work.
+export const EXAM_SCREENS = ['exam', 'results', 'import', 'proof', 'sections'];
 
 export const groupOf = (section) => GROUPS.find((g) => g.sections.some((s) => s.id === section)) || null;

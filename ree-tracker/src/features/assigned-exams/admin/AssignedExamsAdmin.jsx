@@ -30,6 +30,7 @@ import GroupCard, { SetGroups } from '../GroupCard';
 import ListToolbar from '../ListToolbar';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { arrangeAdminExams, deleteAdminExam, listAdminExams, setAdminExamLocked, setAdminExamStatus, setAdminExamsStatus } from '../assignedExamsApi';
+import { EXAM_SCREENS } from '../../admin/sections';
 import AdminSetRow from './AdminSetRow';
 import ArrangeList from './ArrangeList';
 import ExamBuilder from './ExamBuilder';
@@ -112,7 +113,7 @@ export default function AssignedExamsAdmin() {
 
   const show = (key, id) => setParams((prev) => {
     const next = new URLSearchParams(prev);
-    for (const k of ['exam', 'results', 'import', 'proof', 'sections']) next.delete(k);
+    for (const k of EXAM_SCREENS) next.delete(k);
     if (id) next.set(key, id);
     return next;
   });

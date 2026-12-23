@@ -9,11 +9,12 @@ firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
 const { invalidateRole } = require('../src/middlewares/roleMiddleware');
+const battleNights = require('../src/services/battleNights');
 const questionBankCache = require('../src/services/questionBankCache');
 const adminRoutes = require('../src/routes/adminRoutes');
 
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
-const COUNTS = { reports: 2, profiles: 0, questions: 0, cards: 0, keyChecks: 5, errors: 1, nights: 0, active: 4, quiet: 18, newlyQuiet: 1 };
+const COUNTS = { reports: 2, profiles: 0, questions: 0, cards: 0, keyChecks: 5, errors: 1, active: 4, quiet: 18, newlyQuiet: 1 };
 let app;
 
 beforeEach(() => {
@@ -25,6 +26,7 @@ beforeEach(() => {
     invalidateRole('learner');
     questionBankCache.invalidateAll();
     vi.spyOn(prisma.question, 'count').mockResolvedValue(3);
+    vi.spyOn(battleNights, 'listNights').mockResolvedValue([{ id: 'on-now', phase: 'live' }]);
     vi.spyOn(prisma, '$queryRaw').mockResolvedValue([COUNTS]);
     vi.spyOn(prisma.jobRun, 'count').mockResolvedValue(0);
 });
@@ -43,7 +45,7 @@ describe('GET /api/admin/needs-you', () => {
             : { startedAt: new Date(), durationMs: 5, ok: true, summary: null, error: null }));
         const res = await request(app).get('/api/admin/needs-you').set(as('boss'));
         expect(res.status).toBe(200);
-        expect(res.body).toMatchObject({ counts: { ...COUNTS, explanations: 3 }, jobs: [{ job: 'reminders', state: 'failed' }] });
+        expect(res.body).toMatchObject({ counts: { ...COUNTS, explanations: 3, nights: 1 }, jobs: [{ job: 'reminders', state: 'failed' }] });
     });
 
     it('counts the explanations once until the bank changes, none included', async () => {
