@@ -18,7 +18,7 @@ const { assignedExamArrangeSchema } = require('../src/schemas/assignedExamSchema
 const URL = '/api/admin/assigned-exams';
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
 const ids = (n, prefix = 'q') => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
-const body = (over = {}) => ({ title: 'Fault Analysis - Test (EE) CG2026A', questionIds: ids(10), timeLimitSecs: 1800, ...over });
+const body = (over = {}) => ({ title: 'Fault Analysis - Test (EE) CG2024A', questionIds: ids(10), timeLimitSecs: 1800, ...over });
 const TOPICS = [
     { id: 't-psa', subject: 'EE', name: 'Power System Analysis', sortOrder: 17, active: true },
     { id: 't-prot', subject: 'EE', name: 'Power System Protection', sortOrder: 18, active: true },
@@ -58,13 +58,13 @@ const post = (over) => request(app).post(URL).set(as('admin')).send(body(over));
 
 describe('a new set', () => {
     it('takes its section from its title and its topic from the 70% its items share', async () => {
-        await post({ title: 'Fault Analysis - Practice Problems (EE) CG2026A' });
+        await post({ title: 'Fault Analysis - Practice Problems (EE) CG2024A' });
         expect(exam.create.mock.calls[0][0].data).toMatchObject({ sectionId: 'practice-problems', kind: 'practice-set', topicId: 't-psa', sortOrder: 0 });
     });
 
     it('with no topic at 70%, belongs to the whole subject', async () => {
         psaShare = 6;
-        await post({ title: 'EE Preboard 1 (EE) CG2026A' });
+        await post({ title: 'EE Preboard 1 (EE) CG2024A' });
         expect(exam.create.mock.calls[0][0].data).toMatchObject({ sectionId: 'preboard', kind: 'exam', topicId: null });
     });
 

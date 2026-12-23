@@ -8,7 +8,7 @@ vi.mock('./assignedExamsApi', () => ({ listAssignedBoard, badgeSeenAt: (board) =
 const { default: NewExamLink } = await import('./NewExamLink');
 
 const set = (over = {}) => ({
-  id: 'x1', title: 'Algebra - Test (MATH) CG2026A', availability: 'open', mine: null, itemCount: 10,
+  id: 'x1', title: 'Algebra - Test (MATH) CG2024A', availability: 'open', mine: null, itemCount: 10,
   publishedAt: '2026-12-12T00:00:00Z', ...over,
 });
 const renderLink = () => render(<MemoryRouter><NewExamLink /></MemoryRouter>);

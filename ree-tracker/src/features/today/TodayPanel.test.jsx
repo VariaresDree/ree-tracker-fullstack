@@ -420,7 +420,7 @@ describe('date and plan nudges', () => {
 
 describe('an exam on Today', () => {
   it('offers the reviewer’s next whole-subject exam, from the neglected subject', async () => {
-    const set = (id, subject) => ({ id, title: `${subject} Weekly Exam 1 (${subject}) CG2026A`, subject, sectionId: 'weekly-exam', topicId: null, itemCount: 99, timeLimitSecs: 21600, availability: 'open', mine: null });
+    const set = (id, subject) => ({ id, title: `${subject} Weekly Exam 1 (${subject}) CG2024A`, subject, sectionId: 'weekly-exam', topicId: null, itemCount: 99, timeLimitSecs: 21600, availability: 'open', mine: null });
     assignedItems = [set('m1', 'Mathematics'), set('e1', 'EE')];
     renderPanel({ readiness: null, stats: { dailyTarget: 50, microTopics: { a: { subject: 'Mathematics', attempts: 300 }, b: { subject: 'ESAS', attempts: 100 }, c: { subject: 'EE', attempts: 4 } } } });
     const rows = (await actionRows()).join('|');

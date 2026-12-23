@@ -70,7 +70,7 @@ function homeTopic(counts, { pooled = false } = {}) {
     return pooled || best.n / total >= TOPIC_SHARE ? best.id : null;
 }
 
-// "Geometry & Complex - Test (MATH) CG2026A": the handout's name before the dash.
+// "Geometry & Complex - Test (MATH) CG2024A": the handout's name before the dash.
 const TITLE_PREFIX = /^(.+?)\s+[-–—]\s+\S/;
 const titlePrefix = (title) => TITLE_PREFIX.exec(String(title ?? '').trim())?.[1].trim().toLowerCase() || null;
 

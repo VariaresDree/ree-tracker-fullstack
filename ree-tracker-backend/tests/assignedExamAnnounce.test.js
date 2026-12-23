@@ -82,7 +82,7 @@ describe('a push names the set\'s section', () => {
     });
 
     it('as the title suggests it, or as the admin picked it', async () => {
-        await assignedExams.create(input({ title: 'EE Preboard 1 (EE) CG2026A' }), 'admin');
+        await assignedExams.create(input({ title: 'EE Preboard 1 (EE) CG2024A' }), 'admin');
         await assignedExams.create(input({ sectionId: 'weekly-exam' }), 'admin');
         await flush();
         expect(send.mock.calls[0][1].title).toBe('Preboard: a new set from your reviewer');

@@ -76,10 +76,10 @@ describe('AssignedExamsAdmin', () => {
 
   it('follows the syllabus: the whole subject first, then each topic in order, its sets under their sections', async () => {
     items = [
-      exam({ id: 'fa-p', title: 'Fault Analysis - Practice Problems (EE) CG2026A', sectionId: 'practice-problems', topicId: 'psa' }),
-      exam({ id: 'fa-t', title: 'Fault Analysis - Test (EE) CG2026A', topicId: 'psa' }),
-      exam({ id: 'pre', title: 'EE Preboard 1 (EE) CG2026A', sectionId: 'preboard', topicId: null }),
-      exam({ id: 'dc', title: 'DC Circuits - Test (EE) CG2026A' }),
+      exam({ id: 'fa-p', title: 'Fault Analysis - Practice Problems (EE) CG2024A', sectionId: 'practice-problems', topicId: 'psa' }),
+      exam({ id: 'fa-t', title: 'Fault Analysis - Test (EE) CG2024A', topicId: 'psa' }),
+      exam({ id: 'pre', title: 'EE Preboard 1 (EE) CG2024A', sectionId: 'preboard', topicId: null }),
+      exam({ id: 'dc', title: 'DC Circuits - Test (EE) CG2024A' }),
       exam({ id: 'm1', title: 'Algebra - Test (MATH)', subject: 'Mathematics', topicId: 'alg' }),
     ];
     renderAt('/admin?tab=exams&subject=EE');
@@ -96,9 +96,9 @@ describe('AssignedExamsAdmin', () => {
 
   it('arranges by section instead, keeping the choice in the address', async () => {
     items = [
-      exam({ id: 'fa-t', title: 'Fault Analysis - Test (EE) CG2026A', topicId: 'psa' }),
-      exam({ id: 'pre', title: 'EE Preboard 1 (EE) CG2026A', sectionId: 'preboard', topicId: null }),
-      exam({ id: 'dc', title: 'DC Circuits - Test (EE) CG2026A' }),
+      exam({ id: 'fa-t', title: 'Fault Analysis - Test (EE) CG2024A', topicId: 'psa' }),
+      exam({ id: 'pre', title: 'EE Preboard 1 (EE) CG2024A', sectionId: 'preboard', topicId: null }),
+      exam({ id: 'dc', title: 'DC Circuits - Test (EE) CG2024A' }),
     ];
     renderAt();
     fireEvent.click(await screen.findByRole('radio', { name: 'By section' }));
@@ -230,11 +230,11 @@ describe('AssignedExamsAdmin', () => {
   });
 
   it('admin rows name the topic and part', async () => {
-    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg' })];
     renderAt();
     const row = (await screen.findByText('Algebra · Test')).closest('li');
-    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
-    expect(screen.queryByText('Test CG2026A')).toBeNull();
+    expect(within(row).getByText('CG2024A')).toBeInTheDocument();
+    expect(screen.queryByText('Test CG2024A')).toBeNull();
   });
 
   it('admin rows show the facts as chips', async () => {
@@ -263,9 +263,9 @@ describe('AssignedExamsAdmin', () => {
     const writeText = vi.fn().mockResolvedValue();
     Object.assign(navigator, { clipboard: { writeText } });
     const live = { status: 'published', publishedAt: '2026-12-17T03:00:00Z' };
-    items = [exam({ ...live, id: 'w2', title: 'EE Weekly Exam 2 (EE) CG2026A', itemCount: 100, timeLimitSecs: 21600 }), exam({ ...live, id: 'lk', title: 'Locked one', locked: true }), exam({ id: 'dr', title: 'Draft one' })];
+    items = [exam({ ...live, id: 'w2', title: 'EE Weekly Exam 2 (EE) CG2024A', itemCount: 100, timeLimitSecs: 21600 }), exam({ ...live, id: 'lk', title: 'Locked one', locked: true }), exam({ id: 'dr', title: 'Draft one' })];
     renderAt();
-    fireEvent.click(await screen.findByRole('button', { name: 'Share EE Weekly Exam 2 (EE) CG2026A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Share EE Weekly Exam 2 (EE) CG2024A' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toMatch(/^EE Weekly Exam 2.* is ready on REE\.ai: 100 items, 6 h\.\nhttps:\/\/ree-tracker\.vercel\.app\/exams\?tab=assigned&start=w2$/);
     expect(screen.queryByRole('button', { name: 'Share Locked one' })).toBeNull();
@@ -300,8 +300,8 @@ describe('AssignedExamsAdmin', () => {
     const tops = ['c1', 'psa', 'prot'];
     items = [
       ...tops.flatMap((t, i) => [
-        exam({ id: `t${i}`, title: `Mod ${i} - Test (EE) CG2026A`, topicId: t }),
-        exam({ id: `p${i}`, title: `Mod ${i} - Practice Problems (EE) CG2026A`, topicId: t, sectionId: 'practice-problems', status: 'published', publishedAt: '2026-11-18T03:00:00Z' }),
+        exam({ id: `t${i}`, title: `Mod ${i} - Test (EE) CG2024A`, topicId: t }),
+        exam({ id: `p${i}`, title: `Mod ${i} - Practice Problems (EE) CG2024A`, topicId: t, sectionId: 'practice-problems', status: 'published', publishedAt: '2026-11-18T03:00:00Z' }),
       ]),
       exam({ id: 'pre', title: 'EE Preboard 1', topicId: null, sectionId: 'preboard' }),
       exam({ id: 'm1', title: 'Transformer basics', subject: 'Mathematics', topicId: 'alg' }),

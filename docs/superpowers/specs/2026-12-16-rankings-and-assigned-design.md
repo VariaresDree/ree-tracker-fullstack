@@ -8,7 +8,7 @@ The owner reviews for the REE board with a small group (36 accounts, 23 active i
 
 1. **Rankings repeat.** The list shows the top 20, then the same 20 again as it grows.
 2. **The Assigned tab says "131 NEW" for good.** The badge never clears after the sets are seen.
-3. **Set names are hard to tell apart.** Rows like "Test CG2026A" don't say which topic they belong to. Some screens
+3. **Set names are hard to tell apart.** Rows like "Test CG2024A" don't say which topic they belong to. Some screens
    lose the title altogether.
 4. **The Assigned layout** (Admin › Assigned exams and Exams › Assigned) needs a cleaner design built around clear names.
 5. **Rankings should be their own page.** It should show who is online, how each learner compares with the others,
@@ -31,7 +31,7 @@ The owner's answers (2026-12-16):
 
 - **Bugs:** each of the three bugs is fixed, with a test that fails before the fix.
 - **Names:** every assigned set reads as "what it is" at a glance on every screen, such as "Algebra · Test", with its
-  series (CG2026A) as a chip.
+  series (CG2024A) as a chip.
 - **Rankings page:** its own page, with three tabs (Exams, Overall, This week), a "Your standing" card, online dots
   and an opt-out.
 - **Fairer ranking:** a learner can't top the Overall list with a handful of answers or by repeating questions they
@@ -89,8 +89,8 @@ The owner's answers (2026-12-16):
   - **Practice sets never leave the count.** Practice never tags a sitting, so finishing a practice set never clears
     it, although `isDone` already counts it as done.
 - **Titles:**
-  - **Rows drop the handout name.** `shortTitle` strips "Algebra - " inside a topic card, which leaves "Test CG2026A".
-    In By section view, many identical "Test CG2026A" rows sit together.
+  - **Rows drop the handout name.** `shortTitle` strips "Algebra - " inside a topic card, which leaves "Test CG2024A".
+    In By section view, many identical "Test CG2024A" rows sit together.
   - **Sitting review** (`pages/SittingReview.jsx`) says "Assigned exam review" with no title.
   - **The start sheet's heading** is "Before you start". The title is only a tiny eyebrow.
   - **Truncation on phones:** Past sittings (`DataTable`), Today's new-exam link and the Battle lobby cut the title.
@@ -206,11 +206,11 @@ The owner's answers (2026-12-16):
 
   | Title | name | part | series |
   |---|---|---|---|
-  | `Algebra - Test (MATH) CG2026A` | Algebra | Test | CG2026A |
-  | `Calculus 2 - Practice Problems 1 (MATH) CG2026A` | Calculus 2 | Practice Problems 1 | CG2026A |
+  | `Algebra - Test (MATH) CG2024A` | Algebra | Test | CG2024A |
+  | `Calculus 2 - Practice Problems 1 (MATH) CG2024A` | Calculus 2 | Practice Problems 1 | CG2024A |
   | `Algebra - Topic Check (MATH)` | Algebra | Topic Check | — |
-  | `EE Preboard 1 (EE) CG2026A` | EE Preboard 1 | — | CG2026A |
-  | `Math Weekly Exam 1 (MATH) CG2026A` | Math Weekly Exam 1 | — | CG2026A |
+  | `EE Preboard 1 (EE) CG2024A` | EE Preboard 1 | — | CG2024A |
+  | `Math Weekly Exam 1 (MATH) CG2024A` | Math Weekly Exam 1 | — | CG2024A |
   | `Quantities/units/constants (EE) - Topic Check (EE)` | Quantities/units/constants (EE) | Topic Check | — |
   | `D2026F Quiz No.1` | D2026F Quiz No.1 | — | — |
   | `P2026L Math 01 Evaluation Exam` | P2026L Math 01 Evaluation Exam | — | — |
@@ -218,7 +218,7 @@ The owner's answers (2026-12-16):
   - **Display text:** "name · part" (e.g. "Algebra · Test"), or the name alone, with the series as a small chip.
   - **Subject tags** like "(MATH)" are dropped only at the end of a segment. The "(EE)" inside a topic name stays.
   - **A test** runs every one of the 132 live titles (captured as a fixture) and checks that none comes out empty.
-- **Replaces `shortTitle`:** rows lead with the full "name · part" in every view, so "Test CG2026A" never appears on
+- **Replaces `shortTitle`:** rows lead with the full "name · part" in every view, so "Test CG2024A" never appears on
   its own.
 - **Screens fixed:**
   - **Sitting review:** shows the label and series as its heading. `sittingReview.js` gains the title (Task 7).
@@ -241,16 +241,16 @@ Built on the existing modules (`organize.js`, `useAssignedList.js`, `GroupCard`,
 │ 🔍 Search sets                                    To do ▾│
 ├──────────────────────────────────────────────────────────┤
 │ Continue                                                 │
-│  EE Preboard 1   CG2026A        34 min left   [Resume]   │
+│  EE Preboard 1   CG2024A        34 min left   [Resume]   │
 ├──────────────────────────────────────────────────────────┤
 │ Whole subject                              2 of 5 done ▸ │
-│  ● EE Preboard 1        CG2026A  Preboard · 100 · 6 h  New│
-│  ✓ EE Preboard 2        CG2026A  Preboard · 82%           │
+│  ● EE Preboard 1        CG2024A  Preboard · 100 · 6 h  New│
+│  ✓ EE Preboard 2        CG2024A  Preboard · 82%           │
 ├──────────────────────────────────────────────────────────┤
 │ Power System Analysis                      1 of 6 done ▸ │
 │  Up next: Fault Analysis · Test               [Start]    │
-│  Fault Analysis · Test           CG2026A  Test · 50 · 1.5 h│
-│  Fault Analysis · Practice Problems  CG2026A  Practice …   │
+│  Fault Analysis · Test           CG2024A  Test · 50 · 1.5 h│
+│  Fault Analysis · Practice Problems  CG2024A  Practice …   │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -415,7 +415,7 @@ Provisional (not ranked yet)
 
 - **Recipe:** the same as the preboards: transcribe, re-solve every key in Python, a FIX list, explanations in the
   app's layout, the checker, a live stem check, send as a file, update the docs.
-- **Titles:** `Math Weekly Exam <n> (MATH) CG2026A`; ESAS and EE follow the same pattern when their files come.
+- **Titles:** `Math Weekly Exam <n> (MATH) CG2024A`; ESAS and EE follow the same pattern when their files come.
 - **Placement:** section "Weekly Exam", topic "Whole subject", kind exam, published.
 - **Time:** Math 300 min, ESAS 240, EE 360.
 - **Sources:**

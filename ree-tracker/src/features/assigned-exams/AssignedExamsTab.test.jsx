@@ -107,8 +107,8 @@ describe('Exams › Assigned', () => {
       exam({ id: 't1', title: 'Trigonometry - Test', subject: 'Mathematics', topicId: 'trig' }),
       exam({ id: 'a1', title: 'Algebra - Test 1', subject: 'Mathematics', topicId: 'alg', sortOrder: 1 }),
       exam({ id: 'a2', title: 'Algebra - Evaluation', subject: 'Mathematics', topicId: 'alg', sortOrder: 0 }),
-      exam({ id: 'pb', title: 'Math Preboard 1 (MATH) CG2026A', subject: 'Mathematics', sectionId: 'preboard' }),
-      exam({ id: 'e1', title: 'Fault Analysis - Test (EE) CG2026A', subject: 'EE', topicId: 'psa' }),
+      exam({ id: 'pb', title: 'Math Preboard 1 (MATH) CG2024A', subject: 'Mathematics', sectionId: 'preboard' }),
+      exam({ id: 'e1', title: 'Fault Analysis - Test (EE) CG2024A', subject: 'EE', topicId: 'psa' }),
     ];
     renderTab();
     await screen.findByRole('heading', { level: 3, name: 'Algebra' });
@@ -140,7 +140,7 @@ describe('Exams › Assigned', () => {
       exam({ id: 'p1', title: 'Trigonometry - Practice Problems', subject: 'Mathematics', sectionId: 'practice-problems', topicId: 'trig' }),
       exam({ id: 't1', title: 'Trigonometry - Test', subject: 'Mathematics', topicId: 'trig' }),
       exam({ id: 'a1', title: 'Algebra - Test', subject: 'Mathematics', topicId: 'alg' }),
-      exam({ id: 'pb', title: 'Math Preboard 1 (MATH) CG2026A', subject: 'Mathematics', sectionId: 'preboard' }),
+      exam({ id: 'pb', title: 'Math Preboard 1 (MATH) CG2024A', subject: 'Mathematics', sectionId: 'preboard' }),
     ];
     renderTab();
     await screen.findByRole('heading', { level: 3, name: 'Algebra' });
@@ -364,11 +364,11 @@ describe('Exams › Assigned, a long list', () => {
   // EE: five syllabus topics of two sets each; Math: one.
   const big = () => [
     ...MODS.flatMap((m, i) => [
-      exam({ id: `t${i}`, title: `${m} - Test (EE) CG2026A`, topicId: `ee${i}` }),
-      exam({ id: `p${i}`, title: `${m} - Practice Problems (EE) CG2026A`, sectionId: 'practice-problems', topicId: `ee${i}` }),
+      exam({ id: `t${i}`, title: `${m} - Test (EE) CG2024A`, topicId: `ee${i}` }),
+      exam({ id: `p${i}`, title: `${m} - Practice Problems (EE) CG2024A`, sectionId: 'practice-problems', topicId: `ee${i}` }),
     ]),
     // Taken, so the list opens on EE, the first subject with something to take.
-    exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 1, best: 90, first: 90 } }),
+    exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 1, best: 90, first: 90 } }),
   ];
   function Where() {
     return <p data-testid="where">{useLocation().search}</p>;
@@ -391,7 +391,7 @@ describe('Exams › Assigned, a long list', () => {
     expect(within(circuits).queryByRole('article')).toBeNull();
     expect(circuits).toHaveTextContent('1 of 2 sets done');
     expect(circuits).toHaveTextContent('Up next: Electric Circuits 1 · Practice Problems');
-    fireEvent.click(within(circuits).getByRole('button', { name: 'Start: Electric Circuits 1 - Practice Problems (EE) CG2026A' }));
+    fireEvent.click(within(circuits).getByRole('button', { name: 'Start: Electric Circuits 1 - Practice Problems (EE) CG2024A' }));
     expect(screen.getByRole('dialog', { name: 'Electric Circuits 1 · Practice Problems' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     // Opening a card shows its sets; Open all opens every one.
@@ -448,7 +448,7 @@ describe('Exams › Assigned, a long list', () => {
   });
 
   it('searches every subject by title, topic or section, naming each card’s subject', async () => {
-    items = [...big(), exam({ id: 'fa', title: 'Fault Analysis - Test (EE) CG2026A', topicId: 'psa' })];
+    items = [...big(), exam({ id: 'fa', title: 'Fault Analysis - Test (EE) CG2024A', topicId: 'psa' })];
     renderAt();
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Search' }), { target: { value: 'algebra' } });
     expect(screen.getByText('1 set matches “algebra” in every subject.')).toBeInTheDocument();
@@ -471,13 +471,13 @@ describe('Exams › Assigned, a long list', () => {
       config: { retake: { kind: 'assigned', assignedExamId: 'a1' } }, questions: [{ id: 'q1' }, { id: 'q2' }], answers: { q1: 'A' }, endTime: Date.now() + 30 * 60 * 1000,
     }));
     renderAt();
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2026A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2024A' }));
     expect(simulatorState()).toEqual({ resumeDraft: true });
   });
 });
 
 describe('Exams › Assigned, set names', () => {
-  const ALG = () => [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
+  const ALG = () => [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg' })];
   const open = () => render(
     <MemoryRouter initialEntries={['/exams?tab=assigned']}>
       <Routes>
@@ -491,8 +491,8 @@ describe('Exams › Assigned, set names', () => {
     items = ALG();
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
-    expect(within(row).getByText('CG2026A')).toBeInTheDocument();
-    expect(screen.queryByText('Test CG2026A')).toBeNull();
+    expect(within(row).getByText('CG2024A')).toBeInTheDocument();
+    expect(screen.queryByText('Test CG2024A')).toBeNull();
   });
 
   it('the review center filter keeps one center’s sets, and Own sets the ones with no code', async () => {
@@ -500,13 +500,13 @@ describe('Exams › Assigned, set names', () => {
       ...ALG(),
       exam({ id: 'p1', title: 'Trigonometry - Review Problems (MATH) PSept2026L', subject: 'Mathematics', topicId: 'trig' }),
       exam({ id: 'o1', title: 'Algebra - Topic Check (MATH)', subject: 'Mathematics', topicId: 'alg' }),
-      ...['b', 'c', 'd', 'e'].map((id) => exam({ id, title: `Algebra drill ${id} (MATH) CG2026A`, subject: 'Mathematics', topicId: 'alg' })),
+      ...['b', 'c', 'd', 'e'].map((id) => exam({ id, title: `Algebra drill ${id} (MATH) CG2024A`, subject: 'Mathematics', topicId: 'alg' })),
     ];
     open();
     expect(await screen.findByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
     expect(screen.getByText('PSept2026L')).toBeInTheDocument();
     const picker = screen.getByRole('combobox', { name: 'Review center' });
-    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'CG2026A · 5', 'PSept2026L · 1', 'Own sets · 1']);
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'CG2024A · 5', 'PSept2026L · 1', 'Own sets · 1']);
     fireEvent.change(picker, { target: { value: 'PSept2026L' } });
     expect(screen.getByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Algebra · Test' })).toBeNull();
@@ -519,7 +519,7 @@ describe('Exams › Assigned, set names', () => {
   it('the start sheet’s heading is the set’s name', async () => {
     items = ALG();
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Start: Algebra - Test (MATH) CG2026A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: Algebra - Test (MATH) CG2024A' }));
     const sheet = screen.getByRole('dialog', { name: 'Algebra · Test' });
     expect(within(sheet).getByText('Before you start')).toBeVisible();
   });
@@ -539,7 +539,7 @@ describe('Exams › Assigned, set names', () => {
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
     expect(row).toHaveClass('relative');
-    const start = within(row).getByRole('button', { name: 'Start: Algebra - Test (MATH) CG2026A' });
+    const start = within(row).getByRole('button', { name: 'Start: Algebra - Test (MATH) CG2024A' });
     expect(start.className).toContain("after:absolute");
     expect(start.className).toContain('after:inset-0');
     // No positioned element between the row and its button would clip the overlay.
@@ -566,7 +566,7 @@ describe('Exams › Assigned, set names', () => {
   });
 
   it('a row’s pills sit on the name’s line', async () => {
-    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg' })];
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg' })];
     open();
     const row = await screen.findByRole('article', { name: 'Algebra · Test' });
     const line = within(row).getByText('Up next').closest('[data-row-line]');
@@ -582,7 +582,7 @@ describe('Exams › Assigned, set names', () => {
     const strip = (await screen.findByText('Continue where you left off')).parentElement;
     expect(strip).toHaveTextContent('Algebra · Test');
     expect(strip).not.toHaveTextContent('(MATH)');
-    expect(within(strip.parentElement).getByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2026A' })).toBeInTheDocument();
+    expect(within(strip.parentElement).getByRole('button', { name: 'Continue: Algebra - Test (MATH) CG2024A' })).toBeInTheDocument();
   });
 
   it('no row chip repeats its group’s label, in either view', async () => {
@@ -599,16 +599,16 @@ describe('Exams › Assigned, set names', () => {
   });
 
   it('the start sheet shows your best try', async () => {
-    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2026A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2024A' }));
     expect(within(screen.getByRole('dialog')).getByText('Your best: 78% · 2 tries')).toBeInTheDocument();
   });
 
   it('the start sheet lists section · topic, items, time, pass mark, then your best try', async () => {
-    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2026A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
+    items = [exam({ id: 'a1', title: 'Algebra - Test (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg', mine: { attempts: 2, best: 78, first: 64 } })];
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2026A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Take again: Algebra - Test (MATH) CG2024A' }));
     const lines = [...within(screen.getByRole('dialog')).getAllByRole('listitem')].map((li) => li.textContent.trim());
     expect(lines[0]).toContain('Test or Evaluation · Algebra');
     expect(lines[1]).toMatch(/items.*Pass mark/);

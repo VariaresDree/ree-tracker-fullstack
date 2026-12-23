@@ -186,7 +186,7 @@ the unsure ones.
 Sets for each module:
 - **Test:** items 1–50, at the handout's time.
 - **Practice Problems:** the rest, at 2 minutes an item, split when over 300 items.
-- **Titles:** `<Module> - Test (<SUBJ>) CG2026A`.
+- **Titles:** `<Module> - Test (<SUBJ>) CG2024A`.
 - **Published:** yes.
 
 **D3. Topic Check sets from the bank** for the 22 topics with no handout. The owner provides nothing for these.

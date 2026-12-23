@@ -11,7 +11,7 @@ import { signIn } from './helpers';
 const require = createRequire(import.meta.url);
 const prisma = require(path.resolve(process.cwd(), '../ree-tracker-backend/src/config/db'));
 const EXAM = 'e2e-assigned-exam';
-const TITLE = 'EE Weekly Exam 9 (EE) CG2026A';
+const TITLE = 'EE Weekly Exam 9 (EE) CG2024A';
 const ids = [1, 2, 3, 4].map((n) => `e2e-ax${n}`);
 
 const clear = async () => {

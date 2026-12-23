@@ -2,7 +2,7 @@ import { Badge } from '../../components/ui';
 import { labelText, setLabel } from './setLabel';
 
 // A set's name as "Algebra · Test", with its series (the review center's
-// code, CG2026A) as a chip beside it. The `as` element holds only the text, so aria-labelledby targets name
+// code, CG2024A) as a chip beside it. The `as` element holds only the text, so aria-labelledby targets name
 // the set without the chip.
 export default function SetTitle({ title, as: Tag = 'p', id, className = '', series = true }) {
   const label = setLabel(title);

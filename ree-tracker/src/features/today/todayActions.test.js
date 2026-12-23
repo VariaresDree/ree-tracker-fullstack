@@ -298,7 +298,7 @@ describe('today on the learner’s calendar (key dates and rest days)', () => {
 });
 
 describe('the reviewer’s next exam, and one left unfinished', () => {
-  const exam = { id: 'e 1', title: 'EE Weekly Exam 1 (EE) CG2026A', itemCount: 99, timeLimitSecs: 21600 };
+  const exam = { id: 'e 1', title: 'EE Weekly Exam 1 (EE) CG2024A', itemCount: 99, timeLimitSecs: 21600 };
 
   it('takes the mock’s place, and opens its Start sheet', () => {
     const actions = buildTodayActions({ daily: { done: 10, target: 50 }, exam });
