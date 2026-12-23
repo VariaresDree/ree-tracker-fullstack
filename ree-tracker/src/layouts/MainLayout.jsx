@@ -34,8 +34,8 @@ export default function MainLayout({ children }) {
   // A new page starts at its top — or at the section a link points to
   // (/account#offline). The router keeps the old scroll position otherwise.
   // Pages are lazy, so the section is often not there yet when this runs: it
-  // waits (up to 3 s) for it to mount. It used to look once, find nothing and
-  // leave the page at the top.
+  // waits for it to mount, 10 s at most (a sleeping server), and stays with it for
+  // a moment as what's above fills in. The learner scrolling or typing ends that.
   //
   // On a change of page, focus moves to the page itself, so a keyboard or
   // screen-reader user starts at its heading instead of on the link that led
@@ -55,13 +55,24 @@ export default function MainLayout({ children }) {
       target.scrollIntoView?.({ block: 'start' });
       return true;
     };
-    if (scrollToSection() || typeof MutationObserver === 'undefined') return undefined;
+    let found = scrollToSection();
+    if (typeof MutationObserver === 'undefined') return undefined;
+    let timer;
     const observer = new MutationObserver(() => {
-      if (scrollToSection()) { observer.disconnect(); clearTimeout(timer); }
+      if (!scrollToSection() || found) return;
+      found = true;
+      clearTimeout(timer);
+      timer = setTimeout(stop, 1500);
     });
+    const stop = () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.removeEventListener(type, stop);
+    };
     observer.observe(document.getElementById('main-content') || document.body, { childList: true, subtree: true });
-    const timer = setTimeout(() => observer.disconnect(), 3000);
-    return () => { observer.disconnect(); clearTimeout(timer); };
+    for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.addEventListener(type, stop, { passive: true });
+    timer = setTimeout(stop, found ? 1500 : 10_000);
+    return stop;
   }, [location.pathname, location.hash]);
 
   // Offsets for sticky children, set by the layout that knows its chrome.
@@ -93,6 +104,8 @@ export default function MainLayout({ children }) {
       {/* First stop for a keyboard user: past the navigation, straight to the page. */}
       <a
         href="#main-content"
+        // Focus only: as an address it would replace the section a page is open at (/account#offline).
+        onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus?.(); }}
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-[var(--radius-default)] focus:bg-surface focus:text-textMain focus:border focus:border-[var(--accent)]"
       >
         Skip to main content

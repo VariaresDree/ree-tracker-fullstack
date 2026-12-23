@@ -10,7 +10,7 @@ const RULES = ['heading-order', 'page-has-heading-one', 'color-contrast'];
 
 // The dark themes. Paper and Light are checked throughout the other specs.
 const DARK_THEMES = { Midnight: 'midnight', Cyberpunk: 'cyberpunk', Retrowave: 'retrowave', Forest: 'forest', Ocean: 'ocean', Phosphor: 'terminal', Organs: 'organs', Math: 'math', Electrical: 'electrical' };
-const MAIN_SCREENS = ['/', '/practice', '/exams?tab=mock', '/progress?tab=overview', '/library?tab=handouts', '/account'];
+const MAIN_SCREENS = ['/', '/practice', '/exams?tab=mock', '/progress?tab=overview', '/library?tab=handouts', '/account#profile', '/account#offline'];
 
 const scan = async (page: Page, label: string, found: string[]) => {
   await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});

@@ -16,6 +16,7 @@ import { Badge, Grid, KpiTile, Panel, SegmentedControl } from '../../components/
 import { ArrowRight, AudioWaveform } from '../../components/ui/icons';
 import { SkeletonChart } from '../../components/SkeletonLoaders';
 import { TrajectoryCard } from '../analytics/TrajectoryCard';
+import LazyMount from '../reference/LazyMount';
 import Achievements from './Achievements';
 import AiBoardReport from './AiBoardReport';
 import JourneyCard from './JourneyCard';
@@ -36,13 +37,20 @@ export default function OverviewTab({ stats, kpi, today }) {
   const theta = Number(stats?.irt?.theta || 0);
   const week = today ? weeklyAnswers(stats?.activityCalendar, today) : null;
 
+  // /progress?tab=overview#achievements: where Settings used to have them. Read only once
+  // they're near the screen, since they ask the server for two more things.
+  const reached = <div id="achievements" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><LazyMount estimate={560}><Achievements /></LazyMount></div>;
+
   if (stats && !kpi.answered) {
     return (
-      <NothingYet
-        icon={AudioWaveform}
-        title="Your progress starts with your first answer"
-        description="Your accuracy, pace, ability trend and pass forecast appear here as you practise."
-      />
+      <div className="flex flex-col gap-6">
+        <NothingYet
+          icon={AudioWaveform}
+          title="Your progress starts with your first answer"
+          description="Your accuracy, pace, ability trend and pass forecast appear here as you practise."
+        />
+        {reached}
+      </div>
     );
   }
 
@@ -84,8 +92,7 @@ export default function OverviewTab({ stats, kpi, today }) {
 
       <JourneyCard today={today} />
 
-      {/* /progress?tab=overview#achievements: where Settings used to have them. */}
-      <div id="achievements" className="scroll-mt-20"><Achievements /></div>
+      {reached}
 
       <Link
         to="/exams?tab=history"

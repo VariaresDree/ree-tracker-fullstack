@@ -20,6 +20,7 @@ export const SCREENS = [
   ...tabs('/progress', ['overview', 'topics', 'topics&view=syllabus', 'weak-spots', 'weak-spots&view=confidence', 'habits', 'plan']),
   ...tabs('/library', ['handouts', 'files', 'quizzes', 'lessons', 'formulas', 'conversion', 'notebook', 'bookmarks']),
   '/account',
+  ...['profile', 'appearance', 'notifications', 'offline', 'data', 'security'].map((section) => `/account#${section}`),
   ...tabs('/admin', ['questions', 'exams', 'explanations', 'references', 'syllabus', 'handouts', 'ai', 'health']),
   '/admin?tab=exams&exam=new',
   ...['add', 'add&how=import', 'add&how=file', 'add&how=manual', 'review', 'fix', 'tag', 'reports'].map((view) => `/admin?tab=questions&view=${view}`),

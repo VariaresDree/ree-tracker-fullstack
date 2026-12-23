@@ -1,6 +1,7 @@
 // src/features/account/StorageSettings.test.jsx
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import * as idb from 'idb-keyval';
 import { addDeviceFile } from '../../services/deviceFiles';
 import StorageSettings from './StorageSettings';
@@ -40,7 +41,7 @@ describe('Storage', () => {
     await addDeviceFile('u1', new Blob(['a'.repeat(2048)]), { name: 'mine', kind: 'text' });
     await addDeviceFile('u1', new Blob(['a'.repeat(1024)]), { name: 'h', kind: 'pdf', source: { kind: 'handout', materialId: 'm', url: 'u' } });
     idb.__data.set('u1:quiz:file:1', { file: new Blob(['q'.repeat(512)]) });
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     const list = await screen.findByRole('list', { name: 'What’s using it' });
     expect(within(list).getByText('My files (1)').parentElement).toHaveTextContent('2.0 KB');
     expect(within(list).getByText('Saved handouts (1)').parentElement).toHaveTextContent('1.0 KB');
@@ -53,13 +54,13 @@ describe('Storage', () => {
 
   it('another account’s files aren’t counted', async () => {
     await addDeviceFile('u2', new Blob(['a'.repeat(2048)]), { name: 'theirs', kind: 'text' });
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     const list = await screen.findByRole('list', { name: 'What’s using it' });
     expect(within(list).getByText('My files').parentElement).toHaveTextContent('0 B');
   });
 
   it('says when it isn’t protected, and can ask', async () => {
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Not protected')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ask the browser to protect it' }));
     expect(await screen.findByText('Protected')).toBeInTheDocument();
@@ -68,27 +69,27 @@ describe('Storage', () => {
 
   it('says when the browser refuses', async () => {
     setStorage({ persist: vi.fn(async () => false) });
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the browser to protect it' }));
     expect(await screen.findByRole('status')).toHaveTextContent('The browser said no for now');
   });
 
   it('copes with a browser that won’t say anything', async () => {
     Object.defineProperty(navigator, 'storage', { configurable: true, value: undefined });
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     expect(await screen.findByText('This browser doesn’t say how much it allows.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('on an iPhone not installed, says how to stop Safari clearing it', async () => {
     const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     expect(await screen.findByText(/Safari can clear data after seven days/)).toBeInTheDocument();
     ua.mockRestore();
   });
 
   it('says plainly where each kind of data lives, and what isn’t encrypted', async () => {
-    render(<StorageSettings />);
+    render(<StorageSettings />, { wrapper: MemoryRouter });
     const where = await screen.findByRole('list', { name: 'Where your data lives' });
     expect(within(where).getByText('My files').parentElement).toHaveTextContent('This device only');
     expect(within(where).getByText('Answers, ratings, notes, plans').parentElement).toHaveTextContent('Your account');

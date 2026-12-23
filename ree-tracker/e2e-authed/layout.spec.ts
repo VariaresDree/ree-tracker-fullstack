@@ -9,7 +9,7 @@ import { signIn } from './helpers';
 
 const sidewaysOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const todaysLoop = (page: Page) => page.getByRole('region', { name: "Start today's loop" }); // Today's "Up next" hero
-const SCREENS = ['/', '/practice', '/exams', '/progress', '/library', '/account', '/simulator', '/focus'];
+const SCREENS = ['/', '/practice', '/exams', '/progress', '/library', '/account', '/account#profile', '/account#offline', '/account#data', '/account#security', '/simulator', '/focus'];
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);

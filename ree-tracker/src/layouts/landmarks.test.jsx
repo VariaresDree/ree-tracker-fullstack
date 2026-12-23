@@ -11,7 +11,7 @@
 //     nowhere (the tailwindcss-animate plugin was never installed).
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter, Link, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -79,6 +79,18 @@ describe('MainLayout landmarks', () => {
         expect(scrolled).not.toHaveBeenCalled();
         await act(() => new Promise((r) => setTimeout(r, 60)));
         expect(scrolled).toHaveBeenCalled();
+    });
+
+    it('Skip to main content moves the keyboard and leaves the address alone', () => {
+        const Where = () => <p data-testid="hash">{useLocation().hash}</p>;
+        window.history.replaceState(null, '', '/account#offline');
+        render(<BrowserRouter><MainLayout><Where /></MainLayout></BrowserRouter>);
+        fireEvent.click(screen.getByRole('link', { name: 'Skip to main content' }));
+        expect(document.activeElement).toBe(screen.getByRole('main'));
+        // It used to become #main-content, and Settings then showed another page.
+        expect(window.location.hash).toBe('#offline');
+        expect(screen.getByTestId('hash')).toHaveTextContent('#offline');
+        window.history.replaceState(null, '', '/');
     });
 
     it('<main> does not capture sticky children', () => {

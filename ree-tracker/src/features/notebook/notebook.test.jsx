@@ -45,8 +45,8 @@ function PracticeProbe() {
   practiceState = useLocation().state;
   return <p>practice-page</p>;
 }
-const renderAt = (ui) => render(
-  <MemoryRouter>
+const renderAt = (ui, url = '/') => render(
+  <MemoryRouter initialEntries={[url]}>
     <Routes>
       <Route path="/" element={ui} />
       <Route path="/practice" element={<PracticeProbe />} />
@@ -117,6 +117,13 @@ describe('notes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
     await waitFor(() => expect(toastFn.error).toHaveBeenCalled());
     expect(screen.getByText('keep me')).toBeInTheDocument();
+  });
+
+  it('?view=reports opens the questions you reported, which were in Settings', async () => {
+    apiRequest.mockResolvedValue({ items: [{ id: 'r1', stem: 'Find the current', createdAt: '2026-12-18', resolvedAt: '2026-12-20', resolution: 'fixed', seenAt: '2026-12-21' }] });
+    renderAt(<NotebookTab currentUser={{ uid: 'user-A' }} isOnline />, '/?tab=notebook&view=reports');
+    expect(screen.getByRole('radio', { name: 'Reports' })).toBeChecked();
+    expect(await screen.findByText('Find the current')).toBeInTheDocument();
   });
 
   it('My notes lists every note with what it is on, and filters by kind', async () => {

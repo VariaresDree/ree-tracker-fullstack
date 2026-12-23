@@ -1,8 +1,8 @@
 // Settings: a list of short pages, addressed by the section links the rest of the app
 // already uses, and nothing typed in one is lost by looking at another.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { expectNoSkippedLevels } from '../test/headings';
 
@@ -45,11 +45,20 @@ const at = (url = '/account') => render(
     </Routes>
   </MemoryRouter>,
 );
+const Leave = () => { const go = useNavigate(); return <button type="button" onClick={() => go(-1)}>back</button>; };
 const list = () => screen.getByRole('navigation', { name: 'Settings' });
 const row = (name) => within(list()).getByRole('link', { name: new RegExp(`^${name}\\b`) });
 const where = () => screen.getByTestId('where').textContent;
 
-beforeEach(() => { storeState = { ...storeState, stats: null }; auth.isAdmin = false; localStorage.clear(); });
+// A desktop, unless a test makes it a phone.
+let wide = true;
+const realMatch = window.matchMedia;
+afterEach(() => { window.matchMedia = realMatch; });
+
+beforeEach(() => {
+  wide = true;
+  window.matchMedia = (query) => ({ matches: wide && query.includes('1024'), media: query, addEventListener() {}, removeEventListener() {} });
+  storeState = { ...storeState, stats: null }; auth.isAdmin = false; localStorage.clear(); });
 
 describe('Settings', () => {
   it('lists six pages, each with a word on what it holds', () => {
@@ -59,20 +68,48 @@ describe('Settings', () => {
     expect(rows.map((r) => r.match(/^(You|Look|Alerts and privacy|Offline and storage|Your data|Sign-in)\b/)?.[1])).toEqual(['You', 'Look', 'Alerts and privacy', 'Offline and storage', 'Your data', 'Sign-in']);
     expect(row('You')).toHaveTextContent(/days to your exam/);
     expect(row('Look')).toHaveTextContent('Light');
+    expect(row('You')).toHaveAttribute('aria-current', 'page');
     expect(row('Sign-in')).toHaveTextContent('rey@example.com');
   });
 
-  it('on a phone the list comes alone, then a page alone with a way back', () => {
+  it('a phone shows the list alone, then the page alone, then the list again with the keyboard where it was', () => {
+    wide = false;
     at();
-    // Which one a phone hides is CSS: the list until a page is picked, then the page.
-    expect(list().className).not.toMatch(/max-lg:hidden/);
-    expect(screen.getByTestId('settings-page').className).toMatch(/max-lg:hidden/);
+    // Nothing is open yet, so nothing is loaded for it or called the current page.
+    expect(screen.queryByText('profile stub')).toBeNull();
+    expect(row('You')).not.toHaveAttribute('aria-current');
     fireEvent.click(row('Look'));
     expect(where()).toBe('/account#appearance');
-    expect(list().className).toMatch(/max-lg:hidden/);
-    expect(screen.getByTestId('settings-page').className).not.toMatch(/max-lg:hidden/);
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull();
+    expect(screen.getByText('theme stub')).toBeVisible();
     fireEvent.click(screen.getByRole('link', { name: 'All settings' }));
     expect(where()).toBe('/account');
+    expect(screen.getByText('theme stub')).not.toBeVisible();
+    expect(document.activeElement).toBe(row('Look'));
+  });
+
+  it('on a phone, going in and out of pages leaves one step back out of Settings', () => {
+    wide = false;
+    render(
+      <MemoryRouter initialEntries={['/before', '/account']}>
+        <Where /><Leave />
+        <Routes><Route path="/account" element={<Account />} /><Route path="*" element={<p>elsewhere</p>} /></Routes>
+      </MemoryRouter>,
+    );
+    for (const name of ['Look', 'Sign-in']) {
+      fireEvent.click(row(name));
+      fireEvent.click(screen.getByRole('link', { name: 'All settings' }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    expect(where()).toBe('/before');
+  });
+
+  it('opened from elsewhere, All settings is the list, not wherever that was', () => {
+    wide = false;
+    at('/account#offline');
+    fireEvent.click(screen.getByRole('link', { name: 'All settings' }));
+    expect(where()).toBe('/account');
+    expect(row('You')).toBeInTheDocument();
   });
 
   it.each([
@@ -113,7 +150,7 @@ describe('Settings', () => {
   it('opening a page puts the keyboard on it', () => {
     at();
     fireEvent.click(row('Your data'));
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Your data settings' }));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Settings: Your data' }));
   });
 
   it('what’s typed on one page is there after a look at another, and stats arriving don’t wipe it', () => {

@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AVATAR_PICTURES, AVATAR_TINTS } from '@ree/shared/profile';
 
@@ -32,6 +32,7 @@ const { default: Avatar } = await import('../../components/Avatar');
 const { TINTS } = await import('../../components/avatarTints');
 const { default: ProfileCard } = await import('./ProfileCard');
 const { default: ProfileForm } = await import('./ProfileForm');
+const { requestRefetch } = await import('../../services/connection');
 
 const ANA = { uid: 'ana', displayName: 'Ana', avatar: 'pic:owl', bio: 'EE from Cebu', school: 'USC', examMonth: '2027-04', rank: 4 };
 beforeEach(() => {
@@ -235,6 +236,16 @@ describe('ProfileForm', () => {
     await waitFor(() => expect(auth.updateDisplayName).toHaveBeenCalledWith('Rey S.'));
     await waitFor(() => expect(bio).toHaveValue('EE reviewee'));
     expect(screen.queryByRole('button', { name: 'Save profile' })).toBeNull();
+  });
+
+  it('asks for the profile again on reconnecting, and says so meanwhile', async () => {
+    apiRequest.mockRejectedValueOnce(new Error('[OFFLINE]'));
+    wrap(<ProfileForm />);
+    expect(await screen.findByText(/They’ll come once you’re connected/)).toBeInTheDocument();
+    apiRequest.mockResolvedValue(saved);
+    act(() => requestRefetch());
+    await waitFor(() => expect(screen.getByLabelText('Bio')).toHaveValue('Hello'));
+    expect(screen.queryByText(/They’ll come once/)).toBeNull();
   });
 
   it('an account with no name can still save a bio', async () => {

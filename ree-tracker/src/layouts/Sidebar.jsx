@@ -144,7 +144,7 @@ export default function Sidebar() {
         <Link
           to="/account"
           aria-current={active === 'account' ? 'page' : undefined}
-          title={collapsed ? 'Account' : undefined}
+          title={collapsed ? 'Settings' : undefined}
           className={cn(
             // The shape and inset per mode, not both at once: cn() doesn't
             // merge, so the collapsed `rounded-full p-0` lost to the shared
@@ -158,11 +158,11 @@ export default function Sidebar() {
         >
           <Avatar name={currentUser?.displayName || currentUser?.email} avatar={avatar} />
           {collapsed ? (
-            <span className="sr-only">Account</span>
+            <span className="sr-only">Settings</span>
           ) : (
             <span className="flex flex-col overflow-hidden min-w-0">
               <span className="text-sm font-semibold text-textMain truncate">{name}</span>
-              <span className="text-micro text-muted2 mt-0.5">Account &amp; settings</span>
+              <span className="text-micro text-muted2 mt-0.5">Settings</span>
             </span>
           )}
         </Link>

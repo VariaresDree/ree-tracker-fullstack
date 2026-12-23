@@ -8,9 +8,10 @@
 // written with PUT /api/user/settings. Online only: offline it says so and the
 // switch stays where it was. If the profile can't be read, the switch stays
 // disabled and a line says why.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { apiRequest } from '../../services/dbQueries';
+import { useReconnectKey } from '../../hooks/useConnection';
 import { Switch } from '../../components/ui';
 
 export default function PrivacySettings() {
@@ -19,13 +20,17 @@ export default function PrivacySettings() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Asked again on reconnecting, until it has come.
+  const reconnect = useReconnectKey();
+  const loaded = useRef(false);
   useEffect(() => {
+    if (loaded.current) return undefined;
     let live = true;
     apiRequest('/api/user/profile')
-      .then((p) => { if (live) setOn(p?.user?.showPresence !== false); })
+      .then((p) => { if (live) { loaded.current = true; setLoadFailed(false); setOn(p?.user?.showPresence !== false); } })
       .catch(() => { if (live) setLoadFailed(true); });
     return () => { live = false; };
-  }, []);
+  }, [reconnect]);
 
   const toggle = async () => {
     if (on === null || busy) return;

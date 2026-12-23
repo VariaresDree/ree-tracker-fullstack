@@ -8,7 +8,7 @@
 // The placement result and Today's first-run card reuse it (`onSaved`,
 // `submitLabel`), and there it can also make the study plan the placement
 // prompt promises (`offerPlan`). Offline, the plan is queued on the device.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useShallow } from 'zustand/react/shallow';
 import { apportionItems, DEFAULT_SYLLABUS_WEIGHTS } from '@ree/shared';
@@ -39,7 +39,9 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
   const split = validTarget ? apportionItems(target, DEFAULT_SYLLABUS_WEIGHTS) : null;
   const days = examDate ? daysToExam(examDate) : null;
 
+  // Undoing an edit counts as no edit, so a value saved elsewhere can come in again.
   const changed = examDate !== start.examDate || dailyTarget !== start.dailyTarget || makePlan !== start.makePlan;
+  useEffect(() => { onDirtyChange?.(changed); }, [changed, onDirtyChange]);
 
   const save = async (e) => {
     e.preventDefault();
@@ -51,15 +53,16 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
     setSaving(true);
     try {
       const saved = await saveExamConfig({ examDate: examDate || null, dailyTarget: target });
-      onDirtyChange?.(false);
-      setStart({ examDate, dailyTarget, makePlan });
       let planned = null;
       // The plan needs the date and a connection; the exam plan itself doesn't.
-      if (offerPlan && makePlan && examDate && days > 0 && !saved?.queued) {
-        planned = await generateStudyPlan(examDate, planTopics(dynamicTOS)).catch(() => null);
-      }
-      if (saved?.queued) toast.success('Saved on this device. It syncs when you reconnect.');
+      const wantsPlan = offerPlan && makePlan && !!examDate && days > 0;
+      if (wantsPlan && !saved?.queued) planned = await generateStudyPlan(examDate, planTopics(dynamicTOS)).catch(() => null);
+      // Made once: the box comes off. Not made: it stays on, and still to be saved, so Save tries again.
+      if (planned) setMakePlan(false);
+      setStart({ examDate, dailyTarget, makePlan: wantsPlan ? false : makePlan });
+      if (saved?.queued) toast.success(wantsPlan ? 'Saved on this device. Save again once you’re online to make the study plan.' : 'Saved on this device. It syncs when you reconnect.');
       else if (planned) toast.success(`Exam plan saved, and ${planned.tasksCreated} study tasks added to Progress › Study plan.`);
+      else if (wantsPlan) toast.error('Exam plan saved, but the study plan couldn’t be made. Save again to retry.');
       else toast.success('Exam plan saved.');
       onSaved?.({ examDate: examDate || null, dailyTarget: target, planned: !!planned });
     } catch {
@@ -70,17 +73,17 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
   };
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <form onSubmit={save} noValidate className="@container flex flex-col gap-4">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <FormField label="Exam date" hint={days == null ? 'The first of the board’s two days. Not set yet. Clear the date to remove it.' : days > 1 ? `${days} days to go` : days === 1 ? '1 day to go' : days === 0 ? 'Today, day one' : days === -1 ? 'Today, day two' : 'This date has passed'}>
-          <Input type="date" value={examDate} onChange={(e) => { setExamDate(e.target.value); onDirtyChange?.(true); }} />
+          <Input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
         </FormField>
         <FormField
           label="Daily target"
           hint={split ? `Questions a day — Mathematics ${split.Mathematics} · ESAS ${split.ESAS} · EE ${split.EE}` : `Questions a day (${MIN_TARGET}–${MAX_TARGET})`}
           error={error || undefined}
         >
-          <Input type="number" inputMode="numeric" min={MIN_TARGET} max={MAX_TARGET} value={dailyTarget} onChange={(e) => { setDailyTarget(e.target.value); onDirtyChange?.(true); }} />
+          <Input type="number" inputMode="numeric" min={MIN_TARGET} max={MAX_TARGET} value={dailyTarget} onChange={(e) => setDailyTarget(e.target.value)} />
         </FormField>
       </div>
       {offerPlan && (

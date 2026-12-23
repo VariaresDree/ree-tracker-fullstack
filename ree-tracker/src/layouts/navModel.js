@@ -30,7 +30,7 @@ export const PRIMARY_NAV = [
   { id: 'library', to: '/library', label: 'Library', icon: Library, desc: 'Handouts, formula cards, notebook', segments: ['library', 'materials'] },
 ];
 
-export const ACCOUNT_NAV = { id: 'account', to: '/account', label: 'Account', icon: User, segments: ['account', 'profile'] };
+export const ACCOUNT_NAV = { id: 'account', to: '/account', label: 'Settings', icon: User, segments: ['account', 'profile'] };
 export const ADMIN_NAV = { id: 'admin', to: '/admin', label: 'Admin', icon: ShieldCheck, segments: ['admin'] };
 
 const ALL = [...PRIMARY_NAV, ACCOUNT_NAV, ADMIN_NAV];

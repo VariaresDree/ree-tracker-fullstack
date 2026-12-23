@@ -75,6 +75,35 @@ describe('ExamPlanForm — the one editor for the exam date and daily target', (
         expect(screen.getByRole('button', { name: 'Save exam plan' })).toBeInTheDocument();
     });
 
+    it('a study plan that couldn’t be made can be tried again, and one made isn’t made twice', async () => {
+        const { stats } = state;
+        state.stats = { examDate: '2099-04-01', dailyTarget: 50 };
+        render(<ExamPlanForm offerPlan saveWhenChanged />);
+        const box = screen.getByRole('checkbox', { name: /Plan my weeks/ });
+        fireEvent.click(box);
+        generateStudyPlan.mockRejectedValueOnce(new Error('asleep'));
+        fireEvent.click(screen.getByRole('button', { name: 'Save exam plan' }));
+        await waitFor(() => expect(generateStudyPlan).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Save exam plan' })).toBeEnabled());
+        expect(box).toBeChecked();
+        generateStudyPlan.mockResolvedValueOnce({ tasksCreated: 12 });
+        fireEvent.click(screen.getByRole('button', { name: 'Save exam plan' }));
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Save exam plan' })).toBeNull());
+        expect(box).not.toBeChecked();
+        state.stats = stats;
+    });
+
+    it('an edit undone is no edit: a value saved elsewhere can come in again', () => {
+        const dirty = vi.fn();
+        render(<ExamPlanForm onDirtyChange={dirty} />);
+        const target = screen.getByLabelText('Daily target');
+        const was = target.value;
+        fireEvent.change(target, { target: { value: '60' } });
+        expect(dirty).toHaveBeenLastCalledWith(true);
+        fireEvent.change(target, { target: { value: was } });
+        expect(dirty).toHaveBeenLastCalledWith(false);
+    });
+
     it('shows the per-subject split of the target', () => {
         render(<ExamPlanForm />);
         expect(screen.getByText(/Mathematics 12 · ESAS 15 · EE 23/)).toBeInTheDocument();

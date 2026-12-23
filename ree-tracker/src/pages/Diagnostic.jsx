@@ -313,7 +313,7 @@ function PlacementResult({ result, sessionId }) {
           default, with the study plan the placement prompt promised. */}
       <Card elevated padding="md" className="flex flex-col gap-3">
         <CardTitle>Your exam plan</CardTitle>
-        <p className="text-sm text-muted2">Your exam date sets the countdown and the study plan. You can change both in Account any time.</p>
+        <p className="text-sm text-muted2">Your exam date sets the countdown and the study plan. You can change both in Settings any time.</p>
         <ExamPlanForm offerPlan />
       </Card>
 
