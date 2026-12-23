@@ -394,15 +394,15 @@ cleanup. Parts B (layout) and C (Rankings page) get their own plans once this PR
 
     | title | name | part | series | subject |
     |---|---|---|---|---|
-    | `Algebra - Test (MATH) CG2026A` | Algebra | Test | CG2026A | MATH |
-    | `Calculus 2 - Practice Problems 1 (MATH) CG2026A` | Calculus 2 | Practice Problems 1 | CG2026A | MATH |
+    | `Algebra - Test (MATH) CG2024A` | Algebra | Test | CG2024A | MATH |
+    | `Calculus 2 - Practice Problems 1 (MATH) CG2024A` | Calculus 2 | Practice Problems 1 | CG2024A | MATH |
     | `Algebra - Topic Check (MATH)` | Algebra | Topic Check | null | MATH |
-    | `EE Preboard 1 (EE) CG2026A` | EE Preboard 1 | null | CG2026A | EE |
-    | `Math Weekly Exam 1 (MATH) CG2026A` | Math Weekly Exam 1 | null | CG2026A | MATH |
+    | `EE Preboard 1 (EE) CG2024A` | EE Preboard 1 | null | CG2024A | EE |
+    | `Math Weekly Exam 1 (MATH) CG2024A` | Math Weekly Exam 1 | null | CG2024A | MATH |
     | `Quantities/units/constants (EE) - Topic Check (EE)` | Quantities/units/constants (EE) | Topic Check | null | EE |
     | `D2026F Quiz No.1` | D2026F Quiz No.1 | null | null | null |
     | `P2026L Math 01 Evaluation Exam` | P2026L Math 01 Evaluation Exam | null | null | null |
-    | `Fault Analysis – Test (EE) CG2026A` (en dash) | Fault Analysis | Test | CG2026A | EE |
+    | `Fault Analysis – Test (EE) CG2024A` (en dash) | Fault Analysis | Test | CG2024A | EE |
     | `''` and `null` | `''` → name `''` | null | null | null |
 
   - `labelText`: "Algebra · Test" and "EE Preboard 1".
@@ -456,8 +456,8 @@ cleanup. Parts B (layout) and C (Rankings page) get their own plans once this PR
 
 - [ ] **Step 1: Write the failing tests**
   - `AssignedExamsTab.test.jsx`:
-    - `rows name the topic and part`: a set titled "Algebra - Test (MATH) CG2026A" renders "Algebra · Test" and a
-      "CG2026A" chip, and no text equal to "Test CG2026A".
+    - `rows name the topic and part`: a set titled "Algebra - Test (MATH) CG2024A" renders "Algebra · Test" and a
+      "CG2024A" chip, and no text equal to "Test CG2024A".
     - `Up next names the set in full`: "Up next: Algebra · Test".
     - `the start sheet's heading is the set's name`: after Start, the dialog is named "Algebra · Test" and
       "Before you start" is visible as its small line.
@@ -510,7 +510,7 @@ cleanup. Parts B (layout) and C (Rankings page) get their own plans once this PR
   - `sittingReviewRoute.test.js`: `the review names the assigned set` (`config.assignedExamTitle` →
     `body.session.title`); `an ordinary mock has no title` → `null`.
   - `SittingReview.test.jsx`: `an assigned sitting's heading is the set's name`: level-1 heading "Algebra · Test", with
-    a "CG2026A" chip.
+    a "CG2024A" chip.
   - `SimulatorActive.test.jsx`: the assigned header reads "Preboard · EE Preboard 1".
   - `MockBoardAnalytics.test.jsx`: the Past sittings row reads "Assigned · Algebra · Test".
   - `BattleLobby.test.jsx`: the assigned badge reads "Assigned: Algebra · Test", and its element has class

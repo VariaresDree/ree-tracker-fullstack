@@ -286,7 +286,7 @@ describe('the lobby says how the battle is set up', () => {
   });
 
   it('an assigned set is named in full, wrapping rather than truncating', () => {
-    socketState = { ...base(), battleConfig: { config: { mode: 'assigned', title: 'Algebra - Test (MATH) CG2026A', subject: 'MATH' }, questionCount: 20, timeLimitSecs: 1800 } };
+    socketState = { ...base(), battleConfig: { config: { mode: 'assigned', title: 'Algebra - Test (MATH) CG2024A', subject: 'MATH' }, questionCount: 20, timeLimitSecs: 1800 } };
     renderAt();
     const badge = screen.getByText('Assigned: Algebra · Test');
     expect(badge).toHaveClass('line-clamp-2');

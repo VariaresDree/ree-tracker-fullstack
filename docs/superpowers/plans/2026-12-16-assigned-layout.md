@@ -87,7 +87,7 @@ this plan covers only what is left.
     locked/upcoming/closed alone, closed with mine (both pills, score first), locked with next (Locked only); `rowChips`
     with and without `place`, timed and practice.
   - `AssignedExamsTab.test.jsx`:
-    - `a row reads name and status on one line, facts on the next`: a set "Algebra - Test (MATH) CG2026A" in a topic
+    - `a row reads name and status on one line, facts on the next`: a set "Algebra - Test (MATH) CG2024A" in a topic
       card shows "Algebra · Test", a "Test or Evaluation" chip, "50 items" and "1 h 30 min timed".
     - `the whole row starts the set`: clicking the row's name text opens "Before you start" for it.
     - `Review last try still opens the review`: with `mine.lastSessionId`, clicking the link navigates to the review,

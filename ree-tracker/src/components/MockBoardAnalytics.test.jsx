@@ -90,7 +90,7 @@ describe('MockBoardAnalytics', () => {
   });
 
   it('names an assigned sitting by its set in Past sittings', async () => {
-    fetchMockHistory.mockResolvedValue([{ ...ROWS[1], id: 'a2', kind: 'assigned', assignedExamId: 'x1', assignedExamTitle: 'Algebra - Test (MATH) CG2026A' }]);
+    fetchMockHistory.mockResolvedValue([{ ...ROWS[1], id: 'a2', kind: 'assigned', assignedExamId: 'x1', assignedExamTitle: 'Algebra - Test (MATH) CG2024A' }]);
     render(<MockBoardAnalytics />);
     expect((await screen.findAllByText('Assigned · Algebra · Test')).length).toBeGreaterThan(0);
   });

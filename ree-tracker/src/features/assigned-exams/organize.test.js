@@ -18,14 +18,14 @@ const ctx = { sections: SECTIONS, syllabus: SYLLABUS };
 const set = (title, sectionId, topicId, over = {}) => ({ id: title, title, subject: 'EE', sectionId, topicId, sortOrder: 0, ...over });
 
 const EE = [
-  set('Transmission Line - Practice Problems (EE) CG2026A', 'practice-problems', 'psa'),
-  set('Fault Analysis - Practice Problems (EE) CG2026A', 'practice-problems', 'psa'),
+  set('Transmission Line - Practice Problems (EE) CG2024A', 'practice-problems', 'psa'),
+  set('Fault Analysis - Practice Problems (EE) CG2024A', 'practice-problems', 'psa'),
   set('Power System Analysis - Topic Check (EE)', 'topic-check', 'psa'),
-  set('Fault Analysis - Test (EE) CG2026A', 'test-or-evaluation', 'psa'),
-  set('Transmission Line - Test (EE) CG2026A', 'test-or-evaluation', 'psa'),
-  set('EE Preboard 2 (EE) CG2026A', 'preboard', null),
-  set('EE Preboard 1 (EE) CG2026A', 'preboard', null),
-  set('DC Circuits - Test (EE) CG2026A', 'test-or-evaluation', 'c1'),
+  set('Fault Analysis - Test (EE) CG2024A', 'test-or-evaluation', 'psa'),
+  set('Transmission Line - Test (EE) CG2024A', 'test-or-evaluation', 'psa'),
+  set('EE Preboard 2 (EE) CG2024A', 'preboard', null),
+  set('EE Preboard 1 (EE) CG2024A', 'preboard', null),
+  set('DC Circuits - Test (EE) CG2024A', 'test-or-evaluation', 'c1'),
   set('Old drill', null, 'gone-topic'),
 ];
 
@@ -62,7 +62,7 @@ describe('byTopic', () => {
     ]);
     expect(psa.exams.map((e) => e.title)).toEqual(psa.groups.flatMap((g) => g.exams.map((e) => e.title)));
     expect(blocks[0].groups.map((g) => g.name)).toEqual(['Preboard', 'Unsorted']);
-    expect(blocks[0].groups[0].exams.map((e) => e.title)).toEqual(['EE Preboard 1 (EE) CG2026A', 'EE Preboard 2 (EE) CG2026A']);
+    expect(blocks[0].groups[0].exams.map((e) => e.title)).toEqual(['EE Preboard 1 (EE) CG2024A', 'EE Preboard 2 (EE) CG2024A']);
   });
 
   it('follows the admin’s order before the titles', () => {
@@ -138,19 +138,19 @@ describe('nextSet: a test waits for its own practice problems', () => {
   const next = (...exams) => nextSet(exams, sectionOf)?.title;
 
   it('offers the same name and review center’s problems first, then the test', () => {
-    const cg = 'Algebra - Practice Problems (MATH) CG2026A';
+    const cg = 'Algebra - Practice Problems (MATH) CG2024A';
     const pl = 'Algebra - Review Problems (MATH) PSept2026L';
-    const tests = [test('Algebra - Test (MATH) CG2026A'), test('Algebra - Supplementary Problems (MATH) PSept2026L')];
+    const tests = [test('Algebra - Test (MATH) CG2024A'), test('Algebra - Supplementary Problems (MATH) PSept2026L')];
     expect(next(...tests, practice(pl), practice(cg))).toBe(cg);
-    expect(next(...tests, practice(pl), practice(cg, done))).toBe('Algebra - Test (MATH) CG2026A');
-    expect(next(test('Algebra - Test (MATH) CG2026A', done), tests[1], practice(pl), practice(cg, done))).toBe(pl);
+    expect(next(...tests, practice(pl), practice(cg, done))).toBe('Algebra - Test (MATH) CG2024A');
+    expect(next(test('Algebra - Test (MATH) CG2024A', done), tests[1], practice(pl), practice(cg, done))).toBe(pl);
   });
 
   it('matches the number of a numbered test, and leaves a test with no problems alone', () => {
-    const two = 'Calculus 2 - Practice Problems 2 (MATH) CG2026A';
-    expect(next(test('Calculus 2 - Test 2 (MATH) CG2026A'), practice('Calculus 2 - Practice Problems 1 (MATH) CG2026A', done), practice(two))).toBe(two);
-    expect(next(test('Calculus 2 - Test 1 (MATH) CG2026A'), practice(two))).toBe('Calculus 2 - Test 1 (MATH) CG2026A');
+    const two = 'Calculus 2 - Practice Problems 2 (MATH) CG2024A';
+    expect(next(test('Calculus 2 - Test 2 (MATH) CG2024A'), practice('Calculus 2 - Practice Problems 1 (MATH) CG2024A', done), practice(two))).toBe(two);
+    expect(next(test('Calculus 2 - Test 1 (MATH) CG2024A'), practice(two))).toBe('Calculus 2 - Test 1 (MATH) CG2024A');
     expect(next(set('Algebra - Topic Check (MATH)', 'topic-check', 'alg'))).toBe('Algebra - Topic Check (MATH)');
-    expect(next(test('Algebra - Test (MATH) CG2026A', done))).toBeUndefined();
+    expect(next(test('Algebra - Test (MATH) CG2024A', done))).toBeUndefined();
   });
 });

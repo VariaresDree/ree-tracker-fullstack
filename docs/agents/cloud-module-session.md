@@ -16,7 +16,7 @@ You're continuing work on REE.ai, a PRC Registered Electrical Engineer board-rev
    - solve every item yourself, and write its explanation in the app's layout ("Explanations" in `docs/module-packs.md`): a **Key idea**, numbered **Solution** steps a learner can follow, and an **Answer** line that is the key, with the math in `$…$` and `\$` for a dollar sign;
    - make sure every key is one of the item's choices and your solution reaches it; when the handout's choice is rounded differently, say so in the solution;
    - make the sets the owner's way: the Test is items 1–50 at the handout's time, and the Practice Problems are the rest at 2 minutes an item, split in two when over 300 items;
-   - title them `<Module> - Test (<MATH|ESAS|EE>) CG2026A` and `<Module> - Practice Problems (<MATH|ESAS|EE>) CG2026A`;
+   - title them `<Module> - Test (<MATH|ESAS|EE>) CG2024A` and `<Module> - Practice Problems (<MATH|ESAS|EE>) CG2024A`;
    - set `"publish": true` unless I say drafts.
 4. **Check it.** Run `npm ci` once, then `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>` until it prints `OK: ready to import.`
 5. **Hand it over without making it public.** Never commit the pack or any handout text: the repository is public.
@@ -32,7 +32,7 @@ Don't change the app's code in this session unless I ask. If something in the mo
 
 ---
 
-**A whole-subject paper (weekly exam, preboard, quiz set):** one set, not Test + Practice Problems. Give it `"section": "Weekly Exam"` (or `"Preboard"`, `"Quizzes"`) and `"topic": "Whole subject"`, kind `exam`, the paper's own time or else the board's sitting for the subject (Math 300 min, ESAS 240, EE 360), and a `topic` on every question so results break down by topic. Title it like `ESAS Weekly Exam 1 (ESAS) CG2026A`. Check the live list first so the title is new (`docs/module-packs.md` › Section and topic).
+**A whole-subject paper (weekly exam, preboard, quiz set):** one set, not Test + Practice Problems. Give it `"section": "Weekly Exam"` (or `"Preboard"`, `"Quizzes"`) and `"topic": "Whole subject"`, kind `exam`, the paper's own time or else the board's sitting for the subject (Math 300 min, ESAS 240, EE 360), and a `topic` on every question so results break down by topic. Title it like `ESAS Weekly Exam 1 (ESAS) CG2024A`. Check the live list first so the title is new (`docs/module-packs.md` › Section and topic).
 
 **When there is no answer key:** solve every item and use your solutions as the key. Put the items you are less than sure of on the change list, so I can check them against my notes.
 

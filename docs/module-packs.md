@@ -24,8 +24,8 @@ This page is the recipe a session (usually a cloud session the owner starts from
     }
   ],
   "sets": [
-    { "title": "Algebra - Test (MATH) CG2026A", "kind": "exam", "timeLimitMins": 90, "items": [1, 2, 3] },
-    { "title": "Algebra - Practice Problems (MATH) CG2026A", "kind": "practice-set", "timeLimitMins": 588, "items": [51, 52] }
+    { "title": "Algebra - Test (MATH) CG2024A", "kind": "exam", "timeLimitMins": 90, "items": [1, 2, 3] },
+    { "title": "Algebra - Practice Problems (MATH) CG2024A", "kind": "practice-set", "timeLimitMins": 588, "items": [51, 52] }
   ]
 }
 ```
@@ -118,12 +118,12 @@ The checker and the server refuse an explanation with no Key idea, no Solution o
 5. **Make the sets the owner's way:**
    - **Test:** items 1–50 (the handout's "TEST YOURSELF"), `kind: "exam"`, the handout's time (usually 90 min).
    - **Practice set:** the rest, `kind: "practice-set"`, at 2 minutes an item. A set holds at most 300 items, so split a longer remainder into "Practice Problems 1" and "Practice Problems 2".
-   - **Titles:** `<Module> - Test (<SUBJ>) CG2026A` and `<Module> - Practice Problems (<SUBJ>) CG2026A`, with SUBJ being MATH, ESAS or EE. A handout in parts names the part, as in `Analytic Geometry 2 - Test (MATH) CG2026A`.
-   - **Review center code:** every title ends in its center's code, `<center letters><season><center letter>`: Coach G `CG2026A`, Powerline `PSept2026L`, Dreamforce `D<season>F`. The app reads the center and season from it (`features/assigned-exams/source.js`; a new center is one line in `CENTERS`). Sets made in Admin with no review center carry no code.
+   - **Titles:** `<Module> - Test (<SUBJ>) CG2024A` and `<Module> - Practice Problems (<SUBJ>) CG2024A`, with SUBJ being MATH, ESAS or EE. A handout in parts names the part, as in `Analytic Geometry 2 - Test (MATH) CG2024A`.
+   - **Review center code:** every title ends in its center's code, `<center letters><season><center letter>`: Coach G `CG2024A`, Powerline `PSept2026L`, Dreamforce `D<season>F`, Multivector `M<year>V` (two preboards in one year are Preboard 1 and Preboard 2, in date order). The app reads the center and season from it (`features/assigned-exams/source.js`; a new center is one line in `CENTERS`). Sets made in Admin with no review center carry no code.
    - **Module name follows the syllabus:** use the syllabus topic the set sits under, or a part of it ("Three-Phase Circuits", "Transformers", "DC Machine") when one topic holds several handouts. Never name a set after another syllabus topic, and use the syllabus spelling (Electromagnetism, Electrical System & Illumination Design). A handout that reaches other topics keeps its main topic's name; the app lists the rest under the row ("Covers …").
    - **Powerline handouts:** `<Module> - Review Problems (<SUBJ>) PSept2026L` (`kind: "practice-set"`, section **Practice Problems**) and `<Module> - Supplementary Problems (<SUBJ>) PSept2026L` (`kind: "exam"`, section **Test or Evaluation**), at the board's pace for the subject (Math 3, ESAS 2.4, EE 3.6 min an item). When a second syllabus topic is about a quarter of a handout or more, it gets its own pair of sets; otherwise the handout stays whole under its main topic.
    - **Order:** sets keep this order for every learner, and learners can also take any set untimed as practice.
-   - **Section and topic:** a handout's Test and Practice Problems need neither (the title and the items place them). A **preboard** names both: `"section": "Preboard", "topic": "Whole subject"`, `kind: "exam"`, the paper's time (or the board's pace), titled `<Subject> Preboard <n> (MATH|ESAS|EE) CG2026A`, with each item's own `topic` so results break down by topic. A replaced set (`"replace": true`) keeps its place unless the pack names a section or topic.
+   - **Section and topic:** a handout's Test and Practice Problems need neither (the title and the items place them). A **preboard** names both: `"section": "Preboard", "topic": "Whole subject"`, `kind: "exam"`, the paper's time (or the board's pace), titled `<Subject> Preboard <n> (MATH|ESAS|EE) CG2024A`, with each item's own `topic` so results break down by topic. A replaced set (`"replace": true`) keeps its place unless the pack names a section or topic.
 6. **Check the pack** with `node ree-tracker-backend/scripts/check-module-pack.js <pack.json>`. It runs the same checks the server does apart from the database ones, so fix everything it reports.
 7. **Hand it over without making it public.** The repository is public, so never commit a pack or any handout content to it.
    - Create a **secret gist** (`gh gist create --secret pack.json`) and give the owner its **Raw** link. They paste it in Import pack › Pack link.

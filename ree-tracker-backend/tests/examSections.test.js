@@ -22,16 +22,16 @@ const app = () => { const a = express(); a.use(express.json()); a.use(URL, route
 describe('examPlacement', () => {
     it('reads a section off a set’s title, and its kind as a fallback', () => {
         expect(sectionForTitle('Algebra - Topic Check (MATH)')).toBe('topic-check');
-        expect(sectionForTitle('EE Preboard 1 (EE) CG2026A')).toBe('preboard');
+        expect(sectionForTitle('EE Preboard 1 (EE) CG2024A')).toBe('preboard');
         expect(sectionForTitle('Week 3 Exam')).toBe('weekly-exam');
         expect(sectionForTitle('EE Weekly Exam 2')).toBe('weekly-exam');
         expect(sectionForTitle('Power Refresher')).toBe('refresher');
-        expect(sectionForTitle('Fault Analysis - Practice Problems (EE) CG2026A')).toBe('practice-problems');
-        expect(sectionForTitle('Engineering Economy - Terms (ESAS) CG2026A')).toBe('practice-problems');
+        expect(sectionForTitle('Fault Analysis - Practice Problems (EE) CG2024A')).toBe('practice-problems');
+        expect(sectionForTitle('Engineering Economy - Terms (ESAS) CG2024A')).toBe('practice-problems');
         expect(sectionForTitle('Drill', 'practice-set')).toBe('practice-problems');
         expect(sectionForTitle('D2026F Quiz No.1')).toBe('quizzes');
         expect(sectionForTitle('Anything', 'quiz')).toBe('quizzes');
-        expect(sectionForTitle('Fault Analysis - Test (EE) CG2026A')).toBe('test-or-evaluation');
+        expect(sectionForTitle('Fault Analysis - Test (EE) CG2024A')).toBe('test-or-evaluation');
         expect(sectionForTitle('P2026L Math 01 Evaluation Exam')).toBe('test-or-evaluation');
     });
 
@@ -53,7 +53,7 @@ describe('examPlacement', () => {
 
     it('normalises a name for clashes, and reads a handout name off a title', () => {
         expect(sectionKey('  Weekly   EXAM ')).toBe('weekly exam');
-        expect(titlePrefix('Fault Analysis - Test (EE) CG2026A')).toBe('fault analysis');
+        expect(titlePrefix('Fault Analysis - Test (EE) CG2024A')).toBe('fault analysis');
         expect(titlePrefix('D2026F Quiz No.1')).toBeNull();
     });
 

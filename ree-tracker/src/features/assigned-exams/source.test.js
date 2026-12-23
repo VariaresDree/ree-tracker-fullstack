@@ -4,9 +4,10 @@ import { centerOf, codeChoices, codeOf, OWN } from './source.js'
 describe('review-center codes', () => {
   it.each([
     ['Electromagnetism - Review Problems (EE) PSept2026L', 'PSept2026L', 'Powerline'],
-    ['Algebra - Test (MATH) CG2026A', 'CG2026A', 'Coach G'],
+    ['Algebra - Test (MATH) CG2024A', 'CG2024A', 'Coach G'],
     ['P2026L Math 01 Evaluation Exam', 'P2026L', 'Powerline'],
     ['D2026F Quiz No.1', 'D2026F', 'Dreamforce'],
+    ['Math Preboard 1 (MATH) M2022V', 'M2022V', 'Multivector'],
     ['Topic - Test (EE) RMay2027X', 'RMay2027X', null],
   ])('%s', (title, code, center) => {
     expect(codeOf(title)).toBe(code)
@@ -19,10 +20,10 @@ describe('review-center codes', () => {
   })
 
   it('lists codes by center, newest season first, then other codes, then sets with no code', () => {
-    const items = ['A (MATH) CG2026A', 'B (EE) PSept2026L', 'C - Topic Check (EE)', 'D (EE) CG2026A', 'P2025L Quiz 1', 'F (EE) Z2026Q']
+    const items = ['A (MATH) CG2024A', 'B (EE) PSept2026L', 'C - Topic Check (EE)', 'D (EE) CG2024A', 'P2025L Quiz 1', 'F (EE) Z2026Q']
       .map((title) => ({ title }))
     expect(codeChoices(items)).toEqual([
-      { key: 'CG2026A', count: 2 },
+      { key: 'CG2024A', count: 2 },
       { key: 'PSept2026L', count: 1 },
       { key: 'P2025L', count: 1 },
       { key: 'Z2026Q', count: 1 },

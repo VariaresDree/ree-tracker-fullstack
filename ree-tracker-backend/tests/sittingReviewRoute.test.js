@@ -92,11 +92,11 @@ describe('GET /sittings/:id/review', () => {
     });
 
     it('the review names the assigned set', async () => {
-        session = { id: 'as', mode: 'BOARD_SIM', config: { finalizedAt: 'x', assignedExamTitle: 'Algebra - Test (MATH) CG2026A' }, createdAt: new Date() };
+        session = { id: 'as', mode: 'BOARD_SIM', config: { finalizedAt: 'x', assignedExamTitle: 'Algebra - Test (MATH) CG2024A' }, createdAt: new Date() };
         attempts = [attempt('m1', 'Mathematics', { itemIndex: 0 })];
         const res = await get('as');
         expect(res.status).toBe(200);
-        expect(res.body.session.title).toBe('Algebra - Test (MATH) CG2026A');
+        expect(res.body.session.title).toBe('Algebra - Test (MATH) CG2024A');
     });
 
     it('an ordinary mock has no title', async () => {
