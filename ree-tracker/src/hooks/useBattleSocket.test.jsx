@@ -138,4 +138,19 @@ describe('useBattleSocket', () => {
     act(() => handlers['battle-complete']({ results: [], answerKey: {}, rematch: { battleId: 'NEW128', status: 'IN_PROGRESS', by: null } }));
     expect(later.result.current.rematch).toEqual({ battleId: 'NEW128', status: 'IN_PROGRESS', by: null });
   });
+
+  it('keeps a battle night’s times on this device’s clock, and hears it called off', async () => {
+    const { result } = renderHook(() => useBattleSocket('ABC130'));
+    await waitFor(() => expect(handlers['night-off']).toBeTypeOf('function'));
+    const server = Date.now() - 3_600_000; // this device is an hour ahead
+    act(() => handlers['lobby-update']({ participants: [], status: 'WAITING', night: { id: 'N1', startsAt: server + 60_000, goAt: null, waitUntil: server + 660_000, minPlayers: 3, serverNow: server } }));
+    expect(Math.abs(result.current.night.startsAt - Date.now() - 60_000)).toBeLessThan(1000);
+    expect(result.current.night).toMatchObject({ id: 'N1', goAt: null, minPlayers: 3 });
+    // Once over, the replay names only the night.
+    act(() => handlers['lobby-update']({ participants: [], status: 'COMPLETED', night: { id: 'N1' } }));
+    expect(result.current.night).toEqual({ id: 'N1' });
+    expect(result.current.nightOff).toBe(false);
+    act(() => handlers['night-off']({ players: 2 }));
+    expect(result.current.nightOff).toBe(true);
+  });
 });

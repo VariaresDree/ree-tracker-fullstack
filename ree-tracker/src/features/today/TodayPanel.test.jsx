@@ -4,7 +4,7 @@
 // ordered actions ("Also today", today's plan task included), each of which
 // launches the right session.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { todayManila, dayBefore } from '@ree/shared';
 
@@ -17,6 +17,11 @@ vi.mock('../../hooks/useCardReviewSummary', () => ({ useCardReviewSummary: () =>
 let loopData = null;
 vi.mock('../../hooks/useTodayLoop', () => ({ useTodayLoop: () => loopData }));
 vi.mock('../exams/RematchInvites', () => ({ default: () => null }));
+let nightOn = null; // null: no battle night; else whether its lobby is open
+vi.mock('../battle-nights/TodayNight', async () => {
+  const { useEffect } = await import('react');
+  return { default: function Night({ onUrgent }) { useEffect(() => { onUrgent(!!nightOn); }, [onUrgent]); return nightOn == null ? null : <p>battle-night</p>; } };
+});
 vi.mock('../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => true }));
 vi.mock('../diagnostic/PlacementPrompt', () => ({ default: () => <div>placement-prompt</div> }));
 let placement;
@@ -68,6 +73,7 @@ beforeEach(() => {
   placement = { status: { status: 'completed' }, result: null, plan: null, dismissed: false, dismiss: vi.fn(), isNew: false, settled: true };
   plannerItems = [];
   assignedItems = [];
+  nightOn = null;
   srs = { due: 6, overdue: 0 };
   forecast = {
     loading: false,
@@ -482,5 +488,20 @@ describe('back after a week or more', () => {
     renderPanel({ readiness: null, stats: { ...away, weekAnswers: null, lastActiveDate: '2026-10-08' }, today: '2026-10-08' });
     const [lead] = await actionRows();
     expect(lead).toMatch(/Review 6 due questions/);
+  });
+});
+
+describe('a battle night on Today', () => {
+  const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  it('sits under what to do next, and goes above it once its lobby is open', async () => {
+    nightOn = false;
+    const { unmount } = renderPanel({ readiness: null, stats: { dailyTarget: 50 } });
+    const lead = await screen.findByText('Up next');
+    expect(after(lead, await screen.findByText('battle-night'))).toBe(true);
+    unmount();
+    nightOn = true;
+    renderPanel({ readiness: null, stats: { dailyTarget: 50 } });
+    const lead2 = await screen.findByText('Up next');
+    await waitFor(() => expect(after(screen.getByText('battle-night'), lead2)).toBe(true));
   });
 });

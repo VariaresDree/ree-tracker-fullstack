@@ -54,6 +54,7 @@ const MUST_NOT_MATCH = [
     '/api/user/key-dates',
     '/api/user/plan-prefs',
     '/api/user/draw-prefs',
+    '/api/battles/nights', // tonight's lobby: always read from the server
     '/api/user/links',
     '/api/user/syllabus',
     '/api/user/syllabus-subtopics',

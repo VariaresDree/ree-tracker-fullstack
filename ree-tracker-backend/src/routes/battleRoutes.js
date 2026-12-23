@@ -16,6 +16,9 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { fallbackDisplayName } = require('@ree/shared');
 
+// Before /:battleId, though three path parts never match it.
+router.use('/nights', require('./battleNightRoutes'));
+
 // How long a read waits for a due battle to finish before answering anyway.
 const SETTLE_WAIT_MS = 8000;
 
@@ -233,7 +236,10 @@ router.get('/:battleId', authMiddleware, async (req, res) => {
 
         // Who the host removed stays on the server.
         const { removedIds: _removedIds, ...shown } = battle;
-        const out = { ...shown, questions: sanitizeBattleQuestions(battle.questions) };
+        // A battle night's lobby is open to the whole class for ten minutes:
+        // its questions stay here until it starts.
+        const held = battle.scheduledFor && battle.status === 'WAITING';
+        const out = { ...shown, questions: held ? [] : sanitizeBattleQuestions(battle.questions) };
         if (battle.status === 'IN_PROGRESS') {
             const now = Date.now();
             const timing = battleTiming(battle, now);

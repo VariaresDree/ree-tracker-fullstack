@@ -91,9 +91,9 @@ router.put('/profile', authMiddleware, validate(profileUpdateSchema), async (req
 // this right before deleting the Firebase Auth identity; previously no such
 // route existed, so "Delete account" left the whole server record orphaned.
 //
-// Four tables hold a user id with no foreign key, so no cascade reaches them. Their
+// Five tables hold a user id with no foreign key, so no cascade reaches them. Their
 // rows go first, in one transaction with the user. A battle they hosted stays, because
-// it's other players' history too, but its host is no longer them.
+// it's other players' history too, but its host is no longer them. So does a battle night they set.
 const DELETED_HOST = 'deleted-account';
 router.delete('/profile', authMiddleware, async (req, res) => {
     const userId = req.user.id;
@@ -103,6 +103,7 @@ router.delete('/profile', authMiddleware, async (req, res) => {
             prisma.idempotencyRecord.deleteMany({ where: { userId } }),
             prisma.leaderboardEntry.deleteMany({ where: { userId } }),
             prisma.battle.updateMany({ where: { hostId: userId }, data: { hostId: DELETED_HOST } }),
+            prisma.battleNight.updateMany({ where: { createdById: userId }, data: { createdById: DELETED_HOST } }),
             prisma.user.deleteMany({ where: { id: userId } }),
         ]);
         return res.status(200).json({ success: true });

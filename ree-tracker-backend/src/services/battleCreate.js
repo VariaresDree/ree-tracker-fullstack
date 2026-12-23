@@ -51,13 +51,14 @@ async function mintBattleId() {
  * id (or, for a rematch, a battle that already has one) rejects with the
  * database's unique-constraint error (P2002), as before. `avoidIds` (a
  * rematch: the last battle's questions) are drawn only to fill a short pool.
+ * `night`: { nightId, scheduledFor } for a battle night's (services/battleNights).
  */
-async function createBattle({ hostId, battleId, config, timeLimitSecs, rematchOfId = null, avoidIds = null }) {
+async function createBattle({ hostId, battleId, config, timeLimitSecs, rematchOfId = null, avoidIds = null, night = null }) {
     if (config.mode === 'assigned') return createAssignedBattle({ hostId, battleId, config, rematchOfId });
     const groups = await questionPool.groupsForDraw(config);
     const avoid = { ...(avoidIds?.length ? { avoidIds } : {}), ...(groups ? { groups } : {}) };
     const pool = config.mode === 'blended'
-        ? await questionPool.sampleBlendedPool(100, avoid)
+        ? await questionPool.sampleBlendedPool(config.count, avoid)
         : await questionPool.samplePool({ subject: config.subject, subtopic: config.subtopic, topics: config.topics, subtopicId: config.subtopicId, limit: config.count, ...avoid });
 
     if (pool.length === 0) return null;
@@ -73,6 +74,7 @@ async function createBattle({ hostId, battleId, config, timeLimitSecs, rematchOf
             questions: pool,
             timeLimitSecs,
             ...(rematchOfId ? { rematchOfId } : {}),
+            ...night,
         },
     });
 }

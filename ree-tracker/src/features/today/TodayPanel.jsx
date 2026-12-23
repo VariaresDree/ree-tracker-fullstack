@@ -33,6 +33,7 @@ import { isEarlyEstimate } from '../analytics/earlyEstimate';
 import { forecastPlan } from '../exams/startingPlan';
 
 const FirstRunTour = lazy(() => import('../onboarding/FirstRunTour'));
+const TodayNight = lazy(() => import('../battle-nights/TodayNight'));
 
 const withSource = (plan, source) => (plan ? { ...plan, source } : null);
 import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, neglectedSubject, readinessTrend } from './todayActions';
@@ -372,6 +373,12 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
     </Suspense>
   );
 
+  // The next battle night, under what to do next; above it once its lobby opens.
+  const [nightOn, setNightOn] = useState(false);
+  const night = (
+    <Suspense key="night" fallback={null}><TodayNight onUrgent={setNightOn} /></Suspense>
+  );
+
   const leadCard = settled
     ? lead && <LeadCard key="lead" action={lead} navigate={navigate} />
     : <LeadSkeleton key="lead-loading" />;
@@ -384,10 +391,11 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   );
   // Back after a gap, nothing stands above the easy start.
   const easyStart = actions.some((a) => a.key === 'easy');
+  const order = easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard];
 
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard]}
+      {[nightOn && night, ...order.flatMap((el) => (el === leadCard && !nightOn ? [el, night] : [el]))]}
 
       <RematchInvites />
 

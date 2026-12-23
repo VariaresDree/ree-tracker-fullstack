@@ -32,6 +32,7 @@ const Library = lazy(() => import('./pages/Library'));
 const Account = lazy(() => import('./pages/Account'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 const BattleLobby = lazy(() => import('./pages/BattleLobby'));
+const BattleNight = lazy(() => import('./pages/BattleNight'));
 const Gauntlet = lazy(() => import('./pages/Gauntlet'));
 const Diagnostic = lazy(() => import('./pages/Diagnostic'));
 const SittingReview = lazy(() => import('./pages/SittingReview'));
@@ -112,6 +113,7 @@ const SecureAppTerminal = () => {
             <Route path="account" element={page('Account', <Account />)} />
             <Route path="admin" element={page('Admin', <AdminRoute><Admin /></AdminRoute>)} />
             <Route path="battle/:battleId" element={page('Battle', <BattleLobby />)} />
+            <Route path="battle-night/:nightId" element={page('Battle night', <BattleNight />)} />
           </Route>
 
           {/* Old URLs. They forward router state, so a session preset sent to

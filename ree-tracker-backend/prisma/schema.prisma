@@ -115,6 +115,7 @@ model User {
   gauntletUpdatedAt   DateTime?
   battleOutcomes     BattleOutcome[]
   battleParticipations BattleParticipant[]
+  battleNightSignups BattleNightSignup[]
 
   // --- V7: Phase 4.2 — FCM push (Capacitor native app) ---
   deviceTokens       DeviceToken[]
@@ -700,9 +701,46 @@ model Battle {
   rematchOfId   String?  @unique
   rematchOf     Battle?  @relation("Rematch", fields: [rematchOfId], references: [id], onDelete: SetNull)
   rematch       Battle?  @relation("Rematch")
+  // A battle night's battle: the night, and the date it is for. Unique
+  // together, so everyone arriving at once lands in one lobby. It keeps its
+  // date when the night is removed.
+  nightId       String?
+  night         BattleNight? @relation(fields: [nightId], references: [id], onDelete: SetNull)
+  scheduledFor  DateTime?
 
+  @@unique([nightId, scheduledFor])
   // The finalize guard filters on status; it was unindexed.
   @@index([status])
+}
+
+// A battle set for a date and time, weekly or once (Admin sets it; every
+// learner's Today shows it). startsAt is the first start: a weekly night's
+// later dates are worked out from it (@ree/shared/battleNights). The first
+// person to open a date's lobby makes that date's Battle.
+model BattleNight {
+  id            String   @id
+  createdById   String   // hosts its battles; no foreign key, as Battle.hostId
+  config        Json
+  timeLimitSecs Int
+  startsAt      DateTime
+  weekly        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  battles       Battle[]
+  signups       BattleNightSignup[]
+}
+
+// "I'm in", for one date of a night.
+model BattleNightSignup {
+  nightId   String
+  userId    String
+  forStart  DateTime
+  createdAt DateTime @default(now())
+
+  night     BattleNight @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([nightId, userId, forStart])
+  @@index([userId])
 }
 
 // Who is in a battle and the answers the server has received from them, kept

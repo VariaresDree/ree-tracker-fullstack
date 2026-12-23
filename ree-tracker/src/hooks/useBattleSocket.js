@@ -52,6 +52,11 @@ export function useBattleSocket(battleId) {
     // (`rematch-ready`), and carried in the results replayed to a player who
     // comes back later.
     const [rematch, setRematch] = useState(null);
+    // A battle night's lobby, on this device's clock: { id, startsAt, goAt,
+    // waitUntil, minPlayers }, only the id once it is over. `nightOff`: called
+    // off, too few came.
+    const [night, setNight] = useState(null);
+    const [nightOff, setNightOff] = useState(false);
 
     useEffect(() => {
         if (!battleId) return;
@@ -133,12 +138,19 @@ export function useBattleSocket(battleId) {
                 setTiming({ endsAt: t.endsAt + skew, closesAt: t.closesAt + skew });
             };
 
+            const takeNight = ({ serverNow, ...n }) => {
+                const here = (t) => (t == null ? null : t + Date.now() - serverNow);
+                setNight(serverNow ? { ...n, startsAt: here(n.startsAt), goAt: here(n.goAt), waitUntil: here(n.waitUntil) } : n);
+            };
+            socket.on('night-off', () => setNightOff(true));
+
             socket.on('lobby-update', (data) => {
                 if (data.participants) setParticipants(data.participants);
                 rejoinIfLost(data.participants);
                 if (data.status) setBattleStatus(data.status);
                 if (data.config) setBattleConfig(data);
                 if (data.timing) takeTiming(data.timing);
+                if (data.night) takeNight(data.night);
                 setError(null);
                 // Back in the lobby after a reconnect: send a submit that
                 // hasn't been acknowledged (the server ignores a duplicate).
@@ -280,6 +292,8 @@ export function useBattleSocket(battleId) {
         submitPending,
         timing,
         rematch,
+        night,
+        nightOff,
         rejoin,
         startBattle,
         sendAnswer,

@@ -67,7 +67,7 @@ export function sittingKindLabel(kind) {
  */
 export function setupConfig(config = {}) {
   // eslint-disable-next-line no-unused-vars
-  const { battleId, fullBoard, retake, retakeQuestions, ...rest } = config;
+  const { battleId, nightId, fullBoard, retake, retakeQuestions, ...rest } = config;
   return { ...rest, source: rest.source === 'retake' ? 'library' : (rest.source || 'library') };
 }
 

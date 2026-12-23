@@ -5,7 +5,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 // verifiable under simulated latency without a socket — see
 // tests/battleLatency.test.js. How a battle is rebuilt, saved, finished and
 // completed lives in services/battleLifecycle; handlers here stay thin callers.
-const { applyAnswer, absentAtStart, battleTiming } = require('../utils/battleLogic');
+const { applyAnswer, battleTiming } = require('../utils/battleLogic');
 const lifecycle = require('../services/battleLifecycle');
 const { avatarsFor } = require('../services/people');
 const { battleAnswerSchema, battleSubmitSchema } = require('../schemas/battleSchemas');
@@ -13,7 +13,7 @@ const logger = require('../utils/logger');
 const { fallbackDisplayName } = require('@ree/shared');
 
 const { battleLobbies, serializeParticipants } = lifecycle;
-const MAX_PARTICIPANTS = 32;         // per-lobby cap — a join flood can't balloon one lobby
+const MAX_PARTICIPANTS = 40;         // the class of 36 fits; per-lobby cap — a join flood can't balloon one lobby
 const LOBBY_GC_GRACE_MS = 60 * 1000; // drop an abandoned lobby this long after the last player leaves
 // How long a join waits for a due battle to settle before answering anyway.
 const JOIN_SETTLE_WAIT_MS = 8000;
@@ -29,12 +29,6 @@ function rateLimited(socket) {
     if (now > b.resetAt) { b.count = 0; b.resetAt = now + RATE_LIMIT.windowMs; }
     b.count += 1;
     return b.count > RATE_LIMIT.max;
-}
-
-/** The server's clock for the exam room's timer, while a battle runs. */
-function timingPayload(lobby, now = Date.now()) {
-    const t = lifecycle.lobbyTiming(lobby, now);
-    return t ? { serverNow: now, startedAt: t.startedAt, endsAt: t.endsAt, closesAt: t.closesAt } : null;
 }
 
 const questionCountOf = (battle) => (Array.isArray(battle.questions) ? battle.questions.length : 0);
@@ -53,6 +47,7 @@ async function replayCompletion(socket, battleId, battle = null) {
             config: battle.config,
             timeLimitSecs: battle.timeLimitSecs,
             questionCount: questionCountOf(battle),
+            night: battle.nightId ? { id: battle.nightId } : null,
         });
     }
     if (done.graded) socket.emit('battle-graded', done.graded);
@@ -149,7 +144,9 @@ function setupBattleSocket(io) {
                 // started or completed, only a player may (re)connect. A refused
                 // join used to leave an empty lobby behind, which a pending
                 // deadline could then "complete" with nobody in it.
-                if (battle.status !== 'WAITING' && !(await lifecycle.isParticipant(battleId, socket.userId))) {
+                // A battle night takes late players while it runs.
+                const lateIsFine = battle.scheduledFor && battle.status === 'IN_PROGRESS';
+                if (battle.status !== 'WAITING' && !lateIsFine && !(await lifecycle.isParticipant(battleId, socket.userId))) {
                     return socket.emit('error', { message: 'This battle is no longer accepting new players.' });
                 }
 
@@ -172,6 +169,7 @@ function setupBattleSocket(io) {
                 // the lobby-update below, or a battle ending meanwhile is told twice.
                 await avatarsFor([...lobby.participants.keys(), socket.userId]);
                 const existing = lobby.participants.get(socket.userId);
+                const joinedAt = new Date();
                 if (!existing && lobby.participants.size >= MAX_PARTICIPANTS) {
                     return socket.emit('error', { message: 'This battle is full.' });
                 }
@@ -197,11 +195,13 @@ function setupBattleSocket(io) {
                         connected: true,
                         isHost: battle.hostId === socket.userId,
                         finished: false,
+                        joinedAt,
+                        late: !!lateIsFine,
                         answers: new Map(),
                     });
                 }
 
-                if (battle.status === 'WAITING') {
+                if (battle.status === 'WAITING' || (lateIsFine && !existing)) {
                     try {
                         await prisma.battleParticipant.upsert({
                             where: { battleId_userId: { battleId, userId: socket.userId } },
@@ -211,6 +211,7 @@ function setupBattleSocket(io) {
                                 userId: socket.userId,
                                 displayName: socket.displayName,
                                 isHost: battle.hostId === socket.userId,
+                                joinedAt,
                             },
                         });
                     } catch (err) {
@@ -227,8 +228,11 @@ function setupBattleSocket(io) {
                     config: battle.config,
                     timeLimitSecs: battle.timeLimitSecs,
                     questionCount: questionCountOf(battle),
-                    timing: battle.status === 'IN_PROGRESS' ? timingPayload(lobby) : null,
+                    timing: battle.status === 'IN_PROGRESS' ? lifecycle.timingPayload(lobby) : null,
+                    night: lifecycle.nightPayload(lobby),
                 });
+                // At or past its time: this may be the third player it waited for.
+                if (battle.scheduledFor && battle.status === 'WAITING' && Date.now() >= battle.scheduledFor.getTime()) await lifecycle.nightTick(battleId);
 
                 logger.info('User joined battle', { userId: socket.userId, battleId });
             } catch (err) {
@@ -255,48 +259,10 @@ function setupBattleSocket(io) {
                 // applying its Elo twice.
                 if (battle.status !== 'WAITING') return;
 
-                const lobby = await lifecycle.hydrateLobby(battleId, { battle });
-                if (!lobby) return;
-                // Whoever isn't connected now is out: they can't answer, and
-                // they used to be waited for until the end of time.
-                const absent = absentAtStart(lobby.participants);
-                const startedAt = Date.now();
-
-                // One claim: only the start that flips WAITING → IN_PROGRESS goes on.
-                const claimed = await prisma.$transaction(async (tx) => {
-                    const { count } = await tx.battle.updateMany({
-                        where: { id: battleId, hostId: socket.userId, status: 'WAITING' },
-                        // startedAt is persisted so a restart or eviction
-                        // mid-battle keeps everyone's deadline.
-                        data: { status: 'IN_PROGRESS', startedAt: new Date(startedAt) },
-                    });
-                    if (count !== 1) return false;
-                    if (absent.length > 0) {
-                        await tx.battleParticipant.deleteMany({ where: { battleId, userId: { in: absent } } });
-                    }
-                    return true;
-                });
-                if (!claimed) return;
-
-                for (const id of absent) lobby.participants.delete(id);
-                lobby.startedAt = startedAt;
-                lobby.timeLimitSecs = battle.timeLimitSecs;
-                // Every player has a row from here on (a join's upsert may
-                // have failed), so the battle can finish without this process.
-                for (const p of lobby.participants.values()) lifecycle.persistAnswers(battleId, p);
-
-                const timing = timingPayload(lobby);
-                battleNs.to(battleId).emit('battle-started', {
-                    startedAt,
-                    timeLimitSecs: battle.timeLimitSecs,
-                    ...timing,
-                });
-                battleNs.to(battleId).emit('lobby-update', {
-                    participants: serializeParticipants(lobby),
-                    status: 'IN_PROGRESS',
-                    timing,
-                });
-                lifecycle.armDeadline(battleNs, battleId, lobby);
+                if (battle.scheduledFor) {
+                    return socket.emit('error', { message: 'A battle night starts by itself, at its time.' });
+                }
+                if (!(await lifecycle.launchBattle(battleNs, battle))) return;
 
                 logger.info('Battle started', { battleId, host: socket.userId });
             } catch (err) {

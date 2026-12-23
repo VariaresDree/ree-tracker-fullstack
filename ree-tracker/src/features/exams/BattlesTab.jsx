@@ -14,6 +14,7 @@ import HostBattleModal from './HostBattleModal';
 import ActiveBattles from './ActiveBattles';
 import RematchInvites from './RematchInvites';
 import BattleHistory from './BattleHistory';
+import NightsPanel from '../battle-nights/NightsPanel';
 import { BATTLE_MODES } from './battleModes';
 
 export default function BattlesTab() {
@@ -51,6 +52,7 @@ export default function BattlesTab() {
       <RematchInvites />
       {/* A battle you left part-way, with a way back in. */}
       <ActiveBattles />
+      <NightsPanel isOnline={isOnline} />
       <Grid kind="pair">
         {/* Join and Host: the same card, side by side. Join is the tab's
             hero (a code from a friend is the usual way in) and holds the one

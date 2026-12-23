@@ -24,6 +24,8 @@ const requestRematch = vi.fn();
 const apiRequest = vi.fn(async () => ({ avatar: 'pic:owl', bio: 'EE from Cebu', school: null, examMonth: null, rank: 2 }));
 vi.mock('../services/dbQueries', () => ({ requestRematch: (...a) => requestRematch(...a), apiRequest: (...a) => apiRequest(...a) }));
 
+vi.mock('../features/battle-nights/NextNight', () => ({ default: ({ nightId }) => <p>next night of {nightId}</p> }));
+
 const { default: BattleLobby } = await import('./BattleLobby');
 
 const base = () => ({
@@ -297,5 +299,66 @@ describe('the lobby says how the battle is set up', () => {
     renderAt();
     expect(screen.queryByText(/^Topic:/)).not.toBeInTheDocument();
     expect(screen.queryByText('Same order for everyone')).not.toBeInTheDocument();
+  });
+});
+
+describe('a battle night’s room', () => {
+  const people = (n) => ['me', 'ana', 'ben', 'carlo'].slice(0, n).map((id) => ({ id, displayName: id, connected: true, isHost: id === 'me' }));
+  const night = (over = {}) => ({ id: 'NIGHT1', startsAt: Date.now() + 252_000, goAt: Date.now() + 252_000, waitUntil: Date.now() + 852_000, minPlayers: 3, ...over });
+
+  it('counts down in place of Start, for the admin who set it too', () => {
+    socketState.participants = people(3);
+    socketState.night = night();
+    renderAt();
+    expect(screen.getByRole('timer')).toHaveTextContent(/Starts in 4:1[12]/);
+    expect(screen.queryByRole('button', { name: /Start battle/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the screen on while waiting: a phone that locks comes back late', () => {
+    const request = vi.fn(async () => ({ release: vi.fn(async () => {}), addEventListener: vi.fn() }));
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+    socketState.night = night();
+    const { unmount } = renderAt();
+    expect(request).toHaveBeenCalledWith('screen');
+    unmount();
+    request.mockClear();
+    socketState.night = null; // an ordinary lobby leaves the screen alone
+    renderAt();
+    expect(request).not.toHaveBeenCalled();
+    delete navigator.wakeLock;
+  });
+
+  it('says how many more it needs, before and after the time', () => {
+    socketState.participants = people(1);
+    socketState.night = night();
+    const { unmount } = renderAt();
+    expect(screen.getByText(/needs 2 more players/)).toBeInTheDocument();
+    unmount();
+    socketState.participants = people(2);
+    socketState.night = night({ startsAt: Date.now() - 60_000, goAt: null });
+    renderAt();
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for one more player');
+    expect(screen.getByText(/Called off at .* otherwise/)).toBeInTheDocument();
+  });
+
+  it('called off: says so, with what they can still do and the next date', () => {
+    socketState.night = night();
+    socketState.nightOff = true;
+    socketState.error = 'Battle not found';
+    renderAt();
+    expect(screen.getByRole('heading', { name: 'Called off tonight' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Host a battle' })).toBeInTheDocument();
+    expect(screen.getByText('next night of NIGHT1')).toBeInTheDocument();
+  });
+
+  it('the results say who came late and wasn’t rated, and when the next one is', () => {
+    finished();
+    socketState.results[0] = { ...socketState.results[0], late: true, elo: { delta: 0 } };
+    socketState.night = { id: 'NIGHT1' };
+    renderAt();
+    expect(screen.getByText('Joined late')).toBeInTheDocument();
+    expect(screen.getByText('not rated')).toBeInTheDocument();
+    expect(screen.getByText('next night of NIGHT1')).toBeInTheDocument();
   });
 });
