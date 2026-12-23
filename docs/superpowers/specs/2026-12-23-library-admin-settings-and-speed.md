@@ -81,5 +81,5 @@ Units and tools' second batch and the moving drawings are already approved and g
 ## The one thing to weigh
 
 [`NEXT_STEPS.md`](../../NEXT_STEPS.md) shows five learners answered anything in the last two weeks. This list makes the app
-better for whoever is there; **battle nights** and **a way back in** are what bring people back. My advice is to put those
-two before phase 1.
+better for whoever is there. What brings people back is separate: **a way back in** and **the short subject first** are
+merged (#463), and **battle nights** is still queued. My advice is to build battle nights before phase 1.
