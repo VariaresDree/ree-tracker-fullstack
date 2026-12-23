@@ -22,9 +22,9 @@ const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || '';
 // sign-out). Its presence also means "on here".
 const TOKEN_KEY = 'ree:web-push-token';
 
-const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
+export const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true;
+export const isStandalone = () => window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true;
 
 /**
  * What this browser can do now:
