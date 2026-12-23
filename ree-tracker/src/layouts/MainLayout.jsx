@@ -23,7 +23,7 @@ import usePresenceHeartbeat from '../features/rankings/usePresenceHeartbeat';
 export default function MainLayout({ children }) {
   // The theme and background (hooks/useAppearance; /focus uses it too).
   useAppearance();
-  // Tells the server this learner is here (the Rankings page's online dots).
+  // Tells the server this learner is here (the Leaderboard's online dots).
   usePresenceHeartbeat();
   const location = useLocation();
   // A move to a calm screen is a safe moment to load a new version of the

@@ -1,7 +1,7 @@
 # Achievements, rewards and the app's look: the plan
 
 Asked for on 2026-12-24: achievements in their own Progress tab, many more of them, badges, avatar frames, banners and other
-rewards shown in Rankings and on profiles, a good default for everyone, and a better look: themes, cards, textures, backgrounds.
+rewards shown on the Leaderboard and on profiles, a good default for everyone, and a better look: themes, cards, textures, backgrounds.
 
 **State: waiting for the owner's yes.** Each phase gets a short design and its own pull request, as before.
 
@@ -9,7 +9,7 @@ rewards shown in Rankings and on profiles, a good default for everyone, and a be
 
 - **Five milestones,** at the bottom of Progress › Overview. They are worked out again on each visit, so one can disappear when
   its figure drops, and nothing says when it was reached.
-- **Pictures:** 24 drawn pictures, 8 colours or a learner's own photo. No frame, banner or title. Rankings, battle rooms and the
+- **Pictures:** 24 drawn pictures, 8 colours or a learner's own photo. No frame, banner or title. Leaderboard, battle rooms and the
   profile card already show the picture, so a frame has a place to go.
 - **Look:** 13 themes, each with one fixed background texture. The only choice is textured or plain. One card style.
 
@@ -104,7 +104,7 @@ download, which is at 98.7% of its limit.
 | # | Improvement | Size |
 |---|---|---|
 | D1 | **Your profile page:** banner, framed picture, name, title, badges on display, records and overall place, with **Customize** beside them. Opened from your name in the sidebar and the phone's menu. What isn't earned yet shows with what earns it | L |
-| D2 | **Rankings:** the frame and one badge on each row; the first three get their banner behind them | M |
+| D2 | **Leaderboard:** the frame and one badge on each row; the first three get their banner behind them | M |
 | D3 | **Others' profile card and battle rooms:** the banner across the top, the frame, the title and up to three badges | M |
 | D4 | **New badge card** at the end of a session, with **Use it now** for the reward | S |
 
@@ -133,7 +133,7 @@ Every combination is held to the same reading contrast by the tests that check t
 |---|---|---|
 | 1 | Achievements tab and badges (A, B) | Everything else hangs on what is earned. Adds one table |
 | 2 | Frames, banners, titles and your profile page (C, D1) | The part learners will play with |
-| 3 | Rankings, profile cards, battle rooms, the new-badge card (D2 to D4), F1 | Shown to others once there is something to show |
+| 3 | Leaderboard, profile cards, battle rooms, the new-badge card (D2 to D4), F1 | Shown to others once there is something to show |
 | 4 | Backgrounds, card styles, themes (E), F2 | Stands alone; can move earlier |
 
 **Where it sits in the queue:** after Library's front page, which is next in the approved list, and before the speed items and the

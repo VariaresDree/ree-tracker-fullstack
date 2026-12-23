@@ -102,7 +102,7 @@ export default function OverallTab({ onPresence }) {
         : items.length > 0 && <RankList rows={items.map(rowOf)} label="Overall" />}
       {stale && (
         <div role="status" className="flex items-center justify-between gap-3 p-3 rounded-[var(--radius-default)] bg-surface2">
-          <span className="text-sm text-textMain">Rankings updated</span>
+          <span className="text-sm text-textMain">Leaderboard updated</span>
           <Button variant="secondary" onClick={load}>Refresh</Button>
         </div>
       )}

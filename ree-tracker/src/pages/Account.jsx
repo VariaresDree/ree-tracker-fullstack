@@ -156,7 +156,7 @@ export default function Account() {
   const bodies = {
     you: (
       <>
-        <Section first id="profile" title="Your profile" description="What other learners see when they open you in Rankings or a battle.">
+        <Section first id="profile" title="Your profile" description="What other learners see when they open you on the Leaderboard or in a battle.">
           <ProfileForm />
         </Section>
         <Section id="exam-plan" title="Exam plan" description="Your board exam date and how many questions a day you aim for. Today, the forecast and your study plan all use these.">

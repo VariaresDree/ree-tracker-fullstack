@@ -156,7 +156,7 @@ export default function TopicSheet({ row, rows, ready, status, actions, onSave, 
         <div className="flex flex-col gap-4">
           <ScaleSlider {...CONFIDENCE_SCALE} value={row.confidence ?? null} onCommit={(confidence) => patch({ confidence })} />
           <ScaleSlider {...DREAD_SCALE} value={row.dread ?? null} onCommit={(dread) => patch({ dread })} />
-          <p className="text-xs text-muted2">Just for you. Neither changes your readiness or rankings.</p>
+          <p className="text-xs text-muted2">Just for you. Neither changes your readiness or leaderboard place.</p>
         </div>
 
         {/* Keyed on the saved values: when they change underneath an open form (a

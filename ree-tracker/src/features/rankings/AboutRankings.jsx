@@ -18,10 +18,10 @@ export default function AboutRankings() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" size="icon" className="touch-target" aria-label="About rankings" title="About rankings" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" className="touch-target" aria-label="About the leaderboard" title="About the leaderboard" onClick={() => setOpen(true)}>
         <Info size={20} strokeWidth={1.75} aria-hidden="true" />
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="About rankings" icon={Trophy} size="md" footer={<Button onClick={() => setOpen(false)}>Got it</Button>}>
+      <Modal open={open} onClose={() => setOpen(false)} title="About the leaderboard" icon={Trophy} size="md" footer={<Button onClick={() => setOpen(false)}>Got it</Button>}>
         <dl className="flex flex-col gap-4">
           {SECTIONS.map(([term, text]) => (
             <div key={term}>

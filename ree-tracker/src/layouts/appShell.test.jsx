@@ -64,10 +64,10 @@ describe('phone shell', () => {
         expect(screen.queryByRole('button', { name: /navigation menu/i })).toBeNull();
     });
 
-    it('the phone header has a Rankings link, since the bar keeps five', () => {
+    it('the phone header has a Leaderboard link, since the bar keeps five', () => {
         at('/');
-        const link = within(screen.getByRole('banner')).getByRole('link', { name: 'Rankings' });
-        expect(link).toHaveAttribute('href', '/rankings');
+        const link = within(screen.getByRole('banner')).getByRole('link', { name: 'Leaderboard' });
+        expect(link).toHaveAttribute('href', '/leaderboard');
         expect(link.className).toContain('touch-target');
     });
 
@@ -131,8 +131,8 @@ describe('phone shell', () => {
         at('/');
         const bar = within(screen.getByRole('banner'));
         expect(bar.queryByRole('link', { name: /offline and sync/i })).toBeNull();
-        // Rankings, the timer and the account menu.
-        expect(bar.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/', '/rankings', '/focus']);
+        // Leaderboard, the timer and the account menu.
+        expect(bar.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/', '/leaderboard', '/focus']);
         expect(pack).toHaveBeenCalledTimes(1);
     });
 
@@ -170,12 +170,12 @@ describe('phone shell', () => {
 });
 
 describe('desktop shell', () => {
-    it('a sidebar with the destinations, Rankings among them, and no bottom bar', () => {
+    it('a sidebar with the destinations, Leaderboard among them, and no bottom bar', () => {
         desktop();
         at('/progress');
         const links = within(primaryNav()).getAllByRole('link');
         expect(links).toHaveLength(6);
-        expect(links.map((l) => l.getAttribute('href'))).toEqual(['/', '/practice', '/exams', '/progress', '/rankings', '/library']);
+        expect(links.map((l) => l.getAttribute('href'))).toEqual(['/', '/practice', '/exams', '/progress', '/leaderboard', '/library']);
         expect(within(primaryNav()).getByRole('link', { current: 'page' })).toHaveTextContent('Progress');
         expect(screen.getAllByRole('navigation', { name: 'Primary' })).toHaveLength(1);
     });

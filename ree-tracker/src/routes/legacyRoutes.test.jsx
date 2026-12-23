@@ -20,6 +20,7 @@ const at = (entry) => render(
             <Route path="/review" element={<LegacyRedirect to="/practice" />} />
             <Route path="/arena" element={<LegacyRedirect to="/exams?tab=battles" />} />
             <Route path="/profile" element={<LegacyRedirect to="/account" />} />
+            <Route path="/rankings" element={<LegacyRedirect to={(loc) => `/leaderboard${loc.search}`} />} />
             <Route path="/materials" element={<LegacyRedirect to={(loc) => materialsTarget(loc.state)} />} />
             <Route path="*" element={<Probe />} />
         </Routes>
@@ -32,6 +33,11 @@ describe('legacy redirects', () => {
         const preset = { source: 'srs-due', count: 20 };
         at({ pathname: '/review', state: { preset } });
         expect(where()).toEqual({ path: '/practice', state: { preset } });
+    });
+
+    it('/rankings → /leaderboard, on the same tab', () => {
+        at('/rankings?tab=week');
+        expect(where().path).toBe('/leaderboard?tab=week');
     });
 
     it('/arena → the battles tab of Exams; /profile → /account', () => {

@@ -229,7 +229,7 @@ export default function OutsideScoresPanel({ inAppAverage = null, inAppCount = 0
       bodyClassName="flex flex-col gap-4"
     >
       <p className="text-xs text-muted2 leading-relaxed">
-        Review-center preboards, book drills and other mocks. These are yours to track: they don’t count toward your readiness, forecast or rankings.
+        Review-center preboards, book drills and other mocks. These are yours to track: they don’t count toward your readiness, forecast or leaderboard place.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

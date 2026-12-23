@@ -72,7 +72,7 @@ export default function QuickCheck({ subject, topic, row, pool, onPass }) {
 
       {phase === 'idle' && (
         <>
-          <p className="text-sm text-muted2">Three questions on this, marked as you go. Two right ticks it as read. It doesn’t change your forecast or rankings.</p>
+          <p className="text-sm text-muted2">Three questions on this, marked as you go. Two right ticks it as read. It doesn’t change your forecast or leaderboard place.</p>
           <Button className="self-start" onClick={start}>Start the quick check</Button>
         </>
       )}

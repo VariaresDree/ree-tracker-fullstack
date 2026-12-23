@@ -26,8 +26,8 @@ beforeEach(() => {
 
 describe('RankingsPage', () => {
   it('has an h1, three tabs and opens on This week', async () => {
-    at('/rankings');
-    expect(screen.getByRole('heading', { level: 1, name: 'Rankings' })).toBeInTheDocument();
+    at('/leaderboard');
+    expect(screen.getByRole('heading', { level: 1, name: 'Leaderboard' })).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Today', 'This week', 'Overall']);
     expect(screen.getByRole('tab', { name: 'This week' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Most questions right since Monday. Each question counts once.')).toBeInTheDocument();
@@ -35,26 +35,26 @@ describe('RankingsPage', () => {
   });
 
   it('shows the presence line from the list response, with text carrying the meaning', async () => {
-    at('/rankings?tab=overall');
+    at('/leaderboard?tab=overall');
     expect(await screen.findByText(/5 online · 12 today/)).toBeInTheDocument();
   });
 
   it('shows no presence line until a response arrives', () => {
     fetchPeriod.mockReturnValue(new Promise(() => {}));
-    at('/rankings');
+    at('/leaderboard');
     expect(screen.queryByText(/online/)).toBeNull();
   });
 
   it('the week tab takes its presence from the week reply', async () => {
-    at('/rankings?tab=week');
+    at('/leaderboard?tab=week');
     expect(await screen.findByText(/1 online · 2 today/)).toBeInTheDocument();
   });
 
   it('an About button beside the title says what the page and each list are for', async () => {
-    at('/rankings');
+    at('/leaderboard');
     expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'About rankings' }));
-    const sheet = screen.getByRole('dialog', { name: 'About rankings' });
+    await userEvent.click(screen.getByRole('button', { name: 'About the leaderboard' }));
+    const sheet = screen.getByRole('dialog', { name: 'About the leaderboard' });
     expect(sheet).toHaveTextContent('EE 45%, ESAS 30%, Math 25%');
     expect(sheet).toHaveTextContent('Each question counts once');
     expect(sheet).toHaveTextContent('You see only your own place');
@@ -63,19 +63,19 @@ describe('RankingsPage', () => {
   });
 
   it('keeps the tab in ?tab=, and an old ?tab=exams link opens This week', async () => {
-    at('/rankings?tab=exams');
+    at('/leaderboard?tab=exams');
     expect(screen.getByRole('tab', { name: 'This week' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('tab', { name: 'Today' }));
-    expect(screen.getByTestId('url')).toHaveTextContent('/rankings?tab=today');
+    expect(screen.getByTestId('url')).toHaveTextContent('/leaderboard?tab=today');
     expect(fetchPeriod).toHaveBeenLastCalledWith('today');
   });
 
   it('a new Manila day loads the open tab again', async () => {
-    const { rerender } = at('/rankings?tab=overall');
+    const { rerender } = at('/leaderboard?tab=overall');
     await screen.findByText(/5 online · 12 today/);
     expect(fetchOverall).toHaveBeenCalledTimes(1);
     day = '2026-12-18';
-    rerender(page('/rankings?tab=overall'));
+    rerender(page('/leaderboard?tab=overall'));
     await waitFor(() => expect(fetchOverall).toHaveBeenCalledTimes(2));
   });
 });

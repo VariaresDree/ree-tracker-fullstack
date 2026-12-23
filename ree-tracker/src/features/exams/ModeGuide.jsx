@@ -3,7 +3,7 @@
 // The four ways to study, side by side: which one shows answers as you go, which
 // is timed, which can lock you out. On the placement result, with the one to
 // start with marked, and behind the info button beside the title on Practice and
-// Exams, like Rankings' (it was a folded "Which mode do I use?" bar on both).
+// Exams, like the Leaderboard's (it was a folded "Which mode do I use?" bar on both).
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, CardTitle, cn, Modal } from '../../components/ui';

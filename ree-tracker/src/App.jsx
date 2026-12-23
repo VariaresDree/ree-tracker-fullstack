@@ -108,7 +108,7 @@ const SecureAppTerminal = () => {
             {/* A printed set's scanned sheets: scores, item analysis, CSV. */}
             <Route path="exams/paper-sets/:setId" element={page('Paper set results', <PaperSetResults />)} />
             <Route path="progress" element={page('Progress', <Progress />)} />
-            <Route path="rankings" element={page('Rankings', <RankingsPage />)} />
+            <Route path="leaderboard" element={page('Leaderboard', <RankingsPage />)} />
             <Route path="library" element={page('Library', <Library />)} />
             <Route path="account" element={page('Account', <Account />)} />
             <Route path="admin" element={page('Admin', <AdminRoute><Admin /></AdminRoute>)} />
@@ -122,6 +122,7 @@ const SecureAppTerminal = () => {
           <Route path="/review" element={<LegacyRedirect to="/practice" />} />
           <Route path="/arena" element={<LegacyRedirect to="/exams?tab=battles" />} />
           <Route path="/profile" element={<LegacyRedirect to="/account" />} />
+          <Route path="/rankings" element={<LegacyRedirect to={(loc) => `/leaderboard${loc.search}`} />} />
           <Route path="/materials" element={<LegacyRedirect to={(loc) => materialsTarget(loc.state)} />} />
 
           {/* No layout wrapper here — both pages own their layout choice

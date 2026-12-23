@@ -19,7 +19,7 @@ function Lines({ title, lines, change }) {
 function Overall({ s }) {
   if (s.provisional || s.rank == null) {
     if (!(s.needed > 0)) {
-      return <Lines title="Not ranked right now" lines={['Answer a question to rejoin the rankings']} />;
+      return <Lines title="Not ranked right now" lines={['Answer a question to rejoin the leaderboard']} />;
     }
     return (
       <Lines

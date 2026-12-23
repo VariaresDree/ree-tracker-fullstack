@@ -1,5 +1,5 @@
 // The Exams tabs split out of the 700-line Arena page: Battles, Gauntlet and
-// Rankings render, keep their behavior, and head their sections with h2 under
+// Leaderboard render, keep their behavior, and head their sections with h2 under
 // the hub's h1 (Arena's cards used h3).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';

@@ -11,7 +11,7 @@ import { cn } from './cn';
 // back, …" a 22px column, a word or two per line (found live, 2026-10-28).
 //
 // `about`: an info button beside the title, for a page whose numbers need a
-// word of explanation (Rankings). Outside the h1, so the heading reads as the title.
+// word of explanation (Leaderboard). Outside the h1, so the heading reads as the title.
 export function PageHeader({ title, about, subtitle, meta, actions, className }) {
   return (
     <div className={cn('@container border-b border-border pb-4', className)}>

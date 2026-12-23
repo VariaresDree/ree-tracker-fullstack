@@ -9,7 +9,7 @@
 // (the auth middleware's noteSeen). It beats at once only when the learner
 // comes back: the tab shown again, or the device back online, after a spell
 // hidden or offline. Mounted once, in the authed shell (layouts/MainLayout.jsx),
-// so it runs on every page, not only Rankings.
+// so it runs on every page, not only the Leaderboard.
 import { useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { sendHeartbeat } from './rankingsApi';

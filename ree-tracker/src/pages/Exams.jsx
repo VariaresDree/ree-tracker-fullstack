@@ -30,8 +30,8 @@ const MockBoardAnalytics = lazy(() => import('../components/MockBoardAnalytics')
 // Mock boards printed on paper, their scanned answer sheets and results.
 const PaperSetsTab = lazy(() => import('../features/paper-sets/PaperSetsTab'));
 
-// Rankings is its own page in the nav, not a tab here; an old ?tab=rankings
-// link still lands on /rankings.
+// The Leaderboard is its own page in the nav, not a tab here; an old ?tab=rankings
+// link still lands on /leaderboard.
 const TABS = [
   { id: 'mock', label: 'Mock board', icon: Zap },
   { id: 'assigned', label: 'Assigned', icon: FileText },
@@ -75,8 +75,8 @@ export default function Exams() {
   const fresh = useNewAssigned(tab === 'assigned');
   const tabs = TABS.map((t) => (t.id === 'assigned' && fresh > 0 ? { ...t, badge: `${fresh} new` } : t));
 
-  // Rankings has its own page now; an old ?tab=rankings link lands there.
-  if (params.get('tab') === 'rankings') return <Navigate to="/rankings" replace />;
+  // The Leaderboard has its own page now; an old ?tab=rankings link lands there.
+  if (params.get('tab') === 'rankings') return <Navigate to="/leaderboard" replace />;
 
   return (
     <Page>
