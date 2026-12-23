@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 const { noteSchema, mistakeTagSchema } = require('../src/schemas/notebookSchemas');
 const { syllabusProgressSchema } = require('../src/schemas/syllabusSchemas');
 const { userSubtopicSchema } = require('../src/schemas/subtopicSchemas');
-const { practiceSetCreateSchema, userLinkCreateSchema } = require('../src/schemas/setsAndLinksSchemas');
+const { userLinkCreateSchema } = require('../src/schemas/userLinkSchemas');
 const { keyDateCreateSchema } = require('../src/schemas/keyDateSchemas');
 const { outsideScoreCreateSchema } = require('../src/schemas/outsideScoreSchemas');
 const { drawPrefsSchema } = require('../src/schemas/userSchemas');
@@ -41,10 +41,6 @@ describe('an exported row, sent back through its route', () => {
 
     it('a subtopic', () => {
         passes(userSubtopicSchema, { id: 'x', topicId: 't1', subtopicId: null, name: 'Mine', hidden: false, done: true, doneOn: '2026-10-02', sortOrder: 2, ...STAMPS });
-    });
-
-    it('a practice set', () => {
-        passes(practiceSetCreateSchema, { id: ID, collection: 'Reviewer', title: 'Set 1', subject: 'EE', status: 'todo', doneOn: null, outsideScoreId: null, sortOrder: 0, ...STAMPS });
     });
 
     it('a link', () => {

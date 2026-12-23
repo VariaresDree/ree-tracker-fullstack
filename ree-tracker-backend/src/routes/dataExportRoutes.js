@@ -34,7 +34,6 @@ const OWN_ROWS = {
     readiness: () => prisma.readinessSnapshot,
     flags: () => prisma.questionFlag,
     keyDates: () => prisma.keyDate,
-    practiceSets: () => prisma.practiceSet,
     links: () => prisma.userLink,
     subtopics: () => prisma.userSubtopic,
     battles: () => prisma.battleParticipant,

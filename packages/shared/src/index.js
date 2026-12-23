@@ -46,7 +46,7 @@ module.exports = {
     ...require('./paperSets'),
     ...require('./boardRating'),
     ...require('./keyDates'),
-    ...require('./setsAndLinks'),
+    ...require('./userLinks'),
     ...require('./reviewPhase'),
     ...require('./modelJson'),
     ...require('./explanation'),

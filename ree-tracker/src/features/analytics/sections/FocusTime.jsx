@@ -7,19 +7,16 @@
 // learner sets (FocusGoal). Pick what a block is for on the timer; fix or
 // delete a logged block under Recent blocks.
 import { toDisplaySubject } from '@ree/shared';
-import { Grid, KpiTile, ProgressIndicator } from '../../../components/ui';
+import { ProgressIndicator } from '../../../components/ui';
 import { useDeepAnalytics } from '../useDeepAnalytics';
-import { BarList, DeepStatus, SectionCard } from './shared';
+import { DeepStatus, SectionCard } from './shared';
 import { formatMinutes } from '../../../utils/time';
+import { shortDay } from '../../../utils/manilaDate';
 import { focusGapLine, pct } from './focusGap';
 import RecentFocusBlocks from './RecentFocusBlocks';
 import FocusGoal from './FocusGoal';
+import { DayColumns } from './StudyTime';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shortDay = (isoDate) => {
-  const [, m, d] = String(isoDate).split('-').map(Number);
-  return m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${d}` : isoDate;
-};
 export default function FocusTime() {
   const { data, status, retry } = useDeepAnalytics('focus-time');
   const days = (data?.days || []).map((d) => ({ ...d, shortDate: shortDay(d.date) }));
@@ -30,7 +27,7 @@ export default function FocusTime() {
   const gap = data?.boardMinutes > 0 ? focusGapLine(shares) : null;
 
   return (
-    <SectionCard eyebrow="Habits" title="Focus time">
+    <SectionCard title="Focus time">
       <DeepStatus status={status} retry={retry}>
         {last30.blocks === 0 ? (
           <div className="flex flex-col gap-6">
@@ -43,16 +40,17 @@ export default function FocusTime() {
           <div className="flex flex-col gap-6">
             <FocusGoal week={data?.week} goal={data?.goal} shares={shares} onSaved={retry} />
 
-            <Grid kind="trio" gap="sm">
-              <KpiTile compact label="Focus (last 14 days)" value={formatMinutes(total14)} />
-              <KpiTile compact label="Blocks (last 30 days)" value={String(last30.blocks)} hint={formatMinutes(last30.minutes)} />
-              <KpiTile compact label="Average per focus day" value={activeDays > 0 ? formatMinutes(total14 / activeDays) : '—'} />
-            </Grid>
-
-            <div className="flex flex-col gap-2">
-              <h3 className="text-eyebrow">Focus minutes per day, last 14 days</h3>
-              <BarList items={days} valueKey="minutes" labelKey="shortDate" empty="" limit={days.length} />
-            </div>
+            {total14 === 0 ? (
+              <p className="text-sm text-muted2">No focus blocks in the last 14 days. In the last 30: {formatMinutes(last30.minutes)}.</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm text-muted2">
+                  <strong className="font-semibold text-textMain">{formatMinutes(total14)}</strong> of focus on <strong className="font-semibold text-textMain">{activeDays} of the last 14 days</strong>.
+                </p>
+                <h3 className="text-xs font-medium text-muted2">Focus minutes per day, last 14 days</h3>
+                <DayColumns days={days} average={Math.round(total14 / activeDays)} />
+              </div>
+            )}
 
             {data?.boardMinutes > 0 && (
               <div className="flex flex-col gap-3">

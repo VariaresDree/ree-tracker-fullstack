@@ -5,8 +5,9 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 
 const MANILA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' });
 const today = MANILA.format(new Date());
+let daily = [{ date: today, totalSecs: 1800 }];
 vi.mock('../useDeepAnalytics', () => ({
-  useDeepAnalytics: () => ({ status: 'ready', retry: vi.fn(), data: { daily: [{ date: today, totalSecs: 1800 }] } }),
+  useDeepAnalytics: () => ({ status: 'ready', retry: vi.fn(), data: { daily } }),
 }));
 
 const { default: StudyTime } = await import('./StudyTime');
@@ -21,10 +22,19 @@ describe('StudyTime', () => {
     expect(rows[13]).toHaveTextContent('(today)');
   });
 
-  it('gives the fortnight and the average active day in minutes', () => {
+  it('says the fortnight in a sentence', () => {
     render(<StudyTime />);
-    expect(screen.getByText('Time (last 14 days)').parentElement).toHaveTextContent('30 min');
-    expect(screen.getByText('Average per active day').parentElement).toHaveTextContent('30 min');
+    expect(screen.getByText(/^You studied for/)).toHaveTextContent('You studied for 30 min on 1 of the last 14 days.');
+  });
+
+  // Fourteen zeros over fourteen empty columns filled a screen to say this.
+  it('a fortnight without study is a line, not a chart of zeros', () => {
+    const before = daily;
+    daily = [{ date: '2026-01-05', totalSecs: 4 * 3600 }];
+    const { container } = render(<StudyTime />);
+    expect(screen.getByText('No study time in the last 14 days. All time: 4h 00m.')).toBeInTheDocument();
+    expect(container.querySelector('[data-day-fill]')).toBeNull();
+    daily = before;
   });
 
   it('draws the days as vertical columns, today solid and tallest, with every figure and the average', () => {

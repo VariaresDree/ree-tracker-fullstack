@@ -347,7 +347,7 @@ describe('your records', () => {
       syllabus: [{ topicId: 't1', read: true, watched: false, drilled: false }],
       mistakes: [{ questionId: 'q9', cause: 'careless', resolvedAt: '2026-01-01' }],
       subtopics: [{ id: 's1', topicId: 't1', name: 'Mine' }],
-      practiceSets: [{ id: 'p1', title: 'Set' }],
+      practiceSets: [{ id: 'p1', title: 'Set' }], // an old backup's: dropped from the app, so skipped
       links: [{ id: 'l1', title: 'Link' }, { id: 'l2', title: 'Other' }],
       keyDates: [{ id: 'k1', title: 'Mock' }],
       outsideScores: [{ id: 'retest', retestOfId: 'first' }, { id: 'first', retestOfId: null }],
@@ -370,7 +370,7 @@ describe('your records', () => {
     const { kinds, ops } = planAccountRestore(backup, { user: {}, rows: {} });
     const urls = ops.map((o) => o.url).join(' ');
     expect(urls).not.toMatch(/attempt|exam|analytics|theta|readiness|leaderboard|grade|srs|battle/);
-    expect(kinds.map((k) => k.key)).toEqual(['notes', 'syllabus', 'subtopics', 'mistakes', 'practiceSets', 'links', 'keyDates', 'outsideScores', 'drawPrefs']);
+    expect(kinds.map((k) => k.key)).toEqual(['notes', 'syllabus', 'subtopics', 'mistakes', 'links', 'keyDates', 'outsideScores', 'drawPrefs']);
   });
 
   it('a score goes back before the retest that points at it', () => {

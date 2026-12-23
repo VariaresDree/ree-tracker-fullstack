@@ -1,20 +1,13 @@
 // src/features/analytics/sections/StudyTime.jsx
 // Daily study time over the last 14 Manila days (deep/study-time).
 import { useState } from 'react';
-import { Grid, KpiTile, SegmentedControl } from '../../../components/ui';
+import { SegmentedControl } from '../../../components/ui';
 import { useDeepAnalytics } from '../useDeepAnalytics';
 import { DeepStatus, SectionCard } from './shared';
 import { formatMinutes } from '../../../utils/time';
+import { shortDay } from '../../../utils/manilaDate';
 import { manilaDateOf } from '@ree/shared';
 
-// 'YYYY-MM-DD' (Manila-keyed by the server) → 'Jul 3' without a timezone
-// round-trip: new Date('YYYY-MM-DD') is UTC midnight and re-localizing can
-// shift the label a day. Format from the string parts instead.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shortDay = (isoDate) => {
-  const [, m, d] = String(isoDate).split('-').map(Number);
-  return m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${d}` : isoDate;
-};
 // Zero-fill a trailing window of Manila days so "last 14 days" is a real
 // calendar window, not "the last 14 active days".
 const lastManilaDays = (n) => {
@@ -144,21 +137,21 @@ export default function StudyTime() {
   const allSecs = daily.reduce((a, d) => a + d.totalSecs, 0);
 
   return (
-    <SectionCard eyebrow="Habits" title="Study time">
+    <SectionCard title="Study time">
       <DeepStatus status={status} retry={retry}>
         {daily.length === 0 ? (
           <p className="text-sm text-muted2">Finish a practice session or a mock board to start tracking study time.</p>
+        ) : activeDays === 0 ? (
+          <p className="text-sm text-muted2">No study time in the last 14 days. All time: {formatMinutes(allSecs / 60)}.</p>
         ) : (
-          <div className="flex flex-col gap-6">
-            <Grid kind="trio" gap="sm">
-              <KpiTile compact label="Active days (last 14)" value={`${activeDays} / 14`} />
-              <KpiTile compact label="Time (last 14 days)" value={formatMinutes(windowSecs / 60)} hint={`All time: ${Math.round(allSecs / 3600)}h`} />
-              <KpiTile compact label="Average per active day" value={activeDays > 0 ? formatMinutes(windowSecs / 60 / activeDays) : '—'} />
-            </Grid>
+          <div className="flex flex-col gap-5">
+            <p className="text-sm text-muted2">
+              You studied for <strong className="font-semibold text-textMain">{formatMinutes(windowSecs / 60)}</strong> on <strong className="font-semibold text-textMain">{activeDays} of the last 14 days</strong>.
+            </p>
             <div className="flex flex-col gap-2">
-              <h3 className="text-eyebrow">Minutes per day, last 14 days</h3>
+              <h3 className="text-xs font-medium text-muted2">Minutes per day</h3>
               {/* All 14 days, oldest first, today last. */}
-              <DayColumns days={window14} average={activeDays > 0 ? Math.round(windowSecs / 60 / activeDays) : 0} />
+              <DayColumns days={window14} average={Math.round(windowSecs / 60 / activeDays)} />
             </div>
           </div>
         )}

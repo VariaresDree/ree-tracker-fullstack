@@ -26,7 +26,6 @@ vi.mock('../features/progress/TopicResults', () => ({ default: ({ onPractise }) 
 vi.mock('../features/analytics/sections/SubjectAccuracy', () => ({ default: () => null }));
 vi.mock('../features/progress/WeakSpotFixes', () => ({ default: () => <p>fixes</p> }));
 vi.mock('../features/progress/ConfidenceTab', () => ({ default: () => <p>confidence</p> }));
-vi.mock('../features/sets/SetsPanel', () => ({ default: () => <p>sets</p> }));
 vi.mock('../features/progress/HabitsTab', () => ({ default: () => <p>habits</p> }));
 vi.mock('../features/profile/StrategicPlannerTab', () => ({ default: ({ currentUser }) => <p>planner uid={currentUser.uid}</p> }));
 vi.mock('../features/syllabus/SyllabusTab', () => ({ default: ({ examDate }) => <p>syllabus exam={String(examDate)}</p> }));
@@ -168,7 +167,7 @@ describe('Progress', () => {
   it.each([
     ['topics', 'results'],
     ['topics&view=syllabus', 'syllabus exam=null'],
-    ['topics&view=sets', 'sets'],
+    ['topics&view=sets', 'results'], // Sets is gone: an old link opens Results
     ['weak-spots', 'fixes'],
     ['weak-spots&view=confidence', 'confidence'],
     ['habits', 'habits'],
@@ -184,7 +183,7 @@ describe('Progress', () => {
   it.each([
     ['?tab=syllabus', 'syllabus exam=null', '?tab=topics&view=syllabus'],
     ['?tab=syllabus&subject=EE&topic=t-1', 'syllabus exam=null', '?tab=topics&subject=EE&topic=t-1&view=syllabus'],
-    ['?tab=syllabus&view=sets', 'sets', '?tab=topics&view=sets'],
+    ['?tab=syllabus&view=sets', 'syllabus exam=null', '?tab=topics&view=syllabus'],
     ['?tab=confidence', 'confidence', '?tab=weak-spots&view=confidence'],
   ])('the old %s lands where it moved to', async (old, text, now) => {
     at(`/progress${old}`, Progress);

@@ -8,3 +8,12 @@
 // helper, which is genuinely backend-only: it encodes the naive-timestamp
 // two-step conversion that has no client equivalent.
 export { todayManila, yesterdayManila, manilaDateOf } from '@ree/shared';
+
+// 'YYYY-MM-DD' (Manila-keyed by the server) → 'Jul 3' without a timezone
+// round-trip: new Date('YYYY-MM-DD') is UTC midnight and re-localizing can
+// shift the label a day. Format from the string parts instead.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const shortDay = (isoDate) => {
+  const [, m, d] = String(isoDate).split('-').map(Number);
+  return m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${d}` : isoDate;
+};

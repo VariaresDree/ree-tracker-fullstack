@@ -54,7 +54,6 @@ const MUST_NOT_MATCH = [
     '/api/user/key-dates',
     '/api/user/plan-prefs',
     '/api/user/draw-prefs',
-    '/api/user/practice-sets',
     '/api/user/links',
     '/api/user/syllabus',
     '/api/user/syllabus-subtopics',

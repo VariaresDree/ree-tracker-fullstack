@@ -5,8 +5,12 @@
 // hours (8 AM–5 PM) marked. The CELE tracker's author reviewed at night and,
 // in the refresher, moved to mornings because the board starts at 8 AM; this
 // shows whether that's worth doing. A headline only when both sides have 30
-// answers and differ by 8 points.
+// answers and differ by 8 points, and never from answers given in seconds: a
+// run of guesses one morning said "you're 45 points worse in the morning".
 import { useDeepAnalytics } from '../useDeepAnalytics';
+import { GENERAL_AVERAGE } from '@ree/shared';
+import { MarkBar } from '../../../components/ui/MarkBar';
+import { MIN_BAND, quickBands } from '../../progress/habitFacts';
 import { DeepStatus, SectionCard } from './shared';
 
 const hoursLabel = (b) => {
@@ -14,48 +18,48 @@ const hoursLabel = (b) => {
   return `${fmt(b.from)}–${fmt(b.to)}`;
 };
 
-function headlineText(h) {
+function headlineText(h, quick) {
+  if (quick) return `Your ${quick.label.toLowerCase()} answers took about ${quick.avgSeconds} seconds each, which looks like guessing. Don’t read much into the hours yet.`;
   if (!h) return null;
   if (h.gap > 0) {
-    return `You’re ${h.gap} points more accurate in the ${h.label.toLowerCase()} (${h.bandAccuracy}%) than in board hours (${h.boardAccuracy}%). The board starts at 8 AM: from the refresher on, move some sessions into the morning.`;
+    return `You’re ${Math.round(h.gap)} points more accurate in the ${h.label.toLowerCase()} (${Math.round(h.bandAccuracy)}%) than in board hours (${Math.round(h.boardAccuracy)}%). The board starts at 8 AM: from the refresher on, move some sessions into the morning.`;
   }
-  return `You’re ${-h.gap} points more accurate in board hours (${h.boardAccuracy}%) than in the ${h.label.toLowerCase()} (${h.bandAccuracy}%). Keep your hardest sessions in the daytime.`;
+  return `You’re ${Math.round(-h.gap)} points more accurate in board hours (${Math.round(h.boardAccuracy)}%) than in the ${h.label.toLowerCase()} (${Math.round(h.bandAccuracy)}%). Keep your hardest sessions in the daytime.`;
 }
 
 export default function TimeOfDay() {
   const { data, status, retry } = useDeepAnalytics('time-of-day');
   const bands = data?.bands || [];
-  const headline = headlineText(data?.headline);
+  const headline = headlineText(data?.headline, quickBands(bands)[0]);
 
   return (
-    <SectionCard eyebrow="Body clock" title="Accuracy by time of day">
+    <SectionCard title="Accuracy by time of day">
       <DeepStatus status={status} retry={retry}>
         {!data || data.total === 0 ? (
           <p className="text-sm text-muted2">Answer some questions to see which hours suit you. It reads your last 90 days.</p>
         ) : (
           <div className="flex flex-col gap-4">
             {headline && <p className="text-sm text-textMain">{headline}</p>}
-            <ul className="flex flex-col gap-2" aria-label="Accuracy by time of day, last 90 days">
-              {bands.map((b) => (
-                <li key={b.id} className="grid grid-cols-[minmax(0,7.5rem)_1fr_auto] items-center gap-3">
-                  <span className="text-xs text-muted2 min-w-0">
-                    <span className="block text-textMain font-medium">{b.label}</span>
-                    {hoursLabel(b)}{b.board ? ' · board hours' : ''}
-                  </span>
-                  <span className="h-4 bg-surface3 rounded-full overflow-hidden" aria-hidden="true">
-                    <span
-                      className="block h-full rounded-full"
-                      style={{ width: `${b.accuracy ?? 0}%`, background: b.board ? 'var(--accent-velocity)' : 'var(--color-reeCyan)' }}
-                    />
-                  </span>
-                  <span className="text-xs text-right tabular-nums min-w-24">
-                    <span className="block text-textMain font-medium">{b.accuracy == null ? '—' : `${b.accuracy}%`}</span>
-                    <span className="text-muted2">{b.answers} {b.answers === 1 ? 'answer' : 'answers'}{b.avgSeconds != null ? ` · ${b.avgSeconds}s` : ''}</span>
-                  </span>
-                </li>
-              ))}
+            <ul className="flex flex-col divide-y divide-border/60" aria-label="Accuracy by time of day, last 90 days">
+              {bands.map((b) => {
+                const enough = b.answers >= MIN_BAND;
+                return (
+                  <li key={b.id} className="flex flex-col gap-2 py-3 first:pt-0">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 text-sm font-medium text-textMain">
+                        {b.label} <span className="text-xs font-normal text-muted2">{hoursLabel(b)}{b.board ? ' · board hours' : ''}</span>
+                      </span>
+                      {enough && <span className="text-sm font-semibold text-textMain tabular-nums">{Math.round(b.accuracy)}%</span>}
+                    </span>
+                    {enough && <MarkBar value={b.accuracy} mark={GENERAL_AVERAGE} fill={b.board ? 'var(--accent-velocity)' : 'var(--color-reeCyan)'} />}
+                    <span className="text-xs text-muted2 tabular-nums">
+                      {b.answers === 0 ? 'no answers' : `${b.answers} ${b.answers === 1 ? 'answer' : 'answers'}${enough ? '' : ', too few to say'}`}{enough && b.avgSeconds != null ? ` · ${b.avgSeconds}s each` : ''}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
-            <p className="text-xs text-muted2">Accuracy, answers and average time a question, by when you answered (Manila time).</p>
+            <p className="text-xs text-muted2">By when you answered, in Manila time. The line marks the {GENERAL_AVERAGE}% pass mark.</p>
           </div>
         )}
       </DeepStatus>

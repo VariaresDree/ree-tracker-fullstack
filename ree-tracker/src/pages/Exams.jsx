@@ -12,7 +12,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { lazy } from '../utils/lazyWithRetry';
 import useTabParam from '../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
-import ModeGuide from '../features/exams/ModeGuide';
+import { AboutModes } from '../features/exams/ModeGuide';
 import { Zap, Shield, Swords, History, ScanLine, FileText } from '../components/ui/icons';
 import { badgeSeenAt, listAssignedBoard, markAssignedSeen } from '../features/assigned-exams/assignedExamsApi';
 import { newExams } from '../features/assigned-exams/examMath';
@@ -40,10 +40,6 @@ const TABS = [
   { id: 'history', label: 'Past sittings', icon: History },
   { id: 'paper', label: 'Paper sets', icon: ScanLine },
 ];
-
-// The mode guide's own names for the tabs it describes, so it can say
-// "You're here".
-const GUIDE_HERE = { mock: 'mock', gauntlet: 'gauntlet', battles: 'battles' };
 
 // How many posted exams are new to this learner (opened since their last look at Assigned),
 // for the tab's badge. While Assigned is showing, the visit is stamped once, on the server,
@@ -84,8 +80,7 @@ export default function Exams() {
 
   return (
     <Page>
-      <PageHeader title="Exams" />
-      <ModeGuide folded here={GUIDE_HERE[tab]} />
+      <PageHeader title="Exams" about={<AboutModes here={tab} />} />
       <Tabs id="exams" label="Exam types" active={tab} onChange={setTab} tabs={tabs} />
 
       <TabPanel id="exams" active={tab}>

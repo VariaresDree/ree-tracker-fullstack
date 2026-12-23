@@ -36,12 +36,6 @@ const KINDS = [
     request: (r) => ['PUT', `/api/user/mistakes/${enc(r.questionId)}`, { cause: r.cause, resolved: !!r.resolvedAt }],
   },
   {
-    key: 'practiceSets',
-    label: 'Practice sets',
-    idOf: (r) => r.id,
-    request: (r) => ['POST', '/api/user/practice-sets', r],
-  },
-  {
     key: 'links',
     label: 'Your links',
     idOf: (r) => r.id,

@@ -25,8 +25,25 @@ describe('TimeOfDay', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(5);
     expect(rows[1]).toHaveTextContent('8 AM–12 PM · board hours');
-    expect(rows[1]).toHaveTextContent('40 answers · 95s');
+    expect(rows[1]).toHaveTextContent('40 answers · 95s each');
     expect(rows[4]).toHaveTextContent('10 PM–5 AM');
+  });
+
+  it('a time of day answered in seconds is called guessing, not a finding', () => {
+    const bands = BANDS.map((b) => (b.id === 'morning' ? { ...b, answers: 81, accuracy: 7.4, avgSeconds: 5 } : b));
+    deep = { data: { bands, total: 134, headline: { band: 'evening', label: 'Evening', gap: 45.5, bandAccuracy: 70.9, boardAccuracy: 25.4 } }, status: 'ready', retry: vi.fn() };
+    render(<TimeOfDay />);
+    expect(screen.getByText('Your morning answers took about 5 seconds each, which looks like guessing. Don’t read much into the hours yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/more accurate/)).toBeNull();
+  });
+
+  it('gives no figure to a time with only a few answers', () => {
+    deep = { data: { bands: BANDS, total: 93, headline: null }, status: 'ready', retry: vi.fn() };
+    render(<TimeOfDay />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[4]).toHaveTextContent('3 answers, too few to say');
+    expect(rows[4]).not.toHaveTextContent('100%');
+    expect(rows[0]).toHaveTextContent('no answers');
   });
 
   it('says so when board hours are the better time', () => {

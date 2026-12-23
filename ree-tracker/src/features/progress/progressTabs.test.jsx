@@ -4,7 +4,7 @@
 // syllabus and the study plan are checked in their own test files
 // (SyllabusTab.test.jsx, StrategicPlannerTab.test.jsx), which mock their data.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../../test/headings';
 
@@ -23,7 +23,6 @@ vi.mock('../analytics/CalibrationCurve', () => ({
 }));
 const DEEP = {
   'weak-signals': { blindSpots: [{ topic: 'Protection', subject: 'EE', topicId: 't', confidentMisses: 4, total: 6 }], timeSinks: [], recentConfidentMisses: [] },
-  'time-analysis': { items: [{ subtopic: 'Protection', avgTimeMs: 95000 }] },
   'confidence-calibration': { items: [{ confidence: 'HIGH', accuracy: 62, correct: 31, total: 50 }] },
   'subject-radar': { items: [{ subject: 'EE', accuracy: 58 }] },
   'study-time': { daily: [{ date: '2026-10-07', totalSecs: 1800, sessions: 2 }] },
@@ -117,12 +116,15 @@ describe('Progress tabs', () => {
     expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
   });
 
-  it('Habits: the study calendar, study time and time per topic', async () => {
-    const { container } = renderTab(<HabitsTab stats={stats} />);
+  it('Habits: the week, the calendar, study time, pace against the board and the best hours', async () => {
+    const { container } = renderTab(<HabitsTab stats={stats} streak={0} today="2026-10-20" />);
+    // One headline, first.
+    expect(container.querySelector('h2')).toHaveTextContent('No study in the last 7 days');
     expect(screen.getByRole('heading', { level: 2, name: 'Study calendar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Active days (last 14)')).toBeInTheDocument());
-    expect(await screen.findByText('95s')).toBeInTheDocument();
+    expect(await screen.findByText(/No study time in the last 14 days/)).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: 'EE: 50 seconds a question, the board allows 216' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Accuracy by time of day' })).toBeInTheDocument();
     expectNoSkippedLevels(container);
   });
 });
