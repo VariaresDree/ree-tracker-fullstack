@@ -2,7 +2,7 @@
 // Subject → Topic → the topic's page. Where you are is in the URL
 // (?subject=&topic=), so Back steps out and a link opens a topic directly.
 //
-// UI pass (2026-11-16): subjects show how many lessons are written; topics show
+// UI pass (2026-11-16): subjects show how much is read; topics show
 // how far you've read; a topic page ends with the previous and next topic, so a
 // study run doesn't go back to the grid between topics.
 import { useMemo } from 'react';
@@ -21,7 +21,9 @@ const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const SUBJECT_ICON = { Mathematics: Sigma, ESAS: Wrench, EE: Zap };
 const SUBJECT_TONE = { Mathematics: 'signal', ESAS: 'amber', EE: 'accent' };
 
-function SubjectTile({ subject, topics, ready, onClick }) {
+// How far the learner has read, not how many lessons are written: every one is, and a
+// full green bar on the first visit said there was nothing left to do.
+function SubjectTile({ subject, topics, read, total, onClick }) {
   return (
     <Card as="button" type="button" variant="interactive" padding="md" onClick={onClick} className="text-left flex flex-col gap-3 cursor-pointer w-full h-full">
       <div className="flex items-center gap-3 min-w-0">
@@ -32,7 +34,7 @@ function SubjectTile({ subject, topics, ready, onClick }) {
         </div>
         <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" className="text-muted shrink-0" />
       </div>
-      <div className="mt-auto"><ProgressIndicator size="sm" tone="success" value={ready} max={Math.max(1, topics)} label={`${ready} of ${topics} lessons written`} /></div>
+      {total > 0 && <div className="mt-auto"><ProgressIndicator size="sm" tone="success" value={read} max={total} label={read > 0 ? `${read} of ${total} subtopics read` : `${total} subtopics to read`} /></div>}
     </Card>
   );
 }
@@ -53,7 +55,7 @@ function TopicTile({ index, topic, ready, read, total, onClick }) {
         <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="text-muted shrink-0 mt-0.5" />
       </div>
       <div className="mt-auto flex items-center gap-2 flex-wrap pl-7">
-        <StatusPill tone={ready ? 'success' : 'neutral'} dot={false}>{ready ? 'Lesson ready' : 'Lesson coming'}</StatusPill>
+        {!ready && <StatusPill tone="neutral" dot={false}>Lesson coming</StatusPill>}
         {total > 0 && <span className="text-xs text-muted2 tabular-nums">{read > 0 ? `${read} of ${total} read` : plural(total, 'subtopic')}</span>}
       </div>
       {read > 0 && <ProgressIndicator size="sm" tone="success" value={read} max={total} ariaLabel={`${topic}: ${read} of ${total} subtopics read`} className="pl-7" />}
@@ -130,9 +132,11 @@ export default function LessonsTab() {
           <Grid as="ul" kind="cards" gap="sm" aria-label="Subjects">
             {SYLLABUS_SUBJECTS.map((s) => {
               const list = tos[s] || [];
+              const parts = list.map((t) => progressOf(s, t));
+              const sum = (k) => parts.reduce((n, p) => n + p[k], 0);
               return (
                 <li key={s}>
-                  <SubjectTile subject={s} topics={list.length} ready={list.filter((t) => hasLesson(s, t)).length} onClick={() => go({ subject: s })} />
+                  <SubjectTile subject={s} topics={list.length} read={sum('read')} total={sum('total')} onClick={() => go({ subject: s })} />
                 </li>
               );
             })}

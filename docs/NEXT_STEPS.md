@@ -56,6 +56,9 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 9 | **Classes** | Needed once a second review group joins. Changes the database | L |
 | 10 | **Split the largest files:** `useSimulatorEngine.js` (1,004 lines), `battleLifecycle.js` (971) | Safer changes; learners see nothing. Before battle nights would be a good time for the second | M |
 
+**Waiting for the owner's approval:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
+measured on every screen. Its first speed fixes and display faults are done.
+
 ## Owner's list
 
 - [ ] **`NODE_VERSION` = 22** on Render › the backend service › Environment. `render.yaml` now says 22, but a value typed in the

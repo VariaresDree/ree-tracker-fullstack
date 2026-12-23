@@ -16,6 +16,8 @@ export function SegmentedControl({
   className,
 }) {
   const refs = useRef([]);
+  // Six or more don't fit across a phone: there they take two rows.
+  const cols = columns || options.length;
   const idx = options.findIndex((o) => o.value === value);
 
   const move = (delta) => {
@@ -46,11 +48,11 @@ export function SegmentedControl({
       aria-label={label}
       onKeyDown={onKeyDown}
       className={cn(
-        'grid gap-1.5 p-1 bg-bg border border-border rounded-[var(--radius-default)]',
+        'grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] max-sm:grid-cols-[repeat(var(--cols-phone),minmax(0,1fr))] gap-1.5 p-1 bg-bg border border-border rounded-[var(--radius-default)]',
         fullWidth && 'w-full',
         className
       )}
-      style={{ gridTemplateColumns: `repeat(${columns || options.length}, minmax(0, 1fr))` }}
+      style={{ '--cols': cols, '--cols-phone': !columns && cols > 5 ? Math.ceil(cols / 2) : cols }}
     >
       {options.map((opt, i) => {
         const selected = opt.value === value;

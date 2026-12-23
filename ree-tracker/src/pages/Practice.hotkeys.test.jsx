@@ -87,23 +87,24 @@ beforeEach(() => {
   };
 });
 
-const renderPage = () => render(
-  <MemoryRouter>
-    <Practice />
-  </MemoryRouter>,
-);
+// The session's code is a file of its own, so the question arrives a moment after the page.
+const renderPage = async () => {
+  const page = render(<MemoryRouter><Practice /></MemoryRouter>);
+  await screen.findByRole('heading', { level: 1, name: 'Practice' });
+  return page;
+};
 
 describe('Practice hotkeys', () => {
-  it('records exactly one answer per option keypress', () => {
-    renderPage();
+  it('records exactly one answer per option keypress', async () => {
+    await renderPage();
     fireEvent.keyDown(window, { key: '1' });
     expect(handleAnswerSelection).toHaveBeenCalledTimes(1);
     expect(handleAnswerSelection).toHaveBeenCalledWith('Henry');
   });
 
-  it('sets confidence from one listener only', () => {
+  it('sets confidence from one listener only', async () => {
     sessionState.confidence = null;
-    renderPage();
+    await renderPage();
     fireEvent.keyDown(window, { key: 'q' });
     // QuestionCard routes Q/W/E through onConfidenceChange → setSession once.
     expect(setSession).toHaveBeenCalledTimes(1);
@@ -111,9 +112,9 @@ describe('Practice hotkeys', () => {
 });
 
 describe('Practice session controls', () => {
-  it('asks before ending a session with answers in it', () => {
+  it('asks before ending a session with answers in it', async () => {
     sessionState.totalAnswered = 3;
-    renderPage();
+    await renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'End session' }));
     expect(endSession).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'End this session?' })).toBeInTheDocument();
@@ -121,15 +122,15 @@ describe('Practice session controls', () => {
     expect(endSession).toHaveBeenCalledTimes(1);
   });
 
-  it('ends an empty session without asking', () => {
-    renderPage();
+  it('ends an empty session without asking', async () => {
+    await renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'End session' }));
     expect(endSession).toHaveBeenCalledTimes(1);
   });
 
-  it('Enter on a focused button leaves it to the button', () => {
+  it('Enter on a focused button leaves it to the button', async () => {
     sessionState.isAnswered = true;
-    renderPage();
+    await renderPage();
     const next = screen.getByRole('button', { name: /Finish session|^Next$/ });
     next.focus();
     fireEvent.keyDown(next, { key: 'Enter' });
@@ -140,9 +141,9 @@ describe('Practice session controls', () => {
 });
 
 describe('Practice session headings', () => {
-  it('a running session has an h1, and the solution steps down from it', () => {
+  it('a running session has an h1, and the solution steps down from it', async () => {
     sessionState = { ...sessionState, isAnswered: true, questions: [{ ...QUESTION, fixedExplanation: 'One henry is one weber per ampere.' }] };
-    const { container } = renderPage();
+    const { container } = await renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Practice' })).toBeInTheDocument();
     // Open by default: it's what comes next after answering.
     expect(screen.getByRole('heading', { level: 2, name: 'Solution' })).toBeInTheDocument();
@@ -169,7 +170,7 @@ describe('Practice launched from another page', () => {
 
 describe('Practice tools', () => {
   it('opens the calculator and units in a sheet, and a key typed there doesn’t answer', async () => {
-    renderPage();
+    await renderPage();
     // In Practice it lives in the question's More sheet (2026-11-13).
     fireEvent.click(screen.getByRole('button', { name: 'More for this question' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Open calculator and units' }));
