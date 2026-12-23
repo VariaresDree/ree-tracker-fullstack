@@ -59,4 +59,15 @@ async function lockedQuestionIds(userId, questionIds, now = Date.now()) {
     return new Set([...wanted].filter((id) => open.has(id)));
 }
 
-module.exports = { allOpenBattleQuestionIds, lockedQuestionIds, openBattleQuestionIds };
+/**
+ * `attempts` without those to a question whose key `userId` may not see now.
+ * For routes that save or score answers sent from outside the battle. What is
+ * left out is not kept for later: an answer given offline before the battle and
+ * sent during it is lost too, since only the device can say when it was given.
+ */
+async function withoutLocked(userId, attempts) {
+    const locked = await lockedQuestionIds(userId, (attempts || []).map((a) => a?.questionId));
+    return locked.size === 0 ? attempts : attempts.filter((a) => !locked.has(a?.questionId));
+}
+
+module.exports = { allOpenBattleQuestionIds, lockedQuestionIds, openBattleQuestionIds, withoutLocked };

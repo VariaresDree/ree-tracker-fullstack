@@ -350,10 +350,11 @@ export const createSyncSlice = (set, getStore) => ({
           attempts: batch.map(toWire),
         }, { idempotencyKey: batchKey });
 
-        // Surface silent drops (e.g. questions the server couldn't match)
+        // Surface silent drops (questions the server couldn't match, or in a
+        // battle still being played)
         // instead of letting sessions quietly undercount.
         if (serverResult.skipped > 0) {
-          console.warn(`[SYNC] Server skipped ${serverResult.skipped} attempt(s) with unknown question ids.`);
+          console.warn(`[SYNC] Server skipped ${serverResult.skipped} attempt(s).`);
         }
 
         set((state) => {

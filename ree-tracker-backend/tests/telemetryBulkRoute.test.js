@@ -16,6 +16,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe('POST /api/analytics/telemetry-bulk', () => {
     it('says how many answers it could not match, so the app can report them', async () => {
         vi.spyOn(prisma.user, 'upsert').mockResolvedValue({ id: 'u1' });
+        vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
         recordAttempts.mockResolvedValue({ written: 1, received: 2, skipped: 1, deduped: 0, updatedTheta: 0.1, sessionId: null, graded: [] });
         const app = express();
         app.use(express.json());

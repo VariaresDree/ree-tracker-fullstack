@@ -30,6 +30,7 @@ const {
     pickCatItem, estimateSubjects, nextDiagnosticSubject, plannedLength, topicKey,
 } = require('../engine/cat');
 const { catCandidates } = require('./catCandidates');
+const { openBattleQuestionIds } = require('./answerGate');
 const { getTccBySubject } = require('./referenceFormCache');
 const { recordAttempts } = require('./telemetryService');
 
@@ -78,6 +79,8 @@ async function saveConfig(userId, sessionId, config, extra = {}) {
 async function serveNext(userId, sessionId, config) {
     let current = config;
     const exhausted = new Set(current.exhausted || []);
+    // Questions in a battle still being played stay out, as in Practice.
+    const inBattle = await openBattleQuestionIds(userId);
     for (let guard = 0; guard < 4; guard++) {
         const estimates = estimateSubjects(current.responses);
         for (const s of exhausted) estimates[s] = { ...estimates[s], n: Number.MAX_SAFE_INTEGER };
@@ -85,7 +88,7 @@ async function serveNext(userId, sessionId, config) {
         if (!subject) return { done: true, config: current };
 
         const asked = current.responses.map((r) => r.questionId);
-        const pool = await catCandidates({ subject, theta: estimates[subject].theta, excludeIds: asked, take: 60 });
+        const pool = await catCandidates({ subject, theta: estimates[subject].theta, excludeIds: [...asked, ...inBattle], take: 60 });
         if (pool.length === 0) {
             exhausted.add(subject);
             current = { ...current, exhausted: [...exhausted] };

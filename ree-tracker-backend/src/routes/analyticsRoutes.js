@@ -9,6 +9,7 @@ const { telemetryBulkSchema } = require('../schemas/telemetrySchemas');
 const prisma = require('../config/db');
 const { TIME_MIN_MS, TIME_MAX_MS } = require('../config/telemetryBounds');
 const { recordAttempts, todayManila } = require('../services/telemetryService');
+const { withoutLocked } = require('../services/answerGate');
 const { normalizeSubject, effectiveStreak, lastStudyDay, manilaDateOf } = require('@ree/shared');
 const { Prisma } = require('@prisma/client');
 const { manilaDaySql } = require('../utils/manilaDate');
@@ -297,9 +298,15 @@ router.post('/telemetry-bulk', authMiddleware, validate(telemetryBulkSchema), id
         const { attempts, sessionId, mode, targetSubject } = req.body;
         if (!attempts || attempts.length === 0) return res.status(200).json({ success: true, updatedTheta: 0 });
 
+        // Questions in a battle still being played are left out.
+        const open = await withoutLocked(req.user.id, attempts);
+        // A mock is saved whole or not yet: the app keeps a 409 and sends it again.
+        if (mode === 'BOARD_SIM' && open.length < attempts.length) {
+            return res.status(409).json({ error: 'This sitting has questions from a battle you’re still in. It saves once the battle ends.' });
+        }
         const result = await recordAttempts({
             userId: req.user.id,
-            attempts,
+            attempts: open,
             sessionId: sessionId || null,
             mode: mode || 'LEGACY',
             targetSubject: targetSubject || null,
@@ -309,8 +316,8 @@ router.post('/telemetry-bulk', authMiddleware, validate(telemetryBulkSchema), id
             success: true,
             updatedTheta: result.updatedTheta,
             written: result.written,
-            // Answers whose question isn't in the bank: not saved.
-            skipped: result.skipped,
+            // Answers not saved: the question isn't in the bank, or was left out above.
+            skipped: (result.skipped || 0) + attempts.length - open.length,
             sessionId: result.sessionId,
         });
     } catch (error) {
