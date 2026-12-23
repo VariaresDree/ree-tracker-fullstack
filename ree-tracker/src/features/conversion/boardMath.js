@@ -4,7 +4,6 @@
 // checked against worked values.
 import { formatNumber } from './calc';
 
-const SQRT3 = Math.sqrt(3);
 const TO_RAD = Math.PI / 180;
 
 // ---- SI prefixes ------------------------------------------------------------
@@ -117,36 +116,6 @@ export function wyeToDelta({ a, b, c }) {
   const bc = div(top, a);
   const ca = div(top, b);
   return ab && bc && ca ? { ab, bc, ca } : null;
-}
-
-// ---- Per unit ---------------------------------------------------------------
-
-export const baseImpedance = (kV, MVA) => (kV ** 2) / MVA;
-
-/** An impedance in per unit on a new base, and what it is in ohms. */
-export function changeBase({ zPu, sOld, vOld, sNew, vNew }) {
-  if (!(sOld > 0 && vOld > 0 && sNew > 0 && vNew > 0)) return null;
-  return {
-    zPuNew: zPu * (sNew / sOld) * (vOld / vNew) ** 2,
-    zBaseOld: baseImpedance(vOld, sOld),
-    zBaseNew: baseImpedance(vNew, sNew),
-    ohms: zPu * baseImpedance(vOld, sOld),
-  };
-}
-
-// ---- Three-phase ------------------------------------------------------------
-
-/** A balanced load, from its line values. */
-export function threePhase({ connection, vLine, iLine, pf }) {
-  if (!(vLine > 0 && iLine >= 0 && pf >= 0 && pf <= 1)) return null;
-  const S = SQRT3 * vLine * iLine;
-  return {
-    vPhase: connection === 'wye' ? vLine / SQRT3 : vLine,
-    iPhase: connection === 'wye' ? iLine : iLine / SQRT3,
-    S,
-    P: S * pf,
-    Q: S * Math.sqrt(1 - pf ** 2),
-  };
 }
 
 // ---- American wire gauge ----------------------------------------------------

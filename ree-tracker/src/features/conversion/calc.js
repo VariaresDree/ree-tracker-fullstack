@@ -38,6 +38,39 @@ const FUNCTIONS = {
   exp: () => Math.exp,
 };
 
+const whole = (n) => Number.isInteger(n) && n >= 0;
+const factorial = (n) => {
+  if (!whole(n)) throw new Error('A factorial needs a whole number, like 5!.');
+  let out = 1;
+  for (let i = 2; i <= n && Number.isFinite(out); i += 1) out *= i;
+  return out;
+};
+/** 10C3 and 10P3: multiplied up a step at a time, so a large n doesn't overflow on the way. */
+const choose = (n, r, ordered) => {
+  if (!whole(n) || !whole(r) || r > n) throw new Error('nCr and nPr need whole numbers, with r no bigger than n.');
+  let out = 1;
+  const steps = ordered ? r : Math.min(r, n - r);
+  if (steps > 10000) return Infinity;
+  for (let i = 1; i <= steps; i += 1) out = ordered ? out * (n - i + 1) : (out * (n - steps + i)) / i;
+  return ordered ? out : Math.round(out);
+};
+
+// Ordinary numbers. calcModes.js has the same for complex ones.
+const REAL = {
+  of: (n) => n,
+  names: {},
+  add: (a, b) => a + b,
+  sub: (a, b) => a - b,
+  mul: (a, b) => a * b,
+  div: (a, b) => a / b,
+  neg: (a) => -a,
+  pow: (a, b) => a ** b,
+  polar: null,
+  finite: Number.isFinite,
+  asReal: (n) => n,
+  functions: {},
+};
+
 const unfinished = (message) => Object.assign(new Error(message), { incomplete: true });
 
 const MAX_LENGTH = 300;
@@ -55,7 +88,7 @@ function tokenize(source) {
     if (number) { tokens.push({ type: 'num', value: Number(number[0]) }); i += number[0].length; continue; }
     const word = rest.match(/^[a-zA-Z]+/);
     if (word) { tokens.push({ type: 'word', value: word[0] }); i += word[0].length; continue; }
-    if ('+-*/^()'.includes(rest[0])) { tokens.push({ type: rest[0] }); i += 1; continue; }
+    if ('+-*/^()!∠'.includes(rest[0])) { tokens.push({ type: rest[0] }); i += 1; continue; }
     // A lone point at the end is a number on its way.
     if (rest === '.') throw unfinished('That sum isn’t finished yet.');
     throw new Error(`“${rest[0]}” isn’t something I can calculate.`);
@@ -67,9 +100,16 @@ function tokenize(source) {
  * @param source  e.g. "2*pi*60"
  * @param options.angle  'deg' or 'rad', for sin and its family
  * @param options.ans    what `ans` stands for
+ * @param options.numbers  the kind of number: COMPLEX (calcModes.js), or ordinary ones
  * @returns {{ ok: true, value: number } | { ok: false, error: string, incomplete: boolean }}
  */
-export function evaluate(source, { angle = 'deg', ans = 0 } = {}) {
+export function evaluate(source, { angle = 'deg', ans, numbers = REAL } = {}) {
+  const { of, names, add, sub, mul, div, neg, pow, polar, finite, asReal, functions } = numbers;
+  const plain = (v, name) => {
+    const n = asReal(v);
+    if (n === null) throw new Error(`${name} needs a real number here.`);
+    return n;
+  };
   const text = String(source ?? '').trim();
   if (!text) return { ok: false, error: 'Enter a number.', incomplete: true };
   if (text.length > MAX_LENGTH) return { ok: false, error: 'That’s too long to calculate.', incomplete: false };
@@ -96,47 +136,57 @@ export function evaluate(source, { angle = 'deg', ans = 0 } = {}) {
     const expression = () => {
       let value = term();
       for (;;) {
-        if (accept('+')) value += term();
-        else if (accept('-')) value -= term();
+        if (accept('+')) value = add(value, term());
+        else if (accept('-')) value = sub(value, term());
         else return value;
       }
     };
     const term = () => {
       let value = unary();
       for (;;) {
-        if (accept('*')) value *= unary();
-        else if (accept('/')) value /= unary();
+        if (accept('*')) value = mul(value, unary());
+        else if (accept('/')) value = div(value, unary());
         // 2pi, 3(4), (1)(2), 2sin(30), but not 2 3 or 1.2.3
         else if (peek()?.type === 'num' && tokens[at - 1]?.type === 'num') throw new Error('Something’s out of place in that.');
-        else if (['num', 'word', '('].includes(peek()?.type)) value *= power();
+        else if (['num', 'word', '('].includes(peek()?.type)) value = mul(value, power());
         else return value;
       }
     };
     const unary = () => nested(() => {
-      if (accept('-')) return -unary();
+      if (accept('-')) return neg(unary());
       if (accept('+')) return unary();
       return power();
     });
     const power = () => {
-      const base = primary();
-      return accept('^') ? base ** unary() : base;
+      let base = primary();
+      for (;;) {
+        const word = peek()?.type === 'word' ? peek().value : null;
+        if (accept('!')) base = of(factorial(plain(base, 'A factorial')));
+        else if (word === 'C' || word === 'P') {
+          at += 1;
+          base = of(choose(plain(base, 'nCr'), plain(primary(), 'nCr'), word === 'P'));
+        } else break;
+      }
+      if (polar && accept('∠')) base = polar(base, unary(), angle);
+      return accept('^') ? pow(base, unary()) : base;
     };
     const primary = () => {
       const num = accept('num');
-      if (num) return num.value;
+      if (num) return of(num.value);
       const word = accept('word');
       if (word) {
         const name = word.value.toLowerCase();
-        if (name === 'ans') return ans;
-        if (name in CONSTANTS) return CONSTANTS[name];
-        if (!Object.hasOwn(FUNCTIONS, name)) throw new Error(`“${word.value}” isn’t something I can calculate.`);
+        if (name === 'ans') return ans ?? of(0);
+        if (Object.hasOwn(names, name)) return names[name];
+        if (Object.hasOwn(CONSTANTS, name)) return of(CONSTANTS[name]);
+        if (!Object.hasOwn(functions, name) && !Object.hasOwn(FUNCTIONS, name)) throw new Error(`“${word.value}” isn’t something I can calculate.`);
         if (!accept('(')) {
           const message = `${name} needs brackets, like ${name}(30).`;
           throw peek() ? new Error(message) : unfinished(message);
         }
         const arg = nested(expression);
         closeBracket();
-        return FUNCTIONS[name](angle)(arg);
+        return Object.hasOwn(functions, name) ? functions[name](angle)(arg) : of(FUNCTIONS[name](angle)(plain(arg, name)));
       }
       if (accept('(')) {
         const value = nested(expression);
@@ -149,7 +199,7 @@ export function evaluate(source, { angle = 'deg', ans = 0 } = {}) {
 
     const value = expression();
     if (at < tokens.length) throw new Error('Something’s out of place in that.');
-    if (!Number.isFinite(value)) return { ok: false, error: 'That has no finite answer.', incomplete: false };
+    if (!finite(value)) return { ok: false, error: 'That has no finite answer.', incomplete: false };
     return { ok: true, value };
   } catch (err) {
     return { ok: false, error: err.message, incomplete: !!err.incomplete };

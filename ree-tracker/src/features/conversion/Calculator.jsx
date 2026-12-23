@@ -7,6 +7,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, FormField, Input, SegmentedControl } from '../../components/ui';
 import { evaluate, formatNumber, preview } from './calc';
+import { COMPLEX, formatComplex } from './calcModes';
+import EquationSolver from './EquationSolver';
+import NumberBases from './NumberBases';
 
 const k = (label, insert, spoken, kind = 'function') => ({ label, insert, spoken, kind });
 const digit = (d) => k(d, d, d, 'digit');
@@ -27,17 +30,33 @@ const SECOND = {
   tan: k('tan⁻¹', 'atan(', 'Inverse tangent'),
   ln: k('eˣ', 'exp(', 'E to the power'),
   log: k('10ˣ', '10^', 'Ten to the power'),
+  '√': k('nCr', 'C', 'Combinations', 'operator'),
+  'xʸ': k('nPr', 'P', 'Permutations', 'operator'),
+  'x²': k('n!', '!', 'Factorial', 'operator'),
 };
+// Complex: the first rows make way for i, polar form and what's read off a complex number.
+const COMPLEX_KEYS = [
+  [k('j', 'j', 'j, the root of minus one'), op('∠', '∠', 'At an angle of'), k('conj', 'conj(', 'Conjugate'), k('abs', 'abs(', 'Magnitude'), k('arg', 'arg(', 'Angle')],
+  [k('ln', 'ln(', 'Natural log'), k('eˣ', 'exp(', 'E to the power'), k('√', '√(', 'Square root'), op('xʸ', '^', 'To the power'), k('π', 'π', 'Pi')],
+  ...KEYS.slice(2),
+];
 // Delete a function's whole name, not its last letter.
-const WHOLE_TOKEN = /(?:asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|ln|log|exp|sqrt|√)\($|(?:ans|pi|π)$|×10\^$/;
+const WHOLE_TOKEN = /(?:asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|ln|log|exp|sqrt|conj|abs|arg|√)\($|(?:ans|pi|π)$|×10\^$/;
 
 const touchScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
-/** `start`: a sum to open with, sent from a tool. */
-export default function Calculator({ start = '' }) {
+/** What a mode does differently: its numbers, its keys and how it reads an answer out. */
+const MODES = {
+  standard: { keys: KEYS, numbers: undefined, show: (v) => [formatNumber(v)], text: (v) => formatNumber(v, 15) },
+  // Written in brackets, so ×2 or ^2 next takes the whole of it.
+  complex: { keys: COMPLEX_KEYS, numbers: COMPLEX, show: (v) => { const { rect, polar } = formatComplex(v); return [rect, polar]; }, text: () => 'ans' },
+};
+
+function Keypad({ mode, start = '' }) {
+  const { keys, numbers, show, text: asText } = MODES[mode];
   const [text, setText] = useState(start);
   const [angle, setAngle] = useState('deg');
-  const [ans, setAns] = useState(0);
+  const [ans, setAns] = useState(undefined);
   const [past, setPast] = useState([]);
   const [second, setSecond] = useState(false);
   // Just after =, a number starts a new sum and an operator carries on from the answer.
@@ -53,7 +72,7 @@ export default function Calculator({ start = '' }) {
     caretRef.current = null;
   }, [text]);
 
-  const options = { angle, ans };
+  const options = { angle, ans, numbers };
   const shown = text.trim() ? preview(text, options) : null;
 
   const change = (next, caret = null) => {
@@ -69,7 +88,7 @@ export default function Calculator({ start = '' }) {
       setError(result.error);
       return;
     }
-    const answer = formatNumber(result.value, 15);
+    const answer = asText(result.value);
     setAns(result.value);
     setPast((list) => [{ text, value: result.value }, ...list].slice(0, 5));
     caretRef.current = answer.length;
@@ -131,11 +150,11 @@ export default function Calculator({ start = '' }) {
           />
         </FormField>
         <output aria-live="polite" aria-label="Answer" className={`block text-right text-3xl font-semibold tabular-nums min-h-10 [overflow-wrap:anywhere] ${fresh ? 'text-textMain' : 'text-muted2'}`}>
-          {shown !== null ? formatNumber(shown) : ''}
+          {shown !== null && show(shown).map((line, i) => <span key={line + i} className={i ? 'block text-lg font-medium text-muted2' : 'block'}>{line}</span>)}
         </output>
       </div>
       <div className="grid grid-cols-5 gap-1.5">
-        {KEYS.flat().map((plain) => {
+        {keys.flat().map((plain) => {
           const key = (second && SECOND[plain.label]) || plain;
           return (
             <Button
@@ -159,13 +178,40 @@ export default function Calculator({ start = '' }) {
             {past.map((p, i) => (
               <li key={`${i}:${p.text}`} className="min-w-0">
                 <Button variant="ghost" size="sm" className="w-full text-left h-auto font-normal normal-case" onClick={() => change(p.text, p.text.length)}>
-                  <span className="w-full min-w-0 tabular-nums [overflow-wrap:anywhere]">{p.text} = {formatNumber(p.value)}</span>
+                  <span className="w-full min-w-0 tabular-nums [overflow-wrap:anywhere]">{p.text} = {show(p.value)[0]}</span>
                 </Button>
               </li>
             ))}
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+const VIEWS = [
+  { value: 'standard', label: 'Standard' },
+  { value: 'complex', label: 'Complex' },
+  { value: 'equations', label: 'Equations' },
+  { value: 'bases', label: 'Base-N' },
+];
+
+/** `start`: a sum to open with, sent from a tool. */
+export default function Calculator({ start = '' }) {
+  const [view, setView] = useState('standard');
+  // Each mode is kept once opened, so what's typed in one is there after a look at another.
+  const [opened, setOpened] = useState(['standard']);
+  const open = (next) => { setView(next); setOpened((all) => (all.includes(next) ? all : [...all, next])); };
+  return (
+    <div className="flex flex-col gap-4 max-w-md min-w-0">
+      <SegmentedControl label="Calculator mode" value={view} onChange={open} options={VIEWS} className="max-sm:[&_button]:px-1" />
+      {opened.map((v) => (
+        <div key={v} hidden={v !== view}>
+          {v === 'equations' && <EquationSolver />}
+          {v === 'bases' && <NumberBases />}
+          {(v === 'standard' || v === 'complex') && <Keypad mode={v} start={v === 'standard' ? start : ''} />}
+        </div>
+      ))}
     </div>
   );
 }

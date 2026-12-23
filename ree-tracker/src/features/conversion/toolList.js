@@ -46,5 +46,6 @@ export const TOOLS = [
   { id: 'beam', group: 'mechanics', label: 'Simple beams', about: 'Moment and deflection', words: 'cantilever supported uniform load shear bending', ...MATERIALS },
   { id: 'interest', group: 'economics', label: 'Interest', about: 'Compound, simple, effective', words: 'future present worth nominal rate money', ...ECONOMICS },
   { id: 'annuity', group: 'economics', label: 'Annuity', about: 'Payments and table factors', words: 'sinking fund capital recovery loan amortization f/p p/f f/a a/f p/a a/p compound interest factors', ...ECONOMICS },
+  { id: 'drill', group: 'general', label: 'Convert this', about: 'Ten quick conversions', words: 'drill quiz game practice speed units multiplier' },
   { id: 'equivalents', group: 'general', label: 'Equivalents and constants', about: 'atm, hp, BTU, kcal, g, R', words: 'known by heart gravity gas water air' },
 ];

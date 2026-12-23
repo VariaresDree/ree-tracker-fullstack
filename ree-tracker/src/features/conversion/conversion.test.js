@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { SI_PREFIXES, UNIT_CATEGORIES, UNIT_GROUPS, UNIT_SYSTEMS, categoriesInGroup, categoryById, convert, convertAll, inSiUnit, searchUnits, unitIn } from '@ree/shared/units';
 import { GROUP_TONE, UNIT_TILES } from './unitTiles';
-import { AWG_TABLE, awg, baseImpedance, changeBase, deltaToWye, formatPolar, formatRect, polarToRect, powerTriangle, rectToPolar, resistorValue, scalePosition, threePhase, withPrefix, wyeToDelta } from './boardMath';
+import { AWG_TABLE, awg, deltaToWye, formatPolar, formatRect, polarToRect, powerTriangle, rectToPolar, resistorValue, scalePosition, withPrefix, wyeToDelta } from './boardMath';
 import { evaluate, formatNumber, preview } from './calc';
 import { CONSTANTS, EQUIVALENTS, readRow } from './equivalents';
 import { explain } from './explain';
@@ -415,28 +415,6 @@ describe('board tools', () => {
     near(deltaToWye({ ab: c(10), bc: c(20), ca: c(30) }).a.re, 5);
     expect(deltaToWye({ ab: c(1, 1), bc: c(-1, -1), ca: c(0) })).toBeNull();
     expect(wyeToDelta({ a: c(0), b: c(1), c: c(1) })).toBeNull();
-  });
-
-  it('per unit: a change of base', () => {
-    near(baseImpedance(230, 100), 529);
-    const same = changeBase({ zPu: 0.1, sOld: 100, vOld: 230, sNew: 50, vNew: 230 });
-    near(same.zPuNew, 0.05);
-    near(same.ohms, 52.9);
-    near(changeBase({ zPu: 0.1, sOld: 100, vOld: 230, sNew: 100, vNew: 115 }).zPuNew, 0.4);
-    expect(changeBase({ zPu: 0.1, sOld: 0, vOld: 230, sNew: 100, vNew: 230 })).toBeNull();
-  });
-
-  it('three-phase: 480 V, 100 A, 0.8 pf', () => {
-    const y = threePhase({ connection: 'wye', vLine: 480, iLine: 100, pf: 0.8 });
-    near(y.S, 83138.5, 5);
-    near(y.P, 66510.8, 5);
-    near(y.Q, 49883.1, 5);
-    near(y.vPhase, 277.128, 5);
-    near(y.iPhase, 100);
-    const d = threePhase({ connection: 'delta', vLine: 480, iLine: 100, pf: 0.8 });
-    near(d.vPhase, 480);
-    near(d.iPhase, 57.735, 5);
-    expect(threePhase({ connection: 'wye', vLine: 480, iLine: 100, pf: 1.5 })).toBeNull();
   });
 
   it('AWG: published sizes', () => {

@@ -16,7 +16,7 @@ Every number is checked against a published value, and each tool takes SI or Eng
 
 ## Batch 2: the older tools, the calculator and drill
 
-The eight older tools move to the same screen where it fits them (per unit, three-phase, the power triangle).
+Per unit and three-phase move to the same screen. The power triangle, phasor, Δ and Y, resistor colours, wire gauge and the equivalents keep their own: each is a picture or a table more than a formula.
 
 Complex numbers, equation solver, nCr and nPr, base-N; and quick "convert this" rounds that don't count toward progress.
 

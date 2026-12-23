@@ -431,7 +431,7 @@ describe('Board tools', () => {
 
   it('half a sum in a tool isn’t an error', async () => {
     await tool('Per unit');
-    fireEvent.change(screen.getByLabelText('New base (MVA)'), { target: { value: '50*' } });
+    fireEvent.change(screen.getByLabelText('New base power, Sn'), { target: { value: '50*' } });
     expect(screen.queryByText(/finished/)).toBeNull();
   });
 
@@ -466,16 +466,12 @@ describe('Board tools', () => {
     expect(screen.getAllByText('3 + j0')).toHaveLength(3);
   });
 
-  it('per unit changes base', async () => {
+  it('per unit and three-phase are on the shared screen', async () => {
     await tool('Per unit');
-    expect(screen.getByText('0.05 pu')).toBeInTheDocument();
-    expect(screen.getByText('52.9 Ω')).toBeInTheDocument();
-  });
-
-  it('three-phase follows the connection', async () => {
-    await tool('Three-phase');
+    expect(screen.getByRole('status')).toHaveTextContent('0.05 pu');
+    fireEvent.click(screen.getByRole('button', { name: 'All tools' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Three-phase/ }))[0]);
     expect(screen.getByText('277.128 V')).toBeInTheDocument();
-    expect(screen.getByText('83.1384 kVA')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Delta (Δ)' }));
     expect(screen.getByText('57.735 A')).toBeInTheDocument();
   });

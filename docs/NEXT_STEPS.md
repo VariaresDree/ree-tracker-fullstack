@@ -20,7 +20,7 @@ When a round ends, update this page in place and move what is finished to the ar
   | 2. Progress | Merged (#452, #454, #455) |
   | 3. Lessons you work through | Merged (#453) |
   | 4. Profiles and pictures | Merged (#457, #459) |
-  | 5. Units and tools | First batch merged (#461). Second batch next: calculator modes, a conversion drill, older tools on the shared screen |
+  | 5. Units and tools | First batch merged (#461). Second batch, calculator modes, a conversion drill and two older tools on the shared screen, is in its own pull request |
   | 6. Moving drawings | After 5: two pilot topics, then batches |
   | Queued | Battle nights (see below) |
 
@@ -49,7 +49,6 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 2 | **A way back in:** **Built, waiting to merge** ([#463](https://github.com/VariaresDree/ree-tracker-fullstack/pull/463)). when someone who has studied before opens the app after a week or more away, Today leads with one five-question set and says what is waiting, in place of the full page | Seven learners opened the app in two weeks and answered nothing | S |
 | 3 | **An install card and alerts asked at the right moment:** offer to install after a first finished set, then ask about reminders when a learner taps **I'm in** or sets a target | No device can be reached. An iPhone only allows web alerts from an installed app | M |
 | 4 | **Balance by board weight:** **Built, waiting to merge** ([#463](https://github.com/VariaresDree/ree-tracker-fullstack/pull/463)). when a week's answers lean far from the board's weights, Today's first suggestion is the short subject, and it says why | 45% of the board gets 6% of the answers | S |
-| 5 | **Phase 5, second batch:** calculator modes, a "convert this" drill, older tools on the shared screen | Approved, designed, half built | M |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 gives it someone to reach | S |
 | 7 | **Phase 6, moving drawings:** pilot on Algebra and Electric Circuits 1 | Approved. The largest item, so it follows the ones that bring learners in | L |
 | 8 | **Exam date in one tap:** offer the next board dates to choose from | The countdown, phases and study plan all depend on it. Needs PRC's official dates | S |
