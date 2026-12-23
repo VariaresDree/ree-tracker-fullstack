@@ -1,7 +1,7 @@
 // src/components/ConnectionNotice.jsx
 //
 // The shell's word on the connection (hooks/useConnectionNotice): nothing
-// while all is well, otherwise an icon and words that open Account › Offline &
+// while all is well, otherwise an icon and words that open Settings › Offline &
 // sync, where the details and the sync issues are. A screen reader hears the
 // connection as it changes either way.
 //

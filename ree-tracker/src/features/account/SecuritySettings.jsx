@@ -122,9 +122,9 @@ export default function SecuritySettings() {
         </Button>
       </div>
 
-      <form onSubmit={submitChange} noValidate className="flex flex-col gap-4 border-t border-border2/60 pt-5">
+      <form onSubmit={submitChange} noValidate className="@container flex flex-col gap-4 border-t border-border2/60 pt-5">
         <p className="text-sm font-medium text-textMain">Change password</p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @lg:grid-cols-3 gap-4">
           <FormField label="Current password">
             <Input type="password" autoComplete="current-password" {...field('current')} />
           </FormField>

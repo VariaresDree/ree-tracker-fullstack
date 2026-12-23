@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, visit } from './helpers';
 
 // The layout standard, measured in a real browser at phone and tablet widths:
 // no screen scrolls sideways, a page ends clear of the bottom bar and the
@@ -9,7 +9,7 @@ import { signIn } from './helpers';
 
 const sidewaysOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const todaysLoop = (page: Page) => page.getByRole('region', { name: "Start today's loop" }); // Today's "Up next" hero
-const SCREENS = ['/', '/practice', '/exams', '/progress', '/library', '/account', '/simulator', '/focus'];
+const SCREENS = ['/', '/practice', '/exams', '/progress', '/library', '/account', '/account#profile', '/account#offline', '/account#data', '/account#security', '/simulator', '/focus'];
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -20,7 +20,7 @@ for (const width of [360, 390, 820]) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 800 });
     for (const path of SCREENS) {
-      await page.goto(path);
+      await visit(page, path);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
       expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
@@ -60,9 +60,9 @@ test("on a phone, the account menu opens over a session's toolbar", async ({ pag
   // Scrolled, so the sticky toolbar sits just under the header, where the menu opens.
   await page.evaluate(() => window.scrollTo(0, 300));
   await page.getByRole('button', { name: 'Account menu' }).click();
-  const account = page.getByRole('link', { name: 'Account', exact: true });
+  const account = page.getByRole('link', { name: 'Settings', exact: true });
   await expect(account).toBeVisible();
   const box = (await account.boundingBox())!;
   const onTop = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.textContent?.trim(), [box.x + box.width / 2, box.y + box.height / 2]);
-  expect(onTop).toBe('Account');
+  expect(onTop).toBe('Settings');
 });

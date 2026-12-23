@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SCREENS, signIn } from './helpers';
+import { SCREENS, signIn, visit } from './helpers';
 
 // Every screen and every tab, signed in as an admin (so Admin opens too),
 // against the real backend: none may throw or fall back to an error screen.
@@ -15,7 +15,7 @@ test('every screen and tab opens without an error', async ({ page }) => {
   await signIn(page, 'admin');
 
   for (const screen of SCREENS) {
-    await page.goto(screen);
+    await visit(page, screen);
     // Requests settle, or give up quietly (a screen may poll).
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
     const broken = page.getByText(/couldn’t load$|^Something went wrong$/);
@@ -66,7 +66,7 @@ for (const width of [375, 600]) {
     const problems: string[] = [];
 
     for (const screen of SCREENS) {
-      await page.goto(screen);
+      await visit(page, screen);
       await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.waitForTimeout(350); // the bar comes back at the end of a page

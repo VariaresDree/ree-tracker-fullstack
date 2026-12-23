@@ -57,6 +57,8 @@ vi.mock('../features/active-recall/useReviewSession', () => ({
 }));
 
 const { default: Practice } = await import('./Practice');
+// Loaded here, not on the first test's clock: it's slow to load on a busy machine.
+await import('../features/active-recall/sessionScreens');
 
 const QUESTION = {
   id: 'q1',

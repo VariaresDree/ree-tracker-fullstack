@@ -124,7 +124,7 @@ const keyCheckBulkSchema = z.object({
 
 const reportResolveSchema = z.object({
     resolution: z.enum(['fixed', 'dismissed', 'removed']),
-    // Shown to the learners who reported it (Account › Your reports).
+    // Shown to the learners who reported it (Library › Notebook › Reports).
     note: z.string().trim().max(300).optional(),
 });
 

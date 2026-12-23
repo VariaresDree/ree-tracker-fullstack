@@ -10,7 +10,7 @@
 // step ticks itself from what the app already knows. It sits in the page
 // rather than over it, so nothing is covered and it can be left alone.
 // Skipping is kept on the account (User.tourDoneAt, through the settings
-// route), so another device doesn't show it again; Account › About this app
+// route), so another device doesn't show it again; Settings › About this app
 // brings it back. The device's own key stays as the offline fallback.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -74,7 +74,7 @@ function Step({ number, done, title, detail, to, action, children }) {
 /**
  * The exam date and the study plan in one save: the date goes to the account
  * (queued offline), then the plan is made from every syllabus topic, as
- * Account › Exam plan does with "make my plan". With a date already set, only
+ * Settings › You does with "make my plan". With a date already set, only
  * the plan is left to make.
  */
 function DateAndPlan({ hasDate, onPlanned }) {

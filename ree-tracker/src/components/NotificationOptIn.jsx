@@ -8,7 +8,7 @@
 // Platform behavior:
 //   • Native (Capacitor): applyDailyReminder, from the server or the device.
 //   • A browser that can: signs it up for Web Push (services/webReminder), the
-//     same as Account › Notifications. It also gets the push a new assigned
+//     same as Settings › Alerts and privacy. It also gets the push a new assigned
 //     exam sends.
 //   • iOS in a browser tab: no push there, so it explains Add to Home Screen.
 //   • Any other browser has nothing to turn on, so nothing shows.
@@ -92,7 +92,7 @@ export default function NotificationOptIn({ inline = false }) {
       });
       if (ok) {
         setNotificationPrefs({ enabled: true, dailyReminderEnabled: true });
-        toast.success('Daily reminder set — change the time anytime in Account.');
+        toast.success('Daily reminder set — change the time anytime in Settings.');
       } else {
         toast('Notifications are off in your system settings.');
       }
@@ -116,8 +116,8 @@ export default function NotificationOptIn({ inline = false }) {
             <p className="text-sm font-bold text-textMain">Keep your streak alive?</p>
             <p className="text-xs text-muted2 mt-1">
               {iosNeedsInstall
-                ? 'On iPhone and iPad, add REE.ai to your Home Screen first (Share → Add to Home Screen). Open it from there, then turn reminders on in Account.'
-                : `A daily nudge at ${formatHour(notifications.reminderHour ?? 19)} with what’s due, and a note when your reviewer posts an exam. Change the time in Account.`}
+                ? 'On iPhone and iPad, add REE.ai to your Home Screen first (Share → Add to Home Screen). Open it from there, then turn reminders on in Settings.'
+                : `A daily nudge at ${formatHour(notifications.reminderHour ?? 19)} with what’s due, and a note when your reviewer posts an exam. Change the time in Settings.`}
             </p>
             <div className="flex items-center gap-2 mt-3">
               {iosNeedsInstall ? (

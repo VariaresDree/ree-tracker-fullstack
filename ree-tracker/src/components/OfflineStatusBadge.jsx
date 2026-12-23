@@ -1,5 +1,5 @@
 // src/components/OfflineStatusBadge.jsx
-// Account › Offline & sync: the connection and what's saved on the device.
+// Settings › Offline and storage: the connection and what's saved on the device.
 //   • online / reconnecting / offline: "Reconnecting…" when the device is
 //     online but the server isn't answering (it's waking up, or the network
 //     blipped); it clears by itself when the server answers,

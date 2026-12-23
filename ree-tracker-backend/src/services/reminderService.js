@@ -1,7 +1,7 @@
 // src/services/reminderService.js
 //
 // Scheduled reminders: one push a day, at the Manila hour the learner chose
-// (Account › Notifications, phone app), with the most useful line for that
+// (Settings › Alerts and privacy, phone app), with the most useful line for that
 // day:
 //   1. a streak about to break ("Your 6-day streak ends tonight");
 //   2. reviews due ("12 reviews due: 8 questions and 4 formula cards");

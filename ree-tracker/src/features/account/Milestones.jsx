@@ -1,8 +1,7 @@
 // src/features/account/Milestones.jsx
 //
 // Milestones you've reached: mock sittings, practice streaks, ability. Moved
-// from Profile's analytics tab to Account › Achievements, with icons in place
-// of emoji and plain names.
+// from Profile to Settings, and on to Progress › Overview (2026-12-23).
 import { useEffect, useState } from 'react';
 import { effectiveStreak, longestStreak } from '@ree/shared';
 import { lastStudyDay } from '../../services/analyticsSync';

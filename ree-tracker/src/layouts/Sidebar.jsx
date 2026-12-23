@@ -87,7 +87,7 @@ export default function Sidebar() {
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const name = currentUser?.displayName || 'Reviewer';
   // Log out was only in the phone header's menu; on a desktop it took a trip
-  // to Account › Sign-in & security.
+  // to Settings › Sign-in.
   const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   return (
@@ -135,7 +135,7 @@ export default function Sidebar() {
         )}
       </nav>
 
-      {/* Nothing here while all is well; the panel is in Account › Offline & sync. */}
+      {/* Nothing here while all is well; the panel is in Settings › Offline and storage. */}
       <div className={cn('shrink-0 flex justify-center', connection.notice && 'border-t border-border2 px-3 py-2')}>
         <ConnectionNotice status={connection} rail={collapsed} />
       </div>
@@ -144,7 +144,7 @@ export default function Sidebar() {
         <Link
           to="/account"
           aria-current={active === 'account' ? 'page' : undefined}
-          title={collapsed ? 'Account' : undefined}
+          title={collapsed ? 'Settings' : undefined}
           className={cn(
             // The shape and inset per mode, not both at once: cn() doesn't
             // merge, so the collapsed `rounded-full p-0` lost to the shared
@@ -158,11 +158,11 @@ export default function Sidebar() {
         >
           <Avatar name={currentUser?.displayName || currentUser?.email} avatar={avatar} />
           {collapsed ? (
-            <span className="sr-only">Account</span>
+            <span className="sr-only">Settings</span>
           ) : (
             <span className="flex flex-col overflow-hidden min-w-0">
               <span className="text-sm font-semibold text-textMain truncate">{name}</span>
-              <span className="text-micro text-muted2 mt-0.5">Account &amp; settings</span>
+              <span className="text-micro text-muted2 mt-0.5">Settings</span>
             </span>
           )}
         </Link>

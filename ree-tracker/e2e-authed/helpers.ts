@@ -20,6 +20,7 @@ export const SCREENS = [
   ...tabs('/progress', ['overview', 'topics', 'topics&view=syllabus', 'weak-spots', 'weak-spots&view=confidence', 'habits', 'plan']),
   ...tabs('/library', ['handouts', 'files', 'quizzes', 'lessons', 'formulas', 'conversion', 'notebook', 'bookmarks']),
   '/account',
+  ...['profile', 'appearance', 'notifications', 'offline', 'data', 'security'].map((section) => `/account#${section}`),
   ...tabs('/admin', ['questions', 'exams', 'explanations', 'references', 'syllabus', 'handouts', 'ai', 'health']),
   '/admin?tab=exams&exam=new',
   ...['add', 'add&how=import', 'add&how=file', 'add&how=manual', 'review', 'fix', 'tag', 'reports'].map((view) => `/admin?tab=questions&view=${view}`),
@@ -28,6 +29,15 @@ export const SCREENS = [
   '/focus',
   '/scan',
 ];
+
+/**
+ * Load a screen afresh. From /account#data to /account#security only the address changes:
+ * nothing loads, so waiting for the network returns at once, on a page still filling in.
+ */
+export async function visit(page: Page, screen: string) {
+  if (screen.includes('#')) await page.goto('about:blank');
+  await page.goto(screen);
+}
 
 /** Sign in through the real login form, against the Auth emulator (the learner unless told otherwise). */
 export async function signIn(page: Page, who: keyof typeof ACCOUNTS = 'learner') {

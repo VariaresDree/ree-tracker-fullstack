@@ -10,6 +10,7 @@
 // can't lose a generation running or a form half filled.
 import { useEffect, useState } from 'react';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { useOpened } from '../../hooks/useOpened';
 import useTabParam from '../../hooks/useTabParam';
 import { useStore } from '../../store/useStore';
 
@@ -47,13 +48,6 @@ const ADD_WAYS = [
   { value: 'file', label: 'From a file' },
   { value: 'manual', label: 'By hand' },
 ];
-
-/** The options opened so far, so each mounts on first use and then stays. */
-function useOpened(current) {
-  const [opened, setOpened] = useState(() => new Set([current]));
-  if (!opened.has(current)) setOpened(new Set(opened).add(current));
-  return opened;
-}
 
 // `hidden` on a plain wrapper: a display class on the same element would beat it.
 function Pane({ opened, id, current, children }) {

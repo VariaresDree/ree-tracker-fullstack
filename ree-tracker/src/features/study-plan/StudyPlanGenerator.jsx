@@ -1,7 +1,7 @@
 // src/features/study-plan/StudyPlanGenerator.jsx
 //
 // Progress › Study plan: builds the next six weeks of tasks from mastery and
-// the PRC weights. The exam date is read here and set in Account › Exam plan.
+// the PRC weights. The exam date is read here and set in Settings › You.
 //
 // "Clear plan" asks first (it deletes every generated task, ticked or not, in
 // one tap), the subject chips say whether they're on, and it is built from the
@@ -67,7 +67,7 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
   );
   const safeTOS = dynamicTOS || NO_TOS;
 
-  // The exam date is set in one place, Account → Exam plan; the planner reads
+  // The exam date is set in one place, Settings › You; the planner reads
   // it (it used to keep its own editable copy, a third editor for one field).
   const examDate = stats?.examDate || '';
   const [selectedSubjects, setSelectedSubjects] = useState(['Mathematics', 'ESAS', 'EE']);
@@ -91,7 +91,7 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
   const hasPlan = !!summary && !summary.over;
 
   const handleGenerate = async () => {
-    if (!examDate) return toast.error('Set your exam date in Account first.');
+    if (!examDate) return toast.error('Set your exam date in Settings first.');
     if (topicsToGenerate.length === 0) return toast.error('Pick at least one subject.');
     if (daysUntilExam <= 0) return toast.error('The exam date has to be in the future.');
 

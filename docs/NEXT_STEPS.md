@@ -54,8 +54,8 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 9 | **Classes** | Needed once a second review group joins. Changes the database | L |
 | 10 | **Split the largest files:** `useSimulatorEngine.js` (1,004 lines), `battleLifecycle.js` (971) | Safer changes; learners see nothing. Before battle nights would be a good time for the second | M |
 
-**Waiting for the owner's approval:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
-measured on every screen. Its first speed fixes and display faults are done.
+**The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
+measured on every screen. Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is built; Admin's front page is next, then Library's.
 
 ## Owner's list
 

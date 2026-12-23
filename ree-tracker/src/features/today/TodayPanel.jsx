@@ -408,7 +408,7 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
       )}
 
       {stats?.reportsAnswered > 0 && (
-        <Link to="/account#reports" className="self-start inline-flex items-center gap-2 pointer-coarse:min-h-11 text-sm text-textMain hover:underline underline-offset-2">
+        <Link to="/library?tab=notebook&view=reports" className="self-start inline-flex items-center gap-2 pointer-coarse:min-h-11 text-sm text-textMain hover:underline underline-offset-2">
           <Flag size={15} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-reeAmber-text)' }} />
           {stats.reportsAnswered === 1 ? 'A question you reported was answered.' : `${stats.reportsAnswered} questions you reported were answered.`} See what was done
           <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />

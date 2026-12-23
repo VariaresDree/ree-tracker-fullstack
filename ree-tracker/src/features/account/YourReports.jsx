@@ -1,4 +1,4 @@
-// Account › Your reports: the questions you reported ("Report a problem") and
+// Library › Notebook › Reports: the questions you reported ("Report a problem") and
 // what was done about each, with the reviewer's note when there is one. A
 // report used to vanish once sent.
 import { useEffect, useState } from 'react';

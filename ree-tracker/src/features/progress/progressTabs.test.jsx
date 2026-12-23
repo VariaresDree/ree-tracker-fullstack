@@ -4,7 +4,7 @@
 // syllabus and the study plan are checked in their own test files
 // (SyllabusTab.test.jsx, StrategicPlannerTab.test.jsx), which mock their data.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../../test/headings';
 
@@ -33,6 +33,8 @@ vi.mock('../../services/dbQueries', () => ({
   // Overview › Your journey (its own tests are JourneyCard.test.jsx).
   fetchReadinessHistory: () => Promise.resolve(null),
   fetchForecastHistory: () => Promise.resolve(null),
+  // Overview › Achievements.
+  fetchMockHistory: () => Promise.resolve([{ id: 'm1' }]),
 }));
 
 const { default: OverviewTab } = await import('./OverviewTab');
@@ -75,7 +77,16 @@ describe('Progress tabs', () => {
     expect(screen.getByRole('link', { name: /past mock sittings/ })).toHaveAttribute('href', '/exams?tab=history');
     expect(screen.getByRole('link', { name: /past mock sittings/ }).className).toMatch(/pointer-coarse:min-h-11/);
     expect(await screen.findByText('theta-chart')).toBeInTheDocument();
+    // Where Settings' old link to achievements lands.
+    expect(within(container.querySelector('#achievements')).getByRole('heading', { name: 'Achievements' })).toBeInTheDocument();
+    expect(await screen.findByText('1 of 5 reached')).toBeInTheDocument();
     expectNoSkippedLevels(container);
+  });
+
+  it('Overview before any answer still has the achievements to reach for', () => {
+    const { container } = renderTab(<OverviewTab stats={{ ...stats, activityCalendar: {} }} kpi={{ ...kpi, answered: 0 }} today="2026-10-08" />);
+    expect(screen.getByText('Your progress starts with your first answer')).toBeInTheDocument();
+    expect(container.querySelector('#achievements')).toHaveTextContent('Achievements');
   });
 
   it('Topics: the results and accuracy by subject', async () => {

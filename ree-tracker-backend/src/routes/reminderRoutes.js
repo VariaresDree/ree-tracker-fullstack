@@ -1,4 +1,4 @@
-// The learner's scheduled reminder (Account › Notifications, phone app): the
+// The learner's scheduled reminder (Settings › Alerts and privacy, phone app): the
 // Manila hour to send it, or null for off. Sent by POST /api/cron/reminders.
 //
 // Mounted under /api/user (per-user data stays out of the service worker's
