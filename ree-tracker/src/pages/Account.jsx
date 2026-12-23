@@ -15,8 +15,9 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import { syncDashboardStats } from '../services/analyticsSync';
 import { THEMES } from '../theme/themes';
 import { Page, PageHeader, Card, CardTitle, Button, Skeleton, cn } from '../components/ui';
-import { Bell, ChevronLeft, ChevronRight, Cloud, Download, Lock, Palette, Shield, User } from '../components/ui/icons';
+import { Bell, ChevronLeft, Cloud, Download, Lock, Palette, Shield, User } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
+import NavRow from '../components/NavRow';
 import { lazy } from '../utils/lazyWithRetry';
 import { daysToExam } from '../features/today/todayActions';
 import ThemingArchitecture from '../features/profile/ThemingArchitecture';
@@ -96,21 +97,7 @@ function examLine(examDate) {
   return days === 0 ? 'Your exam is today' : `${days} ${days === 1 ? 'day' : 'days'} to your exam`;
 }
 
-const ROW = 'group flex items-center gap-3 min-h-14 px-3 py-2 rounded-[var(--radius-default)] border border-transparent text-left transition-colors hover:bg-surface2 aria-[current]:bg-surface2 aria-[current]:border-border';
 const rowId = (page) => `settings-${page.id}`;
-
-function Row({ icon: Icon, label, detail, wide, ...link }) {
-  return (
-    <Link className={ROW} {...link}>
-      <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted2 group-aria-[current]:text-[var(--accent-text)]" />
-      <span className="flex-1 min-w-0">
-        <span className="block text-sm font-medium text-textMain">{label}</span>{' '}
-        <span className="block text-xs text-muted2 [overflow-wrap:anywhere]">{detail}</span>
-      </span>
-      {!wide && <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted" />}
-    </Link>
-  );
-}
 
 export default function Account() {
   const { currentUser, isAdmin } = useAuth();
@@ -231,10 +218,10 @@ export default function Account() {
             <ul className="flex flex-col gap-1">
               {PAGES.map((p) => (
                 <li key={p.id}>
-                  <Row id={rowId(p)} wide={wide} icon={p.icon} label={p.label} detail={details[p.id]} to={{ pathname: '/account', hash: p.sections[0] }} state={{ fromList: !wide }} aria-current={p === page ? 'page' : undefined} />
+                  <NavRow id={rowId(p)} beside={wide} icon={p.icon} label={p.label} detail={details[p.id]} to={{ pathname: '/account', hash: p.sections[0] }} state={{ fromList: !wide }} aria-current={p === page ? 'page' : undefined} />
                 </li>
               ))}
-              {isAdmin && <li><Row wide={wide} icon={Shield} label="Admin" detail="Questions, learners and the app’s health" to="/admin" /></li>}
+              {isAdmin && <li><NavRow beside={wide} icon={Shield} label="Admin" detail="Questions, learners and the app’s health" to="/admin" /></li>}
             </ul>
             <div className="flex flex-col gap-1 px-3">
               <p className="text-xs text-muted2">Moved out of Settings</p>

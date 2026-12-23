@@ -1,23 +1,21 @@
 // src/pages/admin/Admin.jsx
 //
-// Content tools, in one place and out of the learners' way: the question bank
-// (AI/PDF ingestion, manual entry, review queue, syllabus), assigned exams
-// (papers put together from the bank for every learner), the learners (their
-// photos and reported profiles, who is studying and who has gone quiet), the explanation
-// review queue, formula-card management, the syllabus (topics, the board's items
-// per topic, suggested subtopics), handout uploads, and the AI model
-// status (which model answers each AI feature, and whether it is healthy), and
-// app health (versions in use, errors people hit). These used to sit
-// inside learner pages — a Profile tab, a Materials tab, and the whole
-// "Module Library" — with the AI ingestion visible to every learner.
-// Reached through routes/AdminRoute; every tab body is lazy, so a learner's
-// device never downloads any of it.
-import { Suspense, useState } from 'react';
+// The reviewer's side of the app, out of the learners' way. It opens on what needs
+// you, with every screen under it in three groups (features/admin/sections.js); a
+// screen then carries its own group's tabs and a way back. All nine used to be one
+// row of tabs, three of them out of sight on a phone, and it opened on the question
+// bank. Each keeps its ?tab=, so every older link still lands.
+// Reached through routes/AdminRoute; every screen is lazy, so a learner's device
+// never downloads any of it.
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { lazy } from '../../utils/lazyWithRetry';
 import { useAuth } from '../../contexts/AuthContext';
 import useTabParam from '../../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../../components/ui';
-import { Library, ClipboardList, BookOpen, Cloud, Activity, ShieldCheck, ListChecks, FileText, Users } from '../../components/ui/icons';
+import { ChevronLeft } from '../../components/ui/icons';
+import AdminHome from '../../features/admin/home/AdminHome';
+import { EXAM_SCREENS, GROUPS, groupOf } from '../../features/admin/sections';
 import ErrorBoundary from '../../components/ErrorBoundary';
 
 const QuestionBank = lazy(() => import('./QuestionBank'));
@@ -32,17 +30,7 @@ const LearnersPanel = lazy(() => import('../../features/admin/learners/LearnersP
 const ProfilesPanel = lazy(() => import('../../features/admin/learners/ProfilesPanel'));
 const AssignedExamsAdmin = lazy(() => import('../../features/assigned-exams/admin/AssignedExamsAdmin'));
 
-const TABS = [
-  { id: 'questions', label: 'Question bank', icon: Library },
-  { id: 'exams', label: 'Assigned exams', icon: FileText },
-  { id: 'learners', label: 'Learners', icon: Users },
-  { id: 'explanations', label: 'Explanation review', icon: ClipboardList },
-  { id: 'references', label: 'Formula cards', icon: BookOpen },
-  { id: 'syllabus', label: 'Syllabus', icon: ListChecks },
-  { id: 'handouts', label: 'Handouts', icon: Cloud },
-  { id: 'ai', label: 'AI models', icon: Activity },
-  { id: 'health', label: 'App health', icon: ShieldCheck },
-];
+const IDS = GROUPS.flatMap((g) => g.sections.map((s) => s.id));
 
 const TabFallback = () => (
   <div className="flex flex-col gap-3"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64" /></div>
@@ -50,13 +38,54 @@ const TabFallback = () => (
 
 export default function Admin() {
   const { currentUser } = useAuth();
-  const [tab, setTab] = useTabParam(TABS.map((t) => t.id), 'questions');
+  const [tab] = useTabParam(IDS, null);
+  const group = groupOf(tab);
+  const { state, search } = useLocation();
+  const navigate = useNavigate();
+  // Another screen of the group. It drops the last one's own ?view=, so not on a tap on
+  // the tab already open: an exam being built is in the address too.
+  const setTab = (id) => { if (id !== tab) navigate(`/admin?tab=${id}`, { replace: true, state }); };
+  // Opened from the front page: the way back is Back, past whatever the screen opened
+  // since, so the next Back leaves Admin. `idx` is React Router's place in the history.
+  const depth = () => window.history.state?.idx ?? 0;
+  const openedAt = useRef(null);
+  useEffect(() => {
+    if (!tab) openedAt.current = null;
+    else if (state?.fromAdminHome) openedAt.current = depth();
+  }, [tab, state]);
+  const toHome = (e) => {
+    if (openedAt.current === null) return;
+    e.preventDefault();
+    navigate(openedAt.current - 1 - depth());
+  };
+  const deeper = tab === 'exams' && EXAM_SCREENS.some((k) => new URLSearchParams(search).has(k));
+
+  // A screen opens at its top with the keyboard on it, and coming back lands on its row.
+  const pageRef = useRef(null);
+  const before = useRef(tab);
+  useEffect(() => {
+    const left = before.current;
+    before.current = tab;
+    if (tab && !left) {
+      window.scrollTo?.(0, 0);
+      pageRef.current?.focus({ preventScroll: true });
+    } else if (left && !tab) document.getElementById(`admin-row-${left}`)?.focus();
+  }, [tab]);
+
+  const [needs, setNeeds] = useState(null);
   const [viewingMaterial, setViewingMaterial] = useState(null);
+
+  if (!group) return <Page><PageHeader title="Admin" /><AdminHome last={needs} onRead={setNeeds} /></Page>;
 
   return (
     <Page>
-      <PageHeader title="Admin" />
-      <Tabs id="admin" label="Admin sections" active={tab} onChange={setTab} tabs={TABS} />
+      <div ref={pageRef} tabIndex={-1} aria-label={group.label} role="group" className="flex flex-col gap-2 outline-hidden">
+      {!deeper && <Link to="/admin" replace onClick={toHome} className="self-start inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-muted2 hover:text-textMain">
+        <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Admin
+      </Link>}
+      <PageHeader title={group.label} />
+      </div>
+      <Tabs id="admin" label={`${group.label} sections`} active={tab} onChange={setTab} tabs={group.sections.map(({ id, short, icon }) => ({ id, label: short, icon }))} />
 
       <TabPanel id="admin" active={tab}>
       <ErrorBoundary name="Admin">
@@ -65,7 +94,7 @@ export default function Admin() {
 
           {tab === 'exams' && <AssignedExamsAdmin />}
 
-          {tab === 'learners' && <div className="flex flex-col gap-6"><ProfilesPanel /><LearnersPanel /></div>}
+          {tab === 'learners' && <div className="flex flex-col gap-6"><ProfilesPanel /><div id="who-studies" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><LearnersPanel /></div></div>}
 
           {tab === 'explanations' && <ExplanationReview />}
 

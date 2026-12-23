@@ -109,10 +109,10 @@ export default function ExplanationReview() {
             <div className="flex flex-wrap items-start justify-between mb-2 gap-3">
                 <div className="min-w-0">
                     <h2 className="text-sm font-bold text-textMain">
-                        Explanation review queue ({questions.length})
+                        Explanation review queue ({questions.length === 50 ? 'the first 50' : questions.length})
                     </h2>
                     <p className="text-xs text-muted2 mt-1 leading-relaxed max-w-2xl">
-                        Approve or reject AI-generated explanations queued for the question bank.
+                        Approve or reject explanations not checked yet: written by the AI, or imported with their questions.
                         Approved text becomes the canonical solution shown when you review that item;
                         rejected explanations are discarded so the question can be re-derived later.
                     </p>

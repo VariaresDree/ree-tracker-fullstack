@@ -130,7 +130,7 @@ export default function Sidebar() {
         {isAdmin && (
           <>
             <div className="my-2 border-t border-border2" />
-            <NavItem item={{ ...ADMIN_NAV, desc: 'Content tools' }} active={active === 'admin'} collapsed={collapsed} />
+            <NavItem item={{ ...ADMIN_NAV, desc: 'What needs you, content, class' }} active={active === 'admin'} collapsed={collapsed} />
           </>
         )}
       </nav>

@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 const { runRecalibration } = require('../services/calibrationService');
 const { sendToUser } = require('../services/pushService');
 const { healthSummary, dismissError } = require('../services/appHealthService');
+const { adminNeeds } = require('../services/adminNeeds');
 const { learnerOverview } = require('../services/learnerOverview');
 const { saveBoardBlueprint, resetBoardBlueprint } = require('../services/boardBlueprint');
 const { validate } = require('../middlewares/validate');
@@ -72,6 +73,16 @@ router.delete('/board-blueprint', async (req, res) => {
     } catch (error) {
         logger.error('board blueprint reset failed', { error: error.message, stack: error.stack });
         return res.status(500).json({ error: 'Could not reset the board counts.' });
+    }
+});
+
+// GET /api/admin/needs-you: how many of each thing waits for the reviewer (Admin's front page).
+router.get('/needs-you', async (req, res) => {
+    try {
+        return res.status(200).json(await adminNeeds());
+    } catch (error) {
+        logger.error('admin needs read failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({ error: 'Could not check what needs you.' });
     }
 });
 
