@@ -26,6 +26,7 @@ vi.mock('../store/useStore', () => {
 const { apiRequest, fetchForecast } = await import('../services/dbQueries');
 const {
     syncDashboardStats,
+    noteOwnAvatar,
     renormalizeDashboardStats,
     __resetDashboardCache,
 } = await import('./analyticsSync');
@@ -43,6 +44,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('dashboard aggregate is fetched once per load', () => {
+    it('a picture just picked survives re-normalizing the payload fetched before it', async () => {
+        apiRequest.mockResolvedValue({ data: { ...payload.data, profile: { ...payload.data?.profile, avatar: 'pic:cat' } } });
+        await syncDashboardStats('uid-1');
+        expect(renormalizeDashboardStats().profile.avatar).toBe('pic:cat');
+        noteOwnAvatar('pic:owl');
+        expect(renormalizeDashboardStats().profile.avatar).toBe('pic:owl');
+    });
+
     it('re-normalizes on a TOS change instead of re-fetching', async () => {
         apiRequest.mockResolvedValue(payload);
 

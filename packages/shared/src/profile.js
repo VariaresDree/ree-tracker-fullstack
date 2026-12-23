@@ -20,10 +20,10 @@ const AVATAR_PICTURES = [
 const OFFERED = new Set([...AVATAR_PICTURES.map((p) => `pic:${p.id}`), ...AVATAR_TINTS.map((t) => `tint:${t}`)]);
 const isAvatar = (value) => OFFERED.has(value);
 
-/** Text on one line: no line breaks, control or direction-changing characters, or runs of spaces. */
+/** Text on one line: no line breaks, control or direction-changing characters, or runs of spaces. (U+200D stays: it joins emoji.) */
 const oneLine = (value) => String(value ?? '')
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
-    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .replace(/[\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 

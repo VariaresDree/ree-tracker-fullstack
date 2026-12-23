@@ -43,6 +43,7 @@ describe('the shared rules', () => {
         expect(oneLine('  Hello\n\nthere\t you ')).toBe('Hello there you');
         expect(oneLine('abc\u202Edef\u200B')).toBe('abcdef');
         expect(oneLine('Ñoño, 2nd year')).toBe('Ñoño, 2nd year');
+        expect(oneLine('👩\u200D🔧 EE')).toBe('👩\u200D🔧 EE'); // a joined emoji stays whole
     });
 });
 
@@ -96,12 +97,14 @@ describe('PUT /api/user/profile', () => {
         expect(update).not.toHaveBeenCalled();
     });
 
-    it('shows in lists at once', async () => {
+    it('shows in lists at once, and on the dashboard', async () => {
+        const forget = vi.spyOn(require('../src/services/dashboardCache'), 'invalidate');
         const findMany = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', avatar: 'pic:owl' }]);
         expect((await people.avatarsFor(['ana'])).get('ana')).toBe('pic:owl');
         await put({ avatar: null });
         expect((await people.avatarsFor(['ana'])).get('ana')).toBeNull();
         expect(findMany).toHaveBeenCalledTimes(1);
+        expect(forget).toHaveBeenCalledWith('ana');
     });
 });
 
@@ -117,6 +120,17 @@ describe('avatarsFor', () => {
         const got = await people.avatarsFor(['a', 'c']);
         expect(got.get('a')).toBe('pic:cat');
         expect(got.get('c')).toBeNull();
+    });
+});
+
+describe('a save while a list is being read', () => {
+    it('is not undone by the older read', async () => {
+        let land;
+        vi.spyOn(prisma.user, 'findMany').mockReturnValue(new Promise((r) => { land = r; }));
+        const list = people.avatarsFor(['ana']);
+        people.noteAvatar('ana', 'pic:cat');
+        land([{ id: 'ana', avatar: 'pic:owl' }]);
+        expect((await list).get('ana')).toBe('pic:cat');
     });
 });
 

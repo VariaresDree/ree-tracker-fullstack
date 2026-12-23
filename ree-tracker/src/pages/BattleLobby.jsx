@@ -23,7 +23,7 @@ const DRAW_LABEL = { board: 'Board’s counts', own: 'Host’s own counts' };
 function PersonButton({ person, onOpen }) {
     return (
         <button type="button" aria-haspopup="dialog" onClick={() => onOpen(person)} className="group min-h-11 min-w-0 flex items-center gap-3 text-left cursor-pointer rounded-[var(--radius-default)]">
-            <Avatar name={person.displayName} avatar={person.avatar} />
+            <Avatar name={person.displayName} avatar={person.avatar} className="max-sm:!w-8 max-sm:!h-8" />
             <span className="text-sm font-bold text-textMain truncate group-hover:underline underline-offset-2">{person.displayName}</span>
         </button>
     );
@@ -312,11 +312,16 @@ function BattleRoom({ battleId }) {
                                     ? 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)]'
                                     : isLive(p) ? 'bg-surface2 border-border2' : 'bg-surface2/50 border-border2'
                             }`}>
-                                <div className="flex items-center gap-3 min-w-0">
+                                <div className="flex items-center gap-3 min-w-0 flex-1">
                                     <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isLive(p) ? 'animate-pulse' : ''}`} style={{ background: isLive(p) ? 'var(--accent-success)' : 'var(--text-muted)' }} aria-hidden="true"></span>
-                                    <PersonButton person={p} onOpen={setOpened} />
-                                    {p.isHost && <Badge tone="neutral" className="uppercase shrink-0">Host</Badge>}
-                                    {p.id === currentUser?.uid && <Badge tone="velocity" className="uppercase shrink-0">You</Badge>}
+                                    {/* The tags sit under the name on a phone: beside it they left it no room. */}
+                                    <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-3">
+                                        <PersonButton person={p} onOpen={setOpened} />
+                                        <div className="flex gap-1.5 max-sm:pl-11 max-sm:empty:hidden">
+                                            {p.isHost && <Badge tone="neutral" className="uppercase shrink-0">Host</Badge>}
+                                            {p.id === currentUser?.uid && <Badge tone="velocity" className="uppercase shrink-0">You</Badge>}
+                                        </div>
+                                    </div>
                                 </div>
                                 <div className="flex items-center gap-3 shrink-0">
                                     {p.finished ? (
@@ -389,14 +394,16 @@ function BattleRoom({ battleId }) {
                                                 borderColor: 'var(--color-reeAmber)',
                                             } : { color: 'var(--text-muted)', borderColor: 'var(--border-light)' }}
                                         >{idx + 1}</span>
-                                        <PersonButton person={r} onOpen={setOpened} />
-                                        {r.id === currentUser?.uid && <Badge tone="velocity" className="uppercase shrink-0">You</Badge>}
+                                        <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-3">
+                                            <PersonButton person={r} onOpen={setOpened} />
+                                            {r.id === currentUser?.uid && <span className="max-sm:pl-11"><Badge tone="velocity" className="uppercase">You</Badge></span>}
+                                        </div>
                                     </div>
                                     <div className="text-right shrink-0">
                                         <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-success)' }}>{r.score}/{r.total ?? battleConfig?.questionCount ?? r.itemsAnswered}</div>
                                         <div className="text-micro text-muted font-mono tabular-nums">
                                             {Math.round(r.timeTakenSecs / 60)}m
-                                            {r.elo && Number.isFinite(r.elo.delta) && <> · rating {r.elo.delta >= 0 ? '+' : '−'}{Math.abs(Math.round(r.elo.delta))}</>}
+                                            {r.elo && Number.isFinite(r.elo.delta) && <><span className="max-sm:hidden"> · </span><span className="max-sm:block">rating {r.elo.delta >= 0 ? '+' : '−'}{Math.abs(Math.round(r.elo.delta))}</span></>}
                                         </div>
                                     </div>
                                 </div>

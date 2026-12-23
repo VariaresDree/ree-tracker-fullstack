@@ -168,6 +168,9 @@ function setupBattleSocket(io) {
 
                 const lobby = await lifecycle.hydrateLobby(battleId, { battle });
                 if (!lobby) return socket.emit('error', { message: 'Battle not found' });
+                // Before the room is joined: nothing may wait between joining it and
+                // the lobby-update below, or a battle ending meanwhile is told twice.
+                await avatarsFor([...lobby.participants.keys(), socket.userId]);
                 const existing = lobby.participants.get(socket.userId);
                 if (!existing && lobby.participants.size >= MAX_PARTICIPANTS) {
                     return socket.emit('error', { message: 'This battle is full.' });
@@ -217,7 +220,6 @@ function setupBattleSocket(io) {
                 }
 
                 if (battle.status === 'IN_PROGRESS') lifecycle.armDeadline(battleNs, battleId, lobby);
-                await avatarsFor(Array.from(lobby.participants.keys()));
 
                 battleNs.to(battleId).emit('lobby-update', {
                     participants: serializeParticipants(lobby),

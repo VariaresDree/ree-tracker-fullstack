@@ -19,6 +19,9 @@ vi.mock('../../store/useStore', async () => {
   return { useStore: store };
 });
 
+const noteOwnAvatar = vi.fn();
+vi.mock('../../services/analyticsSync', () => ({ noteOwnAvatar: (...a) => noteOwnAvatar(...a) }));
+
 const { useStore } = await import('../../store/useStore');
 const { default: Avatar } = await import('../../components/Avatar');
 const { TINTS } = await import('../../components/avatarTints');
@@ -31,6 +34,7 @@ beforeEach(() => {
   updateUserProfile.mockReset();
   toastFn.error.mockReset();
   auth.isAdmin = false;
+  auth.currentUser = { uid: 'me', displayName: 'Rey' };
   useStore.setState({ stats: { avatar: null, examDate: '2027-04-18' } });
 });
 const wrap = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -108,11 +112,24 @@ describe('ProfileForm', () => {
     await waitFor(() => expect(updateUserProfile).toHaveBeenCalledWith({ avatar: 'pic:owl' }));
     await waitFor(() => expect(useStore.getState().stats.avatar).toBe('pic:owl'));
     expect(useStore.getState().stats.examDate).toBe('2027-04-18');
+    // Or Today would put the old one back from the copy it last fetched.
+    expect(noteOwnAvatar).toHaveBeenCalledWith('pic:owl');
   });
 
-  it('saves the words that changed, and the name first', async () => {
+  it('keeping the picture you have just closes the sheet', async () => {
     apiRequest.mockResolvedValue(saved);
-    updateUserProfile.mockResolvedValue({});
+    wrap(<ProfileForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change picture' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Use this picture' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('saves what changed to the account first, then the name on this device', async () => {
+    apiRequest.mockResolvedValue(saved);
+    let finish;
+    auth.updateDisplayName.mockImplementationOnce(async (n) => { auth.currentUser = { ...auth.currentUser, displayName: n }; });
+    updateUserProfile.mockReturnValue(new Promise((r) => { finish = r; }));
     wrap(<ProfileForm />);
     const bio = await screen.findByLabelText('Bio');
     await waitFor(() => expect(bio).toHaveValue('Hello'));
@@ -123,7 +140,32 @@ describe('ProfileForm', () => {
     fireEvent.click(screen.getByRole('switch', { name: /Show my exam month/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     await waitFor(() => expect(updateUserProfile).toHaveBeenCalledWith({ displayName: 'Rey S.', bio: 'EE reviewee', showExam: true }));
-    expect(auth.updateDisplayName).toHaveBeenCalledWith('Rey S.');
+    // Closed while it saves: words typed now would be lost when it lands.
+    expect(bio).toBeDisabled();
+    expect(auth.updateDisplayName).not.toHaveBeenCalled();
+    finish({ user: { displayName: 'Rey S.', bio: 'EE reviewee', school: null, showExam: true } });
+    await waitFor(() => expect(auth.updateDisplayName).toHaveBeenCalledWith('Rey S.'));
+    await waitFor(() => expect(bio).toHaveValue('EE reviewee'));
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+  });
+
+  it('an account with no name can still save a bio', async () => {
+    auth.currentUser = { uid: 'me', email: 'rey@example.com' };
+    apiRequest.mockResolvedValue(saved);
+    updateUserProfile.mockResolvedValue({ user: saved.user });
+    wrap(<ProfileForm />);
+    const bio = await screen.findByLabelText('Bio');
+    await waitFor(() => expect(bio).toHaveValue('Hello'));
+    fireEvent.change(bio, { target: { value: 'New' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => expect(updateUserProfile).toHaveBeenCalledWith({ bio: 'New' }));
+  });
+
+  it('a server from before profiles leaves the words closed, so none are lost', async () => {
+    apiRequest.mockResolvedValue({ success: true, user: { displayName: 'Rey' } });
+    wrap(<ProfileForm />);
+    expect(await screen.findByText(/Couldn’t load your bio and school/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Bio')).toBeDisabled();
   });
 
   it('when the profile can’t be read, says so and never saves blanks over it', async () => {

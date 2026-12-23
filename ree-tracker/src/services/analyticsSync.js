@@ -310,6 +310,11 @@ export function renormalizeDashboardStats(uid) {
   return hydrateFromRaw(lastRawDashboard);
 }
 
+/** The learner picked a picture: the kept payload gets it too, or re-hydrating from it would bring the old one back. */
+export function noteOwnAvatar(avatar) {
+  if (lastRawDashboard?.profile) lastRawDashboard = { ...lastRawDashboard, profile: { ...lastRawDashboard.profile, avatar } };
+}
+
 // Memo for cachedDashboardStats: the same payload and TOS give the same
 // object, so it can serve as a useSyncExternalStore snapshot.
 let memo = { raw: null, tos: null, value: null };

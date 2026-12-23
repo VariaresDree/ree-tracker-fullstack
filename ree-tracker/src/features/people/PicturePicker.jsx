@@ -41,7 +41,7 @@ export default function PicturePicker({ name, current, busy, onUse, onClose }) {
       onClose={onClose}
       size="lg"
       title="Your picture"
-      footer={<Button onClick={() => onUse(picked)} loading={busy} disabled={busy || picked === (current ?? null)}>Use this picture</Button>}
+      footer={<Button onClick={() => onUse(picked)} loading={busy} disabled={busy}>Use this picture</Button>}
     >
       <div className="flex flex-col gap-6">
         <Choices legend="Pictures" options={PICTURES} group={group} name={name} picked={picked} onPick={setPicked} />

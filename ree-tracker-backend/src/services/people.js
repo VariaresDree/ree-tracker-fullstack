@@ -27,7 +27,8 @@ async function avatarsFor(ids) {
         try {
             const rows = await prisma.user.findMany({ where: { id: { in: missing } }, select: { id: true, avatar: true } });
             const found = new Map(rows.map((r) => [r.id, r.avatar]));
-            for (const id of missing) noteAvatar(id, found.get(id));
+            // A save during the read is newer than what the read found.
+            for (const id of missing) if (!avatars.has(id)) noteAvatar(id, found.get(id));
         } catch (err) {
             logger.warn('pictures read failed; showing initials', { error: err.message });
         }

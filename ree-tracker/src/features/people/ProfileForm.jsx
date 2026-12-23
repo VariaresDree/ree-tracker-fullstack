@@ -10,6 +10,7 @@ import { BIO_MAX, SCHOOL_MAX } from '@ree/shared/profile';
 import { useAuth } from '../../contexts/AuthContext';
 import { useStore } from '../../store/useStore';
 import { apiRequest, updateUserProfile } from '../../services/dbQueries';
+import { noteOwnAvatar } from '../../services/analyticsSync';
 import { lazy } from '../../utils/lazyWithRetry';
 import Avatar from '../../components/Avatar';
 import { Button, FormField, Input, Switch, Textarea } from '../../components/ui';
@@ -35,7 +36,13 @@ export default function ProfileForm() {
   useEffect(() => {
     let live = true;
     apiRequest('/api/user/profile')
-      .then((r) => { if (live) { setSaved(wordsOf(r?.user)); setWords(wordsOf(r?.user)); } })
+      .then((r) => {
+        if (!live) return;
+        // A server still on the version before profiles would drop them in silence.
+        if (!r?.user || !('bio' in r.user)) { setFailed(true); return; }
+        setSaved(wordsOf(r.user));
+        setWords(wordsOf(r.user));
+      })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, []);
@@ -48,11 +55,13 @@ export default function ProfileForm() {
   const set = (key) => (value) => setWords((w) => ({ ...w, [key]: value }));
 
   const choose = async (next) => {
+    if (next === avatar) { setOpen(null); return; }
     setBusy('picture');
     try {
       await updateUserProfile({ avatar: next });
       const { stats, setStats } = useStore.getState();
       setStats({ ...stats, avatar: next });
+      noteOwnAvatar(next);
       setOpen(null);
       toast.success('Picture updated.');
     } catch (err) {
@@ -69,8 +78,7 @@ export default function ProfileForm() {
       const res = await updateUserProfile(changes);
       if (changes.displayName) await updateDisplayName(changes.displayName);
       if (saved) {
-        const now = res?.user ? wordsOf(res.user) : { ...saved, ...changes };
-        const next = { bio: now.bio, school: now.school, showExam: now.showExam };
+        const next = res?.user ? wordsOf(res.user) : { ...words };
         setSaved(next);
         setWords(next);
       }
@@ -81,6 +89,7 @@ export default function ProfileForm() {
     setBusy(null);
   };
 
+  const saving = busy === 'words';
   const left = BIO_MAX - words.bio.length;
   return (
     <div className="flex flex-col gap-5">
@@ -94,22 +103,22 @@ export default function ProfileForm() {
 
       <form onSubmit={save} className="flex flex-col gap-4">
         <FormField label="Display name" hint="Also on your readiness certificate.">
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={DISPLAY_NAME_MAX} autoComplete="name" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={DISPLAY_NAME_MAX} disabled={saving} autoComplete="name" />
         </FormField>
         {failed && <p role="status" className="text-sm text-danger">Couldn’t load your bio and school. Reconnect, then open this page again to change them.</p>}
         <FormField label="Bio" hint={`${left} character${left === 1 ? '' : 's'} left`}>
-          <Textarea rows={3} value={words.bio} onChange={(e) => set('bio')(e.target.value)} maxLength={BIO_MAX} disabled={!saved} placeholder="A line about you, like what you’re reviewing for" />
+          <Textarea rows={3} value={words.bio} onChange={(e) => set('bio')(e.target.value)} maxLength={BIO_MAX} disabled={!saved || saving} placeholder="A line about you, like what you’re reviewing for" />
         </FormField>
         <FormField label="School or review center" hint="Optional.">
-          <Input value={words.school} onChange={(e) => set('school')(e.target.value)} maxLength={SCHOOL_MAX} disabled={!saved} autoComplete="organization" />
+          <Input value={words.school} onChange={(e) => set('school')(e.target.value)} maxLength={SCHOOL_MAX} disabled={!saved || saving} autoComplete="organization" />
         </FormField>
         <Switch
           label="Show my exam month"
           hint={examDate ? 'Others see the month and year of your board exam, never the day.' : 'Set your exam date under Exam plan first.'}
-          on={saved ? words.showExam : null}
+          on={saved && !saving ? words.showExam : null}
           onChange={() => { if (saved) set('showExam')(!words.showExam); }}
         />
-        <Button type="submit" className="self-start" loading={busy === 'words'} disabled={!!busy || !wanted || Object.keys(changes).length === 0}>Save profile</Button>
+        <Button type="submit" className="self-start" loading={saving} disabled={!!busy || (!wanted && !!savedName) || Object.keys(changes).length === 0}>Save profile</Button>
       </form>
 
       <Suspense fallback={null}>
