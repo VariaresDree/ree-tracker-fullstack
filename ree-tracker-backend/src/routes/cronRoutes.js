@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const { sendDueReminders } = require('../services/reminderService');
+const { sendNightReminders } = require('../services/nightReminders');
 const { runAutoTag } = require('../services/subtopicAutoTag');
 const { withJobRun } = require('../services/jobRuns');
 const logger = require('../utils/logger');
@@ -23,10 +24,17 @@ function cronSecret(req, res, next) {
     return next();
 }
 
-// POST /api/cron/reminders — this hour's scheduled reminders (services/reminderService.js).
+// POST /api/cron/reminders — this hour's scheduled reminders (services/reminderService.js),
+// and the ones before a battle night (services/nightReminders.js).
 router.post('/reminders', cronSecret, async (req, res) => {
     try {
-        res.status(200).json(await withJobRun('reminders', () => sendDueReminders()));
+        res.status(200).json(await withJobRun('reminders', async () => {
+            const nights = await sendNightReminders().catch((error) => {
+                logger.error('Battle night reminders failed', { error: error.message });
+                return null;
+            });
+            return { ...await sendDueReminders(), nights };
+        }));
     } catch (error) {
         logger.error('Reminders run failed', { error: error.message });
         res.status(500).json({ error: 'Reminders run failed.' });

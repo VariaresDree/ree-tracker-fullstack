@@ -20,9 +20,9 @@ When a round ends, update this page in place and move what is finished to the ar
   | 2. Progress | Merged (#452, #454, #455) |
   | 3. Lessons you work through | Merged (#453) |
   | 4. Profiles and pictures | Merged (#457, #459) |
-  | 5. Units and tools | First batch merged (#461). Second batch, calculator modes, a conversion drill and two older tools on the shared screen, is in its own pull request |
+  | 5. Units and tools | Merged (#461, #467) |
   | 6. Moving drawings | After 5: two pilot topics, then batches |
-  | Moved up | Battle nights: built, waiting to merge ([design](superpowers/specs/2026-12-23-battle-nights-design.md)) |
+  | Moved up | Battle nights: merged and live (#466) ([design](superpowers/specs/2026-12-23-battle-nights-design.md)) |
 
 - **How it is used** (totals only, read 2026-12-23):
 
@@ -45,10 +45,9 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 1 | **Battle nights:** **Built, waiting to merge** ([design](superpowers/specs/2026-12-23-battle-nights-design.md)). Once it is live, an admin sets the first one (Exams › Battles) and posts its link; then compare players and answers over the first four with the figures above | The biggest battle days had about twice the learners of other busy days | M |
-| 2 | **A way back in:** **Built, waiting to merge** ([#463](https://github.com/VariaresDree/ree-tracker-fullstack/pull/463)). when someone who has studied before opens the app after a week or more away, Today leads with one five-question set and says what is waiting, in place of the full page | Seven learners opened the app in two weeks and answered nothing | S |
-| 3 | **An install card and alerts asked at the right moment:** offer to install after a first finished set, then ask about reminders when a learner taps **I'm in** or sets a target | No device can be reached. An iPhone only allows web alerts from an installed app | M |
-| 4 | **Balance by board weight:** **Built, waiting to merge** ([#463](https://github.com/VariaresDree/ree-tracker-fullstack/pull/463)). when a week's answers lean far from the board's weights, Today's first suggestion is the short subject, and it says why | 45% of the board gets 6% of the answers | S |
+| 1 | **Set the first battle night** (owner): Battle nights are live (#466), and none is set yet. Exams › Battles › **Set a battle night**, then post its link in the group chat. Compare players and answers over the first four with the figures above | The biggest battle days had about twice the learners of other busy days | S |
+| 2 | **Measure the way back in and the subject balance** (both live, #463), about 2027-01-06: how many who open the app answer something (5 of 13), and EE's share (6%) | Says whether to go further or try something else | S |
+| 3 | **An install card** after a first finished set. Reminders are now asked for when a learner taps **I'm in**, beside **Add to calendar**, which works on every phone | An iPhone only allows web alerts from an installed app, and an icon on the Home Screen is a reminder in itself | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 gives it someone to reach | S |
 | 7 | **Phase 6, moving drawings:** pilot on Algebra and Electric Circuits 1 | Approved. The largest item, so it follows the ones that bring learners in | L |
 | 8 | **Exam date in one tap:** offer the next board dates to choose from | The countdown, phases and study plan all depend on it. Needs PRC's official dates | S |
