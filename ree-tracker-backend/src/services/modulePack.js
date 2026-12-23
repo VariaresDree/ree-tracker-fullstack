@@ -154,7 +154,7 @@ async function importPack(given, userId) {
     for (const q of pack.questions) {
         const label = `Item ${q.ref}`;
         if (byRef.has(String(q.ref))) { problems.push(`${label} appears twice in the pack.`); continue; }
-        const answer = answerOf(q.answer, q.options);
+        const answer = answerOf(q.answer, q.options, q.explanation);
         if (!answer) problems.push(`${label}: the answer "${q.answer}" is none of its choices.`);
         if (new Set(q.options).size !== q.options.length) problems.push(`${label}: two choices read the same.`);
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);

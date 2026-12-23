@@ -74,6 +74,15 @@ describe('answerOf', () => {
         expect(answerOf('E', ['1', '2', '3', '4'])).toBeNull();
         expect(answerOf('A', ['A', 'B'])).toBe('A');
     });
+
+    it('settles a choice that is itself a letter by the Answer line (2026-12-23: a key went live as "C" for 2C/3)', () => {
+        const says = (key) => `**Key idea:** A.\n\n**Why:** B.\n\n**Answer:** ${key}`;
+        expect(answerOf('C', ['C', '3C/2', '2C/3', '2C'], says('$\\dfrac{2C}{3}$'))).toBe('2C/3');
+        expect(answerOf('C', ['C', '3C/2', '2C/3', '2C'], says('C'))).toBe('C');
+        expect(answerOf('A', ['D', 'C', 'B', 'A'], says('A'))).toBe('A');
+        expect(answerOf('A', ['D', 'C', 'B', 'A'], says('D'))).toBe('D');
+        expect(answerOf('C', ['C', '3C/2', '2C/3', '2C'])).toBe('C');
+    });
 });
 
 describe('explanationProblems', () => {
