@@ -8,7 +8,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken: async (t) => ({ uid: t, email: `${t}@example.com` }) });
 
 const prisma = require('../src/config/db');
-const people = require('../src/services/people');
+const looks = require('../src/services/looks');
 const { BADGES } = require('../src/services/badges');
 const { FRAMES, BANNERS, ART, TITLES, badgesNeeded, isArt, isPick } = require('@ree/shared/rewards');
 
@@ -19,7 +19,7 @@ const as = { Authorization: 'Bearer ana' };
 const put = (body) => request(app).put('/api/user/profile').set(as).send(body);
 
 beforeEach(() => {
-    people._reset();
+    looks._reset();
     held = [['mathematics', 1], ['mathematics', 2], ['days-studied', 1], ['pass-mark', 1]];
     row = { id: 'ana', displayName: 'Ana', avatar: null, bio: null, school: null, examDate: null, showExam: false, frame: null, banner: null, title: null, shownBadges: [], createdAt: new Date(0), lastActive: new Date(0) };
     app = express();
@@ -75,6 +75,38 @@ describe('PUT /api/user/profile, what they wear', () => {
         expect((await put({ frame: null })).status).toBe(200);
         expect((await put({ bio: 'hello' })).status).toBe(200);
         expect(prisma.userBadge.findMany).not.toHaveBeenCalled();
+    });
+});
+
+describe('a badge given by hand', () => {
+    const boss = { Authorization: 'Bearer boss' };
+    let made;
+    beforeEach(() => {
+        made = [];
+        prisma.user.findUnique.mockImplementation(async ({ where }) => ({ ...row, id: where.id, role: where.id === 'boss' ? 'ADMIN' : 'USER' }));
+        vi.spyOn(prisma.userBadge, 'upsert').mockImplementation(async ({ create }) => { made.push(create); return create; });
+        vi.spyOn(prisma.userBadge, 'deleteMany').mockResolvedValue({ count: 1 });
+    });
+
+    it('is the admin’s to give, and only one that can’t be earned', async () => {
+        const give = (as_, badge) => request(app).post('/api/people/ana/badges').set(as_).send({ badge });
+        expect((await give({ Authorization: 'Bearer ben' }, 'given-champion')).status).toBe(403);
+        expect((await give(boss, 'mathematics')).status).toBe(400);
+        expect((await give(boss, 'given-champion')).status).toBe(201);
+        expect(made).toEqual([{ userId: 'ana', badge: 'given-champion', level: 1 }]);
+        expect((await request(app).get('/api/people/ana/badges').set({ Authorization: 'Bearer ben' })).status).toBe(403);
+        held.push(['given-champion', 1]);
+        const { body } = await request(app).get('/api/people/ana/badges').set(boss);
+        expect(body.items.map((b) => [b.id, b.held])).toEqual([['given-champion', true], ['given-top', false], ['given-helper', false], ['given-passer', false]]);
+    });
+
+    it('taken back, takes its title with it and leaves the rest', async () => {
+        row = { ...row, title: 'night-champion', frame: 'mathematics-1', shownBadges: ['given-champion', 'mathematics'] };
+        const res = await request(app).delete('/api/people/ana/badges/given-champion').set(boss);
+        expect(res.status).toBe(200);
+        expect(prisma.userBadge.deleteMany).toHaveBeenCalledWith({ where: { userId: 'ana', badge: 'given-champion' } });
+        expect(row).toMatchObject({ title: null, frame: 'mathematics-1', shownBadges: ['mathematics'] });
+        expect((await request(app).delete('/api/people/ana/badges/mathematics').set(boss)).status).toBe(400);
     });
 });
 

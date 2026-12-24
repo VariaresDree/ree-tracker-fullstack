@@ -1,5 +1,7 @@
 const express = require('express');
-const { noteAvatar, withoutBadges } = require('../services/people');
+const { withoutBadges } = require('../services/people');
+const { isGiven } = require('../services/badges');
+const { forgetLook } = require('../services/looks');
 const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const { requireSelf } = require('../middlewares/requireSelf');
@@ -349,7 +351,8 @@ router.delete('/purge', authMiddleware, async (req, res) => {
             await tx.questionAttempt.deleteMany({ where: { userId: req.user.id } });
             await tx.examSession.deleteMany({ where: { userId: req.user.id } });
             await tx.activityLog.deleteMany({ where: { userId: req.user.id } });
-            await tx.userBadge.deleteMany({ where: { userId: req.user.id } }); // earned from what is being deleted
+            // Earned from what is being deleted; one the reviewer gave was not.
+            await tx.userBadge.deleteMany({ where: { userId: req.user.id, badge: { not: { startsWith: 'given-' } } } });
             await tx.userTopicPerformance.deleteMany({ where: { userId: req.user.id } });
             await tx.forecastSnapshot.deleteMany({ where: { userId: req.user.id } });
             await tx.userAbility.deleteMany({ where: { userId: req.user.id } });
@@ -366,8 +369,8 @@ router.delete('/purge', authMiddleware, async (req, res) => {
             await tx.sRSCard.deleteMany({ where: { userId: req.user.id } });
             await clearMistakeTags(tx, req.user.id);
             // A free picture or banner stays; one the deleted badges earned goes with them.
-            const wore = await tx.user.findUnique({ where: { id: req.user.id }, select: { avatar: true, frame: true, banner: true, title: true } });
-            const change = withoutBadges(wore ?? {});
+            const wore = await tx.user.findUnique({ where: { id: req.user.id }, select: { avatar: true, frame: true, banner: true, title: true, shownBadges: true } });
+            const change = withoutBadges(wore ?? {}, (id) => !isGiven(id));
             await tx.user.update({
                 where: { id: req.user.id },
                 // standardError too: a purge used to keep the shrunken SE of
@@ -376,7 +379,7 @@ router.delete('/purge', authMiddleware, async (req, res) => {
             });
             return change;
         });
-        if ('avatar' in look) noteAvatar(req.user.id, null);
+        forgetLook(req.user.id);
         // A dashboard read while this ran would hold the old numbers.
         invalidateDashboard(req.user.id);
         res.status(200).json({ success: true, analyticsResetAt, ...('avatar' in look ? { avatar: null } : {}) });

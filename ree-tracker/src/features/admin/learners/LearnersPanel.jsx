@@ -13,6 +13,7 @@ import { APP_URL, canShare, shareText } from '../../../utils/shareText';
 import useTabParam from '../../../hooks/useTabParam';
 import ProfileCard from '../../people/ProfileCard';
 import Balance from './Balance';
+import GiveBadges from './GiveBadges';
 import { classSplit, groupOf, lastLine, QUIET_DAYS, rightOf, splitOf } from './learnerGroups';
 
 const GROUPS = [['all', 'All'], ['active', 'Active'], ['quiet', 'Quiet'], ['new', 'New']];
@@ -159,7 +160,7 @@ export default function LearnersPanel() {
         />
       </div>
       </Card>
-      {open && <ProfileCard uid={open.userId} name={open.displayName} eyebrow={`Last answered: ${lastLine(open, now).toLowerCase()}`} onClose={() => setOpen(null)} />}
+      {open && <ProfileCard uid={open.userId} name={open.displayName} eyebrow={`Last answered: ${lastLine(open, now).toLowerCase()}`} onClose={() => setOpen(null)} extra={<GiveBadges uid={open.userId} />} />}
     </div>
   );
 }

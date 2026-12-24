@@ -88,7 +88,7 @@ export default function AchievementsTab() {
           <h2 id="badges-all" className="text-h2 text-textMain">Your badges</h2>
           <p className="text-sm text-muted2 mt-1">{held} of {badges.length} earned. A badge stays yours even if a number drops later. Most have four levels: {levels.join(', ')}.</p>
         </div>
-        {GROUPS.map((g) => (
+        {GROUPS.filter((g) => badges.some((b) => b.group === g.id)).map((g) => (
           <div key={g.id} className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold text-muted2">{g.label}</h3>
             <Grid as="ul" kind="kpi" gap="sm">

@@ -133,13 +133,13 @@ describe('joining', () => {
         expect(broadcast('lobby-update')[0].data).toMatchObject({ status: 'WAITING', questionCount: 3, timing: null });
     });
 
-    it('the room gets each player’s picture', async () => {
-        require('../src/services/people')._reset();
-        prisma.user.findMany.mockImplementation(async ({ where }) => (where.id?.in || []).map((id) => ({ id, avatar: id === 'a' ? 'pic:owl' : null })));
+    it('the room gets each player’s picture and frame', async () => {
+        require('../src/services/looks')._reset();
+        prisma.user.findMany.mockImplementation(async ({ where }) => (where.id?.in || []).map((id) => ({ id, avatar: id === 'a' ? 'pic:owl' : null, frame: 'laurel-2' })));
         battle('SOCKPIC');
         await connect('a').handlers['join-battle']({ battleId: 'SOCKPIC' });
         const { participants } = broadcast('lobby-update').at(-1).data;
-        expect(participants.find((p) => p.id === 'a').avatar).toBe('pic:owl');
+        expect(participants.find((p) => p.id === 'a')).toMatchObject({ avatar: 'pic:owl', frame: 'laurel-2' });
     });
 
     it('puts a player back with their answers and the server deadline after a restart', async () => {

@@ -7,7 +7,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 // completed lives in services/battleLifecycle; handlers here stay thin callers.
 const { applyAnswer, battleTiming } = require('../utils/battleLogic');
 const lifecycle = require('../services/battleLifecycle');
-const { avatarsFor } = require('../services/people');
+const { looksFor } = require('../services/looks');
 const { battleAnswerSchema, battleSubmitSchema } = require('../schemas/battleSchemas');
 const logger = require('../utils/logger');
 const { fallbackDisplayName } = require('@ree/shared');
@@ -167,7 +167,7 @@ function setupBattleSocket(io) {
                 if (!lobby) return socket.emit('error', { message: 'Battle not found' });
                 // Before the room is joined: nothing may wait between joining it and
                 // the lobby-update below, or a battle ending meanwhile is told twice.
-                await avatarsFor([...lobby.participants.keys(), socket.userId]);
+                await looksFor([...lobby.participants.keys(), socket.userId]);
                 const existing = lobby.participants.get(socket.userId);
                 const joinedAt = new Date();
                 if (!existing && lobby.participants.size >= MAX_PARTICIPANTS) {

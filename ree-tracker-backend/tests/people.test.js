@@ -9,7 +9,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken: async (t) => ({ uid: t, email: `${t}@example.com` }) });
 
 const prisma = require('../src/config/db');
-const people = require('../src/services/people');
+const { looksFor, lookOf, forgetLook, _reset } = require('../src/services/looks');
 const { AVATAR_PICTURES, AVATAR_TINTS, isAvatar, oneLine } = require('@ree/shared/profile');
 
 let app;
@@ -20,7 +20,7 @@ const ana = (over = {}) => ({
 });
 
 beforeEach(() => {
-    people._reset();
+    _reset();
     app = express();
     app.use(express.json());
     app.use('/api/people', require('../src/routes/peopleRoutes'));
@@ -103,37 +103,48 @@ describe('PUT /api/user/profile', () => {
     it('shows in lists at once, and on the dashboard', async () => {
         const forget = vi.spyOn(require('../src/services/dashboardCache'), 'invalidate');
         const findMany = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', avatar: 'pic:owl' }]);
-        expect((await people.avatarsFor(['ana'])).get('ana')).toBe('pic:owl');
+        expect((await looksFor(['ana'])).get('ana').avatar).toBe('pic:owl');
         await put({ avatar: null });
-        expect((await people.avatarsFor(['ana'])).get('ana')).toBeNull();
-        expect(findMany).toHaveBeenCalledTimes(1);
+        findMany.mockResolvedValue([{ id: 'ana', avatar: null, frame: 'laurel-1' }]);
+        expect((await looksFor(['ana'])).get('ana')).toMatchObject({ avatar: null, frame: 'laurel-1' });
         expect(forget).toHaveBeenCalledWith('ana');
     });
 });
 
-describe('avatarsFor', () => {
+describe('looksFor', () => {
+    const PLAIN = { avatar: null, frame: null, banner: null, badge: null };
+
     it('reads each learner once, and never breaks the list it’s for', async () => {
         const findMany = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'a', avatar: 'pic:cat' }]);
-        await people.avatarsFor(['a', 'b']);
-        await people.avatarsFor(['a', 'b']);
+        await looksFor(['a', 'b']);
+        await looksFor(['a', 'b']);
         expect(findMany).toHaveBeenCalledTimes(1);
-        expect(people.avatarOf('a')).toBe('pic:cat');
-        expect(people.avatarOf('b')).toBeNull();
+        expect(lookOf('a')).toEqual({ ...PLAIN, avatar: 'pic:cat' });
+        expect(lookOf('b')).toEqual(PLAIN);
         findMany.mockRejectedValue(new Error('down'));
-        const got = await people.avatarsFor(['a', 'c']);
-        expect(got.get('a')).toBe('pic:cat');
-        expect(got.get('c')).toBeNull();
+        const got = await looksFor(['a', 'c']);
+        expect(got.get('a').avatar).toBe('pic:cat');
+        expect(got.get('c')).toEqual(PLAIN);
     });
-});
 
-describe('a save while a list is being read', () => {
-    it('is not undone by the older read', async () => {
+    it('gives the first badge on display, at the level held', async () => {
+        const badges = [{ badge: 'ee', level: 1 }, { badge: 'ee', level: 2 }, { badge: 'pass-mark', level: 1 }];
+        vi.spyOn(prisma.user, 'findMany').mockResolvedValue([
+            { id: 'a', frame: 'parol-2', banner: 'waves', shownBadges: ['ee', 'battles'], badges }, { id: 'b', shownBadges: [], badges }, { id: 'c', shownBadges: ['battles'], badges },
+        ]);
+        const got = await looksFor(['a', 'b', 'c']);
+        expect(got.get('a')).toEqual({ avatar: null, frame: 'parol-2', banner: 'waves', badge: { id: 'ee', level: 2 } });
+        expect([got.get('b').badge, got.get('c').badge]).toEqual([null, null]); // not on display, or no longer held
+    });
+
+    it('a change while the list is being read isn’t undone by the older read', async () => {
         let land;
-        vi.spyOn(prisma.user, 'findMany').mockReturnValue(new Promise((r) => { land = r; }));
-        const list = people.avatarsFor(['ana']);
-        people.noteAvatar('ana', 'pic:cat');
+        const findMany = vi.spyOn(prisma.user, 'findMany').mockReturnValueOnce(new Promise((r) => { land = r; })).mockResolvedValue([{ id: 'ana', avatar: 'pic:cat' }]);
+        const list = looksFor(['ana']);
+        forgetLook('ana');
         land([{ id: 'ana', avatar: 'pic:owl' }]);
-        expect((await list).get('ana')).toBe('pic:cat');
+        expect((await list).get('ana').avatar).toBe('pic:cat');
+        expect(findMany).toHaveBeenCalledTimes(2);
     });
 });
 

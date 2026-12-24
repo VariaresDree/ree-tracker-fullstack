@@ -1,0 +1,78 @@
+// A new badge, on a results screen: what it is, and what it brings, ready to wear. Never over a
+// question. The request waits for the session's answers to be saved (services/answerSaves),
+// since badges are counted from them. More than three at once (a first visit) is one line and
+// a link, and the New marks wait for Achievements.
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { LEVELS } from '@ree/shared/rewards';
+import { apiRequest, updateUserProfile } from '../../services/dbQueries';
+import { Button, Card } from '../../components/ui';
+import { unlocks } from '../people/pieces';
+import { said, wearPicture } from '../people/usePicture';
+import BadgeArt from './BadgeArt';
+
+const MOST = 3;
+
+function NewBadge({ badge }) {
+  const [state, setState] = useState('new'); // 'new', 'busy' or 'worn'
+  const brings = unlocks(badge);
+  const wear = async () => {
+    setState('busy');
+    try {
+      await updateUserProfile(brings.change);
+      if (brings.change.avatar) wearPicture(brings.change.avatar);
+      setState('worn');
+    } catch (err) {
+      toast.error(said(err, 'profile'));
+      setState('new');
+    }
+  };
+  return (
+    <li className="flex items-center gap-4">
+      <BadgeArt badge={badge} className="size-20" />
+      <div className="flex-1 min-w-0 flex flex-col items-start sm:flex-row sm:items-center gap-2">
+        <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-textMain">{badge.name}{!badge.single && `, ${LEVELS[badge.level - 1]}`}</p>
+        <p className="text-sm text-muted2">{brings ? `Unlocks ${brings.text}.` : `${badge.about}.`}</p>
+        </div>
+      {brings && (state === 'worn'
+        ? <Button size="sm" variant="ghost" as={Link} to="/profile">On your profile. See it</Button>
+        : <Button size="sm" variant="secondary" onClick={wear} loading={state === 'busy'} disabled={state === 'busy'}>Use it now</Button>)}
+      </div>
+    </li>
+  );
+}
+
+export default function NewBadgeCard() {
+  const [fresh, setFresh] = useState([]);
+  useEffect(() => {
+    let live = true;
+    apiRequest('/api/user/badges').then((r) => {
+      const news = (r?.badges ?? []).filter((b) => b.isNew);
+      if (!live || news.length === 0) return;
+      setFresh(news);
+      if (news.length <= MOST) apiRequest('/api/user/badges/seen', 'POST').catch(() => { /* marked again next time */ });
+    }).catch(() => { /* offline: Achievements has them later */ });
+    return () => { live = false; };
+  }, []);
+
+  const title = fresh.length === 1 ? 'New badge' : `${fresh.length} new badges`;
+  return (
+    <>
+      {/* Always here, so it is read out when it fills. */}
+      <p role="status" className="sr-only">{fresh.length > 0 && `${title}: ${fresh.map((b) => b.name).join(', ')}`}</p>
+      {fresh.length > 0 && (
+        <Card as="section" padding="md" aria-labelledby="new-badges" className="flex flex-col gap-3">
+          <h2 id="new-badges" className="text-h3 text-textMain">{title}</h2>
+          {fresh.length <= MOST ? <ul className="flex flex-col gap-3">{fresh.map((b) => <NewBadge key={b.id} badge={b} />)}</ul> : (
+            <>
+              <div className="flex flex-wrap gap-2">{fresh.map((b) => <BadgeArt key={b.id} badge={b} className="size-16" />)}</div>
+              <Button size="sm" variant="secondary" as={Link} to="/progress?tab=achievements" className="self-start">See them</Button>
+            </>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}

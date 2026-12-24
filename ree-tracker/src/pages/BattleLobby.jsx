@@ -11,7 +11,8 @@ import { ChevronLeft, Swords, Users, Copy, Trophy, ClipboardList, Clock, RotateC
 import { formatTimeOfDay } from '../utils/time';
 import { APP_URL, canShare as shareSheet, shareText } from '../utils/shareText';
 import toast from 'react-hot-toast';
-import Avatar from '../components/Avatar';
+import NewBadgeCard from '../features/achievements/NewBadgeCard';
+import FramedAvatar from '../features/people/FramedAvatar';
 import ProfileCard from '../features/people/ProfileCard';
 import LobbyClock from '../features/battle-nights/LobbyClock';
 import NextNight from '../features/battle-nights/NextNight';
@@ -26,7 +27,7 @@ const DRAW_LABEL = { board: 'Board’s counts', own: 'Host’s own counts' };
 function PersonButton({ person, onOpen }) {
     return (
         <button type="button" aria-haspopup="dialog" onClick={() => onOpen(person)} className="group min-h-11 min-w-0 flex items-center gap-3 text-left cursor-pointer rounded-[var(--radius-default)]">
-            <Avatar name={person.displayName} avatar={person.avatar} className="max-sm:!w-8 max-sm:!h-8" />
+            <FramedAvatar name={person.displayName} avatar={person.avatar} frame={person.frame} className="size-14 max-sm:size-12 -m-1.5" initial="!text-sm" />
             <span className="text-sm font-bold text-textMain truncate group-hover:underline underline-offset-2">{person.displayName}</span>
         </button>
     );
@@ -463,6 +464,7 @@ function BattleRoom({ battleId }) {
                 </Card>
             )}
 
+            {results && myResult && <NewBadgeCard />}
             {results && night?.id && <NextNight nightId={night.id} />}
 
             {/* Actions. Side by side they share the row; stacked on a phone, flex-1
@@ -540,7 +542,7 @@ function BattleRoom({ battleId }) {
                     </span>
                 )}
             </div>
-            {opened && <ProfileCard uid={opened.id} name={opened.displayName} avatar={opened.avatar} onClose={() => setOpened(null)} />}
+            {opened && <ProfileCard uid={opened.id} name={opened.displayName} avatar={opened.avatar} frame={opened.frame} onClose={() => setOpened(null)} />}
             <Modal
                 open={!!removing}
                 onClose={() => setRemoving(null)}

@@ -144,12 +144,13 @@ describe('OverallTab', () => {
     expect(card.getByText('No overall place yet')).toBeInTheDocument();
   });
 
-  it('shows pictures on the podium, in the rows, and in the card a tap opens', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl' }), item(4, 'd', { avatar: 'pic:cat' })] }));
+  it('shows pictures and what they wear on the podium, in the rows, and in the card a tap opens', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl', banner: 'waves' }), item(4, 'd', { avatar: 'pic:cat', frame: 'laurel-2', badge: { id: 'ee', level: 2 } })] }));
     ui(<OverallTab />);
     await screen.findByText('Name a');
-    expect(li('Name a').querySelector('img')).toHaveAttribute('src', '/avatars/owl.svg');
-    expect(li('Name d').querySelector('img')).toHaveAttribute('src', '/avatars/cat.svg');
+    const drawn = (name) => [...li(name).querySelectorAll('img')].map((i) => i.getAttribute('src'));
+    expect(drawn('Name a')).toEqual(['/rewards/banners/waves.svg', '/avatars/owl.svg']);
+    expect(drawn('Name d')).toEqual(['/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/badges/ee-2.svg']);
     apiRequest.mockResolvedValue({ avatar: 'pic:cat', bio: 'Hi all', school: null, examMonth: null, rank: 4 });
     await userEvent.click(within(li('Name d')).getByRole('button'));
     const card = within(screen.getByRole('dialog', { name: 'Name d' }));

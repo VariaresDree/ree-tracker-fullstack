@@ -7,7 +7,7 @@ import ProfileCard from '../people/ProfileCard';
 export default function LearnerSheet({ row, label, onClose }) {
   if (!row) return null;
   return (
-    <ProfileCard key={row.uid} uid={row.uid} name={row.name} avatar={row.avatar} eyebrow={label} onClose={onClose}>
+    <ProfileCard key={row.uid} uid={row.uid} name={row.name} avatar={row.avatar} frame={row.frame} eyebrow={label} onClose={onClose}>
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted2 tabular-nums">
           <span className="text-h2 font-bold text-textMain">#{row.rank}</span> · {row.main} {row.unit}

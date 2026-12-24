@@ -69,6 +69,14 @@ describe('GET /api/user/badges', () => {
         expect((await get()).badges.some((b) => b.isNew)).toBe(false);
     });
 
+    it('one given by the reviewer shows only to whoever holds it, and nothing else earns it', async () => {
+        expect((await get()).badges.some((b) => b.given)).toBe(false);
+        kept.push({ badge: 'given-champion', level: 1, earnedAt: new Date(0), seenAt: null });
+        const body = await get();
+        expect(body.badges.filter((b) => b.given).map((b) => b.id)).toEqual(['given-champion']);
+        expect(of(body, 'given-champion')).toMatchObject({ level: 1, count: 1, group: 'given', isNew: true });
+    });
+
     it('a level that couldn’t be written still shows, and is written next time', async () => {
         prisma.userBadge.createMany.mockRejectedValueOnce(new Error('busy'));
         expect(of(await get(), 'ee')).toMatchObject({ level: 1, isNew: true });

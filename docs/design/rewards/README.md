@@ -32,7 +32,7 @@ And three for habits: **Lantern** (a ring that turns from dusk to dawn, with lan
 
 An emblem for what was earned, in a setting that grows with its level: a copper disc; silver with small wings; gold with wide wings
 and a red gem; a superconductor with crystals, wings and a halo. One to four pips along the foot. A badge earned once has a jade
-star setting. All 54 are in the app (`ree-tracker/public/rewards/badges/`).
+star setting, and one the reviewer gave a rose one with rays. All 58 are in the app (`ree-tracker/public/rewards/badges/`).
 
 ## Pictures
 

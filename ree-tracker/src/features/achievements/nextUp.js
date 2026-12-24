@@ -22,6 +22,6 @@ export function nextUp(badges, most = 3) {
   return [...begun, ...open.filter((b) => !begun.includes(b))].slice(0, most);
 }
 
-export const GROUPS = [{ id: 'skill', label: 'Skill' }, { id: 'habit', label: 'Habit' }, { id: 'exams', label: 'Exams' }, { id: 'together', label: 'Together' }];
+export const GROUPS = [{ id: 'skill', label: 'Skill' }, { id: 'habit', label: 'Habit' }, { id: 'exams', label: 'Exams' }, { id: 'together', label: 'Together' }, { id: 'given', label: 'From your reviewer' }];
 /** One group's badges, the highest held first, the rest in the list's order. */
 export const inGroup = (badges, group) => badges.map((b, i) => [b, i]).filter(([b]) => b.group === group).sort(([a, i], [b, j]) => (b.level > 0) - (a.level > 0) || i - j).map(([b]) => b);

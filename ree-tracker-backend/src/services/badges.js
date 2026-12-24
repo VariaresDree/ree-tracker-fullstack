@@ -8,6 +8,7 @@
 
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
+const { forgetLook } = require('./looks');
 const { MASTERY_BANDS, longestStreak, normalizeSubject } = require('@ree/shared');
 const { LEVELS } = require('@ree/shared/rewards');
 
@@ -38,7 +39,15 @@ const SINGLES = [
     { id: 'comeback', group: 'habit', name: 'Comeback', about: 'Come back and study after a week away', to: '/' },
     { id: 'good-eye', group: 'together', name: 'Good eye', about: 'Report a question that gets fixed', to: '/library?tab=notebook&view=reports' },
 ].map((s) => ({ ...s, single: true, one: 'time', levels: [1] }));
-const BADGES = [...FAMILIES, ...SINGLES];
+// Given by an admin (Admin › Learners), never counted. Every id starts with `given-`.
+const GIVEN = [
+    { id: 'given-champion', name: 'Night champion', about: 'From your reviewer, for winning a battle night' },
+    { id: 'given-top', name: 'Top of the class', about: 'From your reviewer, for leading the class' },
+    { id: 'given-helper', name: 'Helping hand', about: 'From your reviewer, for helping others study' },
+    { id: 'given-passer', name: 'Board passer', about: 'From your reviewer, for passing the board exam' },
+].map((g) => ({ ...g, group: 'given', given: true, single: true, one: 'time', levels: [1], to: '/profile' }));
+const isGiven = (id) => id.startsWith('given-');
+const BADGES = [...FAMILIES, ...SINGLES, ...GIVEN];
 
 /** Pure: how many of `levels` a count reaches. */
 const levelAt = (levels, count) => levels.filter((n) => count >= n).length;
@@ -134,11 +143,14 @@ async function countsFor(userId) {
 async function badgesFor(userId, now = new Date()) {
     const [{ counts, records }, kept] = await Promise.all([countsFor(userId), prisma.userBadge.findMany({ where: { userId } })]);
     const has = new Set(kept.map((k) => `${k.badge}:${k.level}`));
-    const fresh = BADGES.flatMap((b) => b.levels.map((_, i) => ({ badge: b.id, level: i + 1 })).slice(0, levelAt(b.levels, counts[b.id])))
+    const fresh = BADGES.flatMap((b) => b.levels.map((_, i) => ({ badge: b.id, level: i + 1 })).slice(0, levelAt(b.levels, counts[b.id] ?? 0)))
         .filter((x) => !has.has(`${x.badge}:${x.level}`)).map((x) => ({ userId, ...x, earnedAt: now }));
     // Two tabs open at once would both write the same rows. A failed write is made again on
     // the next look, so it doesn't cost the learner this one.
-    if (fresh.length > 0) await prisma.userBadge.createMany({ data: fresh, skipDuplicates: true }).catch((e) => logger.error('Badges not written', { error: e.message }));
+    if (fresh.length > 0) {
+        await prisma.userBadge.createMany({ data: fresh, skipDuplicates: true }).catch((e) => logger.error('Badges not written', { error: e.message }));
+        forgetLook(userId); // the badge others see may have a new level
+    }
     const held = [...kept, ...fresh.map((x) => ({ ...x, seenAt: null }))];
     return {
         levels: LEVELS,
@@ -146,11 +158,11 @@ async function badgesFor(userId, now = new Date()) {
         badges: BADGES.map(({ levels, ...b }) => {
             const mine = held.filter((h) => h.badge === b.id).sort((x, y) => x.level - y.level);
             const level = mine.at(-1)?.level ?? 0;
-            return { ...b, levels, count: counts[b.id], level, earnedAt: mine.at(-1)?.earnedAt ?? null, isNew: mine.some((h) => !h.seenAt) };
-        }),
+            return { ...b, levels, count: counts[b.id] ?? level, level, earnedAt: mine.at(-1)?.earnedAt ?? null, isNew: mine.some((h) => !h.seenAt) };
+        }).filter((b) => !b.given || b.level > 0),
     };
 }
 
 const markSeen = (userId, now = new Date()) => prisma.userBadge.updateMany({ where: { userId, seenAt: null }, data: { seenAt: now } });
 
-module.exports = { BADGES, LEVELS, levelAt, balancedWeeks, cameBack, countsFor, badgesFor, markSeen };
+module.exports = { BADGES, GIVEN, isGiven, LEVELS, levelAt, balancedWeeks, cameBack, countsFor, badgesFor, markSeen };

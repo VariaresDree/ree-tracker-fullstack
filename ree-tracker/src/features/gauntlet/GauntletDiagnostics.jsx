@@ -21,6 +21,7 @@ import { questionTarget } from '../notebook/targets';
 import { useItemTools } from '../quiz/useItemTools';
 import LatexRenderer from '../../components/LatexRenderer';
 import NotificationOptIn from '../../components/NotificationOptIn';
+import NewBadgeCard from '../achievements/NewBadgeCard';
 import { Badge, Button, Card, CardTitle, Grid, Page, PageHeader, ProgressIndicator } from '../../components/ui';
 import { ClipboardList, Play } from '../../components/ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -199,6 +200,7 @@ export default function GauntletDiagnostics({ diagnostics, level }) {
         </Card>
       )}
 
+      <NewBadgeCard />
       {/* The one-time reminder offer after a first session, in the page
           rather than floating over the buttons above. */}
       <NotificationOptIn inline />
