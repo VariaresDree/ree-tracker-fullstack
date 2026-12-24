@@ -1,6 +1,6 @@
 // What all three lists share: the top three on the podium, everyone else as
 // rows, your own row pinned while it is below the screen, and the sheet a tap
-// on anyone opens. `rows` are { uid, rank, name, avatar, main, unit, detail, change,
+// on anyone opens. `rows` are { uid, rank, name, ...lookIn(row), main, unit, detail, change,
 // presence, facts, subjects }.
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -17,7 +17,7 @@ export default function RankList({ rows, label }) {
   const rest = rows.filter((r) => r.rank > 3);
   const mine = rest.find((r) => r.uid === uid);
   return (
-    <section aria-label={label} className="flex flex-col">
+    <section aria-label={label} className="@container flex flex-col">
       <Podium rows={top} uid={uid} onOpen={setOpenUid} />
       {rest.length > 0 && (
         <ol start={4} aria-label="4th place and below" className="flex flex-col gap-2 pt-3 border-t border-border">

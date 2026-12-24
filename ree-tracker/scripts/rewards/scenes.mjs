@@ -2,17 +2,17 @@
 import { at, brush, curve, dice, dot, f, flower, group, mix, move, oval, path, poly, range, sheet, spark, star4 } from './kit.mjs';
 
 const W = 640; const H = 200; const GOLDEN = ['#8a4b1c', '#e8a53a', '#ffe7a6'];
-const sky = (s, stops) => path(`M0 0H${W}V${H}H0Z`, s.lin(stops));
+export const sky = (s, stops) => path(`M0 0H${W}V${H}H0Z`, s.lin(stops));
 /** A cumulus: a heap of puffs, shaded below and lit from one side. */
-function cloud(s, x, y, size, seed, [shade, mid, lit], more = '') {
+export function cloud(s, x, y, size, seed, [shade, mid, lit], more = '') {
   const roll = dice(seed); const puffs = range(13).map((i) => { const t = i / 12; const hill = Math.sin(Math.PI * t); return [x + (t - 0.5) * size * 2.3, y - hill * size * (0.35 + roll() * 0.4), size * (0.2 + hill * 0.2 + roll() * 0.1)]; }).concat(range(5).map(() => [x + (roll() - 0.5) * size, y - size * (0.55 + roll() * 0.42), size * (0.17 + roll() * 0.14)]));
   const clip = s.clip(`<path d="M0 -200H${W}V${f(y + size * 0.1)}H0Z"/>`); const fill = s.span([lit, mid, shade], x, y - size * 1.2, x, y + size * 0.12);
   const soft = s.rad([[lit, 0, 1], [lit, 0.45, 0.6], [lit, 1, 0]], 0.42, 0.34, 0.6);
   return group(clip([...puffs.map(([a, b, r]) => dot(a, b, r, shade)), ...puffs.map(([a, b, r]) => dot(a - r * 0.05, b - r * 0.08, r * 0.95, fill)), ...puffs.map(([a, b, r]) => dot(a - r * 0.05, b - r * 0.08, r * 0.95, soft))]), more);
 }
-const hill = (y, amp, seed, step = 40) => range(W / step + 1).map((i) => [i * step, y + amp * (Math.sin(i * step * 0.011 + seed) + 0.4 * Math.sin(i * step * 0.031 + seed * 2.1))]);
-const ground = (pts, fill, more = '') => path(`${curve(pts)}V${H}H0Z`, fill, null, 0, more);
-const rays = (s, x, y, list, color) => list.map(([a, w]) => { const [x1, y1] = at(x, y, 520, a - w); const [x2, y2] = at(x, y, 520, a + w); return path(`M${x} ${y}L${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}Z`, s.rad([[color, 0, 0.34], [color, 0.7, 0.05], [color, 1, 0]], 0.5, 0, 1)); });
+export const hill = (y, amp, seed, step = 40) => range(W / step + 1).map((i) => [i * step, y + amp * (Math.sin(i * step * 0.011 + seed) + 0.4 * Math.sin(i * step * 0.031 + seed * 2.1))]);
+export const ground = (pts, fill, more = '') => path(`${curve(pts)}V${H}H0Z`, fill, null, 0, more);
+export const rays = (s, x, y, list, color) => list.map(([a, w]) => { const [x1, y1] = at(x, y, 520, a - w); const [x2, y2] = at(x, y, 520, a + w); return path(`M${x} ${y}L${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}Z`, s.rad([[color, 0, 0.34], [color, 0.7, 0.05], [color, 1, 0]], 0.5, 0, 1)); });
 const petals = (n, seed, color, line) => { const roll = dice(seed); return range(n).map(() => move(roll() * W, roll() * H, roll() * 360, 0.5 + roll() * 0.9, path('M0 0Q-5 -6 0 -11Q5 -6 0 0Z', color, line, line ? 1 : 0, ' opacity=".9"'))); };
 
 /** Morning on the terraces: towers walking up the valley, a sky full of weather. */

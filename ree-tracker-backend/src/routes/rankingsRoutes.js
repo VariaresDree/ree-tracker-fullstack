@@ -81,7 +81,8 @@ async function hiddenPresenceIds(ids) {
     }
 }
 
-// Looks come from memory: looksFor has run for the page's ids by now.
+// Looks come from memory: looksFor has run for the page's ids, and the asker's, by now.
+const wearing = (me, id) => me && { ...lookOf(id), ...me };
 function itemOf(e, dots, studied, hidden = new Set()) {
     return {
         rank: e.rank,
@@ -182,7 +183,7 @@ async function liveOverall(req, res, limit, cursor, now) {
     const inIds = { userId: { in: ids } };
     const [dots, , snaps, dayRows, attemptRows, hidden] = await Promise.all([
         presence.presenceFor(ids, new Date(now)),
-        looksFor(ids),
+        looksFor([...ids, req.user.id]),
         ids.length ? prisma.rankSnapshot.findMany({ where: { weekStart, ...inIds }, select: { userId: true, rank: true } }) : [],
         ids.length ? prisma.activityLog.groupBy({ by: ['userId'], where: inIds, _count: { _all: true } }) : [],
         ids.length ? prisma.questionAttempt.groupBy({ by: ['userId', 'isCorrect'], where: inIds, _count: { _all: true } }) : [],
@@ -238,7 +239,7 @@ async function liveOverall(req, res, limit, cursor, now) {
         provisional = await provisionalList(now);
     }
     return res.status(200).json({
-        items, nextCursor: hasMore ? `live:${offset + limit}` : null, me, provisional,
+        items, nextCursor: hasMore ? `live:${offset + limit}` : null, me: wearing(me, req.user.id), provisional,
         presence: await presence.presenceCounts(new Date(now)), stale: false,
     });
 }
@@ -269,7 +270,7 @@ router.get('/overall', async (req, res) => {
         const ids = entries.map((e) => e.userId);
         const [dots, , studied, counts, of, provisional, hidden] = await Promise.all([
             presence.presenceFor(ids, new Date(now)),
-            looksFor(ids),
+            looksFor([...ids, req.user.id]),
             studiedTodayIds(ids),
             presence.presenceCounts(new Date(now)),
             first ? prisma.leaderboardEntry.count() : Promise.resolve(0),
@@ -281,7 +282,7 @@ router.get('/overall', async (req, res) => {
         return res.status(200).json({
             items: entries.map((e) => itemOf(e, dots, studied, hidden)),
             nextCursor: hasMore ? `${snapshotAt.getTime()}:${entries[entries.length - 1].rank}` : null,
-            me,
+            me: wearing(me, req.user.id),
             provisional,
             presence: counts,
             stale: false,
@@ -336,7 +337,7 @@ const periodList = (period) => async (req, res) => {
         const rows = period === 'today' ? all.filter((r) => r.showPresence !== false || r.userId === req.user.id) : all;
         const shown = rows.slice(0, PERIOD_MAX);
         const ids = shown.map((r) => r.userId);
-        const [dots, worn, counts] = await Promise.all([presence.presenceFor(ids, new Date(now)), looksFor(ids), presence.presenceCounts(new Date(now))]);
+        const [dots, worn, counts] = await Promise.all([presence.presenceFor(ids, new Date(now)), looksFor([...ids, req.user.id]), presence.presenceCounts(new Date(now))]);
         const items = shown.map((r, i) => ({
             rank: i + 1,
             uid: r.userId,
@@ -352,7 +353,7 @@ const periodList = (period) => async (req, res) => {
         const me = at >= 0
             ? { rank: at + 1, of: rows.length, right: rows[at].right, answers: rows[at].answers, gapToNext: at > 0 ? rows[at - 1].right - rows[at].right : null }
             : { rank: null, of: rows.length, right: 0, answers: 0, gapToNext: null };
-        return res.status(200).json({ items, me, presence: counts });
+        return res.status(200).json({ items, me: wearing(me, req.user.id), presence: counts });
     } catch (error) {
         logger.error(`rankings/${period} error`, { error: error.message });
         return res.status(500).json({ error: 'Failed to fetch the leaderboard.' });

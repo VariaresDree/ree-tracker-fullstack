@@ -44,8 +44,9 @@ or three tones of hair, one shine, a background from the field. Skin runs from f
 
 Morning on the terraces, the observatory, the floating laboratory, lantern night, a storm over the line, the breakwater, the glass
 garden, the clockwork orchard, the forge valley, the library at night. Built-up skies, one light source, far things paler.
-The lower left stays quiet, since the picture sits there. Four lighter ones are everyone's: a plotting table, a sea of sines, a circuit
-board and the hunter's stars.
+The lower left stays quiet, since the picture sits there. Eight lighter ones are everyone's: a plotting table, a sea of sines, a circuit
+board and the hunter's stars, then a row of windmills on a northern beach, a long steel bridge, a proof left on the board and the field lines of a
+small world. The subject of each stands right of the middle: the Leaderboard fades a banner out to the left, under the name.
 
 ## How they are drawn
 
@@ -54,7 +55,7 @@ board and the hunter's stars.
 - Each must read on black and on white, and at 52 px in a list.
 - They stand still.
 - `node scripts/rewards/draw.mjs`, from `ree-tracker/`, draws them all: `kit.mjs` has the brushes, crystals, stars and flowers;
-  `badges.mjs`, `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. Each picture loads only where it shows,
+  `badges.mjs`, `frames.mjs`, `avatars.mjs`, `scenes.mjs` and `starters.mjs` (four of the free banners) the pieces. Each picture loads only where it shows,
   and a device keeps it for up to 30 days: to replace one that is live, give the file a new name.
 
 `sheet.png` is the first set of samples, from before the levels and habit frames were drawn.

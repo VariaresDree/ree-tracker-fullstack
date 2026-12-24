@@ -38,7 +38,7 @@ describe('profiles', () => {
 
     it('a list gets what they wear', async () => {
         looks._reset();
-        expect((await looks.looksFor([U])).get(U)).toEqual({ avatar: 'pic:owl', frame: 'mathematics-2', banner: null, badge: { id: 'mathematics', level: 2 } });
+        expect((await looks.looksFor([U])).get(U)).toEqual({ avatar: 'pic:owl', frame: 'mathematics-2', banner: null, title: null, badge: { id: 'mathematics', level: 2 }, badges: [{ id: 'mathematics', level: 2 }] });
     });
 });
 

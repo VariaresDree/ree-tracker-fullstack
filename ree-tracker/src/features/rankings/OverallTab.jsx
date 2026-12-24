@@ -10,7 +10,7 @@ import { RankRow } from './RankRow';
 import RankList from './RankList';
 import ProfileCard from '../people/ProfileCard';
 import StandingCard from './StandingCard';
-import { RANKED_MIN } from './constants';
+import { lookIn, RANKED_MIN } from './constants';
 import useRankingsLoad from './useRankingsLoad';
 import { ListSkeleton, LoadError } from './ListState';
 
@@ -39,10 +39,7 @@ const rowOf = (r) => ({
   uid: r.uid,
   rank: r.rank,
   name: r.displayName,
-  avatar: r.avatar,
-  frame: r.frame,
-  banner: r.banner,
-  badge: r.badge,
+  ...lookIn(r),
   main: r.score,
   unit: 'score',
   detail: r.streak > 0 ? <Streak row={r} /> : null,
@@ -123,9 +120,9 @@ export default function OverallTab({ onPresence }) {
         <section aria-labelledby="provisional-h" className="flex flex-col gap-2">
           <h2 id="provisional-h" className="text-h3 text-textMain">Not ranked yet</h2>
           <p className="text-sm text-muted2 -mt-1">A place comes after {RANKED_MIN} different questions.</p>
-          <ul className="flex flex-col gap-2">
+          <ul className="@container flex flex-col gap-2">
             {provisional.map((p) => (
-              <RankRow key={p.uid} uid={p.uid} name={p.displayName} avatar={p.avatar} frame={p.frame} badge={p.badge} onOpen={setOpenUid} main={p.items ?? Math.max(0, RANKED_MIN - p.needed)} unit={`of ${RANKED_MIN}`} presence={p.presence} me={p.uid === uid} />
+              <RankRow key={p.uid} uid={p.uid} name={p.displayName} {...lookIn(p)} onOpen={setOpenUid} main={p.items ?? Math.max(0, RANKED_MIN - p.needed)} unit={`of ${RANKED_MIN}`} presence={p.presence} me={p.uid === uid} />
             ))}
           </ul>
           {opened && <ProfileCard uid={opened.uid} name={opened.displayName} avatar={opened.avatar} frame={opened.frame} onClose={() => setOpenUid(null)} />}

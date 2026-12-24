@@ -5,7 +5,7 @@
 import { Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ART, BANNERS, FRAMES, TITLES } from '@ree/shared/rewards';
+import { ART, BANNERS, FRAMES, startingBanner, TITLES } from '@ree/shared/rewards';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSyncedUserData } from '../../hooks/useSyncedUserData';
 import { updateUserProfile } from '../../services/dbQueries';
@@ -51,7 +51,7 @@ export default function ProfilePage() {
 
   const { badges, records } = earned;
   const name = card.displayName; // as others see it, never the email
-  const saved = { avatar: card.avatar, frame: card.frame ?? null, banner: card.banner ?? BANNERS[0].id, title: card.title ?? TITLES[0].id, shownBadges: (card.badges ?? []).map((b) => b.id) };
+  const saved = { avatar: card.avatar, frame: card.frame ?? null, banner: card.banner ?? startingBanner(currentUser.uid), title: card.title ?? TITLES[0].id, shownBadges: (card.badges ?? []).map((b) => b.id) };
   const picks = { ...saved, ...draft };
   const changes = Object.fromEntries(Object.entries(picks).filter(([k, v]) => !same(v, saved[k])));
   const changed = Object.keys(changes).length > 0;

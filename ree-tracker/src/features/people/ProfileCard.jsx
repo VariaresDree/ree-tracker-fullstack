@@ -60,7 +60,7 @@ export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose
   return (
     <Modal open onClose={onClose} size="sm" eyebrow={eyebrow} title={me ? `${name} (you)` : name}>
       <div className="flex flex-col gap-5">
-        <ProfileHeader name={name} avatar={card ? card.avatar : avatar} look={card} frame={frame} badges={card?.badges}>
+        <ProfileHeader uid={uid} name={name} avatar={card ? card.avatar : avatar} look={card} frame={frame} badges={card?.badges}>
           <div className="min-w-0 flex flex-col gap-1.5 text-sm text-textMain">
             {!settled && <div role="status"><span className="sr-only">Loading the profile…</span><Skeleton className="h-4 w-3/4" /></div>}
             {card?.school && (

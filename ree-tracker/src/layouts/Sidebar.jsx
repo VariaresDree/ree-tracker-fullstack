@@ -55,7 +55,7 @@ function NavItem({ item, active, collapsed }) {
         // Named, as on the phone's bar: this is how a tablet gets around, and
         // five bare icons make a learner guess.
         <>
-          <span className="text-micro font-medium tracking-wide">{item.label}</span>
+          <span className="text-micro font-medium">{item.label}</span>
           <Count n={n} names={item.counts} cap={9} className="absolute -top-0.5 -right-0.5" />
         </>
       ) : (
@@ -123,7 +123,7 @@ export default function Sidebar() {
         <FocusLauncher variant={collapsed ? 'icon' : 'row'} />
       </div>
 
-      <nav aria-label="Primary" className="flex-1 overflow-y-auto p-3 flex flex-col gap-1 custom-scrollbar min-h-0">
+      <nav aria-label="Primary" className={cn('flex-1 overflow-y-auto py-3 flex flex-col gap-1 custom-scrollbar min-h-0', collapsed ? 'px-1' : 'px-3')}>
         {PRIMARY_NAV.map((item) => (
           <NavItem key={item.id} item={item} active={active === item.id} collapsed={collapsed} />
         ))}

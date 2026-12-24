@@ -10,7 +10,7 @@ firebaseAuth.getAuth = () => ({ verifyIdToken: async (t) => ({ uid: t, email: `$
 const prisma = require('../src/config/db');
 const looks = require('../src/services/looks');
 const { BADGES } = require('../src/services/badges');
-const { FRAMES, BANNERS, ART, TITLES, badgesNeeded, isArt, isPick } = require('@ree/shared/rewards');
+const { FRAMES, BANNERS, startingBanner, ART, TITLES, badgesNeeded, isArt, isPick } = require('@ree/shared/rewards');
 
 let app;
 let held; // [badge, level]
@@ -44,7 +44,15 @@ describe('the list', () => {
         }
     });
     it('starts everyone with something of each kind but a frame', () => {
-        expect([BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([4, 9, 1]);
+        expect([BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([8, 9, 1]);
+    });
+    it('gives everyone a banner to start with: free, always the same one, and not all one picture', () => {
+        const free = BANNERS.filter((x) => !x.needs).map((x) => x.id);
+        const given = Array.from({ length: 200 }, (_, i) => startingBanner(`learner-${i}`));
+        expect([...new Set(given)].sort()).toEqual([...free].sort());
+        expect(startingBanner('learner-7')).toBe(given[7]);
+        // Moving a starter would change what people already show.
+        expect(['a', 'b', 'c'].map(startingBanner)).toEqual(['circuit', 'stars', 'windmills']);
     });
     it('knows what it offers', () => {
         expect(isArt('art:tarsier')).toBe(true);
