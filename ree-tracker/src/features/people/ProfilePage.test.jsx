@@ -9,7 +9,16 @@ import { ART, BANNERS, FRAMES } from '@ree/shared/rewards';
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me', displayName: 'Rey' } }) }));
 const lists = {};
 const setServer = vi.fn();
-vi.mock('../../hooks/useSyncedUserData', () => ({ useSyncedUserData: ({ cacheName }) => ({ reload: vi.fn(), setServer, ...lists[cacheName] }) }));
+const reload = vi.fn();
+vi.mock('../../hooks/useSyncedUserData', async () => {
+  const { useState } = await import('react');
+  return {
+    useSyncedUserData: ({ cacheName }) => {
+      const [value, setValue] = useState(lists[cacheName].value);
+      return { status: lists[cacheName].status, value, reload: () => reload(cacheName), trackWrite: (run) => run(), setServer: (next) => { setServer(next); setValue(next); } };
+    },
+  };
+});
 const updateUserProfile = vi.fn();
 vi.mock('../../services/dbQueries', () => ({ updateUserProfile: (...a) => updateUserProfile(...a), apiRequest: vi.fn() }));
 vi.mock('../../services/analyticsSync', () => ({ noteOwnAvatar: vi.fn() }));
@@ -23,14 +32,14 @@ const { useStore } = await import('../../store/useStore');
 const { default: ProfilePage } = await import('./ProfilePage');
 
 const badge = (id, name, count, level, over = {}) => ({ id, name, group: 'skill', about: `About ${name}`, one: 'right answer', levels: [25, 150, 600, 2000], to: '/practice', count, level, earnedAt: null, isNew: false, ...over });
-const CARD = { uid: 'me', displayName: 'Rey', avatar: 'pic:owl', bio: 'Hello', school: 'USC', examMonth: null, rank: 4, frame: null, banner: null, title: null, badges: [] };
+const CARD = { uid: 'me', displayName: 'Rey', avatar: 'pic:owl', bio: 'Hello', school: 'USC', examMonth: '2027-04', rank: 4, frame: null, banner: null, title: null, badges: [] };
 const show = () => render(<MemoryRouter><ProfilePage /></MemoryRouter>);
 const kind = (name) => fireEvent.click(screen.getByRole('radio', { name }));
 
 beforeEach(() => {
   lists.myProfile = { value: CARD, status: 'ready' };
   lists.badges = { value: { levels: [], records: { run: 6, day: 40, mock: null }, badges: [badge('mathematics', 'Mathematics', 90, 1), badge('ee', 'EE', 18, 0), badge('esas', 'ESAS', 0, 0), badge('days-studied', 'Days studied', 12, 2), badge('days-in-a-row', 'Days in a row', 2, 0, { best: true, one: 'day', levels: [3, 7, 14, 30] }), badge('comeback', 'Comeback', 1, 1, { single: true, levels: [1] }), ...['mock-boards', 'battle-nights', 'topics-mastered', 'put-right', 'balanced-weeks', 'battles'].map((id) => badge(id, id, 0, 0))] }, status: 'ready' };
-  setServer.mockReset(); updateUserProfile.mockReset(); toast.error.mockReset();
+  setServer.mockReset(); updateUserProfile.mockReset(); toast.error.mockReset(); reload.mockReset();
   useStore.setState({ stats: { avatar: 'pic:owl' } });
 });
 
@@ -41,6 +50,7 @@ describe('your profile page', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Rey' })).toBeInTheDocument();
     expect(screen.getByText('Reviewee')).toBeInTheDocument();
     expect(screen.getByText('#4 overall')).toBeInTheDocument();
+    expect(screen.getByText('Board exam in April 2027')).toBeInTheDocument();
     expect(container.querySelector('img[src="/rewards/banners/grid.svg"]')).not.toBeNull();
     const frames = screen.getByRole('group', { name: 'Frame' });
     expect(within(frames).getAllByRole('radio')).toHaveLength(FRAMES.length + 1);
@@ -65,15 +75,48 @@ describe('your profile page', () => {
     await waitFor(() => expect(updateUserProfile).toHaveBeenCalledWith({ avatar: 'art:chemistry', frame: 'mathematics-1', banner: 'waves', title: 'regular', shownBadges: ['days-studied'] }));
     await waitFor(() => expect(useStore.getState().stats.avatar).toBe('art:chemistry'));
     expect(setServer.mock.calls[0][0](CARD)).toMatchObject({ frame: 'mathematics-1', banner: 'waves', title: 'regular', badges: [{ id: 'days-studied', level: 2 }] });
+    // Kept: nothing is waiting, and the keyboard is on the choices.
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Customize' })).toHaveFocus();
+    expect(screen.getByText('One of the regulars')).toBeInTheDocument();
+  });
+
+  it('going back to what was saved leaves nothing to save', () => {
+    show();
+    kind('Banner');
+    fireEvent.click(screen.getByRole('radio', { name: 'Waves' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Grid' }));
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('keeping your own photo in the picker sends nothing', async () => {
+    lists.myProfile = { value: { ...CARD, avatar: `photo:${'ab'.repeat(16)}` }, status: 'ready' };
+    show();
+    kind('Picture');
+    fireEvent.click(screen.getByRole('radio', { name: /Young eagle/ }));
+    fireEvent.click(screen.getByRole('button', { name: /your own photo/ }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Use this picture' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateUserProfile).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('one the server says isn’t earned says so, and asks for the badges again', async () => {
+    updateUserProfile.mockRejectedValue(Object.assign(new Error('x'), { status: 403 }));
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: 'Mathematics, Copper' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('You haven’t earned that yet.'));
+    expect(reload).toHaveBeenCalledWith('badges');
   });
 
   it('one not earned can be tried on: it says what earns it, and waits', () => {
     const { container } = show();
     fireEvent.click(screen.getByRole('radio', { name: 'Electricity, Copper. Needs Copper in EE' }));
     expect(container.querySelector('img[src="/rewards/frames/electricity-1.svg"]')).not.toBeNull();
-    const bar = within(screen.getByRole('status'));
-    expect(bar.getByText('Needs Copper in EE. 7 more right answers.')).toBeInTheDocument();
-    expect(bar.getByRole('link', { name: 'Earn it' })).toHaveAttribute('href', '/practice');
+    expect(screen.getByRole('status')).toHaveTextContent('Needs Copper in EE. 7 more right answers.');
+    expect(screen.getByRole('link', { name: 'Earn it' })).toHaveAttribute('href', '/practice');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByRole('radio', { name: 'No frame' })).toBeChecked();
@@ -87,12 +130,15 @@ describe('your profile page', () => {
   });
 
   it('three badges at most on display', () => {
+    lists.badges.value.badges.push(badge('placed', 'Placed', 1, 1, { single: true, levels: [1] }));
     show();
     kind('Badges');
     const boxes = screen.getAllByRole('checkbox');
-    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Mathematics, Copper', 'Days studied, Silver', 'Comeback']);
-    boxes.forEach((b) => fireEvent.click(b));
-    expect(boxes.every((b) => b.checked)).toBe(true);
+    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Mathematics, Copper', 'Days studied, Silver', 'Comeback', 'Placed']);
+    boxes.slice(0, 3).forEach((b) => fireEvent.click(b));
+    expect(boxes.map((b) => b.disabled)).toEqual([false, false, false, true]);
+    fireEvent.click(boxes[0]);
+    expect(boxes[3].disabled).toBe(false);
   });
 
   it('a failed save keeps the picks', async () => {

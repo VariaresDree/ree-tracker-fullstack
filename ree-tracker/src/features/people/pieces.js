@@ -16,3 +16,5 @@ export function leftText(needs, badges) {
   return leftLine({ ...b, level: needs.level - 1 });
 }
 export const nameOf = (piece) => (piece.level ? `${piece.label}, ${LEVELS[piece.level - 1]}` : piece.label);
+/** '2027-04' as "April 2027". */
+export const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });

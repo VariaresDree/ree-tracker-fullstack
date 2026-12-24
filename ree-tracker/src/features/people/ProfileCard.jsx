@@ -11,10 +11,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiRequest } from '../../services/dbQueries';
 import { Button, Modal, Skeleton } from '../../components/ui';
 import ProfileHeader from './ProfileHeader';
+import { monthOf } from './pieces';
 import { CalendarDays, Flag, GraduationCap, Pencil } from '../../components/ui/icons';
 
 const REASONS = [['picture', 'The picture'], ['name', 'The name'], ['words', 'The bio or school']];
-const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, children }) {
   const { currentUser, isAdmin } = useAuth();

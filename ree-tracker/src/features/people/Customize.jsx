@@ -15,7 +15,9 @@ const KINDS = [
   { value: 'frame', label: 'Frame', icon: ShieldCheck }, { value: 'banner', label: 'Banner', icon: Images }, { value: 'picture', label: 'Picture', icon: User },
   { value: 'title', label: 'Title', icon: Tag }, { value: 'badges', label: 'Badges', icon: Award },
 ];
-const CHOICE = 'relative flex flex-col items-center gap-1 p-2 h-full text-center rounded-[var(--radius-default)] border border-transparent cursor-pointer hover:bg-surface2 has-checked:border-[var(--accent)] has-checked:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--accent)]';
+const CHOICE = 'relative flex flex-col items-center gap-1 p-2 h-full text-center rounded-[var(--radius-default)] border cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--accent)]';
+const PICKED = 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] border-[color-mix(in_srgb,var(--accent)_45%,transparent)]';
+const PLAIN = 'border-transparent hover:bg-surface2';
 const INPUT = 'absolute inset-0 size-full opacity-0 cursor-pointer';
 
 /** One set of radios. `draw(piece, held)` is its picture; `cols` how the choices are laid out. */
@@ -29,7 +31,7 @@ function Pieces({ legend, pieces, badges, value, onPick, draw, cols }) {
           const held = isHeld(p, badges);
           const need = !held && needText(p.needs, badges);
           return (
-            <label key={p.id} className={CHOICE}>
+            <label key={p.id} className={cn(CHOICE, value === p.value ? PICKED : PLAIN)}>
               <input type="radio" name={group} aria-label={need ? `${nameOf(p)}. Needs ${need}` : nameOf(p)} checked={value === p.value} onChange={() => onPick(p.value)} className={INPUT} />
               {draw && (
                 <span className="relative w-full grid place-items-center">
@@ -61,14 +63,14 @@ export default function Customize({ name, picks, badges, onPick, onMorePictures 
     <div className="flex flex-col gap-4 min-w-0">
       <SegmentedControl label="What to change" options={KINDS} value={kind} onChange={setKind} stackIcons fullWidth />
       {kind === 'frame' && <Pieces legend="Frame" pieces={FRAME_CHOICES} badges={badges} value={picks.frame} onPick={(frame) => onPick({ frame })} cols={SMALL} draw={(p) => <FramedAvatar name={name} avatar={picks.avatar} frame={p.value} className="size-24" />} />}
-      {kind === 'banner' && <Pieces legend="Banner" pieces={byId(BANNERS)} badges={badges} value={picks.banner ?? BANNERS[0].id} onPick={(banner) => onPick({ banner })} cols={WIDE} draw={(p) => <img src={`/rewards/banners/${p.id}.svg`} alt="" width="640" height="200" loading="lazy" draggable="false" className="w-full aspect-[16/5] object-cover rounded-[var(--radius-sm)]" />} />}
+      {kind === 'banner' && <Pieces legend="Banner" pieces={byId(BANNERS)} badges={badges} value={picks.banner} onPick={(banner) => onPick({ banner })} cols={WIDE} draw={(p) => <img src={`/rewards/banners/${p.id}.svg`} alt="" width="640" height="200" loading="lazy" draggable="false" className="w-full aspect-[16/5] object-cover rounded-[var(--radius-sm)]" />} />}
       {kind === 'picture' && (
         <>
           <Pieces legend="Picture" pieces={PICTURES} badges={badges} value={picks.avatar} onPick={(avatar) => onPick({ avatar })} cols={SMALL} draw={(p) => <Avatar name={name} avatar={p.value} className="!w-20 !h-20" />} />
           <Button variant="secondary" className="self-start" onClick={onMorePictures}>More pictures, your initial or your own photo</Button>
         </>
       )}
-      {kind === 'title' && <Pieces legend="Title" pieces={byId(TITLES)} badges={badges} value={picks.title ?? TITLES[0].id} onPick={(title) => onPick({ title })} cols={WIDE} />}
+      {kind === 'title' && <Pieces legend="Title" pieces={byId(TITLES)} badges={badges} value={picks.title} onPick={(title) => onPick({ title })} cols={WIDE} />}
       {kind === 'badges' && (
         <fieldset className="min-w-0 flex flex-col gap-3">
           <legend className="sr-only">Badges on display</legend>
@@ -78,7 +80,7 @@ export default function Customize({ name, picks, badges, onPick, onMorePictures 
               const on = shown.includes(b.id);
               const level = b.single ? null : LEVELS[b.level - 1];
               return (
-                <label key={b.id} className={cn(CHOICE, !on && shown.length >= SHOWN_MAX && 'opacity-50 cursor-not-allowed')}>
+                <label key={b.id} className={cn(CHOICE, on ? PICKED : PLAIN, !on && shown.length >= SHOWN_MAX && 'opacity-50 cursor-not-allowed')}>
                   <input type="checkbox" aria-label={level ? `${b.name}, ${level}` : b.name} checked={on} disabled={!on && shown.length >= SHOWN_MAX} onChange={() => onPick({ shownBadges: on ? shown.filter((id) => id !== b.id) : [...shown, b.id] })} className={INPUT} />
                   <BadgeArt badge={b} className="size-20" />
                   <span className="text-xs font-medium text-textMain">{b.name}</span>

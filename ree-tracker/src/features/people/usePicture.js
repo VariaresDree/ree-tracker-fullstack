@@ -15,14 +15,14 @@ export function wearPicture(avatar) {
   noteOwnAvatar(avatar);
 }
 
-/** `onDone(avatar)` runs once it is saved. */
-export function usePicture(onDone) {
+/** `onDone(avatar)` runs once it is saved. `track` is a synced list's trackWrite, when the page shows one. */
+export function usePicture(onDone, track = (run) => run()) {
   const [busy, setBusy] = useState(false);
   // `send` gives back the picture now on the account.
   const change = async (send) => {
     setBusy(true);
     try {
-      const next = await send();
+      const next = await track(send);
       wearPicture(next);
       onDone(next);
       toast.success('Picture updated.');

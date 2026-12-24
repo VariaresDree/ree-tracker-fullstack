@@ -10,6 +10,7 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const dashboardCache = require('./dashboardCache');
 const { fallbackDisplayName } = require('@ree/shared');
+const { badgesNeeded } = require('@ree/shared/rewards');
 const { BADGES } = require('./badges');
 
 const MAX_KEPT = 5000;
@@ -36,6 +37,12 @@ async function avatarsFor(ids) {
         }
     }
     return new Map(ids.map((id) => [id, avatarOf(id)]));
+}
+
+/** What a learner still wears once their badges are deleted: whatever is free. The change, for a User update. */
+function withoutBadges(user) {
+    const gone = ['avatar', 'frame', 'banner', 'title'].filter((k) => user[k] && badgesNeeded({ [k]: user[k] }).length > 0);
+    return { ...Object.fromEntries(gone.map((k) => [k, null])), shownBadges: [] };
 }
 
 /** Whether the learner holds every badge asked for, [{ badge, level }]. */
@@ -138,6 +145,6 @@ async function profilesToCheck() {
 }
 
 module.exports = {
-    avatarOf, avatarsFor, noteAvatar, hasEarned, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck,
+    avatarOf, avatarsFor, noteAvatar, withoutBadges, hasEarned, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck,
     _reset: () => avatars.clear(),
 };

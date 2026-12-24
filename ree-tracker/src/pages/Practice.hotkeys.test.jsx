@@ -13,7 +13,7 @@
 // around it are stubbed — so the test exercises both listeners exactly as they
 // coexist in the app.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
 import { expectNoSkippedLevels } from '../test/headings';
@@ -96,9 +96,16 @@ const renderPage = async () => {
   return page;
 };
 
+// The heading can come before the question: a key pressed between the two reaches nothing.
+const renderQuestion = async () => {
+  await renderPage();
+  await screen.findAllByText('Henry');
+  await act(async () => {});
+};
+
 describe('Practice hotkeys', () => {
   it('records exactly one answer per option keypress', async () => {
-    await renderPage();
+    await renderQuestion();
     fireEvent.keyDown(window, { key: '1' });
     expect(handleAnswerSelection).toHaveBeenCalledTimes(1);
     expect(handleAnswerSelection).toHaveBeenCalledWith('Henry');
@@ -106,7 +113,7 @@ describe('Practice hotkeys', () => {
 
   it('sets confidence from one listener only', async () => {
     sessionState.confidence = null;
-    await renderPage();
+    await renderQuestion();
     fireEvent.keyDown(window, { key: 'q' });
     // QuestionCard routes Q/W/E through onConfidenceChange → setSession once.
     expect(setSession).toHaveBeenCalledTimes(1);
