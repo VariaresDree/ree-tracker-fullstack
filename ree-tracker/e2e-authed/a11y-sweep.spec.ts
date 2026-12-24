@@ -9,7 +9,7 @@ import { SCREENS, signIn, visit } from './helpers';
 const RULES = ['heading-order', 'page-has-heading-one', 'color-contrast'];
 
 // The dark themes. Paper and Light are checked throughout the other specs.
-const DARK_THEMES = { Midnight: 'midnight', Cyberpunk: 'cyberpunk', Retrowave: 'retrowave', Forest: 'forest', Ocean: 'ocean', Phosphor: 'terminal', Organs: 'organs', Math: 'math', Electrical: 'electrical' };
+const DARK_THEMES = { Midnight: 'midnight', Cyberpunk: 'cyberpunk', Retrowave: 'retrowave', Forest: 'forest', Ocean: 'ocean', Phosphor: 'terminal', Organs: 'organs', Math: 'math', Electrical: 'electrical', Slate: 'slate', 'Grid dusk': 'dusk' };
 const MAIN_SCREENS = ['/', '/practice', '/exams?tab=mock', '/progress?tab=overview', '/library?tab=handouts', '/account#profile', '/account#offline'];
 
 const scan = async (page: Page, label: string, found: string[]) => {
@@ -35,7 +35,7 @@ test('every screen: headings step in order, and text can be read, in the default
 });
 
 test('the main screens can be read in every dark theme', async ({ page }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(580_000);
   const found: string[] = [];
   await signIn(page);
   for (const [theme, id] of Object.entries(DARK_THEMES)) {

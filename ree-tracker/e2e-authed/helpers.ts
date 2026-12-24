@@ -27,6 +27,7 @@ export const SCREENS = [
   '/admin',
   ...tabs('/admin', ['questions', 'exams', 'learners', 'explanations', 'references', 'syllabus', 'handouts', 'ai', 'health']),
   '/admin?tab=learners&view=profiles',
+  '/admin?tab=learners&view=badges',
   '/admin?tab=exams&exam=new',
   ...['add', 'add&how=import', 'add&how=file', 'add&how=manual', 'review', 'fix', 'tag', 'reports'].map((view) => `/admin?tab=questions&view=${view}`),
   '/simulator',

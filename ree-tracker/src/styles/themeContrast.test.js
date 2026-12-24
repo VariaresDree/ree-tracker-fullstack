@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import { BACKGROUNDS } from '../theme/backgrounds';
 import { CALENDAR_LEVELS } from '../features/profile/calendarLevels';
 
 // Read as a file: vitest runs with css:false, which stubs CSS imports (even ?raw).
@@ -30,8 +31,11 @@ function themes() {
         for (const d of m[3].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) vars[d[1]] = d[2].trim();
         out[name] = { ...(out[name] || {}), ...vars };
     }
-    // a theme inherits whatever it does not set from :root
-    return Object.fromEntries(Object.entries(out).map(([n, v]) => [n, { ...out.default, ...v }]));
+    // The light themes' own blocks sit over what they share, and every theme over :root.
+    const group = css.match(/:is\(((?:\[data-theme="[a-z]+"\](?:, )?)+)\)\s*\{([^}]*--brand-[^}]*)\}/);
+    const shared = Object.fromEntries([...group[2].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((d) => [d[1], d[2].trim()]));
+    const light = new Set([...group[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]));
+    return Object.fromEntries(Object.entries(out).map(([n, v]) => [n, { ...out.default, ...(light.has(n) ? shared : {}), ...v }]));
 }
 
 const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.replace('#', '').slice(i, i + 2), 16));
@@ -89,11 +93,14 @@ const RULES = [
     ...['--accent-success', '--accent-danger'].flatMap((t) => SURFACES.map((s) => [t, s, s === '--bg-surface3' ? 3 : 4.5])),
 ];
 
+const pillSrc = fs.readFileSync(new URL('../components/ui/StatusPill.jsx', import.meta.url), 'utf8');
+const PILL_TONES = [...pillSrc.match(/const TONE_VAR = \{([\s\S]*?)\};/)[1].matchAll(/(\w+):\s*'(var\([^']+\))'/g)].map((m) => [m[1], m[2]]);
+
 describe('theme contrast (WCAG AA)', () => {
     const all = themes();
 
-    it('parses all thirteen themes', () => {
-        expect(Object.keys(all)).toHaveLength(13);
+    it('parses all sixteen themes', () => {
+        expect(Object.keys(all)).toHaveLength(16);
     });
 
     it('the contrast formula matches the WCAG reference points', () => {
@@ -267,8 +274,6 @@ describe('theme contrast (WCAG AA)', () => {
     // mid-tone themes, since the tint brings the background up towards the text. The
     // label is 40% the tone, the rest the main text colour; the numbers match StatusPill.
     const PILL_TINT = 0.06;
-    const pillSrc = fs.readFileSync(new URL('../components/ui/StatusPill.jsx', import.meta.url), 'utf8');
-    const PILL_TONES = [...pillSrc.match(/const TONE_VAR = \{([\s\S]*?)\};/)[1].matchAll(/(\w+):\s*'(var\([^']+\))'/g)].map((m) => [m[1], m[2]]);
     for (const [name, t] of Object.entries(all)) {
         it(`${name}: a status pill's label reads on its own tint`, () => {
             const failures = PILL_TONES.flatMap(([tone, value]) => ['--bg-surface', '--bg-surface2'].map((bg) => {
@@ -299,7 +304,7 @@ describe('theme contrast (WCAG AA)', () => {
         });
     }
 
-    for (const name of ['light', 'paper', 'sakura']) {
+    for (const name of ['light', 'paper', 'sakura', 'contrast']) {
         it(`${name}: brand colours used as text clear the floor`, () => {
             const t = all[name];
             const failures = BRAND_TEXT.flatMap((fg) => SURFACES.map((bg) => {
@@ -330,8 +335,8 @@ describe('page textures', () => {
         for (const [name, t] of Object.entries(own)) expect(t['--texture-mask'], name).toBeTruthy();
     });
 
-    it('every tile is a small, inert SVG that the stylesheet uses', () => {
-        const used = new Set([...css.matchAll(/url\("\/textures\/([a-z-]+\.svg)"\)/g)].map((m) => m[1]));
+    it('every tile is a small, inert SVG that a theme or the picker uses', () => {
+        const used = new Set([...`${css}${JSON.stringify(BACKGROUNDS).replaceAll('\\', '')}`.matchAll(/url\("\/textures\/([a-z-]+\.svg)"\)/g)].map((m) => m[1]));
         const files = fs.readdirSync(new URL('textures/', publicDir));
         expect([...used].sort()).toEqual(files.sort());
         for (const file of files) {
@@ -378,7 +383,7 @@ describe('glass cards', () => {
     const base = decls(css.match(/(?:^|\n)body\s*\{([^}]*--texture-[^}]*)\}/)?.[1] ?? '');
     const own = Object.fromEntries([...css.matchAll(/\[data-theme="([a-z]+)"\] body\s*\{([^}]*)\}/g)].map((m) => [m[1], decls(m[2])]));
     const layer = (name) => ({ ...base, ...(own[name] || {}) });
-    const alphaOf = (name) => Number(String(layer(name)['--glass-alpha']).replace('%', '')) / 100;
+    const alphaOf = (name, which = '--glass-alpha') => Number(String(layer(name)[which]).replace('%', '')) / 100;
 
     it('every theme sets its glass strength, between 80% and fully solid', () => {
         expect(base['--glass-alpha']).toMatch(/^\d+%$/);
@@ -386,6 +391,8 @@ describe('glass cards', () => {
             expect(own[name]['--glass-alpha'], name).toMatch(/^\d+%$/);
             expect(alphaOf(name), name).toBeGreaterThanOrEqual(0.8);
             expect(alphaOf(name), name).toBeLessThanOrEqual(1);
+            expect(own[name]['--glass-low'], name).toMatch(/^\d+%$/);
+            expect(alphaOf(name, '--glass-low'), name).toBeLessThanOrEqual(alphaOf(name));
         }
     });
 
@@ -395,8 +402,9 @@ describe('glass cards', () => {
         expect(rules).toMatch(/@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\), \(forced-colors: active\), print \{ \.surface-glass \{ background-color: var\(--bg-surface\);/);
     });
 
-    for (const name of Object.keys(all)) {
-        it(`${name}: what sits on a card still reads with the page showing through`, () => {
+    // Glass (Settings › Look) goes as far as --glass-low; today's cards stop at --glass-alpha.
+    for (const [name, alpha] of Object.keys(all).flatMap((n) => [[n, '--glass-alpha'], [n, '--glass-low']])) {
+        it(`${name}: what sits on a card still reads with the page showing through, at ${alpha}`, () => {
             const t = all[name];
             const x = layer(name);
             const page = resolve(t, t['--bg-primary']);
@@ -405,7 +413,7 @@ describe('glass cards', () => {
             const ink = resolve(t, x['--texture-ink']);
             const opacity = Number(x['--texture-opacity']);
             const surface = resolve(t, t['--bg-surface']);
-            const cards = [page, ...glows].flatMap((g) => [g, mix(ink, g, opacity)]).map((g) => mix(surface, g, alphaOf(name)));
+            const cards = [page, ...glows].flatMap((g) => [g, mix(ink, g, opacity)]).map((g) => mix(surface, g, alphaOf(name, alpha)));
             const c = (token) => resolve(t, t[token]);
             const failures = cards.flatMap((card) => [
                 ...['--text-main', '--text-muted', '--text-muted2', '--accent-text', '--accent-success', '--accent-danger'].map((k) => [k, c(k), card, 4.5]),
@@ -459,6 +467,27 @@ describe('hero cards', () => {
                 ['--focus-ring-color', c('--focus-ring-color'), card, 3],
             ])
                 .map(([what, fg, bg, min]) => ({ what, bg, ratio: +contrast(fg, bg).toFixed(2), min }))
+                .filter((r) => r.ratio < r.min);
+            expect(failures).toEqual([]);
+        });
+    }
+});
+
+// Outlined cards (Settings › Look) take the page's colour, so what sits on a card is
+// re-checked there; the pattern doesn't show through them.
+describe('outlined cards', () => {
+    for (const [name, t] of Object.entries(themes())) {
+        it(`${name}: what sits on a card reads on the page's colour, and its line can be seen`, () => {
+            const c = (token) => resolve(t, t[token]);
+            const page = c('--bg-primary');
+            const failures = [
+                ...['--text-main', '--text-muted', '--text-muted2', '--accent-text', '--accent-success', '--accent-danger'].map((k) => [k, c(k), page, 4.5]),
+                ...['--accent-success', '--accent-danger'].map((k) => [`${k} pill`, c(k), tint(c(k), page), 4.5]),
+                ...PILL_TONES.map(([tone, value]) => [`${tone} status pill`, resolve(t, `color-mix(in srgb, ${value} 40%, var(--text-main))`), mix(resolve(t, value), page, 0.06), 4.5]),
+                ...Object.entries(TONE_TEXT).map(([tone, colour]) => [`${tone} button label`, resolve(t, colour), page, 4.5]),
+                ['the line', mix(c('--text-main'), page, 0.32), page, 1.5],
+            ]
+                .map(([what, fg, bg, min]) => ({ what, ratio: +contrast(fg, bg).toFixed(2), min }))
                 .filter((r) => r.ratio < r.min);
             expect(failures).toEqual([]);
         });

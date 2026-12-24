@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 // Badges against a real Postgres: what the counting query leaves out, Manila days and
 // weeks, and a level written once however many ask.
 const prisma = require('../../src/config/db');
-const { badgesFor, countsFor, markSeen } = require('../../src/services/badges');
+const { badgeHolders, badgesFor, countsFor, markSeen } = require('../../src/services/badges');
 
 const RUN = `bd${Date.now().toString(36)}`;
 const U = `${RUN}-u`;
@@ -68,6 +68,20 @@ describe('badges', () => {
         });
         // The 15 before midnight UTC and none after are one Manila day of their own.
         expect(records).toEqual({ run: 3, day: 15, mock: 72 });
+    });
+
+    it('the admin sees how many reached each level, admins left out', async () => {
+        const boss = `${RUN}-boss`;
+        await prisma.user.create({ data: { id: boss, email: `${boss}@example.test`, role: 'ADMIN', badges: { create: { badge: 'good-eye', level: 1 } } } });
+        const of = (r, id) => r.badges.find((b) => b.id === id).reached;
+        const before = await badgeHolders();
+        await prisma.userBadge.createMany({ data: [1, 2].map((level) => ({ userId: U, badge: 'ee', level })) });
+        const after = await badgeHolders();
+        expect(of(after, 'ee').map((n, i) => n - of(before, 'ee')[i])).toEqual([1, 1, 0, 0]);
+        expect(of(after, 'good-eye')).toEqual(of(before, 'good-eye'));
+        expect(after.holders).toBe(before.holders + 1);
+        await prisma.userBadge.deleteMany({ where: { userId: U } });
+        await prisma.user.delete({ where: { id: boss } });
     });
 
     it('writes each level once, even when two ask together, and clears New', async () => {

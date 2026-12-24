@@ -8,6 +8,7 @@ const { sendToUser } = require('../services/pushService');
 const { healthSummary, dismissError } = require('../services/appHealthService');
 const { adminNeeds } = require('../services/adminNeeds');
 const { learnerOverview } = require('../services/learnerOverview');
+const { badgeHolders } = require('../services/badges');
 const { saveBoardBlueprint, resetBoardBlueprint } = require('../services/boardBlueprint');
 const { validate } = require('../middlewares/validate');
 const { boardBlueprintSchema } = require('../schemas/configSchemas');
@@ -93,6 +94,16 @@ router.get('/learners', async (req, res) => {
     } catch (error) {
         logger.error('learners read failed', { error: error.message, stack: error.stack });
         return res.status(500).json({ error: 'Could not load the learners.' });
+    }
+});
+
+// GET /api/admin/badges: how many learners hold each badge, so one nobody reaches can be made easier.
+router.get('/badges', async (req, res) => {
+    try {
+        return res.status(200).json(await badgeHolders());
+    } catch (error) {
+        logger.error('badge holders read failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({ error: 'Could not load the badges.' });
     }
 });
 

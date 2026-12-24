@@ -13,7 +13,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useStore } from '../store/useStore';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { syncDashboardStats } from '../services/analyticsSync';
-import { THEMES } from '../theme/themes';
+import { THEMES } from '../theme/themeList';
 import { Page, PageHeader, Card, CardTitle, Button, Skeleton, cn } from '../components/ui';
 import { Bell, ChevronLeft, Cloud, Download, Lock, Palette, Shield, User } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -103,8 +103,8 @@ export default function Account() {
   const { currentUser, isAdmin } = useAuth();
   const { hash, state } = useLocation();
   const navigate = useNavigate();
-  const { stats, theme, setTheme, plainBackground, setPlainBackground } = useStore(useShallow((s) => ({
-    stats: s.stats, theme: s.theme, setTheme: s.setTheme, plainBackground: s.plainBackground, setPlainBackground: s.setPlainBackground,
+  const { stats, theme, setTheme, look, setLook } = useStore(useShallow((s) => ({
+    stats: s.stats, theme: s.theme, setTheme: s.setTheme, look: s.look, setLook: s.setLook,
   })));
 
   const section = hash.slice(1);
@@ -166,7 +166,7 @@ export default function Account() {
     ),
     look: (
       <Section first id="appearance" title="Appearance">
-        <ThemingArchitecture theme={theme} setTheme={setTheme} plainBackground={plainBackground} setPlainBackground={setPlainBackground} />
+        <ThemingArchitecture theme={theme} setTheme={setTheme} look={look} setLook={setLook} />
       </Section>
     ),
     alerts: (

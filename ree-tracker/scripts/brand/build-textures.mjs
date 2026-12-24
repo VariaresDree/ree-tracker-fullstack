@@ -215,6 +215,51 @@ tiles.pcb = svg(160, 160, '<g fill="none" stroke="#000" stroke-width="1.2" strok
     + `<path d="${d}" fill="none" stroke="url(#f)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>\n`;
 }
 
+// Grid dusk: two towers and their lines, sagging into the next tile.
+{
+  const tower = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M-13 0-4-62-3-96H3L4-62 13 0M-10.6-16H10.6L-8-36H8L-4.6-58H4.6M-28-62H28L4-70H-4ZM-23-78H23L4-86H-4ZM-17-92H17L3-98H-3Z"/>`;
+  const wire = (y, sag) => `M0 ${y}Q40 ${y + sag / 2} 80 ${y}Q160 ${y + sag * 2} 240 ${y}Q280 ${y + sag} 320 ${y}`;
+  tiles.lines = svg(320, 200, `<g fill="none" stroke="#000" stroke-width="1.1" stroke-linejoin="round">${tower(80, 190, 1.2)}${tower(240, 190, 1.2)}<path d="${[116, 97, 80].map((y) => wire(y, 13)).join('')}" stroke-width=".9"/></g>`);
+}
+
+// Phasors: three arrows a third of a turn apart, and the wave one of them draws.
+{
+  const arrow = (cx, cy, r, deg) => { const a = (deg * Math.PI) / 180; const [x, y] = [cx + r * Math.cos(a), cy - r * Math.sin(a)]; const head = [2.6, -2.6].map((o) => `M${f(x)} ${f(y)}L${f(cx + r * 0.84 * Math.cos(a + o / 18))} ${f(cy - r * 0.84 * Math.sin(a + o / 18))}`).join(''); return `M${f(cx)} ${f(cy)}L${f(x)} ${f(y)}${head}`; };
+  const dial = (cx, cy, r, turn) => `<circle cx="${cx}" cy="${cy}" r="${r}"/><path d="${[0, 120, 240].map((d) => arrow(cx, cy, r, d + turn)).join('')}"/><path d="M${cx - r - 6} ${cy}h${2 * r + 12}M${cx} ${cy - r - 6}v${2 * r + 12}" stroke-dasharray="2 4"/>`;
+  tiles.phasors = svg(240, 200, `<g fill="none" stroke="#000" stroke-linecap="round">${dial(56, 54, 32, 25)}${dial(176, 150, 24, 70)}<path d="M112 54q10-30 20 0t20 0 20 0 20 0M24 150q9-24 18 0t18 0 18 0 18 0"/></g>`);
+}
+
+// Capiz: a sliding window's small square panes, each a little clouded.
+{
+  const rand = rng(89);
+  const panes = Array.from({ length: 16 }, (_, i) => [(i % 4) * 30, Math.floor(i / 4) * 30]);
+  tiles.capiz = svg(120, 120, `<path d="M0 0H120M0 30H120M0 60H120M0 90H120M0 0V120M30 0V120M60 0V120M90 0V120" fill="none" stroke="#000" stroke-width="1.6"/>`
+    + panes.map(([x, y]) => { const a = f(4 + rand() * 8); const b = f(8 + rand() * 10); return `<path d="M${f(x + 4)} ${f(y + 6 + rand() * 6)}q${a}-5 ${b} 0t8 ${f(4 + rand() * 6)}" fill="none" stroke="#000" stroke-width=".6"/>`; }).join('')
+    + panes.filter(() => rand() > 0.7).map(([x, y]) => `<path d="M${x + 1.5} ${y + 1.5}h27v27h-27z" fill-opacity=".35"/>`).join(''));
+}
+
+// Formulas: signs from the reviewer's margins, drawn as strokes (a mask can't rely on a font).
+{
+  const rand = rng(101);
+  const W = 260;
+  const SIGNS = [
+    'M7-14q-5-3-6 4l-3 20q-1 7-6 4', // integral
+    'M8-11H-7L2 0-7 11H8v-3M8-11v3', // sum
+    'M-13 1l3-2 5 10 6-21H14', // root
+    'M-9-5q2-3 5-3H9M-4-8q0 10-3 16M4-8q-1 10 0 13t4 1', // pi
+    'M-10 8H-4q-6-5-6-10t10-8 10 8-6 10h6', // omega
+    'M0-10L10 8H-10Z', // delta
+    'M-9 0q0-6 5-6t9 12 5-6-5-6-9 12-5-6', // infinity
+    'M-9-8V8H9M-9-1h9M-6-4l-3-4-3 4M6 5l3 3-3 3', // axes
+    'M7-6q-4-4-8-1t-2 7 4 7 6-3M-1 0h6', // epsilon
+    'M-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0M-5 0q2.5-7 5 0t5 0', // source
+  ];
+  tiles.formulas = svg(W, W, `<g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${scatter(rand, 13, W, W, 52).flatMap(([x, y], i) => {
+    const a = Math.round((rand() - 0.5) * 40);
+    return wrap(x, y, 16, W, W).map(([px, py]) => `<path transform="translate(${f(px)} ${f(py)}) rotate(${a})" d="${SIGNS[i % SIGNS.length]}"/>`);
+  }).join('')}</g>`);
+}
+
 for (const [name, body] of Object.entries(tiles)) {
   writeFileSync(resolve(out, `${name}.svg`), body);
   console.log(`wrote public/textures/${name}.svg (${body.length} bytes)`);

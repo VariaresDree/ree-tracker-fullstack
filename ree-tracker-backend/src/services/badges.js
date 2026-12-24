@@ -165,4 +165,19 @@ async function badgesFor(userId, now = new Date()) {
 
 const markSeen = (userId, now = new Date()) => prisma.userBadge.updateMany({ where: { userId, seenAt: null }, data: { seenAt: now } });
 
-module.exports = { BADGES, GIVEN, isGiven, LEVELS, levelAt, balancedWeeks, cameBack, countsFor, badgesFor, markSeen };
+/** For the admin: how many learners have reached each level of each badge, and how many hold any. */
+async function badgeHolders() {
+    const learner = { user: { role: 'USER' } };
+    const [rows, holders, learners] = await Promise.all([
+        prisma.userBadge.groupBy({ by: ['badge', 'level'], where: learner, _count: { _all: true } }),
+        prisma.userBadge.findMany({ where: learner, distinct: ['userId'], select: { userId: true } }),
+        prisma.user.count({ where: { role: 'USER' } }),
+    ]);
+    const reached = (badge, level) => rows.find((r) => r.badge === badge && r.level === level)?._count._all ?? 0;
+    return {
+        learners, holders: holders.length, levels: LEVELS,
+        badges: BADGES.map(({ id, name, about, single, given, levels }) => ({ id, name, about, single: !!single, given: !!given, needs: levels, reached: levels.map((_, i) => reached(id, i + 1)) })),
+    };
+}
+
+module.exports = { badgeHolders, BADGES, GIVEN, isGiven, LEVELS, levelAt, balancedWeeks, cameBack, countsFor, badgesFor, markSeen };
