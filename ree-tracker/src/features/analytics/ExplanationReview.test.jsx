@@ -1,8 +1,8 @@
 // Admin › Explanation review: the queue loads as skeleton cards (it was a
 // spinner), and an empty queue is an empty state with Refresh.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 
 const fetchPendingExplanations = vi.fn();
 const updateExplanationStatus = vi.fn(() => Promise.resolve({}));
@@ -18,6 +18,8 @@ vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <sp
 const { default: ExplanationReview } = await import('./ExplanationReview');
 
 describe('ExplanationReview', () => {
+  beforeEach(() => { toast.remove(); });
+
   it('shows skeleton cards while the queue loads, then an empty state with Refresh', async () => {
     let resolve;
     fetchPendingExplanations.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
@@ -56,6 +58,22 @@ describe('ExplanationReview', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(restoreExplanation).toHaveBeenCalledWith('q1', 'V = IR'));
+    expect(await screen.findByRole('button', { name: 'Reject' })).toBeInTheDocument();
+  });
+
+  // It's nowhere else in the app by then, so the way back must stay open.
+  it('an Undo that fails can be tried again', async () => {
+    const q = { id: 'q2', subject: 'EE', subtopic: 'DC Circuits', text: 'Find I.', fixedExplanation: 'I = V/R', explanationStatus: 'PENDING' };
+    fetchPendingExplanations.mockResolvedValueOnce({ items: [q] });
+    restoreExplanation.mockClear();
+    restoreExplanation.mockRejectedValueOnce(new Error('[OFFLINE]'));
+    render(<><ExplanationReview /><Toaster /></>);
+    fireEvent.click(await screen.findByText('Find I.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await screen.findByText('Nothing waiting for review');
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(restoreExplanation).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
 });

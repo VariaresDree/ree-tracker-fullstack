@@ -93,6 +93,19 @@ describe('routes', () => {
     expect(res.status).toBe(400);
   });
 
+  // Rejected in Explanation review, a question has none; its key can still be fixed.
+  it('an explanation can’t be taken away, but one that isn’t there isn’t asked for', async () => {
+    const { replaceQuestions } = require('../src/services/questionReplace');
+    vi.spyOn(prisma.battle, 'findMany').mockResolvedValue([]);
+    vi.spyOn(prisma, '$transaction').mockResolvedValue([]);
+    vi.spyOn(prisma.question, 'updateMany').mockResolvedValue({ count: 1 });
+    const bare = { ...before, fixedExplanation: null };
+    const find = vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', ...bare, subtopic: 'T', subject: 'EE' }]);
+    expect((await replaceQuestions([{ ...bare, id: 'q1', hash: questionContentHash(bare) }], ADMIN)).skipped).toEqual([]);
+    find.mockResolvedValue([{ id: 'q1', ...before, subtopic: 'T', subject: 'EE' }]);
+    expect((await replaceQuestions([{ ...bare, id: 'q1', hash: questionContentHash(before) }], ADMIN)).skipped).toEqual([{ id: 'q1', reason: 'missing-explanation' }]);
+  });
+
   it('skips a question in a running battle: its final scores re-grade against the live key', async () => {
     vi.spyOn(prisma.question, 'findMany').mockResolvedValue([{ id: 'q1', ...before, subtopic: 'T', subject: 'EE' }]);
     vi.spyOn(prisma.battle, 'findMany').mockResolvedValue([{ id: 'b', status: 'ACTIVE', questions: [{ id: 'q1' }], startedAt: new Date(), timeLimitSecs: 3600, createdAt: new Date() }]);

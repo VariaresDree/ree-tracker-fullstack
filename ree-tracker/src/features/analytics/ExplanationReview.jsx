@@ -66,12 +66,20 @@ export default function ExplanationReview() {
         }
     };
 
+    // `toast` with one button; a rejected explanation can only come back from here.
+    const offer = (q, message, label, duration) => toast((t) => (
+        <span className="flex items-center gap-3">
+            {message}
+            <Button size="sm" variant="secondary" onClick={() => { toast.dismiss(t.id); undoReject(q); }}>{label}</Button>
+        </span>
+    ), { duration });
+
     const undoReject = async (q) => {
         try {
             await restoreExplanation(q.id, q.fixedExplanation);
             setQuestions((prev) => [q, ...prev]);
         } catch {
-            toast.error('Couldn’t put it back. It’s kept in the question’s history.');
+            offer(q, 'Couldn’t put it back.', 'Try again', Infinity);
         }
     };
 
@@ -81,14 +89,7 @@ export default function ExplanationReview() {
             await updateExplanationStatus(q.id, status);
             setQuestions((prev) => prev.filter((x) => x.id !== q.id));
             if (status === 'APPROVED') toast.success('Explanation approved.');
-            else {
-                toast((t) => (
-                    <span className="flex items-center gap-3">
-                        Explanation removed.
-                        <Button size="sm" variant="secondary" onClick={() => { toast.dismiss(t.id); undoReject(q); }}>Undo</Button>
-                    </span>
-                ), { duration: 8000 });
-            }
+            else offer(q, 'Explanation removed.', 'Undo', 8000);
         } catch {
             toast.error('Couldn’t save that. Try again.');
         }
