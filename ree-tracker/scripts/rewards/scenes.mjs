@@ -79,4 +79,41 @@ function lanternNight() {
     move(250, 178, 0, 1, [path('M-44 0Q0 16 44 0L34 12Q0 20 -34 12Z', '#7a3a4a', '#2a1550', 2), path('M-14 2Q-14 -18 4 -18T22 2Z', '#c9864a', '#2a1550', 2), dot(30, -8, 9, s.rad([['#ffe08a', 0, 0.9], ['#ffe08a', 1, 0]])), dot(30, -8, 3, '#fffbe0'), path('M30 -5V2', null, '#2a1550', 1.8)])]);
 }
 
-export const scenes = { 'banner-terraces': terraces, 'banner-observatory': observatory, 'banner-floating-laboratory': islands, 'banner-lantern-night': lanternNight };
+// ---------- The four everyone starts with: quieter, and light to load ----------
+/** A plotting table at night, and one curve on it. */
+function grid() {
+  const s = sheet(W, H, 'Grid'); const [cx, cy] = [330, 74]; const ink = '#8fb4ff';
+  const wave = range(41).map((i) => { const x = i * 16; return [x, 78 - 46 * Math.exp(-(((x - 440) / 120) ** 2)) * Math.cos((x - 440) / 30)]; });
+  return s.done([sky(s, ['#131a4a', '#2a3a8a', '#6a6ad8']), dot(440, 78, 210, s.rad([['#b9a0ff', 0, 0.55], ['#b9a0ff', 1, 0]])),
+    path(range(33).map((i) => `M${cx + (i - 16) * 16} ${cy + 10}L${cx + (i - 16) * 92} ${H}`).join('') + range(9).map((i) => { const y = cy + 10 + 116 * (i / 8) ** 1.9; return `M0 ${f(y)}H${W}`; }).join(''), null, ink, 1, ' opacity=".5"'),
+    path(range(20).map((i) => `M${i * 34} 0V${cy + 10}`).join('') + range(4).map((i) => `M0 ${i * 22 + 6}H${W}`).join(''), null, ink, 0.7, ' opacity=".18"'),
+    path(curve(wave), null, '#241a6a', 7, ' opacity=".5"'), path(curve(wave), null, s.span(['#8fe6ff', '#ffffff', '#ffb0e0'], 60, 0, 600, 0), 3), ...[[392, 11], [440, 14], [488, 11]].map(([x, z]) => { const y = 78 - 46 * Math.exp(-(((x - 440) / 120) ** 2)) * Math.cos((x - 440) / 30); return [dot(x, y, z, s.rad([['#fff', 0, 0.7], ['#fff', 1, 0]])), dot(x, y, 4, '#fff', '#3a2a8a', 2)]; }), ...[[70, 26, 5], [210, 40, 4], [560, 24, 6], [606, 58, 4]].map((d) => spark(...d))]);
+}
+/** One sea, five sines. */
+function waves() {
+  const s = sheet(W, H, 'Waves'); const sea = (y, amp, long, seed) => range(41).map((i) => [i * 16, y + amp * Math.sin((i * 16) / long + seed) + amp * 0.3 * Math.sin((i * 16) / (long * 0.43) + seed * 2)]);
+  const rows = [[84, 13, 74, 0.4, '#5fd0e8', '#2f9ad0'], [106, 14, 66, 2.3, '#3fb4dc', '#1f7cc0'], [130, 13, 58, 4.2, '#2a94cc', '#1a62ac'], [152, 11, 50, 1.2, '#1f76b8', '#144a92'], [172, 9, 44, 3.1, '#185c9e', '#0f3778']];
+  return s.done([sky(s, ['#ffd9c0', '#ffc2cc', '#c9b6f5', '#8fc8f5']), dot(470, 70, 92, s.rad([['#fff6d0', 0, 0.95], ['#ffe0a8', 0.4, 0.45], ['#ffe0a8', 1, 0]])), dot(470, 72, 30, s.lin(['#fffbe6', '#ffd58a'])), cloud(s, 120, 74, 34, 4, ['#d9a8cc', '#ffe6e8', '#ffffff']), cloud(s, 606, 62, 30, 8, ['#d9a8cc', '#ffe6e8', '#ffffff']),
+    ...rows.map(([y, a, l, k, top, low], i) => { const pts = sea(y, a, l, k); return [ground(pts, s.lin([top, low])), path(curve(pts), null, '#eafcff', 2.6 - i * 0.2, ` opacity="${f(0.95 - i * 0.12)}"`), path(curve(pts.map(([x, v]) => [x, v + 7])), null, '#fff', 1, ' opacity=".28"')]; }), ...range(9).map((i) => path(`M${452 - i * 3 + (i % 2) * 12} ${92 + i * 9}H${486 + i * 4 - (i % 3) * 9}`, null, '#fff3cf', 2, ` opacity="${f(0.8 - i * 0.07)}"`)), ...[[232, 58, 5], [330, 34, 4], [560, 30, 5]].map((d) => spark(...d))]);
+}
+/** A board with the light still moving on it. */
+function circuit() {
+  const s = sheet(W, H, 'Circuit'); const roll = dice(41); const X = (n) => n * 20; const tracks = [];
+  for (let i = 0; i < 24; i += 1) { let [x, y] = [Math.floor(roll() * 32), Math.floor(roll() * 10)]; const pts = [[x, y]]; for (let k = 0; k < 3; k += 1) { const run = 2 + Math.floor(roll() * 5); if (k % 2) { const d = roll() > 0.5 ? 1 : -1; const m = Math.min(run, 3); x += m; y += d * m; } else x += run; pts.push([x, y]); } tracks.push(pts); }
+  const line = (pts) => `M${pts.map(([x, y]) => `${X(x)} ${X(y)}`).join('L')}`; const lit = tracks.filter((_, i) => i % 5 === 0);
+  const chip = (x, y, w, h) => [...range(Math.floor(w / 14)).map((i) => path(`M${x + 9 + i * 14} ${y - 6}V${y + h + 6}`, null, '#e8b95a', 4)), path(`M${x} ${y}H${x + w}V${y + h}H${x}Z`, s.lin(['#3a3f7a', '#1a1c48']), '#0d0f2e', 2.4), path(`M${x + 5} ${y + 5}H${x + w - 5}`, null, '#9fa8f0', 1.6, ' opacity=".7"'), dot(x + 11, y + h - 11, 3, '#0d0f2e', '#6a74d0', 1.2)];
+  return s.done([sky(s, ['#0f2f4a', '#12505e', '#1f7a78']), dot(430, 90, 230, s.rad([['#7af0d8', 0, 0.35], ['#7af0d8', 1, 0]])), path(tracks.map(line).join(''), null, '#0b2438', 6, ' opacity=".55"'), path(tracks.map(line).join(''), null, '#4fc0b0', 2.6, ' opacity=".75"'), path(lit.map(line).join(''), null, '#aaffe8', 7, ' opacity=".25"'), path(lit.map(line).join(''), null, '#e6fff8', 2.4),
+    ...tracks.flatMap((pts, i) => [pts[0], pts.at(-1)].map(([x, y]) => [dot(X(x), X(y), 5, i % 5 ? '#4fc0b0' : '#e6fff8', '#0b2438', 1.6), dot(X(x), X(y), 1.9, '#0b2438')])), chip(396, 62, 86, 62), path(star4(439, 93, 17, 0.36), s.lin(['#fff3b0', '#ffb03a']), '#6a3a10', 1.8), chip(232, 26, 46, 30), chip(560, 126, 46, 32), ...lit.map((pts) => { const [x, y] = pts[1]; return [dot(X(x), X(y), 11, s.rad([['#fff', 0, 0.9], ['#aaffe8', 0.4, 0.4], ['#aaffe8', 1, 0]])), dot(X(x), X(y), 2.6, '#fff')]; })]);
+}
+/** The hunter, who has always been good at finding his way. */
+function stars() {
+  const s = sheet(W, H, 'Stars'); const roll = dice(59); const at2 = ([x, y]) => [360 + x * 1.35, 12 + y * 1.35]; const O = { shoulderL: [30, 26], shoulderR: [88, 34], beltL: [50, 70], beltM: [60, 66], beltR: [70, 62], footL: [36, 112], footR: [96, 104], head: [62, 12], bow1: [132, 18], bow2: [140, 40], bow3: [136, 64], club: [6, 4] };
+  const links = [['shoulderL', 'shoulderR'], ['shoulderL', 'beltL'], ['shoulderR', 'beltR'], ['beltL', 'beltM'], ['beltM', 'beltR'], ['beltL', 'footL'], ['beltR', 'footR'], ['footL', 'footR'], ['shoulderL', 'head'], ['head', 'shoulderR'], ['shoulderR', 'bow2'], ['bow1', 'bow2'], ['bow2', 'bow3'], ['shoulderL', 'club']];
+  const inks = { shoulderL: '#ff9f7a', footR: '#9fd0ff' };
+  return s.done([sky(s, ['#0c1238', '#1f2a6e', '#4a3f9a', '#8a5ab0']), path(brush([[-20, 190, 30], [140, 130, 78], [320, 96, 92], [500, 50, 84], [670, -10, 40]]), s.span([['#c0a8ff', 0, 0], ['#d8b8ff', 0.5, 0.32], ['#9fd0ff', 1, 0.05]], 0, 180, 640, 0)), path(brush([[20, 170, 6], [200, 116, 30], [380, 78, 34], [600, 14, 10]]), s.span([['#fff', 0, 0], ['#ffe6ff', 0.5, 0.3], ['#fff', 1, 0]], 0, 180, 640, 0)),
+    ...range(130).map(() => dot(roll() * W, roll() * H, 0.5 + roll() ** 4 * 1.7, roll() > 0.8 ? '#ffe7b0' : '#fff', null, 0, ` opacity="${f(0.35 + roll() * 0.65)}"`)), path(links.map(([a, b]) => { const [p1, p2] = [at2(O[a]), at2(O[b])]; return `M${f(p1[0])} ${f(p1[1])}L${f(p2[0])} ${f(p2[1])}`; }).join(''), null, '#cfe0ff', 1.3, ' opacity=".6"'),
+    ...Object.entries(O).map(([k, v]) => { const [x, y] = at2(v); const z = inks[k] ? 9 : k.startsWith('belt') ? 7 : 5.4; return [dot(x, y, z * 1.7, s.rad([[inks[k] || '#cfe0ff', 0, 0.7], [inks[k] || '#cfe0ff', 1, 0]])), spark(x, y, z)]; }), ...[[110, 40, 7], [222, 66, 5], [270, 24, 6], [600, 120, 6]].map((d) => spark(...d)), path(brush([[330, 20, 0.4], [292, 40, 1.8], [262, 55, 2.8]]), '#fff'), spark(260, 56, 7)]);
+}
+
+/** Ids match packages/shared/src/rewards.js. */
+export const scenes = { grid, waves, circuit, stars, terraces, observatory, 'floating-laboratory': islands, 'lantern-night': lanternNight };

@@ -33,6 +33,12 @@ model User {
   photoRemovedAt   DateTime? // an admin removed their photo; cleared by the next pick
   photo            ProfilePhoto?
   badges           UserBadge[]
+  // What they wear: ids from @ree/shared/rewards, checked against `badges` when picked.
+  // Null is no frame, the first banner and the first title.
+  frame            String?
+  banner           String?
+  title            String?
+  shownBadges      String[] @default([]) // on display, at most three
   reportsMade      ProfileReport[] @relation("reporter")
   reportsAbout     ProfileReport[] @relation("reported")
   role             Role     @default(USER)

@@ -2,14 +2,14 @@
 //
 // A learner's picture in a circle: one drawn for the app, their own photo, or
 // their initial on a colour. `avatar` is 'pic:<id>' (public/avatars/<id>.svg),
-// 'tint:<id>' (@ree/shared/profile) or 'photo:<id>'; without one, the initial on the theme's own colours.
+// 'art:<id>' (public/rewards/pictures), 'tint:<id>' (@ree/shared/profile) or 'photo:<id>'; without one, the initial on the theme's own colours.
 // Decoration: the name is always beside it.
 import { useState } from 'react';
 import { apiAsset } from '../utils/apiAsset';
 import { TINTS } from './avatarTints';
 
-const parse = (avatar) => /^(?:(pic|tint):([a-z-]+)|(photo):([0-9a-f]{32}))$/.exec(avatar || '')?.slice(1).filter(Boolean) || [];
-const FILE = { pic: (id) => `/avatars/${id}.svg`, photo: (id) => apiAsset(`/photos/${id}.jpg`) };
+const parse = (avatar) => /^(?:(pic|art|tint):([a-z-]+)|(photo):([0-9a-f]{32}))$/.exec(avatar || '')?.slice(1).filter(Boolean) || [];
+const FILE = { pic: (id) => `/avatars/${id}.svg`, art: (id) => `/rewards/pictures/${id}.svg`, photo: (id) => apiAsset(`/photos/${id}.jpg`) };
 
 export default function Avatar({ name, avatar, className = '' }) {
   const [kind, id] = parse(avatar);

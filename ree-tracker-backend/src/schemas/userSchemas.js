@@ -1,17 +1,24 @@
 const { z } = require('zod');
 const { DISPLAY_NAME_MAX } = require('@ree/shared');
 const { BIO_MAX, SCHOOL_MAX, isAvatar, oneLine } = require('@ree/shared/profile');
+const { SHOWN_MAX, isArt, isPick } = require('@ree/shared/rewards');
 
 // One line of plain text others will read; empty clears it.
 const words = (max) => z.string().max(max * 4).transform(oneLine).pipe(z.string().max(max)).transform((v) => v || null).nullable().optional();
 
-// PUT /api/user/profile: only what is sent changes.
+const pick = (kind) => z.string().refine((id) => isPick(kind, id), `Pick a ${kind} from the list.`).nullable().optional();
+
+// PUT /api/user/profile: only what is sent changes. The route checks that what they wear is earned.
 const profileUpdateSchema = z.object({
     displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX).optional(),
-    avatar: z.string().refine(isAvatar, 'Pick one of the pictures.').nullable().optional(),
+    avatar: z.string().refine((v) => isAvatar(v) || isArt(v), 'Pick one of the pictures.').nullable().optional(),
     bio: words(BIO_MAX),
     school: words(SCHOOL_MAX),
     showExam: z.boolean().optional(),
+    frame: pick('frame'),
+    banner: pick('banner'),
+    title: pick('title'),
+    shownBadges: z.array(z.string().max(40)).max(SHOWN_MAX).refine((ids) => new Set(ids).size === ids.length, 'Pick each badge once.').optional(),
 }).refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Nothing to save.' });
 
 // PUT /api/user/settings — partial update; at least one field required.

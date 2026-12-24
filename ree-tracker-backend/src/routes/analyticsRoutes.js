@@ -340,6 +340,9 @@ router.post('/telemetry-bulk', authMiddleware, validate(telemetryBulkSchema), id
     }
 });
 
+// What they wore needed the badges a purge deletes.
+const BARE = { frame: null, banner: null, title: null, shownBadges: [] };
+
 router.delete('/purge', authMiddleware, async (req, res) => {
     invalidateDashboard(req.user.id);
     const analyticsResetAt = new Date();
@@ -368,7 +371,7 @@ router.delete('/purge', authMiddleware, async (req, res) => {
                 where: { id: req.user.id },
                 // standardError too: a purge used to keep the shrunken SE of
                 // the wiped history, so θ then crawled from its reset value.
-                data: { thetaRating: 0.0, standardError: PRIOR_SE, globalStreak: 0, analyticsResetAt }
+                data: { thetaRating: 0.0, standardError: PRIOR_SE, globalStreak: 0, analyticsResetAt, ...BARE }
             });
         });
         // A dashboard read while this ran would hold the old numbers.

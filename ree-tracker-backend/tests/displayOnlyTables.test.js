@@ -39,7 +39,7 @@ const DISPLAY_ONLY = {
     // own printouts, marked from photos, never θ, readiness or the rankings.
     // Key dates and rest days shape the study plan's days, and nothing else.
     // Kept once earned, and nothing that scores or ranks may read one. The analytics reset clears them.
-    userBadge: [BADGES, 'routes/analyticsRoutes.js', EXPORT],
+    userBadge: [BADGES, 'routes/analyticsRoutes.js', 'services/people.js', EXPORT],
     keyDate: ['routes/keyDateRoutes.js', 'services/planCalendar.js', EXPORT],
     // Personal links (CELE round): display only, every way.
     userLink: ['routes/userLinkRoutes.js', EXPORT],

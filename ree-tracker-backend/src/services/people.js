@@ -10,6 +10,7 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const dashboardCache = require('./dashboardCache');
 const { fallbackDisplayName } = require('@ree/shared');
+const { BADGES } = require('./badges');
 
 const MAX_KEPT = 5000;
 const avatars = new Map(); // userId -> avatar or null
@@ -37,11 +38,22 @@ async function avatarsFor(ids) {
     return new Map(ids.map((id) => [id, avatarOf(id)]));
 }
 
-/** The card anyone signed in can open, or null. Never the email, the sign-in photo or the exam's day. */
+/** Whether the learner holds every badge asked for, [{ badge, level }]. */
+async function hasEarned(userId, needed) {
+    if (needed.length === 0) return true;
+    const held = await prisma.userBadge.findMany({ where: { userId }, select: { badge: true, level: true } });
+    return needed.every((n) => held.some((h) => h.badge === n.badge && h.level >= n.level));
+}
+
+/**
+ * The card anyone signed in can open, or null. Never the email, the sign-in photo or the exam's
+ * day, and only the badges they put on display: one can say how a mock went.
+ */
 async function profileCard(id) {
-    const [u, place] = await Promise.all([
-        prisma.user.findUnique({ where: { id }, select: { id: true, displayName: true, avatar: true, bio: true, school: true, examDate: true, showExam: true } }),
+    const [u, place, held] = await Promise.all([
+        prisma.user.findUnique({ where: { id }, select: { id: true, displayName: true, avatar: true, bio: true, school: true, examDate: true, showExam: true, frame: true, banner: true, title: true, shownBadges: true } }),
         prisma.leaderboardEntry.findUnique({ where: { userId: id }, select: { rank: true } }),
+        prisma.userBadge.findMany({ where: { userId: id }, select: { badge: true, level: true } }),
     ]);
     if (!u) return null;
     return {
@@ -52,6 +64,14 @@ async function profileCard(id) {
         school: u.school ?? null,
         examMonth: u.showExam && u.examDate ? u.examDate.slice(0, 7) : null,
         rank: place?.rank ?? null,
+        frame: u.frame ?? null,
+        banner: u.banner ?? null,
+        title: u.title ?? null,
+        badges: (u.shownBadges ?? []).flatMap((badge) => {
+            const about = BADGES.find((b) => b.id === badge);
+            const level = Math.max(0, ...held.filter((h) => h.badge === badge).map((h) => h.level));
+            return about && level > 0 ? [{ id: badge, name: about.name, level, single: !!about.single }] : [];
+        }),
     };
 }
 
@@ -118,6 +138,6 @@ async function profilesToCheck() {
 }
 
 module.exports = {
-    avatarOf, avatarsFor, noteAvatar, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck,
+    avatarOf, avatarsFor, noteAvatar, hasEarned, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck,
     _reset: () => avatars.clear(),
 };

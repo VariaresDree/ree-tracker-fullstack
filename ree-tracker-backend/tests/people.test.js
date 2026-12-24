@@ -27,6 +27,7 @@ beforeEach(() => {
     app.use('/api/user', require('../src/routes/userRoutes'));
     vi.spyOn(prisma.user, 'upsert').mockResolvedValue(ana());
     vi.spyOn(prisma.leaderboardEntry, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma.userBadge, 'findMany').mockResolvedValue([]);
     vi.spyOn(prisma, '$transaction').mockImplementation((fn) => fn({ user: prisma.user, profilePhoto: { deleteMany: vi.fn() } }));
     vi.spyOn(prisma.profileReport, 'deleteMany').mockResolvedValue({ count: 0 });
 });
@@ -56,7 +57,7 @@ describe('GET /api/people/:id', () => {
         prisma.leaderboardEntry.findUnique.mockResolvedValue({ rank: 4 });
         const res = await card(ana());
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ uid: 'ana', displayName: 'Ana', avatar: 'pic:owl', bio: 'EE from Cebu', school: 'USC', examMonth: null, rank: 4 });
+        expect(res.body).toEqual({ uid: 'ana', displayName: 'Ana', avatar: 'pic:owl', bio: 'EE from Cebu', school: 'USC', examMonth: null, rank: 4, frame: null, banner: null, title: null, badges: [] });
         // Only what the card needs is read at all.
         const { select } = prisma.user.findUnique.mock.calls[0][0];
         expect(select).not.toHaveProperty('email');

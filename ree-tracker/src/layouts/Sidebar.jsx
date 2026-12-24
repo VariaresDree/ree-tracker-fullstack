@@ -12,7 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useUISlice } from '../store/slices';
 import { useStore } from '../store/useStore';
 import { cn, Logo } from '../components/ui';
-import { LogOut, PanelLeftClose, PanelLeftOpen } from '../components/ui/icons';
+import { LogOut, PanelLeftClose, PanelLeftOpen, Settings2 } from '../components/ui/icons';
 import Avatar from '../components/Avatar';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { PRIMARY_NAV, ADMIN_NAV, FULL_SIDEBAR_QUERY, activeNavId } from './navModel';
@@ -142,29 +142,38 @@ export default function Sidebar() {
 
       <div className={cn('border-t border-border2 bg-surface2/10 shrink-0 flex gap-2', collapsed ? 'p-4 [@media(max-height:700px)]:p-1.5 flex-col items-center' : 'p-4 items-center')}>
         <Link
-          to="/account"
-          aria-current={active === 'account' ? 'page' : undefined}
-          title={collapsed ? 'Settings' : undefined}
+          to="/profile"
+          aria-current={active === 'profile' ? 'page' : undefined}
+          title={collapsed ? 'Your profile' : undefined}
           className={cn(
             // The shape and inset per mode, not both at once: cn() doesn't
             // merge, so the collapsed `rounded-full p-0` lost to the shared
             // radius and `p-2.5`, and the avatar sat in a padded square.
             'flex items-center gap-3 transition-colors border shadow-sm',
             collapsed ? 'w-11 h-11 justify-center p-0 rounded-full' : 'flex-1 min-w-0 p-2.5 rounded-[var(--radius-lg)]',
-            active === 'account'
+            active === 'profile'
               ? 'bg-surface3 border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
               : 'bg-surface hover:bg-surface3 border-border2 hover:border-[color-mix(in_srgb,var(--accent)_45%,transparent)]',
           )}
         >
           <Avatar name={currentUser?.displayName || currentUser?.email} avatar={avatar} />
           {collapsed ? (
-            <span className="sr-only">Settings</span>
+            <span className="sr-only">Your profile</span>
           ) : (
             <span className="flex flex-col overflow-hidden min-w-0">
               <span className="text-sm font-semibold text-textMain truncate">{name}</span>
-              <span className="text-micro text-muted2 mt-0.5">Settings</span>
+              <span className="text-micro text-muted2 mt-0.5">Your profile</span>
             </span>
           )}
+        </Link>
+        <Link
+          to="/account"
+          aria-label="Settings"
+          title="Settings"
+          aria-current={active === 'account' ? 'page' : undefined}
+          className={cn('touch-target inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border transition-colors', active === 'account' ? 'bg-surface3 text-textMain border-[color-mix(in_srgb,var(--accent)_45%,transparent)]' : 'border-border2 bg-surface text-muted hover:text-textMain hover:bg-surface3')}
+        >
+          <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />
         </Link>
         <button
           type="button"

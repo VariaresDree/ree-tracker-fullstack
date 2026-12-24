@@ -9,12 +9,12 @@
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { MASTERY_BANDS, longestStreak, normalizeSubject } = require('@ree/shared');
+const { LEVELS } = require('@ree/shared/rewards');
 
 const WEEK_MIN = 10; // answers in each subject for a week to count as balanced
 const AWAY_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RIGHT = [25, 150, 600, 2000];
-const LEVELS = ['Copper', 'Silver', 'Gold', 'Superconductor'];
 
 const right = (id, subject) => ({ id, group: 'skill', name: subject, about: `Different ${subject} questions answered right`, one: 'right answer', levels: RIGHT, to: '/practice' });
 /** In the order the tab shows them. `one`: a single unit, for "7 more right answers". */

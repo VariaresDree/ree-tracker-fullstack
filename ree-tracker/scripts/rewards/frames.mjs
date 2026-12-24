@@ -136,21 +136,85 @@ export function mechanics() {
 }
 
 // ---------- Electricity ----------
-/** Storm light held in a dark crown: amethyst, gold and one long arc. */
-export function electricity() {
+/** Storm light held in a dark crown: amethyst, gold and one long arc. Grows with its level. */
+export function electricity(level = 4) {
   const s = sheet(240, 240, 'Electricity'); const line = '#1d1440'; const AMETHYST = ['#5a2fc0', '#a06bff', '#f0dcff', line]; const gold = s.lin([GOLD[2], GOLD[1], '#b8682a'], 20);
   const bolt = (from, to, r, jag, n, seed) => { const roll = dice(seed); return range(n + 1).map((i) => p(r + (i % 2 ? jag : -jag) * (0.5 + roll() * 0.7) * (i && i < n ? 1 : 0), mix(from, to, i / n))); };
   const arc1 = bolt(-78, 34, 104, 7, 13, 5); const arc2 = bolt(104, 206, 104, 6, 11, 9); const zig = (pts, w) => [path(`M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}`, null, '#7d5bff', w * 3.4, ' opacity=".35"'), path(`M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}`, null, '#c9b0ff', w * 1.6), path(`M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}`, null, '#fff', w * 0.7)];
   const wing = (a, sweep, rise, w) => path(lick(C, C, 90, a, sweep, rise, w, 3), s.span(['#3b2a86', '#6f55d8', '#b9a4ff'], 60, 220, 190, 20), line, 2.2);
   return s.done([
-    glow(s, 52, 186, 52, '#b48aff', 0.6), zig(arc1, 2.2), zig(arc2, 1.9), wing(238, 58, 20, 15), wing(262, 54, 21, 15), wing(290, 46, 17, 12), wing(70, 50, 19, 14), wing(94, 46, 17, 12),
-    ring(s, { line, body: ['#3a2a80', '#5b46b8', '#8f7bea'], light: '#dccfff', shade: '#150e34' }), ...[[-40, -6], [118, 158], [68, 92]].map(([a, b]) => plate(a, b, 80, 98, gold, line)), ...[[-34, -12], [124, 152]].map(([a, b]) => path(band(C, C, 88, a, b, () => 5), '#3a2a80', line, 1.6)),
+    level > 1 ? glow(s, 52, 186, 52, '#b48aff', 0.6) : '', level > 3 ? [zig(arc1, 2.2), zig(arc2, 1.9)] : '', level > 2 ? [wing(238, 58, 20, 15), wing(262, 54, 21, 15), wing(290, 46, 17, 12), wing(70, 50, 19, 14), wing(94, 46, 17, 12)] : '',
+    ring(s, { line, body: level > 1 ? ['#3a2a80', '#5b46b8', '#8f7bea'] : ['#4a4470', '#7d76a8', '#b4aed6'], light: '#dccfff', shade: '#150e34' }), ...[[-40, -6], [118, 158], [68, 92]].slice(0, [0, 2, 2, 3][level - 1]).map(([a, b]) => plate(a, b, 80, 98, gold, line)), ...[[-34, -12], [124, 152]].slice(0, level > 1 ? 2 : 0).map(([a, b]) => path(band(C, C, 88, a, b, () => 5), '#3a2a80', line, 1.6)),
     path(band(C, C, 87, 176, 316, (t) => 13 * Math.sin(Math.PI * t) + 5), s.lin(['#6f55d8', '#2f2270']), line, 2.4), path(band(C, C, 92, 186, 308, (t) => 3.2 * Math.sin(Math.PI * t)), gold), scale(80, 86, 184, 310, 24, '#b9a4ff', 1),
-    ...[[196, 24, 190], [214, 34, 212], [250, 38, 258], [268, 28, 274], [282, 18, 290]].map(([a, l, t]) => shard(...p(90, a), l, l * 0.44, t, AMETHYST)),
-    move(50, 188, 0, 1, [path(star4(0, 0, 43, 0.34, 1.05), gold, line, 2.6), path(star4(0, 0, 34, 0.32, 1.05), '#fff3cf', null, 0, ' opacity=".7"'), group([shard(0, 21, 46, 25, 0, AMETHYST)]), path(brush([[7, -20, 1], [-5, -3, 7], [3, 0, 7.4], [-7, 20, 0.6]]), '#fff', '#8a5cf0', 1.6), ...[45, 135, 225, 315].map((a) => dot(...at(0, 0, 25, a), 3.4, '#c9b0ff', line, 1.8))]),
-    move(...p(91, 42), 42, 1, [glow(s, 0, 0, 30, '#d9c2ff', 0.9), path('M0 -23L9 -8L22 -4L10 5L7 20L0 11L-7 20L-10 5L-22 -4L-9 -8Z', gold, line, 2.4), gem(0, -1, 10, AMETHYST)]),
-    ...dust([[108, 60, 6], [111, 82, 2.4], [109, 98, 5], [110, 222, 2.4], [112, 306, 5], [106, 200, 2]], '#f3eaff'),
+    ...[[214, 34, 212], [250, 38, 258], [196, 24, 190], [268, 28, 274], [282, 18, 290]].slice(0, [0, 2, 5, 5][level - 1]).map(([a, l, t]) => shard(...p(90, a), l, l * 0.44, t, AMETHYST)),
+    move(50, 188, 0, level > 1 ? 1 : 0.8, [path(star4(0, 0, 43, 0.34, 1.05), gold, line, 2.6), path(star4(0, 0, 34, 0.32, 1.05), '#fff3cf', null, 0, ' opacity=".7"'), group([shard(0, 21, 46, 25, 0, AMETHYST)]), path(brush([[7, -20, 1], [-5, -3, 7], [3, 0, 7.4], [-7, 20, 0.6]]), '#fff', '#8a5cf0', 1.6), ...[45, 135, 225, 315].map((a) => dot(...at(0, 0, 25, a), 3.4, '#c9b0ff', line, 1.8))]),
+    level < 3 ? (level > 1 ? path(star4(...p(87, 42), 13, 0.3), '#fff', line, 2) : '') : move(...p(91, 42), 42, level > 3 ? 1 : 0.8, [glow(s, 0, 0, 30, '#d9c2ff', 0.9), path('M0 -23L9 -8L22 -4L10 5L7 20L0 11L-7 20L-10 5L-22 -4L-9 -8Z', gold, line, 2.4), gem(0, -1, 10, AMETHYST)]),
+    level > 2 ? dust([[108, 60, 6], [111, 82, 2.4], [109, 98, 5], [110, 222, 2.4], [112, 306, 5], [106, 200, 2]], '#f3eaff') : '',
   ]);
 }
 
-export const frames = { 'frame-mathematics-1': () => mathematics(1), 'frame-mathematics-2': () => mathematics(2), 'frame-mathematics-3': () => mathematics(3), 'frame-mathematics-4': () => mathematics(4), 'frame-thermodynamics': thermodynamics, 'frame-fluid-mechanics': fluids, 'frame-chemistry': chemistry, 'frame-mechanics': mechanics, 'frame-electricity': electricity };
+// ---------- Lantern: days in a row ----------
+/** A light carried from dusk to dawn: the ring turns from night to morning, with more lanterns each level. */
+export function lantern(level = 4) {
+  const s = sheet(240, 240, 'Lantern'); const line = '#4a1f3a'; const gold = s.lin([GOLD[2], GOLD[1], '#b8682a'], 20);
+  const glass = s.rad([['#fffbe0', 0], ['#ffcf6b', 0.55], ['#f0763a', 1]], 0.5, 0.6, 0.72); const flame = s.lin(['#ffffff', '#fff0a0', '#ff8a3a']);
+  const lamp = (x, y, k, turn = 0) => [glow(s, x, y + 2 * k, 46 * k, '#ffb24a', 0.8), move(x, y, turn, k, [
+    path('M-8 -33Q0 -47 8 -33', null, line, 6), path('M-8 -33Q0 -47 8 -33', null, GOLD[1], 3), path('M-20 -23Q0 -40 20 -23Z', gold, line, 2.4), path('M-22 -23H22V-17H-22ZM-23 25H23V32H-23Z', gold, line, 2.2), path('M-18 -17H18L21 25H-21Z', glass, line, 2.4),
+    path(brush([[0, 23, 1], [-6, 10, 14], [2, -4, 9], [1, -14, 0.5]]), flame, '#c2452a', 1.8), path('M-6.5 -17L-8 25M6.5 -17L8 25', null, line, 2.2), path('M-13.5 -11L-15 17', null, '#fff', 2.8, ' opacity=".8"'), path('M0 32V38', null, line, 3), dot(0, 41, 3.4, GOLD[1], line, 1.8)])];
+  const cloud = (a, r, k, turn) => move(...p(r, a), turn, k, [path('M-26 8Q-30 -4 -18 -6Q-14 -18 -2 -14Q8 -22 16 -12Q28 -10 26 2Q24 8 16 8Z', s.lin(['#ffffff', '#ffd3c4', '#e79ab0']), line, 2.2), path('M-16 -3Q-10 -10 -3 -7M5 -10Q11 -14 16 -7', null, '#fff', 2)]);
+  const sun = [glow(s, 190, 50, 36, '#ffd36b', 0.9), ...range(12).map((i) => { const a = i * 30; return path(poly([at(190, 50, 16, a - 9), at(190, 50, i % 2 ? 24 : 30, a), at(190, 50, 16, a + 9)]), gold, line, 1.8); }), dot(190, 50, 16, s.rad(['#ffffff', '#ffe58a', '#ffae3a'], 0.38, 0.32, 0.8), line, 2.2), path(curve([at(190, 50, 10.6, -70), at(190, 50, 11, -40), at(190, 50, 10.6, -10)]), null, '#fff', 2)];
+  const string = band(C, C, 95, 116, 200, () => 0.1, (t) => 9 * Math.abs(Math.sin(t * Math.PI * 3)));
+  return s.done([
+    level > 3 ? [path(band(C, C, 104, -70, 26, (t) => 8 * Math.sin(Math.PI * t) + 0.3, (t) => 5 * Math.sin(Math.PI * t)), s.span([['#8fa8ff', 0, 0.9], ['#ffb38a', 1, 0.25]], 20, 120, 160, 10)), path(band(C, C, 104, 78, 168, (t) => 8 * Math.sin(Math.PI * t) + 0.3, (t) => 5 * Math.sin(Math.PI * t)), s.span([['#ffd98a', 0, 0.9], ['#ff8fb0', 1, 0.2]], 230, 100, 130, 230))] : '',
+    level > 2 ? [plate(-66, -30, 90, 102, s.lin(['#6f86e8', '#33408f']), line), plate(-24, 4, 90, 99, s.lin(['#a98be0', '#5a3f98']), line), plate(74, 104, 90, 100, gold, line)] : '',
+    ring(s, { line, body: level > 1 ? ['#3a4aa8', '#a86ac0', '#ff9a6b', '#ffe08a'] : ['#6a6f98', '#b89aa8', '#e8c49a'], light: '#fff4dc', shade: '#3a1c4a' }),
+    ...range(level > 1 ? 12 : 7).map((i) => { const a = -140 + i * 11; return i % 3 ? dot(...p(85, a), 1.3, '#fff', null, 0, ' opacity=".8"') : spark(...p(85, a), 4); }),
+    level > 1 ? [path(string, null, line, 3), ...range(6).map((i) => { const [x, y] = p(100 - (i % 2 ? 1 : 4), 122 + i * 14); return [dot(x, y, 8, s.rad([[['#ffe08a', '#ff9fb4', '#8fe6ff'][i % 3], 0, 0.7], ['#ffe08a', 1, 0]])), dot(x, y, 3.8, ['#ffe08a', '#ff9fb4', '#9fecff'][i % 3], line, 1.6)]; })] : '',
+    level > 2 ? sun : level > 1 ? path(star4(...p(87, 45), 13, 0.4), GOLD[2], line, 2) : '',
+    level > 3 ? [cloud(26, 92, 0.62, 14), cloud(66, 96, 0.52, 60), lamp(...p(98, 262), 0.56, 10), lamp(...p(101, 184), 0.5, -6)] : level > 2 ? [cloud(66, 94, 0.5, 60), lamp(...p(97, 262), 0.5, 10)] : '',
+    lamp(52, 186, level > 1 ? 1 : 0.84, -8), level > 2 ? dust([[104, 290, 5], [107, 214, 2.2], [108, 88, 5], [110, 120, 2], [100, 332, 2.4]], '#fff3c0') : '',
+  ]);
+}
+
+// ---------- Laurel: mock boards ----------
+/** Leaves for every paper finished, a pen, and a seal in wax. The wreath closes as the level rises. */
+export function laurel(level = 4) {
+  const s = sheet(240, 240, 'Laurel'); const line = '#3a2a1c'; const gold = s.lin([GOLD[2], GOLD[1], '#b8682a'], 20);
+  const LEAVES = [['#7a6a5a', '#b3a08a', '#e4d8c4', line], ['#2f7a4a', '#63b86a', '#d3f59a', '#1c4030'], ['#2f7a4a', '#63b86a', '#d3f59a', '#1c4030'], ['#c4781e', '#f5b945', '#fff0a8', '#6a3a14']][level - 1];
+  const spray = (from, to, n, big) => range(n).flatMap((i) => { const a = mix(from, to, i / (n - 1)); const dir = Math.sign(to - from); const l = big * (0.72 + 0.4 * Math.sin(Math.PI * (i + 1) / (n + 1))); return [leaf(...p(91, a), l, l * 0.42, a + dir * 48, LEAVES), leaf(...p(84, a + dir * 3), l * 0.7, l * 0.3, a + dir * 104, LEAVES)]; });
+  const berry = (r, a) => { const [x, y] = p(r, a); return [dot(x, y, 4.2, s.rad(['#ffd0d0', '#e04a5a', '#8a1f3a'], 0.35, 0.3, 0.8), '#5a1428', 1.6)]; };
+  const ribbon = [path('M-14 12L-30 48L-20 44L-14 54L-2 18ZM14 12L28 46L18 44L14 55L2 18Z', s.lin(['#f06a7a', '#a8243f']), '#5a1428', 2.4), path('M-16 20L-24 40M15 20L22 40', null, '#ffb8c0', 2)];
+  const seal = [level > 1 ? glow(s, 0, 0, 44, '#ffc46b', 0.6) : '', level > 1 ? ribbon : '', path(curve(range(16).map((i) => at(0, 0, 29 + (i % 2 ? 3.4 : 0) + Math.sin(i * 2.3) * 1.4, i * 22.5)), true), s.rad(['#ff9a9a', '#d63a50', '#8a1c36'], 0.38, 0.32, 0.85), '#5a1428', 2.6), dot(0, 0, 21, s.rad(['#f0687a', '#b82844'], 0.6, 0.65, 0.8), '#7a1830', 2),
+    path('M0 -17L8 2L3 13H-3L-8 2Z', gold, '#6a3014', 2.2), path('M0 -13V3', null, '#6a3014', 1.6), dot(0, 4, 2.4, '#6a3014'), path('M-3 13H3V17H-3Z', GOLD[2], '#6a3014', 1.6), path(curve([at(0, 0, 25.6, -72), at(0, 0, 26.4, -45), at(0, 0, 25.6, -16)]), null, '#fff', 3)];
+  const quill = move(...p(94, 46), 40, 1, [glow(s, 0, 0, 30, '#fff0c0', 0.8), path(brush([[0, 26, 2], [-5, 8, 14], [2, -12, 17], [12, -32, 0.6]]), s.lin(['#ffffff', '#cfe0ff', '#8fa8e0'], 20), '#2f3a6a', 2.2), path(curve([[-1, 28], [-3, 8], [3, -12], [11, -30]]), null, '#2f3a6a', 1.8), path('M-7 12L-2 8M-6 2L-1 0M-2 -10L4 -12', null, '#2f3a6a', 1.4), path('M-3 24L1 38L3 24Z', gold, '#6a3014', 1.8)]);
+  return s.done([
+    level > 3 ? [glow(s, 120, 24, 24, '#ffe28a', 0.8), path(band(C, C, 106, 296, 340, (t) => 5 * Math.sin(Math.PI * t) + 0.3), s.span([['#fff0a8', 0, 0.9], ['#ffb84a', 1, 0.2]], 20, 100, 90, 10)), path(band(C, C, 106, 74, 150, (t) => 6 * Math.sin(Math.PI * t) + 0.3), s.span([['#fff0a8', 0, 0.9], ['#ff9a6a', 1, 0.2]], 230, 90, 150, 230))] : '',
+    ring(s, { line, body: level > 3 ? ['#b8682a', '#f5c04f', '#fff3c0'] : level > 1 ? ['#8a5a34', '#d8a45a', '#f8dfa8'] : ['#7d6a58', '#b8a48c', '#e0d2ba'], light: '#fffbe6', shade: '#5a3418' }), scale(80, 85, -130, 130, 40, '#fff8dc', 1),
+    level > 1 ? spray(236, 340, 7, level > 2 ? 30 : 25) : '', level > 2 ? spray(140, 22 + (level > 3 ? 0 : 34), level > 3 ? 8 : 6, 27) : '', level > 1 ? [berry(98, 262), berry(99, 318)] : '', level > 2 ? [berry(98, 96), berry(100, 128)] : '',
+    level > 3 ? [path(star4(120, 24, 19, 0.42, 1.1), gold, line, 2.4), path(star4(120, 24, 9, 0.5), '#fff'), quill] : level > 2 ? quill : level > 1 ? path(star4(...p(87, 45), 13, 0.4), GOLD[2], line, 2) : '',
+    move(52, 184, -10, level > 1 ? 1 : 0.86, seal), level > 2 ? dust([[108, 62, 5], [110, 150, 2.4], [106, 284, 2.2], [109, 200, 5], [104, 348, 4]], '#fff6cc') : '',
+  ]);
+}
+
+// ---------- Parol: battle nights ----------
+/** Christmas light: capiz petals open round the ring, bulbs between them, and a parol with long tails. */
+export function parol(level = 4) {
+  const s = sheet(240, 240, 'Parol'); const line = '#33124a'; const INKS = [['#ff9ab0', '#e0305a'], ['#ffe08a', '#f0902c'], ['#9ff0c4', '#1f9a78'], ['#a8d8ff', '#3a6ae0'], ['#e4b8ff', '#8a4ad8']]; const fills = INKS.map((x) => s.lin(['#ffffff', ...x], 10)); const gold = s.lin([GOLD[2], GOLD[1], '#b8682a'], 20);
+  const petal = (a, l, i) => { const [x, y] = p(89, a); return move(x, y, a, 1, [path(`M-10 2Q-13 ${f(-l * 0.5)} 0 ${-l}Q13 ${f(-l * 0.5)} 10 2Z`, fills[i % 5], line, 2.2), path(`M-5 0Q-6 ${f(-l * 0.45)} 0 ${f(-l * 0.78)}`, null, '#fff', 1.8, ' opacity=".85"'), path(`M0 1V${f(-l * 0.62)}`, null, line, 1.1, ' opacity=".5"')]); };
+  const star = (x, y, r, k, turn) => { const tips = range(5).map((i) => at(0, 0, r, i * 72)); const dips = range(5).map((i) => at(0, 0, r * 0.44, i * 72 + 36)); return [glow(s, x, y, r * 1.16, '#ffb0c8', 0.75), move(x, y, turn, k, [
+    ...[-1, 1].map((q) => range(4).map((i) => path(`M${q * r * 0.52} ${f(r * 0.72)}Q${f(q * (r * 0.62 + i * 3))} ${f(r + 6)} ${f(q * (r * 0.44 + i * 4.4))} ${f(r + 20 - i * 2)}`, null, INKS[i][i % 2], 3))),
+    dot(0, 0, r * 0.86, 'none', line, 5), dot(0, 0, r * 0.86, 'none', gold, 2.6), ...tips.map((t, i) => [path(poly([[0, 0], t, dips[i]]), INKS[i][0]), path(poly([[0, 0], t, dips[(i + 4) % 5]]), INKS[i][1])]), path(poly(range(5).flatMap((i) => [tips[i], dips[i]])), null, line, 2.6), ...tips.map(([a, b], i) => path(`M0 0L${f(a * 0.8)} ${f(b * 0.8)}`, null, '#fff', 1.2, ` opacity="${i ? 0.6 : 0.9}"`)),
+    ...tips.map(([a, b]) => dot(a, b, 3, '#fffbe0', line, 1.6)), dot(0, 0, r * 0.2, '#fffbe0', line, 2), path(star4(0, 0, r * 0.17, 0.5), '#ff9f3a')])]; };
+  const burst = (r, a, z, i) => { const [x, y] = p(r, a); return [glow(s, x, y, z * 1.1, INKS[i][0], 0.5), ...range(10).map((k) => { const [u, v] = at(x, y, z, k * 36); const [m, n] = at(x, y, z * 0.38, k * 36); return [path(`M${f(m)} ${f(n)}L${f(u)} ${f(v)}`, null, INKS[(i + k) % 5][0], 2), dot(u, v, 1.5, '#fff')]; })]; };
+  const spots = { 1: [], 2: [-66, -46, -26, 100, 120, 140], 3: range(14).map((i) => -78 + i * 20).filter((a) => a < 24 || a > 62), 4: range(15).map((i) => -84 + i * 18.6).filter((a) => a < 26 || a > 60) }[level];
+  return s.done([
+    level > 3 ? [burst(105, 292, 13, 3), burst(106, 100, 12, 0), burst(105, 160, 11, 1)] : '', ...spots.map((a, i) => petal(a, (level > 2 ? 21 : 18) + (i % 2 ? 0 : 5), i)),
+    ring(s, { line, body: level > 1 ? ['#5a2a98', '#a83a8a', '#ff7a7a', '#ffd06b'] : ['#6a5a88', '#a888a8', '#d8b8a8'], light: '#fff', shade: '#2a0f3e' }),
+    ...range(24).map((i) => { const [x, y] = p(85, i * 15 + 7); return [dot(x, y, 3.2, line), dot(x, y, 2.2, level > 1 ? ['#fff6c8', '#ffc0d0', '#c8f6ff'][i % 3] : '#f4e6d8')]; }),
+    level > 2 ? star(192, 48, 22, 1, 16) : level > 1 ? path(star4(...p(87, 45), 13, 0.4), GOLD[2], line, 2) : '', star(52, 184, 33, level > 1 ? 1 : 0.84, -8), level > 2 ? dust([[108, 74, 5], [110, 220, 2.2], [107, 330, 4], [110, 262, 5], [108, 182, 2.4]], '#fff6d0') : '',
+  ]);
+}
+
+const levels = (id, draw) => Object.fromEntries([1, 2, 3, 4].map((n) => [`${id}-${n}`, () => draw(n)]));
+/** Ids match packages/shared/src/rewards.js. */
+export const frames = { ...levels('mathematics', mathematics), ...levels('electricity', electricity), chemistry, 'fluid-mechanics': fluids, mechanics, thermodynamics, ...levels('lantern', lantern), ...levels('laurel', laurel), ...levels('parol', parol) };
