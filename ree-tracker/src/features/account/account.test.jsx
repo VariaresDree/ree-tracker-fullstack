@@ -55,6 +55,19 @@ describe('ExamPlanForm — the one editor for the exam date and daily target', (
         expect(toast.success).toHaveBeenCalled();
     });
 
+    it('a published board date is one tap, and says when to apply', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-24T02:00:00Z'));
+        render(<ExamPlanForm />);
+        fireEvent.click(screen.getByRole('button', { name: 'Apr 26–27, 2027' }));
+        expect(screen.getByLabelText('Exam date')).toHaveValue('2027-04-26');
+        expect(screen.getByRole('button', { name: 'Apr 26–27, 2027' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByText('PRC takes applications Jan 26 to Mar 29.')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Save exam plan' }));
+        await waitFor(() => expect(state.saveExamConfig).toHaveBeenCalledWith({ examDate: '2027-04-26', dailyTarget: 50 }));
+        vi.useRealTimers();
+    });
+
     it('reports when it has unsaved edits, and when they are saved', async () => {
         const onDirtyChange = vi.fn();
         render(<ExamPlanForm onDirtyChange={onDirtyChange} />);

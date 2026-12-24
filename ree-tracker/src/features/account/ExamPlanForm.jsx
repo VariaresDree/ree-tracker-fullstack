@@ -17,6 +17,7 @@ import { Button, FormField, Input } from '../../components/ui';
 import { daysToExam } from '../today/todayActions';
 import { generateStudyPlan } from '../../services/dbQueries';
 import { planTopics } from '../study-plan/planTopics';
+import BoardDatePicks from './BoardDatePicks';
 
 const MIN_TARGET = 10;
 const MAX_TARGET = 500;
@@ -74,6 +75,7 @@ export default function ExamPlanForm({ onDirtyChange, onSaved, submitLabel = 'Sa
 
   return (
     <form onSubmit={save} noValidate className="@container flex flex-col gap-4">
+      <BoardDatePicks value={examDate} onPick={setExamDate} />
       <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <FormField label="Exam date" hint={days == null ? 'The first of the board’s two days. Not set yet. Clear the date to remove it.' : days > 1 ? `${days} days to go` : days === 1 ? '1 day to go' : days === 0 ? 'Today, day one' : days === -1 ? 'Today, day two' : 'This date has passed'}>
           <Input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
