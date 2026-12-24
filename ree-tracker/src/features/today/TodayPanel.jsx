@@ -41,14 +41,10 @@ import { useAssignedItems } from './useAssignedItems';
 import { nextExam } from '../assigned-exams/nextExam';
 import { savedSitting } from '../exams/savedRuns';
 import { usePlanToday } from './usePlanToday';
-import { usePlanCalendar } from '../study-plan/usePlanCalendar';
 import { todayManila } from '../../utils/manilaDate';
 import { launchPractice } from '../active-recall/presets';
 import { apportionItems, DEFAULT_SYLLABUS_WEIGHTS, isRestDay, keyDayMap } from '@ree/shared';
 import { ArrowRight, Camera, Flag, CalendarCheck, ClipboardList, Compass, Crosshair, Layers, Pause, RotateCcw, Shield, Target, Timer } from '../../components/ui/icons';
-
-// The calendar is read at most this often here: Today is the boot screen.
-const CALENDAR_FRESH_MS = 30 * 60 * 1000;
 
 /** Today on the learner's own calendar: a rest day, or a preboard (the first, if two). */
 function calendarToday(calendar, today) {
@@ -267,7 +263,10 @@ function LeadSkeleton() {
   );
 }
 
-export default function TodayPanel({ stats, readiness, readinessSettled = false, uid, answered = 0, today }) {
+// `fresh`: false while `stats` are the numbers this device saved last time. The tiles
+// show them; what to do next, and any card that asks for something, wait for the server.
+// `calendar`: the page's own (usePlanCalendar), so opening Today asks for it once.
+export default function TodayPanel({ stats, readiness, readinessSettled = false, fresh = true, uid, answered = 0, today, calendar }) {
   const navigate = useNavigate();
   const isOnline = useNetworkStatus();
   const reconnect = useReconnectKey();
@@ -276,7 +275,6 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   const cards = useCardReviewSummary({ enabled: isOnline });
   const loop = useTodayLoop({ enabled: isOnline });
   const { task: planTask, hasPlan } = usePlanToday({ enabled: isOnline });
-  const calendar = usePlanCalendar({ fetchIfOlderThanMs: CALENDAR_FRESH_MS });
   const todayOnCalendar = calendarToday(calendar, today || todayManila());
   const daily = dailyProgress(stats, today);
   // One readiness snapshot per Manila day is recorded server-side; the last
@@ -290,9 +288,10 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   }, [isOnline, reconnect]);
   const [waitedOut, setWaitedOut] = useState(false);
   useEffect(() => {
+    if (!fresh) return undefined;
     const t = setTimeout(() => setWaitedOut(true), LEAD_WAIT_MS);
     return () => clearTimeout(t);
-  }, []);
+  }, [fresh]);
   const trend = readinessTrend(history);
   const placement = usePlacement({ uid, answered });
   // Getting started, until its four steps are done or it's skipped (here, on
@@ -301,7 +300,7 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   const [tourDone, setTourDone] = useState(false);
   const placed = placement.status?.status === 'completed';
   const setUp = placed && !!stats?.examDate && hasPlan && answered > 0;
-  const showTour = !!uid && stats?.tourDoneAt === null && !tourDone && !setUp && !tourSeen(uid);
+  const showTour = fresh && !!uid && stats?.tourDoneAt === null && !tourDone && !setUp && !tourSeen(uid);
   const early = isEarlyEstimate({ snapshot, answered });
   // One onboarding card at a time: the placement prompt, then the exam plan.
   const placementCard = !!placement.status && placement.status.status !== 'completed' && !placement.dismissed
@@ -347,10 +346,10 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   // both come from the stats, which are already here.
   const fromStats = actions[0]?.key === 'easy' || (actions[0]?.key === 'balance' && neglected.week);
   const leadKnown = todayOnCalendar !== null && (loop?.items?.length > 0 || !isOnline || !!unfinished || fromStats);
-  const settled = waitedOut || leadKnown || (
+  const settled = fresh && (waitedOut || leadKnown || (
     loop !== undefined && cards !== undefined && planTask !== undefined && todayOnCalendar !== null && assigned !== undefined
     && !srsLoading && !loading && placement.settled !== false
-  );
+  ));
   const [lead, ...rest] = actions;
   // The target tile already says how many are left, so the target action is
   // listed only when it leads.
@@ -383,7 +382,7 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
     ? lead && <LeadCard key="lead" action={lead} navigate={navigate} />
     : <LeadSkeleton key="lead-loading" />;
 
-  const prompts = !showTour && (
+  const prompts = fresh && !showTour && (
     <Fragment key="prompts">
       <PlacementPrompt status={placement.status} answered={answered} dismissed={placement.dismissed} onDismiss={placement.dismiss} />
       <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
@@ -399,7 +398,7 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
 
       <RematchInvites />
 
-      {stats?.photoRemoved && (
+      {fresh && stats?.photoRemoved && (
         <Link to="/account#profile" className="self-start inline-flex items-center gap-2 pointer-coarse:min-h-11 text-sm text-textMain hover:underline underline-offset-2">
           <Camera size={15} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-reeAmber-text)' }} />
           Your reviewer removed your profile photo. Pick another picture
@@ -407,7 +406,7 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
         </Link>
       )}
 
-      {stats?.reportsAnswered > 0 && (
+      {fresh && stats?.reportsAnswered > 0 && (
         <Link to="/library?tab=notebook&view=reports" className="self-start inline-flex items-center gap-2 pointer-coarse:min-h-11 text-sm text-textMain hover:underline underline-offset-2">
           <Flag size={15} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-reeAmber-text)' }} />
           {stats.reportsAnswered === 1 ? 'A question you reported was answered.' : `${stats.reportsAnswered} questions you reported were answered.`} See what was done

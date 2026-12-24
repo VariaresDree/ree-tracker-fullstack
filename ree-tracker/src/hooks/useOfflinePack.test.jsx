@@ -28,14 +28,30 @@ describe('useOfflinePack', () => {
   it('two badges share one state and start one download', async () => {
     let finish;
     refreshOfflinePack.mockImplementation(() => new Promise((r) => { finish = r; }));
+    vi.useFakeTimers();
     render(<><Badge label="shell" /><Badge label="account" /></>);
     await act(async () => {});
+    // After the first screen's own requests, not among them.
+    expect(refreshOfflinePack).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    vi.useRealTimers();
     expect(refreshOfflinePack).toHaveBeenCalledTimes(1);
     expect(screen.getByText('shell:syncing:0')).toBeInTheDocument();
     expect(screen.getByText('account:syncing:0')).toBeInTheDocument();
     await act(async () => { finish({ exists: true, stale: false, total: 300 }); });
     expect(screen.getByText('shell:idle:300')).toBeInTheDocument();
     expect(screen.getByText('account:idle:300')).toBeInTheDocument();
+  });
+
+  it('turned off before it starts, nothing downloads', async () => {
+    vi.useFakeTimers();
+    let setAuto;
+    const Switch = () => { ({ setAuto } = useOfflinePack()); return null; };
+    render(<Switch />);
+    await act(async () => {});
+    await act(async () => { setAuto(false); vi.advanceTimersByTime(10_000); });
+    vi.useRealTimers();
+    expect(refreshOfflinePack).not.toHaveBeenCalled();
   });
 
   it('with automatic downloads off, opening the app downloads nothing; turning them on does', async () => {

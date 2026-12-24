@@ -259,14 +259,19 @@ export function subscribeDashboardStats(listener) {
   return () => listeners.delete(listener);
 }
 
-/** Normalize a raw dashboard payload against the current TOS and hydrate. */
-function hydrateFromRaw(raw) {
+/**
+ * Normalize a raw dashboard payload against the current TOS and hydrate. The stats
+ * carry whose they are: Today and Progress show the saved ones before the server
+ * answers, and a session that ended without a sign-out leaves the last account's here.
+ */
+function hydrateFromRaw(raw, uid) {
   const { dynamicTOS, stats, setStats } = useStore.getState();
   const normalized = {
     ...raw,
     microTopics: normalizeMicroTopics(raw.microTopics || {}, dynamicTOS || {}),
   };
-  setStats(mergeServerIntoStats(stats || {}, normalized));
+  const own = stats?.uid && stats.uid !== uid ? {} : stats || {};
+  setStats({ ...mergeServerIntoStats(own, normalized), uid });
   return normalized;
 }
 
@@ -284,7 +289,7 @@ export async function syncDashboardStats(uid) {
     try {
       const shared = await seeded;
       if (shared?.data) {
-        const normalized = hydrateFromRaw(shared.data);
+        const normalized = hydrateFromRaw(shared.data, uid);
         remember(uid, shared.data);
         return normalized;
       }
@@ -297,7 +302,7 @@ export async function syncDashboardStats(uid) {
 
   const json = await apiRequest(`/api/analytics/dashboard/${uid}`);
   if (!json?.data) return null;
-  const normalized = hydrateFromRaw(json.data);
+  const normalized = hydrateFromRaw(json.data, uid);
   remember(uid, json.data);
   return normalized;
 }
@@ -310,7 +315,7 @@ export async function syncDashboardStats(uid) {
  */
 export function renormalizeDashboardStats(uid) {
   if (!lastRawDashboard || (uid && uid !== lastRawUid)) return null;
-  return hydrateFromRaw(lastRawDashboard);
+  return hydrateFromRaw(lastRawDashboard, lastRawUid);
 }
 
 /** The learner picked a picture: the kept payload gets it too, or re-hydrating from it would bring the old one back. */

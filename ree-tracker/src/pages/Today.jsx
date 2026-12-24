@@ -90,7 +90,7 @@ function ExamCountdown({ examDate, next, reviewMode }) {
 
 export default function Today() {
   const { currentUser } = useAuth();
-  const { activeStats, readiness, readinessSettled, loading, unavailable, retry, kpi, today } = useDashboardStats({ withReadiness: true });
+  const { activeStats, readiness, readinessSettled, loading, fresh = true, unavailable, retry, kpi, today } = useDashboardStats({ withReadiness: true });
   const calendar = usePlanCalendar({ fetchIfOlderThanMs: CALENDAR_FRESH_MS });
 
   if (loading) return <TodaySkeleton />;
@@ -125,11 +125,11 @@ export default function Today() {
         }
       />
 
-      <BoardDateFix uid={currentUser?.uid} examDate={activeStats.examDate} />
+      {fresh && <BoardDateFix uid={currentUser?.uid} examDate={activeStats.examDate} />}
 
       {/* Keyed on the date so a new day remounts the panel: the forecast,
           due reviews, plan task and readiness trend all refetch. */}
-      <TodayPanel key={today} today={today} stats={activeStats} readiness={readiness} readinessSettled={readinessSettled} uid={currentUser?.uid} answered={kpi.answered} />
+      <TodayPanel key={today} today={today} calendar={calendar} stats={activeStats} readiness={readiness} readinessSettled={readinessSettled} fresh={fresh} uid={currentUser?.uid} answered={kpi.answered} />
     </Page>
   );
 }

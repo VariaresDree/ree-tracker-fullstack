@@ -28,7 +28,6 @@ let placement;
 vi.mock('../diagnostic/usePlacement', () => ({ usePlacement: () => placement, NEW_LEARNER_MAX: 30 }));
 // The learner's calendar (Study plan › Key dates): none unless a test sets one.
 let planCalendar = { items: [], prefs: { restWeekdays: [], reviewMode: 'self' } };
-vi.mock('../study-plan/usePlanCalendar', () => ({ usePlanCalendar: () => planCalendar }));
 vi.mock('../onboarding/FirstRunCard', () => ({ default: ({ show }) => (show ? <div>first-run-card</div> : null) }));
 let historyItems = [];
 let plannerItems = [];
@@ -60,7 +59,7 @@ function ReviewProbe() {
 const renderPanel = (props) => render(
   <MemoryRouter>
     <Routes>
-      <Route path="/" element={<TodayPanel uid="u1" answered={500} {...props} />} />
+      <Route path="/" element={<TodayPanel uid="u1" calendar={planCalendar} answered={500} {...props} />} />
       <Route path="/practice" element={<ReviewProbe />} />
     </Routes>
   </MemoryRouter>,
@@ -115,7 +114,7 @@ describe('TodayPanel', () => {
   it('keeps a date being typed when the first answers arrive from another device', async () => {
     localStorage.removeItem('ree_tour_seen:u1');
     const page = (answered) => (
-      <MemoryRouter><TodayPanel uid="u1" readiness={null} stats={{ dailyTarget: 50, tourDoneAt: null }} answered={answered} /></MemoryRouter>
+      <MemoryRouter><TodayPanel uid="u1" calendar={planCalendar} readiness={null} stats={{ dailyTarget: 50, tourDoneAt: null }} answered={answered} /></MemoryRouter>
     );
     const { rerender } = render(page(0));
     fireEvent.change(await screen.findByLabelText('Board exam date'), { target: { value: '2027-04-10' } });
@@ -139,6 +138,25 @@ describe('TodayPanel', () => {
     renderPanel({ readiness: null, stats: { dailyTarget: 50, tourDoneAt: null, examDate: '2027-04-10' }, answered: 5 });
     expect(await screen.findByText('Drill Protection — 15 questions')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+  });
+
+  it('on saved numbers, shows the tiles but holds what to do next until the server answers', async () => {
+    localStorage.removeItem('ree_tour_seen:u1');
+    const page = (fresh) => (
+      <MemoryRouter><TodayPanel uid="u1" calendar={planCalendar} readiness={null} fresh={fresh} stats={{ dailyTarget: 50, tourDoneAt: null, reportsAnswered: 1 }} answered={12} /></MemoryRouter>
+    );
+    const { rerender } = render(page(false));
+    expect(screen.getByText('Today’s target')).toBeInTheDocument();
+    await screen.findByText('31'); // the forecast is in
+    expect(screen.getByLabelText('Finding your next step')).toBeInTheDocument();
+    expect(screen.queryByText('Up next')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Getting started' })).toBeNull();
+    expect(screen.queryByText(/question you reported/)).toBeNull();
+
+    rerender(page(true));
+    expect(await screen.findByText('Up next')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
+    expect(screen.getByText(/question you reported/)).toBeInTheDocument();
   });
 
   it('draws the readiness trend from the daily snapshots', async () => {
@@ -339,7 +357,7 @@ describe('TodayPanel', () => {
       loopData = null; // answered: no loop today
       rerender(
         <MemoryRouter>
-          <Routes><Route path="/" element={<TodayPanel uid="u1" answered={500} readiness={null} stats={{ dailyTarget: 50 }} />} /></Routes>
+          <Routes><Route path="/" element={<TodayPanel uid="u1" calendar={planCalendar} answered={500} readiness={null} stats={{ dailyTarget: 50 }} />} /></Routes>
         </MemoryRouter>,
       );
       expect((await actionRows())[0]).toMatch(/Review 6 due questions/);

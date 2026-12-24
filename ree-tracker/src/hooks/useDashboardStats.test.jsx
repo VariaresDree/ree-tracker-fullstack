@@ -79,6 +79,45 @@ describe('useDashboardStats', () => {
     expect(result.current.activeStats.totalAnswered).toBe(10);
   });
 
+  describe('numbers saved on this device', () => {
+    const saved = (over) => useStore.setState({ stats: { uid: 'u1', totalAnswered: 8, activityCalendar: { [TODAY]: 8 }, ...over } });
+
+    it('show at once, marked as not fresh until the server answers', async () => {
+      saved();
+      const { result } = renderHook(() => useDashboardStats());
+      expect(result.current).toMatchObject({ loading: false, fresh: false });
+      expect(result.current.kpi.answered).toBe(8);
+      await waitFor(() => expect(result.current.fresh).toBe(true));
+      expect(result.current.kpi.answered).toBe(10);
+    });
+
+    it('are the last word once the server can’t be reached', async () => {
+      saved();
+      apiRequest.mockRejectedValueOnce(new Error('[OFFLINE]'));
+      const { result } = renderHook(() => useDashboardStats());
+      await waitFor(() => expect(result.current.fresh).toBe(true));
+      expect(result.current.kpi.answered).toBe(8);
+    });
+
+    it.each([
+      ['another account’s', { uid: 'u2' }],
+      ['of an unknown account', { uid: undefined }],
+      ['from before the first answer', { totalAnswered: 0, activityCalendar: {} }],
+    ])('%s never show early', async (_, over) => {
+      saved(over);
+      const { result } = renderHook(() => useDashboardStats());
+      expect(result.current.loading).toBe(true);
+      await waitFor(() => expect(result.current.loading).toBe(false));
+    });
+
+    it('take the name of the account they came from, and leave another’s behind', async () => {
+      saved({ uid: 'u2', examDate: '2027-04-26', activityCalendar: { [TODAY]: 500 }, totalAnswered: 500 });
+      const { result } = renderHook(() => useDashboardStats());
+      await waitFor(() => expect(result.current.fresh).toBe(true));
+      expect(result.current.activeStats).toMatchObject({ uid: 'u1', totalAnswered: 10, examDate: null });
+    });
+  });
+
   it('with readiness, fetches the composite index too', async () => {
     const { result } = renderHook(() => useDashboardStats({ withReadiness: true }));
     await waitFor(() => expect(result.current.readiness).toEqual({ score: 61 }));
