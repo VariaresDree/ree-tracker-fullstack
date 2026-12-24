@@ -3,8 +3,8 @@
 Asked for on 2026-12-24: achievements in their own Progress tab, many more of them, badges, avatar frames, banners and other
 rewards shown on the Leaderboard and on profiles, a good default for everyone, and a better look: themes, cards, textures, backgrounds.
 
-**State: approved 2026-12-24.** The owner also asked for art that is unique and appealing: the
-[art direction and first samples](../../design/rewards/README.md) are what every piece is held to. Each phase gets a short design and its own pull request, as before.
+**State: approved 2026-12-24.** The owner then set the style:
+ornate, anime-inspired, across all the subjects. The [art direction and first samples](../../design/rewards/README.md) are what every piece is held to. Each phase gets a short design and its own pull request, as before.
 
 ## What is there now
 
@@ -91,13 +91,13 @@ picture there is now. Badges add to it:
 
 | Reward | How many | Earned by |
 |---|---|---|
-| **Frames** around the picture | 10 | One for each level reached (copper winding, silver conductor, gold meter bezel, superconductor) and for groups: stator (EE), gear train (ESAS), compass scale (Math), breaker panel (mocks), giant lantern (battle nights), insulator ring (days in a row) |
-| **Banners** behind the profile | 10 more | The line over the terraces, the mimic board, the giant lantern, a solar farm, a machine shop, Manila Bay at night, and four for Gold in a group |
-| **Pictures** | 8 more | Single badges |
+| **Frames** around the picture | 9, most with 4 levels | By field: Mathematics, Thermodynamics, Fluid mechanics, Chemistry, Mechanics, Electricity. By habit: days in a row, mock boards, battle nights. A frame grows more ornate with each level |
+| **Banners** behind the profile | 10 more | Painted places: morning on the terraces, the observatory, the floating laboratory, lantern night, and six to come, by field |
+| **Pictures** | 18 more | Six young engineers and three companions so far, and nine to come. Half are free to everyone from the start |
 | **Titles** under the name | 12 | "Circuit solver", "All-rounder", "Night champion", "Gold in EE"... |
 | **Badges on display** | up to 3 | The learner picks which |
 
-Drawn for the app as small vector files, so they match, stay sharp and cost almost nothing to download. None joins the first
+Drawn for the app as vector files, so they match and stay sharp. The ones measured take 4 to 6 kB to download for a frame and 7 to 12 for a banner. None joins the first
 download, which is at 98.7% of its limit.
 
 ## D. Where they show

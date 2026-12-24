@@ -2,31 +2,46 @@
 
 ![The samples](sheet.png)
 
-**The idea:** every reward is a real object, from the trade or from home, and what it shows is what was earned. If the same
-drawing would suit a language app or a fitness app, it isn't finished.
+The owner's direction (2026-12-24): ornate and artistic, not plain; in the spirit of HoYoverse games and HoYoLAB; flat vector with a
+little depth (2.5D); anime-style characters and scenery; across Mathematics, the engineering sciences and allied subjects, not mostly EE.
 
-| Earned for | Object | What it says |
-|---|---|---|
-| Days in a row | Insulator string | One disc more each level. The glaze changes as on real lines: brown and grey porcelain, green and blue glass |
-| Days studied | Energy meter | The register reads the count itself |
-| Balanced weeks | Phasor diagram | Three equal phasors, 120° apart: three subjects, no neutral current |
-| EE | Core-type transformer | Fewer thick turns, more thin ones; polarity marks and the flux around the core |
-| Mock boards | Panel meter | The needle past 70, the pass mark |
-| Battle nights | Parol | And its frame and banner, the San Fernando giant lantern, lit by rotors |
+**Everything is our own.** The games are a reference for how rich a frame can be. No character, emblem, costume or drawing of theirs
+is copied, traced or closely imitated, and no piece is named after one.
 
-**Levels:** copper winding, silver conductor, gold meter bezel, superconductor. The last is a field that has to bend around the
-ring, which is what one does. Four studs at the foot say the level too, so colour is never the only sign.
+## Frames
+
+One for each field, 240 across, the picture in the middle 66%.
+
+| Field | Frame |
+|---|---|
+| Mathematics | A protractor ring, a golden spiral in a ringed sphere, an integral drawn as a gold ribbon |
+| Thermodynamics | Frost climbs one side and fire runs down the other: a cold and a hot reservoir |
+| Fluid mechanics | One long wave that breaks, and a pawikan riding it |
+| Chemistry | A flask of light, a chain of atoms, honeycomb glass, leaves that took to it |
+| Mechanics | Newton's garden: a branch in flower, a golden apple, gears at the roots |
+| Electricity | Amethyst and gold, held together by one long arc |
+
+- **Uneven on purpose:** a large ornament at the lower left, a small one at the upper right, wisps that leave the ring.
+- **It grows with its level:** the ring alone, then an orbit, then plates and a star, then wisps, lights and the second ornament. The
+  outline changes each time, so colour is never the only sign.
+
+## Pictures
+
+Six young engineers, one for each field, and three companions: a tarsier, a Philippine eagle and a carabao calf. Large lit eyes, two
+or three tones of hair, one shine, a background from the field. Skin runs from fair to brown.
+
+## Banners
+
+Morning on the terraces, the observatory, the floating laboratory, lantern night. Built-up skies, one light source, far things paler.
+The lower left stays quiet, since the picture sits there.
 
 ## How they are drawn
 
-- Flat inks and one dark outline, like an enamel pin or a screen print. No gradients, glow, sparkles, shields, ribbons, laurels,
-  crowns or lightning bolts.
-- **Inks:** outline `#1b1a22`, copper `#c26a35`, silver `#a9b3bf`, gold `#d49a2a`, cold blue `#8ea2f2`, porcelain `#7f3f2b`,
-  meter cream `#f6ead0`. Phases are always red, yellow, blue.
-- The engineering has to be right: a learner preparing for the board will look. The mimic board is a real main-tie-main with its
-  tie open.
-- Each must read on black and on white, and at 48 px (frames) and 32 px (badges).
+- A coloured outline (never black), a gradient of two or three tones, one line of light, one of shade. Soft lights only behind an
+  ornament, and inside the picture's edge, or the edge shows as a box.
+- Each must read on black and on white, and at 52 px in a list.
 - They stand still.
+- `node scripts/rewards/draw.mjs`, from `ree-tracker/`, draws them all: `kit.mjs` has the brushes, crystals, stars and flowers;
+  `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. 22 files, 463 kB before compression, each loaded only where it shows.
 
-`node scripts/rewards/draw.mjs`, from `ree-tracker/`, draws them all. The files here are samples; the app gets the whole set with the
-achievements phases.
+The files here are samples. The app gets the full set, badges included and in this style, with the achievements phases.
