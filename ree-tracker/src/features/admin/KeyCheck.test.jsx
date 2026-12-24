@@ -55,6 +55,16 @@ describe('Questions to check', () => {
     expect(screen.getAllByRole('button', { name: /the key$/ })).toHaveLength(1);
   });
 
+  it('shows the words of an explanation that doubts its own question', async () => {
+    const jet = { ...beam, id: 'q4', text: 'A jet…' };
+    apiRequest.mockResolvedValueOnce({ ...LIST, total: 1, byReason: { 'explanation-doubts': 1 }, items: [{ id: 'c4', reason: 'explanation-doubts', detail: { line: '0.192 is the intended printed key' }, question: jet, picks: [] }] });
+    render(<KeyCheck />);
+    expect(await screen.findByText('Its explanation says the numbers or choices don’t fit')).toBeInTheDocument();
+    expect(screen.getByText('“…0.192 is the intended printed key…”')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'It’s fine' }));
+    await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/c4/resolve'))[2]).toEqual({ action: 'keep' }));
+  });
+
   it('makes the option the explanation names the key, and says how many answers were regraded', async () => {
     render(<KeyCheck />);
     fireEvent.click(await screen.findByRole('button', { name: 'Make C the key' }));

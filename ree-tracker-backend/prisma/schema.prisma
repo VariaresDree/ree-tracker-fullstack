@@ -1570,7 +1570,7 @@ model QuestionCheck {
   id          String    @id @default(uuid())
   questionId  String
   question    Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  reason      String    // explanation-names-other | learners-chose-other | duplicate-options
+  reason      String    // explanation-names-other | explanation-doubts | learners-chose-other | duplicate-options
   detail      Json?
   contentHash String
   createdAt   DateTime  @default(now())

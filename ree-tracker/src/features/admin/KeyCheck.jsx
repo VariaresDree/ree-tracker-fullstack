@@ -32,6 +32,7 @@ const settleMany = (ids, action) => apiRequest('/api/questions/key-checks/resolv
 const KEY_REASONS = ['explanation-names-other', 'learners-chose-other'];
 const KINDS = [
   { value: 'explanation-names-other', label: 'Explanation disagrees' },
+  { value: 'explanation-doubts', label: 'Explanation in doubt' },
   { value: 'learners-chose-other', label: 'Learners disagree' },
   { value: 'duplicate-options', label: 'Same options' },
 ];
@@ -44,6 +45,7 @@ const when = (at) => new Date(at).toLocaleString(undefined, { month: 'short', da
 function headline(item) {
   const d = item.detail || {};
   if (item.reason === 'explanation-names-other') return { tone: 'danger', text: 'Its explanation works out another option' };
+  if (item.reason === 'explanation-doubts') return { tone: 'danger', text: 'Its explanation says the numbers or choices don’t fit' };
   if (item.reason === 'learners-chose-other') return { tone: 'amber', text: `${n(d.chose)} of ${n(d.learners)} learners chose another option` };
   const [a, b] = Array.isArray(d.options) ? d.options : [];
   return { tone: 'neutral', text: a != null ? `Options ${letter(a)} and ${letter(b)} read the same` : 'Two options read the same' };
@@ -97,6 +99,12 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             <span className="text-sm text-textMain math-scroll-mobile"><LatexRenderer inline content={detail.line} /></span>
           </p>
         )}
+        {reason === 'explanation-doubts' && detail?.line && (
+          <p className="text-xs text-muted2 min-w-0">
+            <span className="text-eyebrow block mb-0.5">Its explanation says</span>
+            <span className="text-sm text-textMain break-words">“…{detail.line}…”</span>
+          </p>
+        )}
         {q.fixedExplanation && (
           <details className="text-xs text-muted2">
             <summary className="cursor-pointer font-medium text-textMain">Whole explanation</summary>
@@ -110,7 +118,7 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             </Button>
           )}
           <Button size="sm" variant="secondary" onClick={() => onSettle(item, { action: 'keep' }, 'Kept. It won’t come back unless the question changes.')} disabled={busy}>
-            {reason === 'duplicate-options' ? 'They differ' : 'Key is right'}
+            {reason === 'duplicate-options' ? 'They differ' : reason === 'explanation-doubts' ? 'It’s fine' : 'Key is right'}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => onEdit(item)} disabled={busy}><Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Edit</Button>
           {confirmRemove ? (
@@ -230,7 +238,7 @@ export default function KeyCheck() {
           <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--accent-danger)' }} /> Questions to check
         </h3>
         <p className="text-xs text-muted2">
-          Signs that a key is wrong: the question’s own explanation works out another option, or most of the learners who answered it chose one; and options that read the same. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right” and “They differ” hold until the question changes.
+          Signs that a key is wrong: the question’s own explanation works out another option, or admits that the numbers or choices don’t fit, or most of the learners who answered it chose another; and options that read the same. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right”, “It’s fine” and “They differ” hold until the question changes.
         </p>
       </header>
 

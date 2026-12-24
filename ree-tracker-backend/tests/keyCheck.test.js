@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-const { normMath, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues } = require('../src/engine/keyCheck');
+const { normMath, answerLine, containsMath, explanationNamesOther, explanationDoubts, duplicateOptions, learnersChoseOther, findIssues } = require('../src/engine/keyCheck');
 
 // Real questions from the live bank, 2026-11-16 (ids shortened). The first two
 // had wrong keys; the rest only spell the same answer another way.
@@ -57,6 +57,31 @@ describe('explanationNamesOther', () => {
     it('needs an answer line, and never guesses between two named options', () => {
         expect(explanationNamesOther({ answer: '1', options: ['1', '2'], fixedExplanation: 'No line.' })).toBeNull();
         expect(explanationNamesOther(q('1', ['1', '2', '3', '4'], 'either 2 or 3'))).toBeNull();
+    });
+});
+
+describe('explanationDoubts', () => {
+    it("catches an explanation that admits its question doesn't fit (live bank, 2026-12-25)", () => {
+        const live = [
+            'The printed choices do not\n\ncontain $19.2$. The listed $0.192$ is the intended printed key.',
+            'This result does not match the listed options under the stated signs.',
+            'The printed 240 V result is not listed; the listed key corresponds to 220 V.',
+            'indicating a likely typo in the original exam.',
+            '**Select the closest matching option provided in the test item.**',
+        ];
+        for (const ex of live) expect(explanationDoubts(ex), ex).not.toBeNull();
+        expect(findIssues({ answer: 'A', options: ['A', 'B'], fixedExplanation: live[0] })[0]).toMatchObject({ reason: 'explanation-doubts', detail: { line: expect.stringContaining('intended printed key') } });
+    });
+
+    it('stays quiet on rounding, a second root, and ordinary notes (live)', () => {
+        const fine = [
+            '**Round to the nearest choice.** 196.2 kPa is about 196 kPa.',
+            'The other solution is about 107 kHz and is not among the choices.',
+            'The 0.85% choice is a decimal shift.',
+            'The key idea is that the key word is "slightly".',
+        ];
+        for (const ex of fine) expect(explanationDoubts(ex), ex).toBeNull();
+        expect(explanationDoubts(null)).toBeNull();
     });
 });
 
