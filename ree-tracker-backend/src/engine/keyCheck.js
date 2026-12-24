@@ -127,6 +127,32 @@ function explanationNamesOther({ options, answer, fixedExplanation }) {
     return named.length === 1 ? named[0].o : null;
 }
 
+// How an explanation admits its question doesn't fit (live bank, 2026-12-25): it
+// works out a value that is on no choice, then settles for "the intended key".
+// Written for both JS and Postgres (services/keyCheck.js runs it there), and
+// kept narrow: 32 hits in 41,000 questions, about 3 of them false.
+const DOUBT_RE = '(.{0,80}(?:' + [
+    'typographical (?:error|mismatch)',
+    '(?:likely|contains|containing|assuming) a (?:likely )?(?:typo|misprint)',
+    'typo in the (?:original|problem|prompt|source|question)',
+    'misprinted',
+    'does not match (?:any of )?the (?:listed|given|printed|provided|available) (?:options|choices)',
+    '(?:result|answer) is not (?:listed|among the (?:printed |listed |given )?(?:choices|options))',
+    '(?:printed|listed|given) (?:choices|options) do not contain',
+    'intended (?:printed )?(?:key|choice|answer)',
+    '(?:provided|marked|printed|listed) key',
+    'review key value',
+    'listed in the answer key',
+    'closest (?:matching )?option (?:provided|due to)',
+    'none of the (?:choices|options) is right',
+].join('|') + ').{0,80})';
+const DOUBT = new RegExp(DOUBT_RE, 'i');
+
+/** The words in which an explanation admits its question doesn't fit, or null. */
+function explanationDoubts(explanation) {
+    return DOUBT.exec(String(explanation ?? '').replace(/\s+/g, ' '))?.[1].trim() ?? null;
+}
+
 /**
  * A strict form of an option, to tell duplicates apart (2026-11-16). Unlike
  * normMath (built to find an answer inside an explanation's sentence), case,
@@ -175,11 +201,16 @@ function learnersChoseOther(picks) {
     return { option: top.option, chose: top.learners, right, learners };
 }
 
-/** Every finding for one question: [{ reason, detail }]. */
+/**
+ * Every finding for one question: [{ reason, detail }]. `q.doubt` is
+ * explanationDoubts already worked out (the bank scan does it in Postgres).
+ */
 function findIssues(q, picks = null) {
     const out = [];
     const named = explanationNamesOther(q);
     if (named) out.push({ reason: 'explanation-names-other', detail: { option: named, line: answerLine(q.fixedExplanation)?.slice(0, 300) ?? null } });
+    const doubt = q.doubt === undefined ? explanationDoubts(q.fixedExplanation) : q.doubt;
+    if (doubt) out.push({ reason: 'explanation-doubts', detail: { line: doubt } });
     const twins = duplicateOptions(q.options);
     if (twins) out.push({ reason: 'duplicate-options', detail: { options: twins } });
     const crowd = learnersChoseOther(picks);
@@ -187,9 +218,9 @@ function findIssues(q, picks = null) {
     return out;
 }
 
-const REASONS = Object.freeze(['explanation-names-other', 'learners-chose-other', 'duplicate-options']);
+const REASONS = Object.freeze(['explanation-names-other', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
 
 module.exports = {
-    MIN_LEARNERS, LEARNER_MARGIN, REASONS,
-    normMath, sameOptionForm, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
+    MIN_LEARNERS, LEARNER_MARGIN, REASONS, DOUBT_RE,
+    explanationDoubts, normMath, sameOptionForm, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
 };

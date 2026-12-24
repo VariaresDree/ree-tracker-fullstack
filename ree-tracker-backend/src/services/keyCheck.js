@@ -15,7 +15,7 @@
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { questionContentHash } = require('@ree/shared');
-const { findIssues, learnersChoseOther, MIN_LEARNERS } = require('../engine/keyCheck');
+const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, DOUBT_RE } = require('../engine/keyCheck');
 const { withJobRun } = require('./jobRuns');
 const questionReplace = require('./questionReplace');
 
@@ -24,7 +24,7 @@ const PAGE = 1000;
 const LIST_MAX = 50;
 const ALREADY = 'Someone has already settled this one.';
 // Strongest sign first: the explanation itself disagrees with the key.
-const ORDER = ['explanation-names-other', 'learners-chose-other', 'duplicate-options'];
+const ORDER = REASONS;
 const KEY_REASONS = ['explanation-names-other', 'learners-chose-other'];
 // The explanation's answer line, as engine/keyCheck.answerLine reads it.
 const LINE_RE = '\\*\\*Answer:?\\*\\*:?([^\\n]*)';
@@ -34,6 +34,7 @@ function scanPage(afterId) {
     return prisma.$queryRaw`
         SELECT "id", "answer", "options",
                substring("fixedExplanation" from ${LINE_RE}) AS "line",
+               btrim(substring(regexp_replace("fixedExplanation", '\\s+', ' ', 'g') from ${`(?i)${DOUBT_RE}`})) AS "doubt",
                md5(coalesce("text", '') || chr(31) || array_to_string("options", chr(31)) || chr(31)
                    || coalesce("answer", '') || chr(31) || coalesce("fixedExplanation", '')) AS "hash"
         FROM "Question"
@@ -95,7 +96,7 @@ async function scanBank() {
                 const rows = await scanPage(after);
                 for (const r of rows) {
                     hashOf.set(r.id, r.hash);
-                    const issues = findIssues({ answer: r.answer, options: r.options, fixedExplanation: r.line ? `**Answer:** ${r.line}` : null });
+                    const issues = findIssues({ answer: r.answer, options: r.options, fixedExplanation: r.line ? `**Answer:** ${r.line}` : null, doubt: r.doubt ?? null });
                     for (const i of issues) found.set(`${r.id}|${i.reason}`, { questionId: r.id, ...i, hash: r.hash });
                 }
                 scanned += rows.length;
@@ -122,7 +123,7 @@ async function scanBank() {
                 if (ex.resolvedAt && ex.contentHash === f.hash) continue;
                 // Open and unchanged: nothing to write. Learners' counts move, so those are; and a
                 // duplicate found before 2026-11-16 gets which two options it is.
-                if (!ex.resolvedAt && ex.contentHash === f.hash && f.reason === 'explanation-names-other') continue;
+                if (!ex.resolvedAt && ex.contentHash === f.hash && f.reason.startsWith('explanation-')) continue;
                 if (ex.resolvedAt) reopened += 1;
                 await prisma.questionCheck.update({
                     where: { id: ex.id },

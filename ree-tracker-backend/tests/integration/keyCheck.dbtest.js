@@ -28,6 +28,9 @@ beforeAll(async () => {
                 fixedExplanation: '**Answer:** $\\frac{8}{3}$ units.' },
             // Five learners: four chose B.
             { id: Q(3), subject: 'ESAS', subtopic: 'Statics', text: `${RUN} beam`, options: ['A', 'B', 'C', 'D'], answer: 'A', difficulty: 2, fixedExplanation: 'Because.' },
+            // Its explanation admits the choices don't fit; the words break over two lines.
+            { id: Q(4), subject: 'ESAS', subtopic: 'Statics', text: `${RUN} jet`, options: ['0.192 m/s', '0.3 m/s'], answer: '0.192 m/s', difficulty: 2,
+                fixedExplanation: 'It works out to 19.2 m/s, so 0.192 is the Intended\nprinted key.\n\n**Answer:** 0.192 m/s' },
         ],
     });
     await prisma.questionAttempt.createMany({
@@ -41,8 +44,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await prisma.questionAttempt.deleteMany({ where: { userId: { in: USERS } } });
-    await prisma.questionVersion.deleteMany({ where: { questionId: { in: [Q(1), Q(2), Q(3)] } } });
-    await prisma.question.deleteMany({ where: { id: { in: [Q(1), Q(2), Q(3)] } } });
+    await prisma.questionVersion.deleteMany({ where: { questionId: { in: [Q(1), Q(2), Q(3), Q(4)] } } });
+    await prisma.question.deleteMany({ where: { id: { in: [Q(1), Q(2), Q(3), Q(4)] } } });
     await prisma.userTopicPerformance.deleteMany({ where: { userId: { in: USERS } } });
     await prisma.user.deleteMany({ where: { id: { in: USERS } } });
     await prisma.$disconnect();
@@ -57,6 +60,9 @@ describe('questions to check', () => {
         expect(q1.detail).toMatchObject({ option: '0.953 H' });
         expect(q1.contentHash).toMatch(/^[0-9a-f]{32}$/);
         expect(await checksFor(Q(2))).toEqual([]);
+        const [q4] = await checksFor(Q(4));
+        expect(q4).toMatchObject({ reason: 'explanation-doubts', resolvedAt: null });
+        expect(q4.detail.line).toContain('Intended printed key');
         const [q3] = await checksFor(Q(3));
         expect(q3).toMatchObject({ reason: 'learners-chose-other' });
         expect(q3.detail).toMatchObject({ option: 'B', chose: 4, right: 1, learners: 5 });
