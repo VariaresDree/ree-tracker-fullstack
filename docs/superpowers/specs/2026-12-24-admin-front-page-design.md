@@ -27,6 +27,7 @@ behind one of nine tabs, three of them out of sight on a phone.
 - **Inside a group, only its own tabs** (five, two and two; they were nine in one row), and a way back to the front page. On a
   phone Content's five still slide sideways, with the next one showing at the edge.
 - **The question bank opens on its search.** The totals are one line above it, and the counts by topic come after the questions.
+  *Taken back the same day: the owner wants the Question bank overview on top, then the search, then the questions.*
 
 ## What stays
 

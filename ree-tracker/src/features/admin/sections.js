@@ -21,8 +21,8 @@ export const GROUPS = [
   },
   {
     id: 'system', label: 'System', sections: [
+      { id: 'health', label: 'App health', short: 'App health', icon: ShieldCheck, about: 'Is everything working, and why not' },
       { id: 'ai', label: 'AI models', short: 'AI models', icon: Activity, about: 'Which model answers each feature' },
-      { id: 'health', label: 'App health', short: 'App health', icon: ShieldCheck, about: 'Jobs, versions and errors' },
     ],
   },
 ];

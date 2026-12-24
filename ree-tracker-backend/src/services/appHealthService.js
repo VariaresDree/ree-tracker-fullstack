@@ -6,6 +6,7 @@
 // an error, and addresses are removed from its text.
 const crypto = require('crypto');
 const prisma = require('../config/db');
+const { isFlagEnabled } = require('./featureFlags');
 const { jobHealth } = require('./jobRuns');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -60,22 +61,32 @@ async function healthSummary(now = new Date()) {
         prisma.appError.deleteMany({ where: { lastSeenAt: { lt: expired } } }),
         prisma.appVersionSeen.deleteMany({ where: { lastSeenAt: { lt: expired } } }),
     ]);
-    const [versions, errors, jobs] = await Promise.all([
-        prisma.appVersionSeen.groupBy({
-            by: ['version'],
+    const [seen, errors, jobs, pushOn] = await Promise.all([
+        prisma.appVersionSeen.findMany({
             where: { lastSeenAt: { gte: new Date(now.getTime() - VERSION_WINDOW_DAYS * DAY_MS) } },
-            _count: { _all: true },
-            _max: { lastSeenAt: true },
-            orderBy: { _max: { lastSeenAt: 'desc' } },
+            select: { userId: true, version: true, lastSeenAt: true },
+            orderBy: { lastSeenAt: 'desc' },
         }),
         prisma.appError.findMany({ orderBy: { lastSeenAt: 'desc' }, take: 50 }),
         // The scheduled jobs' record; App health still loads if it can't be read.
         jobHealth(now).catch(() => []),
+        isFlagEnabled('push-notifications').catch(() => null),
     ]);
+    // Each person counts once, under the version they used last: someone who updated
+    // this week isn't also on the old one.
+    const versions = new Map();
+    const counted = new Set();
+    for (const { userId, version, lastSeenAt } of seen) {
+        if (counted.has(userId)) continue;
+        counted.add(userId);
+        if (!versions.has(version)) versions.set(version, { version, people: 0, lastSeenAt });
+        versions.get(version).people += 1;
+    }
     return {
-        versions: versions.map((v) => ({ version: v.version, people: v._count._all, lastSeenAt: v._max.lastSeenAt })),
+        versions: [...versions.values()],
         errors,
         jobs,
+        pushOn,
     };
 }
 

@@ -12,14 +12,14 @@ const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? 
 export function needsOf({ counts: c, jobs }) {
   return [
     c.reports > 0 && { id: 'reports', urgent: true, icon: Flag, title: `${plural(c.reports, 'question')} reported by learners`, detail: 'They see what you decide.', to: '/admin?tab=questions&view=reports' },
-    c.profiles > 0 && { id: 'profiles', urgent: true, icon: Users, title: `${plural(c.profiles, 'profile')} reported`, detail: 'A picture, a name or a bio.', to: '/admin?tab=learners' },
+    c.profiles > 0 && { id: 'profiles', urgent: true, icon: Users, title: `${plural(c.profiles, 'profile')} reported`, detail: 'A picture, a name or a bio.', to: '/admin?tab=learners&view=profiles' },
     ...(jobs || []).map((j) => ({
       id: `job-${j.job}`, urgent: true, icon: Clock,
       title: j.state === 'failed' ? `${JOBS[j.job] || j.job} failed last time` : `${JOBS[j.job] || j.job} hasn’t run on time`,
       detail: 'It should run by itself. See when it last did.', to: '/admin?tab=health',
     })),
     c.nights === 0 && { id: 'night', icon: Swords, title: 'No battle night is set', detail: 'Pick a day and time, then share its link with the class.', to: '/exams?tab=battles' },
-    c.newlyQuiet > 0 && { id: 'quiet', icon: UserMinus, title: `${plural(c.newlyQuiet, 'learner')} went quiet this week`, detail: 'No answer for 7 days or more. A message now reaches them early.', to: '/admin?tab=learners#who-studies' },
+    c.newlyQuiet > 0 && { id: 'quiet', icon: UserMinus, title: `${plural(c.newlyQuiet, 'learner')} went quiet this week`, detail: 'No answer for 7 days or more. A message now reaches them early.', to: '/admin?tab=learners&show=quiet' },
     c.questions > 0 && { id: 'questions', icon: Library, title: `${plural(c.questions, 'new question')} to review`, detail: 'Learners get them once you approve.', to: '/admin?tab=questions&view=review' },
     c.explanations > 0 && { id: 'explanations', icon: ClipboardList, title: `${plural(c.explanations, 'explanation')} to review`, detail: 'Written by the AI or imported, not checked yet.', to: '/admin?tab=explanations' },
     c.cards > 0 && { id: 'cards', icon: BookOpen, title: `${plural(c.cards, 'formula card')} to review`, detail: 'New cards and rewrites.', to: '/admin?tab=references' },

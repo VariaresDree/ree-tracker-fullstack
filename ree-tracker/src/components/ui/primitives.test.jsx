@@ -178,6 +178,21 @@ describe('DataTable', () => {
     expect(onRowClick).toHaveBeenCalledTimes(2);
     expect(onRowClick).toHaveBeenCalledWith({ id: 1, name: 'Sitting 1' });
   });
+
+  it('puts rows with nothing to compare last, both ways', () => {
+    render(<DataTable columns={[{ key: 'name', label: 'Name' }, { key: 'right', label: 'Right', sortable: true }]} rows={[{ id: 1, name: 'none', right: null }, { id: 2, name: 'low', right: 5 }, { id: 3, name: 'high', right: 90 }]} />);
+    const order = () => [...document.querySelectorAll('tbody tr')].map((r) => r.firstChild.textContent);
+    fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+    expect(order()).toEqual(['low', 'high', 'none']);
+    fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+    expect(order()).toEqual(['high', 'low', 'none']);
+  });
+
+  it('draws a phone row its own way when given one', () => {
+    render(<DataTable columns={[{ key: 'name', label: 'Name' }]} rows={[{ id: 1, name: 'Ana' }]} phoneRow={(r) => <p>{r.name}, in a line</p>} />);
+    expect(screen.getByText('Ana, in a line')).toBeInTheDocument();
+    expect(screen.getAllByText('Name')).toHaveLength(1); // the table's heading only
+  });
 });
 
 describe('PageHeader', () => {

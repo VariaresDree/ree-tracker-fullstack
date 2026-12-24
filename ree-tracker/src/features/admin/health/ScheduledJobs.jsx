@@ -2,8 +2,8 @@
 // tagging last ran and what they did (server services/jobRuns.js). Jobs had
 // gone unrun or done nothing for days with nothing on any screen to say so.
 import { Card, StatusPill } from '../../../components/ui';
+import { JOB_LABEL, jobStatus } from './systemState';
 
-const LABEL = { reminders: 'Daily reminders', 'subtopic-tags': 'Subtopic tagging' };
 const time = (iso) => new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
 const n = (x) => Number(x || 0).toLocaleString();
 
@@ -24,25 +24,18 @@ function runLine(job, s) {
   return parts.join(' ');
 }
 
-function status(j) {
-  if (!j.last) return { tone: 'neutral', text: 'No run yet' };
-  if (!j.last.ok) return { tone: 'danger', text: 'Failed' };
-  if (j.late) return { tone: 'amber', text: 'Late' };
-  return { tone: 'success', text: 'On time' };
-}
-
 export default function ScheduledJobs({ jobs }) {
   if (!jobs?.length) return null;
   return (
     <section aria-labelledby="health-jobs" className="flex flex-col gap-3">
-      <h3 id="health-jobs" className="text-h3 text-textMain">Scheduled jobs</h3>
+      <h3 id="health-jobs" tabIndex={-1} className="text-h3 text-textMain scroll-mt-20 outline-hidden">Scheduled jobs</h3>
       <Card as="ul" padding="none" className="divide-y divide-border">
         {jobs.map((j) => {
-          const st = status(j);
+          const st = jobStatus(j);
           return (
             <li key={j.job} className="flex flex-col gap-1 px-4 py-3 min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="text-sm font-medium text-textMain">{LABEL[j.job] || j.job}</span>
+                <span className="text-sm font-medium text-textMain">{JOB_LABEL[j.job] || j.job}</span>
                 <StatusPill tone={st.tone}>{st.text}</StatusPill>
                 {j.last && <span className="text-xs text-muted2 ml-auto">Last run {time(j.last.startedAt)}</span>}
               </div>

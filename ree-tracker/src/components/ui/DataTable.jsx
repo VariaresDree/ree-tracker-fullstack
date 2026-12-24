@@ -6,6 +6,9 @@ import { ChevronDown, ChevronUp, ChevronsUpDown } from './icons';
 // hover rows) and reflows to stacked label/value cards on mobile. Columns:
 //   { key, label, align?('left'|'right'|'center'), sortable?, render?(row), sortAccessor?(row),
 //     wrap? (long text: two lines on a phone card instead of one cut off) }
+// `phoneRow(row)` replaces the phone card's label/value pairs, for a long list whose
+// rows say themselves in a line or two. Such a table has many columns, so its cards stay
+// until it has 48rem of its own, not of the window: the sidebar takes 18 of that.
 export function DataTable({
   columns = [],
   rows = [],
@@ -14,6 +17,7 @@ export function DataTable({
   rowKey,
   emptyMessage = 'No records yet.',
   className,
+  phoneRow,
 }) {
   const [sort, setSort] = useState(initialSort);
 
@@ -22,15 +26,15 @@ export function DataTable({
     const col = columns.find((c) => c.key === sort.key);
     if (!col) return rows;
     const acc = col.sortAccessor || ((r) => r[sort.key]);
-    const arr = [...rows].sort((a, b) => {
+    const way = sort.dir === 'desc' ? -1 : 1;
+    return [...rows].sort((a, b) => {
       const av = acc(a);
       const bv = acc(b);
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === 'number' && typeof bv === 'number') return av - bv;
-      return String(av).localeCompare(String(bv));
+      // Nothing to compare goes last, whichever way it's sorted.
+      if (av == null || bv == null) return (av == null) - (bv == null);
+      if (typeof av === 'number' && typeof bv === 'number') return way * (av - bv);
+      return way * String(av).localeCompare(String(bv));
     });
-    return sort.dir === 'desc' ? arr.reverse() : arr;
   }, [rows, sort, columns]);
 
   const toggleSort = (key) =>
@@ -63,9 +67,9 @@ export function DataTable({
   }
 
   return (
-    <div className={cn('w-full', className)}>
+    <div className={cn('w-full', phoneRow && '@container', className)}>
       {/* Desktop / tablet: semantic table */}
-      <table className="hidden sm:table w-full border-collapse">
+      <table className={cn('hidden w-full border-collapse', phoneRow ? '@3xl:table' : 'sm:table')}>
         <thead>
           <tr className="border-b border-border">
             {columns.map((col) => (
@@ -124,7 +128,7 @@ export function DataTable({
       </table>
 
       {/* Mobile: stacked cards */}
-      <div className="sm:hidden flex flex-col gap-2">
+      <div className={cn('flex flex-col gap-2', phoneRow ? '@3xl:hidden' : 'sm:hidden')}>
         {sorted.map((r, i) => (
           <div
             key={keyOf(r, i)}
@@ -135,7 +139,7 @@ export function DataTable({
               onRowClick && 'cursor-pointer active:bg-surface2/60'
             )}
           >
-            {columns.map((col) => (
+            {phoneRow ? phoneRow(r) : columns.map((col) => (
               <div key={col.key} className="flex items-center justify-between gap-3">
                 <span className="text-micro font-mono uppercase tracking-wider text-muted shrink-0">{col.label}</span>
                 <span className={cn('text-sm text-textMain text-right tabular-nums min-w-0', col.wrap ? 'line-clamp-2 break-words' : 'truncate')}>

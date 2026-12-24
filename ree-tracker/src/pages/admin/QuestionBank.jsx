@@ -26,8 +26,7 @@ import TagSubtopics from '../../features/admin/exchange/TagSubtopics';
 import AutoTagPanel from '../../features/admin/exchange/AutoTagPanel';
 import QuestionReports from '../../features/admin/QuestionReports';
 import { apiRequest } from '../../services/dbQueries';
-import BankTotals from '../../features/library/BankTotals';
-import TopicCounts from '../../features/library/TopicCounts';
+import LibraryOverview from '../../features/library/LibraryOverview';
 import ManualIngestionForm from '../../features/library/ManualIngestionForm';
 import ReviewQueue from '../../features/library/ReviewQueue';
 import VaultDataGrid from '../../features/library/VaultDataGrid';
@@ -117,7 +116,11 @@ export default function QuestionBank() {
       <SegmentedControl label="Question bank view" value={view} onChange={setView} options={views} />
 
       <Pane opened={openedViews} id="bank" current={view}>
-        <BankTotals stats={serverStats} onRefresh={resyncVaultMetadata} />
+        <LibraryOverview
+          serverStats={serverStats}
+          vaultMetadata={vaultMetadata}
+          resyncVaultMetadata={resyncVaultMetadata}
+        />
         <VaultDataGrid
           questions={questions}
           filteredQuestions={questions}
@@ -139,7 +142,6 @@ export default function QuestionBank() {
           sortOrder={sortOrder}
           setSortOrder={setSortOrder}
         />
-        <TopicCounts counts={vaultMetadata} />
       </Pane>
 
       <Pane opened={openedViews} id="add" current={view}>
