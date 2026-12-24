@@ -1,7 +1,7 @@
 // src/features/board-simulator/poolFilters.js
 //
 // How a mock's question pool is narrowed, shared by the sitting
-// (useSimulatorEngine.buildExamPool) and the printed paper
+// (examPool.buildExamPool) and the printed paper
 // (features/exam-export/drawExamPaper), so a printed set honours the same
 // cognitive-focus choice the on-screen exam does.
 import { boardItemSplit, boardWeightedPick } from '@ree/shared/boardItems';

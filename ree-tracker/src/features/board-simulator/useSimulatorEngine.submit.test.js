@@ -62,7 +62,11 @@ const META = { kind: 'assigned', isPrcStandard: false, targetSubject: 'Mixed', m
 describe('handing in a mock', () => {
   it('sends the answers, then closes the sitting, and takes the server’s numbers', async () => {
     api.getAnalyticsProfile.mockResolvedValue({ data: { profile: { globalStreak: 4 }, activityCalendar: { d: 1 }, microTopics: { m: 1 }, matrix: { hc: 1 } } });
+    let draftThen;
+    api.syncTelemetryBatch.mockImplementation(async () => { draftThen = localStorage.getItem('ree_sim_cache'); return {}; });
     await sat();
+    expect(draftThen).not.toBeNull(); // on this device until the answers are safe
+    expect(api.syncTelemetryBatch.mock.invocationCallOrder[0]).toBeLessThan(api.finalizeExamSession.mock.invocationCallOrder[0]);
     const [uid, sid, subject, mode, attempts] = api.syncTelemetryBatch.mock.calls[0];
     expect([uid, sid, subject, mode]).toEqual(['u1', sessionId(), 'Mixed', 'BOARD_SIM']);
     expect(Object.fromEntries(attempts.map((a) => [a.questionId, [a.isCorrect, a.userAnswer, a.confidenceLevel, a.blank]]))).toEqual({
@@ -84,6 +88,8 @@ describe('handing in a mock', () => {
   ])('keeps the answers, then the closing, in that order: %s', async (_, online, error, says) => {
     if (error) api.syncTelemetryBatch.mockRejectedValue(error);
     const r = await sat({ online });
+    expect(api.syncTelemetryBatch).toHaveBeenCalledTimes(online ? 1 : 0);
+    expect(api.finalizeExamSession).not.toHaveBeenCalled();
     expect(queued.map(([path, method]) => [path, method])).toEqual([['/api/analytics/telemetry-bulk', 'POST'], [`/api/exams/sessions/${encodeURIComponent(sessionId())}/finalize`, 'POST']]);
     expect(queued[0][2]).toMatchObject({ sessionId: sessionId(), targetSubject: 'Mixed', mode: 'BOARD_SIM' });
     expect(queued[0][2].attempts.every((a) => a.offline === true)).toBe(true);
