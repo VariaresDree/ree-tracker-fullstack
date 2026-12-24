@@ -21,6 +21,7 @@ import { FolderOpen, FolderInput, FileAudio, FileImage, FileText, FileType, File
 import { hiddenBy, forLearner } from './handoutVisibility';
 import { lazy } from '../../utils/lazyWithRetry';
 import { byName, readSort, sortItems, writeSort } from './sortNames';
+import { marksSince, newSince, seeHandouts } from './handoutsSeen';
 import { readRecentHandouts, rememberHandout } from './recentHandouts';
 import SaveOffline from './SaveOffline';
 import { useMyFiles } from '../my-files/filesStore';
@@ -126,7 +127,7 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
   }, [openMaterialId, materials]);
 
   const openFile = (m) => {
-    setRecentIds(rememberHandout(uid, m.id));
+    setRecentIds(rememberHandout(uid, m.id, m.type === 'link' ? null : m.name));
     // A website can't show inside the app: it opens in the browser.
     if (m.type === 'link') window.open(m.url, '_blank', 'noopener,noreferrer');
     else onViewMaterial(m);
@@ -145,6 +146,12 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
       return names.join(' / ');
     };
   }, [folders]);
+
+  // Learners: what has come since the last visit, marked and listed first.
+  const loadedAny = materials.length > 0;
+  useEffect(() => { if (!isAdmin && loadedAny) seeHandouts(uid); }, [isAdmin, loadedAny, uid]);
+  const fresh = isAdmin ? [] : newSince(materials, marksSince(uid));
+  const freshIds = new Set(fresh.map((m) => m.id));
 
   const recentFiles = recentIds.map((id) => materials.find((m) => m.id === id)).filter(Boolean);
 
@@ -480,6 +487,19 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
         />
       ) : (
         <div className="flex flex-col gap-6">
+        {!query && currentFolderId === 'root' && fresh.length > 0 && (
+          <section aria-label="New since your last visit" className="flex flex-col gap-2">
+            <p className="text-eyebrow">New since your last visit · {fresh.length}</p>
+            <div className="flex gap-2 flex-wrap">
+              {fresh.slice(0, 6).map((m) => (
+                <Button key={m.id} size="sm" variant="outline" aria-label={`Open ${m.name}, new`} onClick={() => openFile(m)} className="max-w-full">
+                  {React.createElement(kindOf(m.type).icon, { size: 14, strokeWidth: 1.75, 'aria-hidden': true })} <span className="truncate">{m.name}</span>
+                </Button>
+              ))}
+            </div>
+            {fresh.length > 6 && <p className="text-xs text-muted2">{fresh.length - 6} more are marked New in their folders.</p>}
+          </section>
+        )}
         {!query && currentFolderId === 'root' && recentFiles.length > 0 && (
           <section aria-label="Recently opened" className="flex flex-col gap-2">
             <p className="text-eyebrow">Recently opened</p>
@@ -589,6 +609,7 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
                   <IconChip icon={kindOf(m.type).icon} tone={kindOf(m.type).tone} size="sm" />
                   {kindOf(m.type).label}
                 </span>
+                {freshIds.has(m.id) && <Badge tone="accent">New</Badge>}
                 {managing && !selecting && (
                   <div className={`${TILE_ACTIONS} -mt-1 -mr-1`}>
                     {!(editingItem.id === m.id && editingItem.type === 'material') && (

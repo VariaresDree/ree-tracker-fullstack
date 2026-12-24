@@ -35,7 +35,7 @@ const KINDS = {
   split: 'grid-cols-1 @4xl:grid-cols-3',
   bento: 'grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-4',
 };
-const GAPS = { sm: 'gap-3', md: 'gap-4', lg: 'gap-6' };
+const GAPS = { none: 'gap-0', sm: 'gap-3', md: 'gap-4', lg: 'gap-6' };
 
 export function Grid({ kind = 'cards', gap = 'md', as: Tag = 'div', className, children, ...rest }) {
   return (

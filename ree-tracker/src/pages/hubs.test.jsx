@@ -40,6 +40,7 @@ vi.mock('../features/quiz-launcher/QuizLauncherTab', () => ({ default: () => <p>
 vi.mock('../features/conversion/ConversionTab', () => ({ default: () => <p>conversion</p> }));
 vi.mock('../features/my-files/MyFilesTab', () => ({ default: () => <p>files</p> }));
 vi.mock('../features/lessons/LessonsTab', () => ({ default: () => <section><h2>Lessons</h2><p>lessons</p></section> }));
+vi.mock('../features/library-home/LibraryHome', async () => { const { Link } = await import('react-router-dom'); return { default: () => <><p>library-home</p><Link to="/library?tab=notebook">section notebook</Link></> }; });
 vi.mock('../features/links/LinksTab', () => ({ default: ({ embedded }) => <><h2>{embedded ? 'Your links' : 'Links'}</h2><p>links</p></> }));
 vi.mock('./admin/QuestionBank', () => ({ default: () => <p>question-bank</p> }));
 vi.mock('../features/assigned-exams/admin/AssignedExamsAdmin', () => ({ default: function Exams() {
@@ -160,11 +161,22 @@ describe('Exams', () => {
 });
 
 describe('Library (learner)', () => {
-    // Handouts first again since 2026-11-16 (the owner's order); Lessons is fourth.
-    it('opens on Handouts', async () => {
+    it('opens on its front page, and a section from it starts at its own tab', async () => {
         at('/library', Library);
-        expect(screen.getByRole('tab', { name: /^Handouts/ })).toHaveAttribute('aria-selected', 'true');
-        expect(await screen.findByRole('heading', { name: 'Your links' })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+        fireEvent.click(screen.getByRole('link', { name: 'section notebook' }));
+        expect(await screen.findByText('notebook')).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Notebook' })).toHaveFocus();
+        // All is the front page's plain address, whatever the section had in its own.
+        fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+        expect(await screen.findByText('library-home')).toBeInTheDocument();
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/library$/);
+    });
+
+    it.each([['?material=m1', '?material=m1&tab=handouts'], ['?folder=f1', '?folder=f1&tab=handouts'], ['?tab=links', '?tab=handouts&view=links'], ['?view=links', '?view=links&tab=handouts']])('an address from before the front page, %s, still opens Handouts', async (old, now) => {
+        at(`/library${old}`, Library);
+        expect(await screen.findByText(/handouts admin=false/)).toBeInTheDocument();
+        expect(screen.getByTestId('url')).toHaveTextContent(`/library${now}`);
     });
 
     it('Lessons has its own tab, and opens from a link', async () => {
@@ -206,7 +218,7 @@ describe('Library (learner)', () => {
         at('/library?tab=handouts', Library);
         expect(await screen.findByText(/handouts admin=false/)).toBeInTheDocument();
         const tabs = within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent);
-        expect(tabs).toEqual(['Handouts', 'My files', 'Quizzes', 'Lessons', 'Formula cards', 'Units and tools', 'Notebook', 'Bookmarks']);
+        expect(tabs).toEqual(['All', 'Handouts', 'My files', 'Quizzes', 'Lessons', 'Formula cards', 'Units and tools', 'Notebook', 'Bookmarks']);
     });
 });
 

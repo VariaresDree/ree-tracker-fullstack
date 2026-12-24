@@ -57,9 +57,11 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
 measured on every screen. Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
-glance. The owner wants the Question bank overview on top, before the search. Library's front page is next.
+glance. The owner wants the Question bank overview on top, before the search. Phase 3,
+[Library's front page](superpowers/specs/2026-12-24-library-front-page-design.md), is built; the same top and smaller empty screens (B3, B5)
+go with the look phase below.
 
-**Approved, after Library's front page:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
+**Approved, and next:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
 with its [art direction](design/rewards/README.md).
 
 ## Owner's list

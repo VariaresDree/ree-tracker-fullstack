@@ -1,4 +1,4 @@
-// The search box in Units and tools, and in Practice's converter.
+// The search box in Units and tools, in Practice's converter and on the Library's front page.
 import { FormField, Input } from '../../components/ui';
 import { Search } from '../../components/ui/icons';
 

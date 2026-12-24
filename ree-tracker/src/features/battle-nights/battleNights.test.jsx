@@ -86,6 +86,7 @@ describe('on Today', () => {
     show(<TodayNight onUrgent={onUrgent} />);
     await screen.findByText('Sunday, 27 December, 9:00 PM');
     expect(screen.queryByRole('button', { name: 'Join the lobby' })).not.toBeInTheDocument();
+    await act(async () => {}); // the card's clock starts just after its words show
     act(() => { vi.advanceTimersByTime(3000); });
     // 9:59, or a little less where the test itself ran slowly.
     expect(screen.getByText(/^The lobby is open\. Starts in 9:5\d$/)).toBeInTheDocument();
