@@ -66,7 +66,7 @@ with its [art direction](design/rewards/README.md). Phase 1,
 [the Achievements tab and badges](superpowers/specs/2026-12-24-achievements-tab-design.md), is live (#475). Phase 2,
 [your profile page, with frames, banners and titles](superpowers/specs/2026-12-24-profile-page-and-rewards-design.md), is live (#477). Phase 3,
 [where others see them, the new-badge card and badges the reviewer gives](superpowers/specs/2026-12-24-rewards-shown-design.md), is live (#478).
-Six more banners and nine more pictures are in #479. Phase 4,
+Six more banners and nine more pictures are live too (#479). Phase 4,
 [backgrounds, card styles and themes](superpowers/specs/2026-12-24-app-look-design.md), is built. Then one set of titles, buttons and empty
 screens (E5, with B3 and B5 of the list above).
 

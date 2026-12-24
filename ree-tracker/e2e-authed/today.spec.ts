@@ -98,6 +98,20 @@ test('a theme sets its texture and the browser colour; Off takes the texture awa
   await expect(page.locator('html')).not.toHaveAttribute('data-texture', 'off');
 });
 
+test('each card style draws a card its own way', async ({ page }) => {
+  await page.goto('/account#appearance');
+  const styles = page.getByRole('radiogroup', { name: 'Card style' });
+  await expect(styles).toBeVisible({ timeout: 20_000 });
+  const card = page.locator('#main-content .surface-glass').filter({ has: styles });
+  const seen = new Set<string>();
+  for (const name of ['Standard', 'Flat', 'Outlined', 'Glass']) {
+    await styles.getByRole('radio', { name }).click();
+    await expect(styles.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
+    seen.add(await card.evaluate((el) => { const c = getComputedStyle(el); return [c.backgroundColor, c.borderTopColor, c.boxShadow].join(' | '); }));
+  }
+  expect([...seen]).toHaveLength(4);
+});
+
 test('Today on a phone has no serious accessibility violations', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

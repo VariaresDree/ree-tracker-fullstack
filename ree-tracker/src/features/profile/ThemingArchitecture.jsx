@@ -5,6 +5,7 @@
 import { cn, SegmentedControl } from '../../components/ui';
 import { BACKGROUNDS } from '../../theme/backgrounds';
 import { THEMES } from '../../theme/themeList';
+import { knownTheme } from '../../theme/themes';
 
 const GROUPS = [['dark', 'Dark'], ['light', 'Light'], ['colour', 'Colourful']];
 const STRENGTHS = [{ value: 'off', label: 'Off' }, { value: 'soft', label: 'Soft' }, { value: 'clear', label: 'Clear' }];
@@ -30,6 +31,17 @@ function Screen({ theme }) {
   );
 }
 
+/** Arrow keys move between a group's radios and pick, as native ones do; Tab enters and leaves the group once. */
+function onArrows(e) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const all = [...e.currentTarget.querySelectorAll('[role="radio"]')];
+  const next = all[(all.indexOf(document.activeElement) + step + all.length) % all.length];
+  next.focus();
+  next.click();
+}
+
 /** A radio that is a picture with its name under it. */
 function Choice({ selected, onPick, label, title, children }) {
   return (
@@ -37,6 +49,7 @@ function Choice({ selected, onPick, label, title, children }) {
       type="button"
       role="radio"
       aria-checked={selected}
+      tabIndex={selected ? 0 : -1}
       title={title}
       onClick={onPick}
       className={cn('p-1.5 min-w-0 rounded-[var(--radius-default)] border flex flex-col gap-1.5 cursor-pointer transition-colors', selected ? 'bg-surface3 border-[color-mix(in_srgb,var(--accent)_45%,transparent)] ring-1 ring-[var(--accent)]' : 'border-border2 hover:bg-surface2')}
@@ -50,15 +63,18 @@ function Choice({ selected, onPick, label, title, children }) {
 const TILES = 'grid grid-cols-3 @md:grid-cols-4 gap-2';
 const Head = ({ title, children }) => <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="text-h3 text-textMain">{title}</h3></div>{children}</div>;
 
-export default function ThemingArchitecture({ theme, setTheme, look, setLook }) {
+export default function ThemingArchitecture({ theme: picked, setTheme, look, setLook }) {
+  const theme = knownTheme(picked);
+  const own = !BACKGROUNDS.some((b) => b.id === look.background);
   // The pattern itself at half size, in this theme's ink but strong enough to see.
   const pattern = (vars) => ({ backgroundColor: 'var(--text-main)', opacity: 0.45, maskImage: vars['--bg-mask'], maskSize: vars['--bg-size'], maskPosition: vars['--bg-position'], maskRepeat: vars['--bg-repeat'] });
   return (
     <div className="@container flex flex-col gap-6">
-      <div role="radiogroup" aria-label="Theme" className="flex flex-col gap-4">
+      <div role="radiogroup" aria-label="Theme" onKeyDown={onArrows} className="flex flex-col gap-4">
+        <h3 className="text-h3 text-textMain">Theme</h3>
         {GROUPS.map(([id, name]) => (
-          <div key={id} className="flex flex-col gap-2">
-            <h3 className="text-h3 text-textMain">{name}</h3>
+          <div key={id} role="group" aria-labelledby={`themes-${id}`} className="flex flex-col gap-2">
+            <p id={`themes-${id}`} className="text-sm font-medium text-muted2">{name}</p>
             <div className={TILES}>
               {THEMES.filter((t) => t.group === id).map((t) => <Choice key={t.id} selected={theme === t.id} title={t.desc} label={t.label} onPick={() => setTheme(t.id)}><Screen theme={t} /></Choice>)}
             </div>
@@ -68,9 +84,9 @@ export default function ThemingArchitecture({ theme, setTheme, look, setLook }) 
 
       <section aria-label="Background" className="flex flex-col gap-3 pt-5 border-t border-border">
         <Head title="Background"><SegmentedControl label="Background strength" size="sm" options={STRENGTHS} value={look.strength} onChange={(strength) => setLook({ strength })} /></Head>
-        {look.strength === 'off' ? <p className="text-sm text-muted2">The page is one plain colour. Pick Soft or Clear to choose a pattern.</p> : (
-          <div role="radiogroup" aria-label="Pattern" className={TILES}>
-            <Choice selected={!look.background} label="The theme’s own" onPick={() => setLook({ background: null, vars: null })}><span aria-hidden="true" className="grid place-items-center w-full h-14 rounded-[var(--radius-sm)] bg-bg text-xs text-muted2">Auto</span></Choice>
+        {look.strength === 'off' || theme === 'contrast' ? <p className="text-sm text-muted2">{theme === 'contrast' ? 'High contrast keeps the page plain, so nothing sits behind the words.' : 'The page is one plain colour. Pick Soft or Clear to choose a pattern.'}</p> : (
+          <div role="radiogroup" aria-label="Pattern" onKeyDown={onArrows} className={TILES}>
+            <Choice selected={own} label="The theme’s own" onPick={() => setLook({ background: null, vars: null })}><span aria-hidden="true" className="grid place-items-center w-full h-14 rounded-[var(--radius-sm)] bg-bg text-xs text-muted2">Auto</span></Choice>
             {BACKGROUNDS.map((b) => (
               <Choice key={b.id} selected={look.background === b.id} label={b.label} onPick={() => setLook({ background: b.id, vars: b.vars })}>
                 <span aria-hidden="true" className="block w-full h-14 rounded-[var(--radius-sm)] bg-bg overflow-hidden"><span className="block w-[200%] h-[200%] scale-50 origin-top-left" style={pattern(b.vars)} /></span>

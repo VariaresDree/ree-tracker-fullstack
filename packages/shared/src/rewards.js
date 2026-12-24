@@ -27,14 +27,24 @@ const BANNERS = [
     { id: 'floating-laboratory', label: 'The floating laboratory', needs: needs('esas') },
     { id: 'observatory', label: 'The observatory', needs: needs('mathematics', 2) },
     { id: 'lantern-night', label: 'Lantern night', needs: needs('battle-nights') },
+    { id: 'night-library', label: 'The library at night', needs: needs('assigned-sets') },
+    { id: 'glass-garden', label: 'The glass garden', needs: needs('topics-mastered') },
+    { id: 'forge-valley', label: 'The forge valley', needs: needs('days-in-a-row', 2) },
+    { id: 'storm-towers', label: 'Storm over the line', needs: needs('ee', 2) },
+    { id: 'breakwater', label: 'The breakwater', needs: needs('esas', 2) },
+    { id: 'clockwork-orchard', label: 'The clockwork orchard', needs: needs('esas', 3) },
 ];
 
 /** Pictures drawn in the rewards' style: `art:<id>` in User.avatar, beside the plain ones (profile.js). */
 const ART = [
     { id: 'mathematics', label: 'Stargazer' }, { id: 'chemistry', label: 'Alchemist' }, { id: 'mechanics', label: 'Machinist' },
-    { id: 'tarsier', label: 'Tarsier with a book' }, { id: 'carabao', label: 'Carabao calf' },
+    { id: 'surveyor', label: 'Surveyor' }, { id: 'programmer', label: 'Programmer' },
+    { id: 'tarsier', label: 'Tarsier with a book' }, { id: 'carabao', label: 'Carabao calf' }, { id: 'puspin', label: 'Workshop cat' }, { id: 'aspin', label: 'Site dog' },
     { id: 'electricity', label: 'Stormcaller', needs: needs('ee') }, { id: 'thermodynamics', label: 'Firekeeper', needs: needs('esas') },
     { id: 'fluid-mechanics', label: 'Navigator', needs: needs('put-right') }, { id: 'eagle', label: 'Young eagle', needs: needs('mock-boards') },
+    { id: 'robot', label: 'Workbench robot', needs: needs('battles') }, { id: 'pawikan', label: 'Pawikan hatchling', needs: needs('days-studied', 2) },
+    { id: 'lineworker', label: 'Lineworker', needs: needs('ee', 2) }, { id: 'butanding', label: 'Butanding', needs: needs('esas', 2) },
+    { id: 'professor', label: 'Professor', needs: needs('topics-mastered', 2) },
 ];
 
 /** Under the name. The first is everyone's until they pick. */

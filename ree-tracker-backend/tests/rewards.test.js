@@ -44,7 +44,7 @@ describe('the list', () => {
         }
     });
     it('starts everyone with something of each kind but a frame', () => {
-        expect([BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([4, 5, 1]);
+        expect([BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([4, 9, 1]);
     });
     it('knows what it offers', () => {
         expect(isArt('art:tarsier')).toBe(true);

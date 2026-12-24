@@ -825,7 +825,7 @@ body {
   --glass-alpha: 85%;
   --glass-low: 50%;
 }
-/* Slate: fine graph paper under a cool light. */
+/* Slate: contour lines under a cool light. */
 [data-theme="slate"] body {
   --texture-glow: radial-gradient(80vmax 50vmax at 80% -10%, color-mix(in srgb, #9fc4f0 9%, transparent), transparent 70%);
   --texture-mask: url("/textures/topo.svg");
@@ -1071,9 +1071,11 @@ body {
   :root:is([data-card="flat"], [data-card="outlined"]) .card-edge { box-shadow: none; }
   :root[data-card="flat"] .surface-glass { background-color: var(--bg-surface); backdrop-filter: none; }
   :root[data-card="outlined"] .surface-glass { background-color: var(--bg-primary); backdrop-filter: none; }
-  :root[data-card="outlined"] .card-edge { border-color: color-mix(in srgb, var(--text-main) 32%, transparent); }
+  :root[data-card="outlined"] .card-edge:not(.card-interactive:is(:hover, :focus-within)) { border-color: color-mix(in srgb, var(--text-main) 32%, transparent); }
   :root[data-card="glass"]:not([data-texture="off"]) .surface-glass { --glass-alpha: var(--glass-low); --glass-blur: 18px; }
-  :root[data-card="glass"] .card-edge { --card-edge: inset 0 1px 0 color-mix(in srgb, var(--text-main) 22%, transparent); }
+  @media screen {
+    :root[data-card="glass"] .card-edge:not(.exam-environment *) { --card-edge: inset 0 1px 0 color-mix(in srgb, var(--text-main) 22%, transparent); }
+  }
   @media (forced-colors: active), print {
     .card-edge { --card-edge: 0 0 #0000; }
   }

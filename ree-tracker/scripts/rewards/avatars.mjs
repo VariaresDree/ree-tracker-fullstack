@@ -169,4 +169,110 @@ function carabao() {
   ]);
 }
 
-export const avatars = { 'mathematics': mathematician, 'thermodynamics': firekeeper, 'fluid-mechanics': navigator, 'chemistry': alchemist, 'electricity': stormcaller, 'mechanics': machinist, 'tarsier': tarsier, 'eagle': eagle, 'carabao': carabao };
+// ---------- four more people ----------
+/** Trigonometry in the field: a teal hijab and a compass pin. */
+function surveyor() {
+  const s = sheet(240, 240, 'Surveyor'); const line = '#14444e'; const hair = ['#c8fff0', '#4fc4b8', '#1f7f8c'];
+  // The hood, with an opening for the face (wound the other way, so it stays open).
+  const front = 'M50 132C44 60 82 32 120 32S196 60 190 132C192 172 170 200 120 206C70 200 48 172 50 132ZM120 72C90 72 79 94 79 122C79 150 96 170 120 175C144 170 161 150 161 122C161 94 150 72 120 72Z';
+  const fold = (pts, o = 0.5) => path(curve(pts), null, line, 1.8, ` opacity="${o}"`);
+  return s.done([backdrop(s, ['#ffe9b8', '#ffc4a0', '#7fc4b8'], [dot(184, 60, 30, '#fffbe0', null, 0, ' opacity=".9"'), path('M-6 176L44 96L88 156L132 84L186 160L214 126L250 176V240H-6Z', '#4fa69c'), path('M44 96L88 156L132 84L186 160L214 126M44 96L132 84L214 126M88 156L186 160', null, '#fff6d8', 1.8, ' opacity=".8"'), ...[[44, 96], [132, 84], [214, 126], [88, 156], [186, 160]].map(([x, y]) => dot(x, y, 4, '#fff', line, 1.8)), path('M0 196Q60 176 120 192T240 186V240H0Z', '#2f8078')]),
+  person(s, { skin: 'brown', line, hair, front, eyes: ['#0f3f4a', '#2f9ab0', '#c8fff0'], mouth: SMILE, shineAt: 56, brow: 1,
+    back: () => path('M50 132C44 60 82 32 120 32S196 60 190 132C194 184 182 214 170 236H70C58 214 46 184 50 132Z', hair[2], line, 2.6),
+    clothes: () => [path('M46 244C48 210 76 196 104 192H136C164 196 192 210 194 244Z', s.lin(['#ffe0a8', '#e8a55a']), line, 2.6), path('M66 214L78 244M174 214L162 244', null, '#a8642a', 2.4)],
+    over: [path('M66 176C84 204 156 204 174 176C184 200 176 222 150 230C120 238 84 232 70 214C62 202 62 188 66 176Z', s.lin([hair[1], hair[2]]), line, 2.6), fold([[78, 194], [112, 212], [158, 196]]), fold([[86, 210], [116, 222], [148, 214]]), fold([[64, 96], [58, 128], [66, 164]], 0.4), fold([[176, 96], [182, 128], [174, 164]], 0.4), path(curve([[74, 74], [94, 52], [118, 46]]), null, '#fff', 4, ' opacity=".6"'),
+      move(154, 214, 0, 1, [dot(0, 0, 13, s.lin([GOLD[2], GOLD[1]]), GOLD[0], 2.2), dot(0, 0, 8.6, '#eafffb', GOLD[0], 1.6), move(0, 0, 38, 1, [path('M0 -7.6L2.6 0H-2.6Z', '#e8455e'), path('M0 7.6L2.6 0H-2.6Z', '#33506a')])])] }),
+  ]);
+}
+
+/** Programming and numerical methods: headphones, a hood and too little sleep. */
+function programmer() {
+  const s = sheet(240, 240, 'Programmer'); const line = '#141c3a'; const hair = ['#8a9ac8', '#3f4a7a', '#232a52'];
+  const front = fringe([62, 132], [178, 132], 44, [[[176, 148], [162, 106]], [[150, 132], [146, 98]], [[134, 118], [122, 96]], [[104, 134], [100, 98]], [[86, 122], [78, 104]], [[62, 150], [62, 132]]]);
+  const roll = dice(29); const glyphs = range(9).flatMap((c) => range(7).map((r) => (roll() > 0.35 ? path(`M${c * 28 + 8} ${r * 34 + 18}h${f(5 + roll() * 13)}`, null, ['#5ff0c0', '#8fb8ff', '#ffe08a'][Math.floor(roll() * 3)], 4, ` opacity="${f(0.25 + roll() * 0.5)}"`) : '')));
+  return s.done([backdrop(s, ['#0f1a3a', '#1c3a5e', '#2f8a8a'], [glyphs, dot(120, 128, 96, s.rad([['#5ff0c0', 0, 0.35], ['#5ff0c0', 1, 0]]))]),
+  person(s, { skin: 'warm', line, hair, front, eyes: ['#123a4a', '#2fb89a', '#d6fff0'], mouth: CAT, shineAt: 80, shineInk: '#b8c8f0', brow: 2,
+    back: () => [path('M46 188C40 120 60 92 120 92S200 120 194 188L186 226H54Z', s.lin(['#5f6fe0', '#33408f']), line, 2.6), path('M60 122C52 62 86 42 120 42S188 62 180 122L176 160H64Z', hair[2], line, 2.6), ...[[92, 50, 74, 26, 20], [124, 44, 122, 16, 20], [152, 52, 172, 30, 20]].map(([x, y, u, v, w]) => tuft([[x, y, w], [(x + u) / 2, (y + v) / 2, w * 0.7], [u, v, 1]], hair[1], line))],
+    clothes: () => [path('M48 244C50 210 78 198 104 194H136C162 198 190 210 192 244Z', s.lin(['#6f80f0', '#3a479f']), line, 2.6), path('M78 200C92 224 148 224 162 200L170 212C152 240 88 240 70 212Z', s.lin(['#8f9cff', '#4a58b8']), line, 2.4), path('M104 224V240M136 224V240', null, '#fff', 3), dot(104, 242, 3, '#ffe08a'), dot(136, 242, 3, '#ffe08a')],
+    over: [path('M56 126C48 52 82 26 120 26S192 52 184 126', null, line, 13), path('M56 126C48 52 82 26 120 26S192 52 184 126', null, '#ff9f5a', 8), path('M66 74C76 48 96 34 118 33', null, '#ffe0b0', 3), ...[[58, 134, 1], [182, 134, -1]].map(([x, y, k]) => [path(`M${x - 12} ${y - 20}Q${x - 14} ${y - 26} ${x - 6} ${y - 26}H${x + 6}Q${x + 14} ${y - 26} ${x + 12} ${y - 20}V${y + 20}Q${x + 14} ${y + 26} ${x + 6} ${y + 26}H${x - 6}Q${x - 14} ${y + 26} ${x - 12} ${y + 20}Z`, s.lin(['#ffb87a', '#d9603a']), line, 2.6), path(`M${x - k * 4} ${y - 14}V${y + 8}`, null, '#fff2d8', 3, ' opacity=".8"')]), path('M62 158Q70 178 98 170', null, line, 5), path('M62 158Q70 178 98 170', null, '#ff9f5a', 2.4), dot(100, 169.6, 4.6, '#ff9f5a', line, 2)] }),
+  ]);
+}
+
+/** Someone who has marked a great many papers: a silver bun held by a pencil. */
+function professor() {
+  const s = sheet(240, 240, 'Professor'); const line = '#3a2f4e'; const hair = ['#ffffff', '#d4d2e4', '#9a94b8'];
+  const front = fringe([62, 126], [178, 126], 46, [[[180, 140], [168, 104]], [[150, 106], [132, 84]], [[96, 112], [82, 104]], [[60, 140], [62, 126]]]);
+  const roll = dice(37); const shelf = (y) => { let x = -4; const out = []; while (x < 240) { const w = 9 + roll() * 9; const h = 34 + roll() * 16; out.push(path(`M${f(x)} ${y}v${f(-h)}h${f(w)}v${f(h)}z`, ['#b8485a', '#d98a4a', '#4a7a9a', '#6a5a9a', '#5a9a7a'][Math.floor(roll() * 5)], '#4a2a2a', 1.4), path(`M${f(x + 2)} ${f(y - h + 8)}h${f(w - 4)}`, null, '#ffe7a6', 1.6)); x += w + 0.6; } return [out, path(`M-2 ${y}H242V${y + 8}H-2Z`, '#8a5534', '#4a2a2a', 1.8)]; };
+  return s.done([backdrop(s, ['#ffdfa8', '#d99a5a', '#8a5534'], [shelf(66), shelf(134), shelf(202), dot(120, 120, 120, s.rad([['#fff3c8', 0, 0.6], ['#fff3c8', 1, 0]]))]),
+  person(s, { skin: 'warm', line, hair, front, eyes: ['#3a2a5a', '#7a6ac0', '#ffe0c8'], mouth: SMILE, shineAt: 72, shineInk: '#ffffff', eyeSize: { w: 25, h: 26 },
+    back: () => [dot(120, 34, 26, s.rad([hair[0], hair[1], hair[2]], 0.4, 0.3, 0.85), line, 2.6), path(curve([[104, 24], [118, 18], [134, 28], [128, 44], [112, 44]]), null, line, 1.6, ' opacity=".5"'), move(120, 34, 62, 1, [path('M-3.6 -44H3.6V34L0 44L-3.6 34Z', s.lin(['#ffd75a', '#e89a2c'], 90), '#7a4312', 2.2), path('M-3.6 -44H3.6V-36H-3.6Z', '#ff8fa0', '#7a4312', 1.8), path('M-1.4 38L0 44L1.4 38Z', '#33233a')]), path('M58 124C50 62 84 42 120 42S190 62 182 124L178 158H62Z', hair[2], line, 2.6)],
+    clothes: () => [path('M48 244C50 210 78 198 104 194H136C162 198 190 210 192 244Z', s.lin(['#8a5ac0', '#54307f']), line, 2.6), path('M100 192L84 210L108 244H132L156 210L140 192L120 212Z', '#fff7ea', line, 2.4), path('M90 206L108 244M150 206L132 244', null, '#d9b8f5', 3), gem(120, 218, 9, ['#1f9488', '#7be0c8', '#f0fff8', line], [line, GOLD[1], GOLD[2]])],
+    over: [...[95, 145].map((x) => [path(`M${x - 21} 128Q${x - 22} 120 ${x - 14} 120H${x + 14}Q${x + 22} 120 ${x + 21} 128Q${x + 20} 154 ${x} 156Q${x - 20} 154 ${x - 21} 128Z`, '#fff', '#8a3a4a', 3.6, ' fill-opacity=".16"'), path(`M${x - 13} 128l7 -5`, null, '#fff', 2.6, ' opacity=".9"')]), path('M116 128Q120 124 124 128', null, '#8a3a4a', 3.4), path('M82 170q4 4 9 5M158 170q-4 4 -9 5', null, '#c98a6a', 1.8)] }),
+  ]);
+}
+
+/** Up the pole before the storm is over: a helmet with its lamp lit. */
+function lineworker() {
+  const s = sheet(240, 240, 'Lineworker'); const line = '#3f2214'; const hair = ['#a8764a', '#5f3a22', '#3a2214'];
+  const front = fringe([64, 128], [176, 128], 60, [[[176, 146], [164, 106]], [[148, 122], [138, 98]], [[122, 118], [112, 96]], [[92, 122], [82, 104]], [[64, 146], [64, 128]]]);
+  return s.done([backdrop(s, ['#33306f', '#c0567a', '#ffb45a'], [dot(120, 190, 90, s.rad([['#fff0a8', 0, 0.9], ['#ffb45a', 1, 0]])), ...[[34, 1], [206, 1]].map(([x]) => path(`M${x} 240V70M${x - 26} 92H${x + 26}M${x - 20} 118H${x + 20}`, null, '#2a1f4a', 6)), ...[92, 118].map((y) => path(`M-10 ${y + 8}Q34 ${y + 22} 60 ${y}M8 ${y}Q120 ${y + 44} 232 ${y}`, null, '#2a1f4a', 2.2)), ...[[70, 34, 5], [168, 26, 6], [120, 14, 4]].map((d) => spark(...d, '#ffe7a6'))]),
+  person(s, { skin: 'brown', line, hair, front, eyes: ['#4a2410', '#c0702a', '#ffe08a'], mouth: GRIN, shineAt: 84, brow: -3,
+    back: () => [path('M60 122C54 70 86 50 120 50S186 70 180 122L178 168Q160 172 150 160H90Q80 172 62 168Z', hair[2], line, 2.6), tuft([[66, 150, 20], [56, 176, 18], [62, 204, 1]], hair[1], line), tuft([[174, 150, 20], [184, 176, 18], [178, 204, 1]], hair[1], line)],
+    clothes: () => [path('M48 244C50 210 78 198 104 194H136C162 198 190 210 192 244Z', s.lin(['#4a6ab8', '#2a3a78']), line, 2.6), path('M72 206L92 199L100 244H74ZM168 206L148 199L140 244H166Z', s.lin(['#ffd75a', '#f08a2c']), line, 2.4), path('M76 224H98M142 224H164', null, '#fff', 5), path('M104 194L120 210L136 194L142 202L126 218H114L98 202Z', '#7f9ae8', line, 2.2)],
+    over: [path('M52 100C50 44 82 18 120 18S190 44 188 100Z', s.lin(['#fff0a0', '#ffc93c', '#e8902a']), line, 3), path('M104 20Q108 60 106 96M136 20Q132 60 134 96', null, line, 2, ' opacity=".45"'), path('M44 98Q120 78 196 98Q202 112 192 114Q120 92 48 114Q38 112 44 98Z', s.lin(['#ffe07a', '#e8902a']), line, 2.8), path('M66 78C68 52 82 36 98 30', null, '#fff', 5, ' opacity=".85"'), glow(s, 120, 62, 40, '#fffbe0', 0.95), dot(120, 62, 15, '#4a4a6a', line, 2.6), dot(120, 62, 10, s.rad(['#ffffff', '#fff6b0', '#ffd75a']), line, 1.8), path('M62 116Q66 172 104 182M178 116Q174 172 136 182', null, '#33233a', 4)] }),
+  ]);
+}
+
+// ---------- five more companions ----------
+/** A pawikan hatchling, on its way down the beach. */
+function pawikan() {
+  const s = sheet(240, 240, 'Pawikan hatchling'); const line = '#1d4a4a'; const skin = s.span(['#c9f7bd', '#5cc795'], 120, 60, 120, 200);
+  return s.done([backdrop(s, ['#8fe6ff', '#4fb8ee', '#2f7fd0'], [path('M0 150Q40 134 80 148T160 146T240 140V240H0Z', '#2a6fc0'), path('M0 150Q40 134 80 148T160 146T240 140', null, '#fff', 4), path('M0 206Q80 184 160 200T240 194V240H0Z', '#ffe0a8'), path('M0 206Q80 184 160 200T240 194', null, '#fffbe6', 5), ...[[30, 50, 8], [206, 40, 10], [196, 96, 5], [36, 108, 5]].map(([x, y, r]) => [dot(x, y, r, '#fff', '#fff', 1.6, ' fill-opacity=".25"'), dot(x - r * 0.35, y - r * 0.35, r * 0.24, '#fff')])]),
+    ...[-1, 1].map((k) => path(`M${120 + k * 56} 176Q${120 + k * 104} 162 ${120 + k * 112} 204Q${120 + k * 88} 220 ${120 + k * 54} 208Z`, skin, line, 3)), path('M48 206C44 150 78 124 120 124S196 150 192 206Q120 234 48 206Z', s.lin(['#ffe7a0', '#f2a944', '#c96a34']), '#6a2e24', 3.2), path('M120 126V222M84 138L96 176L70 214M156 138L144 176L170 214M96 176H144', null, '#9a4a2b', 2.6), path('M62 176Q68 148 94 138', null, '#fff8d8', 4), 
+    path('M120 38C164 38 184 70 182 104C180 142 152 160 120 160S60 142 58 104C56 70 76 38 120 38Z', skin, line, 3), path('M96 48Q100 62 92 72M120 42V62M144 48Q140 62 148 72M106 78Q120 72 134 78', null, '#3aa67a', 3), eye(s, 90, 106, ['#0f3a5a', '#2f8ad0', '#c8fff0'], line, -1, { w: 34, h: 40 }), eye(s, 150, 106, ['#0f3a5a', '#2f8ad0', '#c8fff0'], line, 1, { w: 34, h: 40 }), path('M112 132Q120 139 128 132', null, line, 2.8), dot(114, 122, 1.8, line), dot(126, 122, 1.8, line), oval(70, 132, 11, 6, '#ff9f9a', null, 0, 0, ' opacity=".7"'), oval(170, 132, 11, 6, '#ff9f9a', null, 0, 0, ' opacity=".7"'), path(curve([[76, 68], [90, 52], [110, 46]]), null, '#fff', 4, ' opacity=".7"'),
+  ]);
+}
+
+/** A butanding: spots like a night sky, and no hurry at all. */
+function butanding() {
+  const s = sheet(240, 240, 'Butanding'); const line = '#152a5a'; const roll = dice(61); const body = s.span(['#7fa0f0', '#3a55b0', '#2a3a86'], 120, 40, 120, 190);
+  const head = 'M22 122C24 66 66 44 120 44S216 66 218 122C218 164 176 186 120 186S22 164 22 122Z';
+  return s.done([backdrop(s, ['#5fd0f5', '#2a80d0', '#163a86'], [path('M60 0L20 240H70L96 0ZM150 0L140 240H190L176 0Z', '#fff', null, 0, ' opacity=".12"'), ...[[34, 40, 8], [208, 54, 10], [186, 24, 5], [24, 84, 4], [218, 96, 4]].map(([x, y, r]) => [dot(x, y, r, '#fff', '#fff', 1.6, ' fill-opacity=".22"'), dot(x - r * 0.35, y - r * 0.35, r * 0.24, '#fff')])]),
+    path('M120 40Q124 10 148 6Q144 30 150 48Z', body, line, 3), ...[-1, 1].map((k) => path(`M${120 + k * 70} 160Q${120 + k * 118} 176 ${120 + k * 116} 218Q${120 + k * 78} 214 ${120 + k * 52} 184Z`, body, line, 3)), path('M56 170C60 210 84 244 120 244S180 210 184 170Z', '#eaf4ff', line, 3), path(head, body, line, 3.2), s.clip(`<path d="${head}"/>`)([path('M10 144Q120 112 230 144V200H10Z', '#eaf4ff'), ...range(40).map(() => { const [x, y] = [24 + roll() * 192, 46 + roll() * 66]; return dot(x, y, 2 + roll() * 2.6, '#dff0ff', null, 0, ' opacity=".85"'); })]), path('M10 144', null), path('M46 146Q120 124 194 146Q190 170 120 172T46 146Z', '#7a2f5a', line, 2.8), path('M58 152Q120 138 182 152Q176 164 120 165T58 152Z', '#ff9fb0'),
+    ...[[54, 122, -1], [186, 122, 1]].map(([x, y, k]) => [dot(x, y, 13, '#fff', line, 2.6), dot(x + k * -1.5, y + 1, 9, '#152a5a'), dot(x - 4, y - 4, 3.4, '#fff'), dot(x + 3, y + 4, 1.6, '#8fd8ff')]), oval(78, 134, 10, 5, '#ff9fb0', null, 0, 0, ' opacity=".7"'), oval(162, 134, 10, 5, '#ff9fb0', null, 0, 0, ' opacity=".7"'), path(curve([[46, 88], [70, 66], [104, 56]]), null, '#fff', 4.4, ' opacity=".6"'),
+  ]);
+}
+
+/** A street cat who adopted the workshop. */
+function puspin() {
+  const s = sheet(240, 240, 'Workshop cat'); const line = '#4a2a1c'; const fur = s.span(['#ffd9a0', '#f0a050'], 120, 50, 120, 200); const ear = (k) => { const m = (v) => 120 + k * v; return [path(`M${m(26)} 62L${m(70)} 12Q${m(82)} 50 ${m(72)} 96Z`, fur, line, 3), path(`M${m(42)} 62L${m(66)} 32Q${m(70)} 56 ${m(66)} 82Z`, '#ff9fa8')]; };
+  return s.done([backdrop(s, ['#8fd8c8', '#d6f0b8', '#fff0c0'], [path(poly(range(44).map((i) => at(52, 74, i % 4 < 2 ? 46 : 37, i * 8.18))), '#fff', null, 0, ' opacity=".45"'), dot(52, 74, 16, '#a8e0c8'), path(poly(range(36).map((i) => at(206, 128, i % 4 < 2 ? 34 : 27, i * 10))), '#fff', null, 0, ' opacity=".4"'), dot(206, 128, 11, '#d6f0b8')]),
+    path('M62 244C58 196 86 178 120 178S182 196 178 244Z', fur, line, 3), path('M96 244C94 212 106 196 120 196S146 212 144 244Z', '#fff6e4'), ear(-1), ear(1), path('M120 46C168 46 190 80 188 116C186 156 156 176 120 176S54 156 52 116C50 80 72 46 120 46Z', fur, line, 3), path('M120 48L112 78L120 72L128 78ZM96 52L94 74M144 52L146 74M54 108L76 112M56 126L76 124M186 108L164 112M184 126L164 124', '#c9682a', '#c9682a', 5), path('M86 146Q104 126 120 138Q136 126 154 146Q152 172 120 174T86 146Z', '#fff6e4'),
+    eye(s, 90, 116, ['#1f4a2a', '#5fc05a', '#f0ffb0'], line, -1, { w: 32, h: 36 }), eye(s, 150, 116, ['#1f4a2a', '#5fc05a', '#f0ffb0'], line, 1, { w: 32, h: 36 }), path('M112 140H128L120 149Z', '#ff8f9a', line, 2), path('M120 149V154M120 154Q111 163 103 156M120 154Q129 163 137 156', null, line, 2.8), path('M78 146L46 140M78 154L48 158M162 146L194 140M162 154L192 158', null, line, 1.8),
+    path('M52 84Q120 50 188 84L186 96Q120 64 54 96Z', '#5a4a7a', line, 2.4), ...[[90, 72, -12], [150, 72, 12]].map(([x, y, t]) => move(x, y, t, 1, [oval(0, 0, 23, 15.6, s.lin([GOLD[2], GOLD[1], '#b8682a']), line, 2.6), oval(0, 0, 17, 10.4, s.lin(['#c8f6ff', '#4fb0e0', '#2a5aa8']), line, 2), path('M-10 -2Q-6 -7 1 -7', null, '#fff', 2.4)])), path('M78 186Q120 212 162 186L166 200Q120 226 74 200Z', s.lin(['#5f9af0', '#2a4ac0']), '#15286a', 2.6), dot(120, 212, 9, s.lin([GOLD[2], GOLD[1]]), GOLD[0], 2.2), path('M112 212H128', null, GOLD[0], 1.8),
+  ]);
+}
+
+/** An aspin on his first day at the substation. */
+function aspin() {
+  const s = sheet(240, 240, 'Site dog'); const line = '#4a2c20'; const coat = s.span(['#e8b888', '#b87848'], 120, 60, 120, 200);
+  const ear = (k) => { const m = (v) => 120 + k * v; return path(`M${m(56)} 76C${m(84)} 60 ${m(104)} 78 ${m(102)} 112C${m(100)} 138 ${m(84)} 146 ${m(74)} 134C${m(68)} 118 ${m(64)} 104 ${m(54)} 96Z`, s.lin(['#a8683c', '#7a4628']), line, 3); };
+  return s.done([backdrop(s, ['#7fd0ff', '#c8ecff', '#fff3c8'], [path('M0 190L40 150H90L120 176L160 140H210L240 172V240H0Z', '#9fd0a8'), ...[[28, 0.8], [212, 0.9]].map(([x, k]) => move(x, 176, 0, k * 1.6, path('M-9 0L-3 -44L-2 -62H2L3 -44L9 0M-7.6 -10H7.6L-5.6 -25H5.6L-3.8 -40H3.8M-15 -44H15L3 -50H-3ZM-12 -54H12L2 -60H-2Z', null, '#5d7fa8', 1.6))), path('M0 204Q80 188 150 202T240 198V240H0Z', '#6fbf7a')]),
+    path('M58 244C54 200 84 178 120 178S186 200 182 244Z', coat, line, 3), path('M92 244C90 212 104 196 120 196S150 212 148 244Z', '#fff2dc'), ear(-1), ear(1), path('M120 58C162 58 182 88 178 122C174 160 150 184 120 184S66 160 62 122C58 88 78 58 120 58Z', coat, line, 3), path('M110 60Q106 104 92 130Q88 172 120 182Q152 172 148 130Q134 104 130 60Z', '#fff2dc'), path('M118 176Q112 200 122 204Q132 200 126 176Z', '#ff8f9a', '#a83a4a', 2.2),
+    eye(s, 90, 120, ['#3a1f14', '#8a5030', '#ffd9a0'], line, -1, { w: 30, h: 34 }), eye(s, 150, 120, ['#3a1f14', '#8a5030', '#ffd9a0'], line, 1, { w: 30, h: 34 }), path('M106 144Q120 134 134 144Q134 156 120 160Q106 156 106 144Z', '#3a2430', line, 2), oval(114, 144, 4, 2.4, '#fff', null, 0, -14, ' opacity=".9"'), path('M120 160V168M120 168Q108 182 96 172M120 168Q132 182 144 172', null, line, 2.8), oval(72, 146, 10, 5.4, '#ff9f8a', null, 0, 0, ' opacity=".6"'), oval(168, 146, 10, 5.4, '#ff9f8a', null, 0, 0, ' opacity=".6"'),
+    path('M62 82C62 34 90 20 120 20S178 34 178 82Z', s.lin(['#ffffff', '#ffd75a', '#f0962c']), line, 3), path('M52 82Q120 62 188 82Q194 94 184 96Q120 78 56 96Q46 94 52 82Z', s.lin(['#ffe07a', '#e8902a']), line, 2.8), path('M108 21V70M132 21V70', null, line, 2, ' opacity=".4"'), path('M72 64Q76 42 92 33', null, '#fff', 4.6, ' opacity=".9"'), path('M122 34L112 52H119L115 66L130 47H122Z', '#e8455e', '#7a1830', 1.6), path('M76 192Q120 216 164 192L167 205Q120 230 73 205Z', s.lin(['#ff7a5a', '#c9303e']), '#6a1a2c', 2.6),
+  ]);
+}
+
+/** Built from spare parts, and very pleased about it. */
+function robot() {
+  const s = sheet(240, 240, 'Workbench robot'); const line = '#26305e'; const shell = s.span(['#ffffff', '#cfdcf8', '#8fa4dc'], 80, 50, 160, 190); const gold = s.lin([GOLD[2], GOLD[1], '#c9762b'], 20);
+  const lens = (x) => [dot(x, 118, 27, gold, line, 2.8), dot(x, 118, 21, s.rad([['#eafffb', 0], ['#5fe0e8', 0.45], ['#1f6ac0', 1]], 0.45, 0.65, 0.75), line, 2.4), dot(x, 120, 9, '#16285e'), dot(x - 8, 109, 6.4, '#fff'), dot(x + 8, 127, 3, '#fff')];
+  return s.done([backdrop(s, ['#3a2a7a', '#8a4fb8', '#ff9fa8'], [path(range(9).map((i) => `M${i * 30} 0V240M0 ${i * 30}H240`).join(''), null, '#fff', 1, ' opacity=".12"'), ...[[34, 52, 8], [206, 40, 7], [214, 150, 5], [22, 140, 5]].map((d) => spark(...d, '#ffe7a6'))]),
+    path('M58 244V218Q58 196 82 194H158Q182 196 182 218V244Z', shell, line, 3), path('M94 206H146V244H94Z', '#33408f', line, 2.4), path(curve(range(14).map((i) => [98 + i * 3.4, 226 + 9 * Math.sin(i * 0.96)])), null, '#8ff0d0', 3), path('M106 178H134V198H106Z', '#7a86b8', line, 2.6), path('M106 185H134M106 191H134', null, line, 1.6),
+    path('M120 44V22', null, line, 6), path('M120 44V22', null, '#cfdcf8', 2.6), glow(s, 120, 17, 24, '#ffe07a', 0.95), dot(120, 17, 8, s.rad(['#fff', '#ffe07a', '#f0902c'], 0.4, 0.3, 0.8), line, 2.4), ...[[44, -1], [196, 1]].map(([x, k]) => [path(`M${x - 10} 96H${x + 10}V146H${x - 10}Z`, gold, line, 2.8), path(`M${x - 10} 108H${x + 10}M${x - 10} 121H${x + 10}M${x - 10} 134H${x + 10}`, null, line, 1.8), dot(x + k * 12, 121, 5, '#ff8f9a', line, 2)]),
+    path('M78 48H162Q188 48 188 76V152Q188 180 162 180H78Q52 180 52 152V76Q52 48 78 48Z', shell, line, 3.2), path('M66 82Q70 60 92 58', null, '#fff', 6), path('M68 90H172Q178 90 178 98V142Q178 150 172 150H68Q62 150 62 142V98Q62 90 68 90Z', '#3f4c94', line, 2.6), lens(92), lens(148), path('M98 164Q120 176 142 164', null, line, 3.6), oval(72, 162, 9, 5, '#ff8f9a', null, 0, 0, ' opacity=".7"'), oval(168, 162, 9, 5, '#ff8f9a', null, 0, 0, ' opacity=".7"'), ...[[64, 62], [176, 62], [64, 168], [176, 168]].map(([x, y]) => dot(x, y, 2.6, '#7a86b8', line, 1.2)), path('M112 60L104 74H112L108 84L122 68H114Z', '#ffc93c', '#7a4312', 1.6),
+  ]);
+}
+
+export const avatars = { 'mathematics': mathematician, 'thermodynamics': firekeeper, 'fluid-mechanics': navigator, 'chemistry': alchemist, 'electricity': stormcaller, 'mechanics': machinist, 'tarsier': tarsier, 'eagle': eagle, 'carabao': carabao, surveyor, programmer, professor, lineworker, pawikan, butanding, puspin, aspin, robot };

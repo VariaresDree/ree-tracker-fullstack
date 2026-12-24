@@ -22,7 +22,7 @@ export default function Avatar({ name, avatar, className = '' }) {
   return (
     <span
       aria-hidden="true"
-      className={`${shape} ${tint ? '' : 'bg-gradient-to-tr from-[var(--accent)] to-[var(--accent-signal)]'} flex items-center justify-center text-white font-bold text-sm`}
+      className={`${shape} ${tint ? '' : 'bg-gradient-to-tr from-[var(--accent)] to-[var(--accent-signal)]'} flex items-center justify-center ${tint ? 'text-white' : 'text-[var(--on-accent)]'} font-bold text-sm`}
       style={tint ? { background: `linear-gradient(45deg, ${tint[0]}, ${tint[1]})` } : undefined}
     >
       {(name || 'R').trim().charAt(0).toUpperCase() || 'R'}

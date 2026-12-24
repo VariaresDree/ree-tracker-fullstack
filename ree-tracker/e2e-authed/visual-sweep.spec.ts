@@ -7,7 +7,7 @@ import { signIn } from './helpers';
 // Writes test-results/visual-sweep/<width>/<theme>-<screen>.png (the login
 // screen first, signed out).
 
-const THEMES = ['Original', 'Light', 'Midnight', 'Paper', 'Cyberpunk', 'Retrowave', 'Forest', 'Ocean', 'Sakura', 'Phosphor', 'Organs', 'Math', 'Electrical'];
+const THEMES = ['Original', 'Light', 'Midnight', 'Paper', 'Cyberpunk', 'Retrowave', 'Forest', 'Ocean', 'Sakura', 'Phosphor', 'Organs', 'Math', 'Electrical', 'Slate', 'Grid dusk', 'High contrast'];
 const SCREENS: Record<string, string> = {
   today: '/',
   practice: '/practice',

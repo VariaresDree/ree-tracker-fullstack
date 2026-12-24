@@ -17,7 +17,7 @@ describe('Settings › Look', () => {
     const { setTheme, container } = show();
     const themes = within(screen.getByRole('radiogroup', { name: 'Theme' }));
     expect(themes.getAllByRole('radio')).toHaveLength(THEMES.length);
-    expect(themes.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Dark', 'Light', 'Colourful']);
+    expect(['Dark', 'Light', 'Colourful'].map((name) => within(themes.getByRole('group', { name })).getAllByRole('radio').length)).toEqual([4, 4, 8]);
     expect(themes.getByRole('radio', { name: 'Original' })).toBeChecked();
     expect(themes.getByRole('radio', { name: 'Ocean' }).querySelector('[data-theme="ocean"]')).not.toBeNull();
     fireEvent.click(themes.getByRole('radio', { name: 'High contrast' }));
@@ -33,6 +33,25 @@ describe('Settings › Look', () => {
     expect(setLook).toHaveBeenCalledWith({ background: 'capiz', vars: BACKGROUNDS.find((b) => b.id === 'capiz').vars });
     fireEvent.click(patterns.getByRole('radio', { name: /The theme’s own/ }));
     expect(setLook).toHaveBeenLastCalledWith({ background: null, vars: null });
+  });
+
+  it('is one stop for the Tab key, and the arrows move and pick', () => {
+    const { setTheme } = show({ theme: 'midnight' });
+    const themes = within(screen.getByRole('radiogroup', { name: 'Theme' })).getAllByRole('radio');
+    expect(themes.filter((r) => r.tabIndex === 0).map((r) => r.textContent)).toEqual(['Midnight']);
+    themes[1].focus();
+    fireEvent.keyDown(themes[1], { key: 'ArrowRight' });
+    expect(themes[2]).toHaveFocus();
+    expect(setTheme).toHaveBeenLastCalledWith('slate');
+    themes[0].focus();
+    fireEvent.keyDown(themes[0], { key: 'ArrowLeft' });
+    expect(themes.at(-1)).toHaveFocus();
+  });
+
+  it('High contrast has no pattern to pick, and says why', () => {
+    show({ theme: 'contrast' });
+    expect(screen.getByText(/High contrast keeps the page plain/)).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Pattern' })).toBeNull();
   });
 
   it('strength and card style, and what Glass can’t do', () => {

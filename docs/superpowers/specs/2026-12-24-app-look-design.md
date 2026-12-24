@@ -13,7 +13,7 @@ screens) touches every page, so it gets its own pull request.
 - **Strength:** Off, Soft or Clear. Clear is today's level and Soft is half of it. Measured first: ten of the thirteen themes have
   no room for a stronger pattern before small text on the page falls under 4.5:1, so there is no stronger setting.
 - **Card style:** Standard, Flat (solid, no shadow), Outlined (the page's colour and a firm line) or Glass (more see-through), seen
-  at once on the page you're on. Glass goes as far as each theme allows; Cyberpunk, Sakura and Math allow almost none, and the choice says so.
+  at once on the page you're on. Glass goes as far as each theme allows; Cyberpunk, Sakura and Math allow almost none, and the choice says so. High contrast shows no pattern at all.
 
 ## Admin › Learners › Badges
 

@@ -20,7 +20,7 @@ function Row({ badge: b, levels }) {
       </div>
       <p className="shrink-0 text-right text-sm text-textMain tabular-nums">
         {people(b.reached[0])}
-        {top > 1 && <span className="block text-xs text-muted2">{b.reached.slice(1, top).map((n, i) => `${n} at ${levels[i + 1]}`).join(', ')}</span>}
+        {top > 1 && <span className="block text-xs text-muted2">{b.reached.slice(1, top).map((n, i) => `${n} reached ${levels[i + 1]}`).join(', ')}</span>}
       </p>
     </li>
   );
