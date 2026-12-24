@@ -68,7 +68,8 @@ with its [art direction](design/rewards/README.md). Phase 1,
 [where others see them, the new-badge card and badges the reviewer gives](superpowers/specs/2026-12-24-rewards-shown-design.md), is live (#478).
 Six more banners and nine more pictures are live too (#479). Phase 4,
 [backgrounds, card styles and themes](superpowers/specs/2026-12-24-app-look-design.md), is live (#480). Phase 5,
-[one set of titles, buttons and empty screens](superpowers/specs/2026-12-24-one-set-design.md) (B3 and B5 above too), is built.
+[one set of titles, buttons and empty screens](superpowers/specs/2026-12-24-one-set-design.md) (B3 and B5 above too), is live (#481).
+The plan is complete.
 
 ## Owner's list
 

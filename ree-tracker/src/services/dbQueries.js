@@ -638,6 +638,8 @@ export const fetchAnalyticsDeep = async (type) => safeApiRequest(`/api/analytics
 
 export const fetchPendingExplanations = async () => safeApiRequest('/api/questions/explanations/pending', 'GET', null, null);
 export const updateExplanationStatus = async (questionId, status) => apiRequest(`/api/questions/${questionId}/explanation-status`, 'PUT', { status });
+// Undo of a rejection: the text goes back, waiting for review again.
+export const restoreExplanation = async (questionId, text) => apiRequest(`/api/questions/${questionId}/cache`, 'PUT', { fixedExplanation: text });
 // Batched "Accept All" over the pending explanations page; server touches only
 // still-PENDING rows and audit-logs each approval. { approved, failed } shape.
 export const bulkApproveExplanations = async (ids) => apiRequest('/api/questions/explanations/approve-bulk', 'POST', { ids });

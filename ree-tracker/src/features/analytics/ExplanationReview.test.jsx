@@ -1,12 +1,16 @@
 // Admin › Explanation review: the queue loads as skeleton cards (it was a
 // spinner), and an empty queue is an empty state with Refresh.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Toaster } from 'react-hot-toast';
 
 const fetchPendingExplanations = vi.fn();
+const updateExplanationStatus = vi.fn(() => Promise.resolve({}));
+const restoreExplanation = vi.fn(() => Promise.resolve({}));
 vi.mock('../../services/dbQueries', () => ({
   fetchPendingExplanations: (...a) => fetchPendingExplanations(...a),
-  updateExplanationStatus: vi.fn(),
+  updateExplanationStatus: (...a) => updateExplanationStatus(...a),
+  restoreExplanation: (...a) => restoreExplanation(...a),
   bulkApproveExplanations: vi.fn(),
 }));
 vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
@@ -39,5 +43,19 @@ describe('ExplanationReview', () => {
     fetchPendingExplanations.mockResolvedValueOnce({ items: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Nothing waiting for review')).toBeInTheDocument();
+  });
+
+  it('a rejected explanation can be put back, in the list and for learners', async () => {
+    const q = { id: 'q1', subject: 'EE', subtopic: 'DC Circuits', text: 'Find V.', fixedExplanation: 'V = IR', explanationStatus: 'PENDING' };
+    fetchPendingExplanations.mockResolvedValueOnce({ items: [q] });
+    render(<><ExplanationReview /><Toaster /></>);
+    fireEvent.click(await screen.findByText('Find V.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(await screen.findByText('Nothing waiting for review')).toBeInTheDocument();
+    expect(updateExplanationStatus).toHaveBeenCalledWith('q1', 'REJECTED');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(restoreExplanation).toHaveBeenCalledWith('q1', 'V = IR'));
+    expect(await screen.findByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
 });
