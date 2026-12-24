@@ -21,11 +21,12 @@ export const nameOf = (piece) => (piece.level ? `${piece.label}, ${LEVELS[piece.
 export const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 // What a level of a badge brings: the change to make to a profile, and its name in a sentence.
+// Pictures last: they are the one piece not worn in a tap (NewBadgeCard).
 const BRINGS = [
   [FRAMES, (p) => ({ frame: p.id }), (p) => `the ${p.label} frame`],
   [BANNERS, (p) => ({ banner: p.id }), (p) => `the banner ${p.label}`],
-  [ART, (p) => ({ avatar: `art:${p.id}` }), (p) => `the picture ${p.label}`],
   [TITLES, (p) => ({ title: p.id }), (p) => `the title ${p.label}`],
+  [ART, (p) => ({ avatar: `art:${p.id}` }), (p) => `the picture ${p.label}`],
 ];
 /** What a badge's new levels unlock, the highest first and a frame before the rest: { change, text }, or null. */
 export function unlocks({ id, level, newLevels = 1 }) {
