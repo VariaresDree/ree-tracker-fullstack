@@ -18,6 +18,8 @@ export const SCREENS = [
   ...tabs('/exams', ['mock', 'assigned', 'gauntlet', 'battles', 'rankings', 'history', 'paper']),
   ...tabs('/leaderboard', ['today', 'week', 'overall']),
   ...tabs('/progress', ['overview', 'topics', 'topics&view=syllabus', 'weak-spots', 'weak-spots&view=confidence', 'habits', 'plan']),
+  '/library',
+  '/library?q=power',
   ...tabs('/library', ['handouts', 'files', 'quizzes', 'lessons', 'formulas', 'conversion', 'notebook', 'bookmarks']),
   '/account',
   ...['profile', 'appearance', 'notifications', 'offline', 'data', 'security'].map((section) => `/account#${section}`),

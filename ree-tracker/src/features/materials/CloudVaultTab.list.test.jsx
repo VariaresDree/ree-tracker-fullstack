@@ -45,6 +45,7 @@ vi.mock('../shared-quizzes/AdminQuizFiles', () => ({
 }));
 
 const { default: CloudVaultTab } = await import('./CloudVaultTab');
+const { __resetHandoutsSeen } = await import('./handoutsSeen');
 const show = (props = {}) => render(<CloudVaultTab currentUser={{ uid: 'u1' }} isAdmin={false} onViewMaterial={vi.fn()} {...props} />);
 
 beforeEach(() => {
@@ -101,6 +102,33 @@ describe('the handouts list', () => {
     second.unmount();
     render(<CloudVaultTab currentUser={{ uid: 'other' }} isAdmin={false} onViewMaterial={vi.fn()} />);
     expect(screen.queryByRole('region', { name: 'Recently opened' })).not.toBeInTheDocument();
+  });
+});
+
+describe('what came since the last visit', () => {
+  beforeEach(() => { __resetHandoutsSeen(); localStorage.setItem('ree.handouts.seen.u1', '2026-01-02T00:00:00.000Z'); });
+
+  it('is listed first, from every folder, and stays marked while the app is open', () => {
+    const first = show();
+    const fresh = within(screen.getByRole('region', { name: 'New since your last visit' }));
+    expect(fresh.getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Core losses']);
+    expect(localStorage.getItem('ree.handouts.seen.u1')).toBe('2026-01-03'); // the newest in the list
+    first.unmount();
+    show();
+    fireEvent.change(screen.getByLabelText('Search handouts'), { target: { value: 'core' } });
+    expect(screen.getByText('New')).toBeInTheDocument();
+  });
+
+  it('one handout opened from elsewhere is remembered, and the others stay new', () => {
+    show({ openMaterialId: 'm1' });
+    expect(localStorage.getItem('ree.handouts.seen.u1')).toBe('2026-01-02T00:00:00.000Z');
+    expect(JSON.parse(localStorage.getItem('ree.handouts.last.u1'))).toEqual({ id: 'm1', name: 'Top notes' });
+  });
+
+  it('isn’t shown to the admin, who put it there', () => {
+    show({ isAdmin: true });
+    expect(screen.queryByRole('region', { name: 'New since your last visit' })).toBeNull();
+    expect(localStorage.getItem('ree.handouts.seen.u1')).toBe('2026-01-02T00:00:00.000Z');
   });
 });
 

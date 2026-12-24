@@ -338,6 +338,7 @@ async function bootstrap() {
     app.use('/api/user', require('./src/routes/userReportRoutes'));
     app.use('/api/user', require('./src/routes/mistakeRoutes'));
     app.use('/api/user', require('./src/routes/noteRoutes'));
+    app.use('/api/user', require('./src/routes/libraryRoutes'));
     app.use('/api/user', require('./src/routes/cardReviewRoutes'));
     app.use('/api/user', require('./src/routes/focusRoutes'));
     app.use('/api/user', require('./src/routes/printedSetRoutes'));
