@@ -107,13 +107,13 @@ export default function ProfilePage() {
       <div className={changed ? 'sticky z-20 bottom-[calc(var(--bottom-bar-h,0px)+var(--fab-space,0px)+0.5rem)] flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 bg-surface border border-border2 rounded-[var(--radius-lg)] shadow-lg' : 'sr-only'}>
         {changed && <FramedAvatar name={name} avatar={picks.avatar} frame={picks.frame} className="size-16 -my-1" />}
         <p role="status" className={cn('flex-1 text-sm text-textMain', waiting ? 'min-w-40' : 'min-w-20')}>
-          {changed && (waiting ? `Needs ${needText(waiting.needs, badges)}. ${leftText(waiting.needs, badges)}.` : 'Not saved yet.')}
+          {changed && (waiting ? [`Needs ${needText(waiting.needs, badges)}`, leftText(waiting.needs, badges)].filter(Boolean).map((x) => `${x}.`).join(' ') : 'Not saved yet.')}
         </p>
         {changed && (
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" disabled={saving} onClick={settle}>Undo</Button>
             {waiting
-              ? <Button size="sm" variant="secondary" as={Link} to={badges.find((b) => b.id === waiting.needs.badge).to}>Earn it</Button>
+              ? <Button size="sm" variant="secondary" as={Link} to={badges.find((b) => b.id === waiting.needs.badge)?.to ?? '/progress?tab=achievements'}>Earn it</Button>
               : <Button size="sm" onClick={save} loading={saving} disabled={saving}>Save</Button>}
           </div>
         )}

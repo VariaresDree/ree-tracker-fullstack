@@ -40,6 +40,9 @@ const rowOf = (r) => ({
   rank: r.rank,
   name: r.displayName,
   avatar: r.avatar,
+  frame: r.frame,
+  banner: r.banner,
+  badge: r.badge,
   main: r.score,
   unit: 'score',
   detail: r.streak > 0 ? <Streak row={r} /> : null,
@@ -122,10 +125,10 @@ export default function OverallTab({ onPresence }) {
           <p className="text-sm text-muted2 -mt-1">A place comes after {RANKED_MIN} different questions.</p>
           <ul className="flex flex-col gap-2">
             {provisional.map((p) => (
-              <RankRow key={p.uid} uid={p.uid} name={p.displayName} avatar={p.avatar} onOpen={setOpenUid} main={p.items ?? Math.max(0, RANKED_MIN - p.needed)} unit={`of ${RANKED_MIN}`} presence={p.presence} me={p.uid === uid} />
+              <RankRow key={p.uid} uid={p.uid} name={p.displayName} avatar={p.avatar} frame={p.frame} badge={p.badge} onOpen={setOpenUid} main={p.items ?? Math.max(0, RANKED_MIN - p.needed)} unit={`of ${RANKED_MIN}`} presence={p.presence} me={p.uid === uid} />
             ))}
           </ul>
-          {opened && <ProfileCard uid={opened.uid} name={opened.displayName} avatar={opened.avatar} onClose={() => setOpenUid(null)} />}
+          {opened && <ProfileCard uid={opened.uid} name={opened.displayName} avatar={opened.avatar} frame={opened.frame} onClose={() => setOpenUid(null)} />}
         </section>
       )}
     </div>

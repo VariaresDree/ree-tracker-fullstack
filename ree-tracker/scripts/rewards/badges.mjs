@@ -7,10 +7,10 @@ const LINE = '#33206f';
 // line, dark, mid, light, and the disc's glow
 const METAL = [
   ['#5a2618', '#a9552f', '#dd8c58', '#ffd9b8', '#ffb98a'], ['#38425c', '#7f8fae', '#c3cfe4', '#ffffff', '#bcd4ff'],
-  ['#7a4312', '#d48a24', '#f8c554', '#fff3c2', '#ffd36b'], ['#2c1c6e', '#6a4df0', '#a98bff', '#f6e6ff', '#9fd8ff'], ['#134e4a', '#1f9488', '#7be0c8', '#f0fff8', '#a8ffe0'],
+  ['#7a4312', '#d48a24', '#f8c554', '#fff3c2', '#ffd36b'], ['#2c1c6e', '#6a4df0', '#a98bff', '#f6e6ff', '#9fd8ff'], ['#134e4a', '#1f9488', '#7be0c8', '#f0fff8', '#a8ffe0'], ['#5a1a4a', '#c0407a', '#ff9fc0', '#fff0f6', '#ffd0e4'],
 ];
 
-/** The setting: a rimmed disc, then wings, gems and crystals as the level rises. `level` 5 is a single badge's. */
+/** The setting: a rimmed disc, then wings, gems and crystals as the level rises. `level` 5 is a single badge's, 6 one the reviewer gave. */
 function setting(s, level, inner) {
   const [line, dark, mid, light, lamp] = METAL[level - 1]; const metal = s.lin([light, mid, dark], 25); const deep = s.lin([mid, dark], 25);
   const wing = (k, n, long, w) => range(n).map((i) => { const a = k * (104 + i * 17); return path(brush([[...at(100, 100, 58, a), w * 0.5], [...at(100, 100, 58 + long * 0.5 * (1 - i * 0.16), a - k * 7), w], [...at(100, 100, 58 + long * (1 - i * 0.16), a - k * 20), 0.5]]), i % 2 ? deep : metal, line, 2); }).reverse();
@@ -18,6 +18,7 @@ function setting(s, level, inner) {
     level >= 3 && level < 5 ? glow(s, 100, 100, 98, lamp, 0.55) : '',
     level === 4 ? [[-58, 34], [-36, 42], [36, 42], [58, 34], [-80, 24], [80, 24]].map(([a, l]) => shard(...at(100, 100, 56, a), l, l * 0.46, a, ['#4a5cf0', '#8fb8ff', '#f2fbff', line])) : '',
     level === 2 ? [wing(1, 2, 24, 11), wing(-1, 2, 24, 11)] : level === 3 ? [wing(1, 3, 36, 14), wing(-1, 3, 36, 14)] : level === 4 ? [wing(1, 4, 38, 14), wing(-1, 4, 38, 14)] : '',
+    level === 6 ? range(12).map((i) => leaf(...at(100, 100, 60, i * 30), 26, 9, i * 30, [dark, mid, light, line])) : '',
     level === 5 ? range(8).map((i) => path(star4(...at(100, 100, 66, i * 45), i % 2 ? 9 : 15, 0.55), i % 2 ? light : mid, line, 2)) : '',
     dot(100, 100, 64, metal, line, 3), dot(100, 100, 56.5, deep, line, 1.6), dot(100, 100, 53, s.rad([['#ffffff', 0], [lamp, 0.55], [mid, 1]], 0.45, 0.38, 0.75), line, 2),
     level > 1 ? path(range(24).map((i) => { const [x, y] = at(100, 100, 57.6, i * 15); const [u, v] = at(100, 100, 61.6, i * 15); return `M${f(x)} ${f(y)}L${f(u)} ${f(v)}`; }).join(''), null, line, 1.3, ' opacity=".6"') : '',
@@ -68,10 +69,20 @@ const EMBLEMS = {
   comeback: (s) => [glow(s, 4, -4, 44, '#ffc24a', 0.8), ...[[-1, 0], [1, 0], [-1, 1], [1, 1], [-1, 2], [1, 2]].map(([k, i]) => path(brush([[-10 + i * 7, 20 - i * 15, 3], [-10 + i * 7 + k * 15, 10 - i * 15, 13 - i * 1.6], [-2 + i * 8 + k * 21, -8 - i * 14, 0.4]]), s.lin(['#fff0a0', '#ff9a3a', '#e03a4a']), '#7c1d2a', 2)), path(brush([[-22, 44, 2], [-10, 20, 13], [6, -12, 17], [18, -44, 0.5]]), s.lin(['#fff6c0', '#ffb43a', '#f0503a']), '#7c1d2a', 2.4), path(curve([[-22, 44], [-9, 18], [5, -10], [16, -38]]), null, '#fffbe0', 2.8), dot(4, -6, 6, '#5fd8e8', '#1c4a80', 2.2), dot(4, -6, 2.4, '#fff')],
   /** A glass that finds the one thing wrong. */
   'good-eye': (s) => [move(20, 22, -45, 1, [path('M-6 0H6V34Q0 40 -6 34Z', s.lin(['#b98af5', '#5a35c0'], 90), LINE, 2.6), path('M-8 -2H8V6H-8Z', gold(s), GOLD[0], 2)]), dot(-6, -6, 33, gold(s), GOLD[0], 2.8), dot(-6, -6, 25.6, s.rad([['#ffffff', 0], ['#d0f4ff', 0.6], ['#7fc0f5', 1]], 0.4, 0.35, 0.8), GOLD[0], 2.2), path('M-24 -6Q-6 -22 12 -6Q-6 10 -24 -6Z', '#fff', LINE, 2.4), dot(-6, -6, 8, s.rad(['#ffc2f2', '#8a5cf0', '#3a1f8a'], 0.5, 0.8, 0.9), LINE, 1.6), path(star4(-6, -6, 5.4, 0.4), '#fff'), path(curve([[-26, -18], [-19, -26], [-9, -29]]), null, '#fff', 3)],
+  // ---- given by the reviewer
+  /** The champion's belt of light: a trophy with a parol star in it. */
+  'given-champion': (s) => [glow(s, 0, -10, 42, '#fff0a0', 0.85), ...[-1, 1].map((k) => path(`M${k * 20} -28Q${k * 44} -30 ${k * 38} -8Q${k * 34} 6 ${k * 14} 8`, null, GOLD[0], 8)), ...[-1, 1].map((k) => path(`M${k * 20} -28Q${k * 44} -30 ${k * 38} -8Q${k * 34} 6 ${k * 14} 8`, null, GOLD[1], 4)), path('M-26 -40H26C27 -8 18 12 0 16C-18 12 -27 -8 -26 -40Z', gold(s), GOLD[0], 2.8), path('M-20 -35C-20 -14 -14 0 -6 7', null, '#fff', 4, ' opacity=".85"'), path('M-6 14H6L8 28H-8Z', GOLD[1], GOLD[0], 2.2), path('M-22 28H22V40H-22Z', s.lin(['#6a4df0', '#33206f']), LINE, 2.6), path('M-14 34H14', null, '#d9c2ff', 2.4), path(poly(range(10).map((i) => at(2, -16, i % 2 ? 6 : 14, i * 36))), s.lin(['#ff8fa8', '#d02a50']), '#6a1230', 2), dot(2, -16, 3, '#fffbe0')],
+  /** A crown on a mortarboard's cushion. */
+  'given-top': (s) => [glow(s, 0, -6, 42, '#ffe08a', 0.8), path('M-34 26Q0 40 34 26Q40 34 32 40Q0 50 -32 40Q-40 34 -34 26Z', s.lin(['#ff8fa8', '#b8285a']), '#5a1230', 2.6), path('M-34 24L-42 -22L-20 -2L0 -40L20 -2L42 -22L34 24Q0 34 -34 24Z', gold(s), GOLD[0], 2.8), path('M-32 14Q0 24 32 14L33 22Q0 32 -33 22Z', '#c9762b', GOLD[0], 1.8), path('M-36 -10L-30 10M-4 -26L-14 4', null, '#fff', 3, ' opacity=".8"'), ...[[-42, -24, '#8fe6ff'], [0, -42, '#ff9fb4'], [42, -24, '#9ff0c4']].map(([x, y, c]) => [dot(x, y, 5.4, c, GOLD[0], 2), dot(x - 1.6, y - 1.8, 1.5, '#fff')]), gem(0, 10, 9, ['#4a2fc0', '#a98bff', '#f6e6ff', LINE], [GOLD[0], GOLD[1], GOLD[2]])],
+  /** Two hands' worth of light: a lamp passed on. */
+  'given-helper': (s) => [glow(s, 0, -14, 40, '#ffd08a', 0.9), path('M0 6C-22 -8 -30 -20 -22 -32C-15 -41 -4 -38 0 -28C4 -38 15 -41 22 -32C30 -20 22 -8 0 6Z', s.rad([['#fff0f4', 0], ['#ff8fa8', 0.5], ['#d8305a', 1]], 0.38, 0.3, 0.85), '#6a1230', 2.6), path('M-16 -28Q-12 -34 -6 -32', null, '#fff', 3.2), ...[-1, 1].map((k) => group([path('M4 40C2 26 8 20 16 14L30 2Q36 -2 38 4Q39 8 35 12L26 22L40 12Q45 10 46 15Q46 18 42 22L30 34Q24 42 14 44Z', s.lin(['#ffe0c0', '#e8a070']), '#6a3424', 2.4), path('M18 20L28 11M24 28L34 20', null, '#fff', 1.8, ' opacity=".7"'), path('M2 38L14 47L8 54L-2 46Z', s.lin(['#7fd0ff', '#2a5ac0']), '#15286a', 2.2)], `transform="scale(${k} 1)"`))],
+  /** The licence, sealed. */
+  'given-passer': (s) => [glow(s, 0, -4, 46, '#fff0a0', 0.8), move(0, -2, -6, 1, [path('M-40 -28H40V26H-40Z', s.lin(['#ffffff', '#ffe9c4']), '#7a4a2a', 2.8), path('M-34 -22H34V20H-34Z', null, GOLD[1], 1.8), path(star4(0, -10, 10, 0.4), gold(s), GOLD[0], 1.8), path('M-24 6H24M-16 13H8', null, '#c99a6a', 2.4)]), path('M-4 26L-10 48L0 42L10 48L6 26Z', s.lin(['#7fb8ff', '#2a4ac0']), '#15286a', 2.2), move(16, 18, 0, 1, [path('M-6 8L-12 30L-2 24L6 32L8 10Z', s.lin(['#7fb8ff', '#2a4ac0']), '#15286a', 2.2), path(curve(range(16).map((i) => at(0, 0, i % 2 ? 19 : 16, i * 22.5)), true), gold(s), GOLD[0], 2.4), dot(0, 0, 11, s.rad(['#fff6c8', '#f0a83c'], 0.4, 0.3, 0.9), GOLD[0], 1.8), path('M2 -7L-4 1H0L-2 7L5 -1H1Z', '#7a3a12')])],
 };
 const FAMILIES = ['ee', 'esas', 'mathematics', 'topics-mastered', 'put-right', 'days-studied', 'days-in-a-row', 'balanced-weeks', 'mock-boards', 'assigned-sets', 'battles', 'battle-nights'];
 const SINGLES = ['placed', 'pass-mark', 'first-lesson', 'whole-topic', 'comeback', 'good-eye'];
+const GIVEN = ['given-champion', 'given-top', 'given-helper', 'given-passer'];
 const draw = (id, level) => () => { const s = sheet(200, 200, id); return s.done(setting(s, level, EMBLEMS[id](s))); };
 
 /** One file for each badge and level: `<id>-<level>`; a single badge has only level 1. */
-export const badges = Object.fromEntries([...FAMILIES.flatMap((id) => [1, 2, 3, 4].map((n) => [`${id}-${n}`, draw(id, n)])), ...SINGLES.map((id) => [`${id}-1`, draw(id, 5)])]);
+export const badges = Object.fromEntries([...FAMILIES.flatMap((id) => [1, 2, 3, 4].map((n) => [`${id}-${n}`, draw(id, n)])), ...SINGLES.map((id) => [`${id}-1`, draw(id, 5)]), ...GIVEN.map((id) => [`${id}-1`, draw(id, 6)])]);

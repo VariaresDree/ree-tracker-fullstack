@@ -7,7 +7,7 @@
 
 // A slow save must never hold a screen up; past this, it asks anyway.
 const MAX_WAIT_MS = 6000;
-const READS = /^\/api\/(user\/(today-loop|mistakes)|srs\/|smart-drill|assigned-exams)/;
+const READS = /^\/api\/(user\/(today-loop|mistakes|badges)|srs\/|smart-drill|assigned-exams)/;
 
 let saving = null;
 

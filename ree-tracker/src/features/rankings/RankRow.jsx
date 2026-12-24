@@ -4,7 +4,8 @@
 // Who's online is said in words, first on the small line: a green dot had to be
 // explained, and colour alone said it.
 import { memo } from 'react';
-import Avatar from '../../components/Avatar';
+import BadgeArt from '../achievements/BadgeArt';
+import FramedAvatar from '../people/FramedAvatar';
 
 /** "▲2" or "▼1" with a spoken label, or nothing when there is no change. */
 export function ChangeMark({ change, className = '' }) {
@@ -27,7 +28,7 @@ export function Presence({ presence }) {
   return <span className={presence === 'online' ? 'font-semibold text-success' : undefined}>{PRESENCE[presence]}</span>;
 }
 
-export const RankRow = memo(function RankRow({ uid, rank, name, avatar, main, unit, detail, change, presence, me = false, pinned = false, rowRef, onOpen }) {
+export const RankRow = memo(function RankRow({ uid, rank, name, avatar, frame, badge, main, unit, detail, change, presence, me = false, pinned = false, rowRef, onOpen }) {
   const open = onOpen && !pinned;
   const Line = open ? 'button' : 'div';
   return (
@@ -45,7 +46,7 @@ export const RankRow = memo(function RankRow({ uid, rank, name, avatar, main, un
         className={`w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left rounded-[inherit] ${open ? 'cursor-pointer hover:bg-surface2' : ''}`}
       >
         <span className="shrink-0 w-6 text-center text-sm font-semibold tabular-nums text-muted2">{rank ?? '–'}</span>
-        <Avatar name={name} avatar={avatar} className="!w-8 !h-8 !text-xs" />
+        <FramedAvatar name={name} avatar={avatar} frame={frame} className="size-12 -my-1 -mx-1" initial="!text-xs" />
         <span className="flex-1 min-w-0 flex flex-col">
           <span className={`flex items-center gap-2 min-w-0 text-sm font-semibold ${me ? 'text-[var(--accent-text)]' : 'text-textMain'}`}>
             <span className="truncate" title={name}>{name}</span>
@@ -57,6 +58,8 @@ export const RankRow = memo(function RankRow({ uid, rank, name, avatar, main, un
             </span>
           )}
         </span>
+        {/* A phone's row has no room for it; the card a tap opens has it. */}
+        {badge && <BadgeArt badge={badge} className="size-9 -my-1 max-sm:hidden" />}
         <ChangeMark change={change} className="shrink-0" />
         {main != null && (
           <span className="shrink-0 text-right tabular-nums text-textMain">

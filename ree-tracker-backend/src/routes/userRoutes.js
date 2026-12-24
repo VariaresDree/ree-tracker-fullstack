@@ -9,6 +9,7 @@ const dashboardCache = require('../services/dashboardCache');
 const { fallbackDisplayName } = require('@ree/shared');
 const { badgesNeeded } = require('@ree/shared/rewards');
 const { choosePicture, hasEarned } = require('../services/people');
+const { forgetLook } = require('../services/looks');
 
 const emailPrefix = (email) => (email && email.includes('@') ? email.split('@')[0] : null);
 
@@ -84,6 +85,7 @@ router.put('/profile', authMiddleware, validate(profileUpdateSchema), async (req
         const user = avatar === undefined
             ? await prisma.user.update({ where: { id: req.user.id }, data })
             : await choosePicture(req.user.id, avatar, { data });
+        forgetLook(req.user.id);
         res.status(200).json({ success: true, user: profileView(user) });
     } catch (error) {
         logger.error('User profile update error', { error: error.message });

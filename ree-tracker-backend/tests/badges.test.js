@@ -44,7 +44,7 @@ describe('GET /api/user/badges', () => {
     it('gives what is already earned, every level on the way included, and the records', async () => {
         const body = await get();
         expect(of(body, 'ee')).toMatchObject({ count: 30, level: 1, isNew: true });
-        expect(of(body, 'mathematics')).toMatchObject({ level: 3 });
+        expect(of(body, 'mathematics')).toMatchObject({ level: 3, newLevels: 3 });
         expect(kept.filter((k) => k.badge === 'mathematics').map((k) => k.level)).toEqual([1, 2, 3]);
         expect(of(body, 'esas')).toMatchObject({ count: 0, level: 0, earnedAt: null, isNew: false });
         expect(of(body, 'days-in-a-row')).toMatchObject({ count: 3, level: 1 });
@@ -62,11 +62,32 @@ describe('GET /api/user/badges', () => {
         expect(of(body, 'battles')).toMatchObject({ count: 0, level: 1 });
     });
 
+    it('a new level is asked for again by the lists that show it', async () => {
+        const looks = require('../src/services/looks');
+        looks._reset();
+        const read = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana' }]);
+        await looks.looksFor(['ana']);
+        await get();
+        await looks.looksFor(['ana']);
+        expect(read).toHaveBeenCalledTimes(2);
+        await get(); // nothing new
+        await looks.looksFor(['ana']);
+        expect(read).toHaveBeenCalledTimes(2);
+    });
+
     it('the New marks go once they have been seen', async () => {
         await get();
         expect((await request(app).post('/api/user/badges/seen').set({ Authorization: 'Bearer ana' })).status).toBe(204);
         expect(prisma.userBadge.updateMany.mock.calls[0][0].where).toEqual({ userId: 'ana', seenAt: null });
         expect((await get()).badges.some((b) => b.isNew)).toBe(false);
+    });
+
+    it('one given by the reviewer shows only to whoever holds it, and nothing else earns it', async () => {
+        expect((await get()).badges.some((b) => b.given)).toBe(false);
+        kept.push({ badge: 'given-champion', level: 1, earnedAt: new Date(0), seenAt: null });
+        const body = await get();
+        expect(body.badges.filter((b) => b.given).map((b) => b.id)).toEqual(['given-champion']);
+        expect(of(body, 'given-champion')).toMatchObject({ level: 1, count: 1, group: 'given', isNew: true });
     });
 
     it('a level that couldn’t be written still shows, and is written next time', async () => {

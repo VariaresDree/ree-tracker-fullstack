@@ -15,6 +15,7 @@ import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR, mainSubject, normalizeSubject 
 import LatexRenderer from '../../components/LatexRenderer';
 import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
+import NewBadgeCard from '../achievements/NewBadgeCard';
 import { Badge, Button, Card, EmptyState, Grid, PageHeader, ProgressIndicator, StatusPill } from '../../components/ui';
 import { ChevronDown, Shield, TriangleAlert, ClipboardList, Clock, Play, RotateCcw, Swords, Target } from '../../components/ui/icons';
 import ItemActions from '../../components/exam/ItemActions';
@@ -230,6 +231,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         )}
       </ResultsCard>
 
+      {!pending && <NewBadgeCard />}
       {isBattle && !pending && engine?.config?.nightId && (
         <Suspense fallback={null}><NextNight nightId={engine.config.nightId} /></Suspense>
       )}
@@ -375,7 +377,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
 
           {/* The one-time reminder offer after a first session, in the page
               rather than floating over the buttons above. */}
-          <div className="max-w-md w-full mx-auto">
+          <div className="max-w-md w-full mx-auto flex flex-col gap-4">
             <NotificationOptIn inline />
             <InstallCard />
           </div>

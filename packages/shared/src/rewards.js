@@ -52,6 +52,9 @@ const TITLES = [
     { id: 'sparring-partner', label: 'Sparring partner', needs: needs('battles', 2) },
     { id: 'lantern-bearer', label: 'Lantern bearer', needs: needs('battle-nights') },
     { id: 'back-again', label: 'Back again', needs: needs('comeback') },
+    // With a badge only a reviewer gives.
+    { id: 'night-champion', label: 'Night champion', needs: needs('given-champion') },
+    { id: 'ree', label: 'Registered Electrical Engineer', needs: needs('given-passer') },
 ];
 
 const SHOWN_MAX = 3; // badges on display

@@ -1,9 +1,7 @@
 // src/services/people.js
 //
-// Learners as other learners see them (docs: 2026-12-23-profiles-design.md).
-// Each one's picture is kept in memory, so a list or a battle room costs at
-// most one query and a change shows at once. One server runs, so this copy is
-// the only one. `avatar` is an id the app draws (@ree/shared/profile).
+// Learners as other learners see them (docs: 2026-12-23-profiles-design.md). What they wear in
+// a list or a battle room is services/looks.js. `avatar` is an id the app draws (@ree/shared/profile).
 'use strict';
 
 const prisma = require('../config/db');
@@ -11,38 +9,13 @@ const logger = require('../utils/logger');
 const dashboardCache = require('./dashboardCache');
 const { fallbackDisplayName } = require('@ree/shared');
 const { badgesNeeded } = require('@ree/shared/rewards');
-const { BADGES } = require('./badges');
+const { BADGES, GIVEN } = require('./badges');
+const { forgetLook } = require('./looks');
 
-const MAX_KEPT = 5000;
-const avatars = new Map(); // userId -> avatar or null
-
-const avatarOf = (id) => avatars.get(id) ?? null;
-
-function noteAvatar(id, avatar) {
-    if (avatars.size >= MAX_KEPT && !avatars.has(id)) avatars.clear();
-    avatars.set(id, avatar ?? null);
-}
-
-/** Each id's picture, null for the plain initial. A failed read leaves initials, never a broken list. */
-async function avatarsFor(ids) {
-    const missing = [...new Set(ids)].filter((id) => id && !avatars.has(id));
-    if (missing.length > 0) {
-        try {
-            const rows = await prisma.user.findMany({ where: { id: { in: missing } }, select: { id: true, avatar: true } });
-            const found = new Map(rows.map((r) => [r.id, r.avatar]));
-            // A save during the read is newer than what the read found.
-            for (const id of missing) if (!avatars.has(id)) noteAvatar(id, found.get(id));
-        } catch (err) {
-            logger.warn('pictures read failed; showing initials', { error: err.message });
-        }
-    }
-    return new Map(ids.map((id) => [id, avatarOf(id)]));
-}
-
-/** What a learner still wears once their badges are deleted: whatever is free. The change, for a User update. */
-function withoutBadges(user) {
-    const gone = ['avatar', 'frame', 'banner', 'title'].filter((k) => user[k] && badgesNeeded({ [k]: user[k] }).length > 0);
-    return { ...Object.fromEntries(gone.map((k) => [k, null])), shownBadges: [] };
+/** What a learner still wears once some badges are gone: the change, for a User update. `isGone` takes a badge's id. */
+function withoutBadges(user, isGone) {
+    const off = ['avatar', 'frame', 'banner', 'title'].filter((k) => user[k] && badgesNeeded({ [k]: user[k] }).some((n) => isGone(n.badge)));
+    return { ...Object.fromEntries(off.map((k) => [k, null])), shownBadges: (user.shownBadges ?? []).filter((id) => !isGone(id)) };
 }
 
 /** Whether the learner holds every badge asked for, [{ badge, level }]. */
@@ -98,7 +71,7 @@ async function choosePicture(userId, avatar, { photo = null, data = {} } = {}) {
         if (photo) await db.profilePhoto.create({ data: { id: photo.id, userId, bytes: photo.bytes } });
         return db.user.update({ where: { id: userId }, data: { ...data, avatar, photoRemovedAt: null } });
     });
-    noteAvatar(userId, avatar);
+    forgetLook(userId);
     dashboardCache.invalidate(userId); // it carries the picture too
     return user;
 }
@@ -115,7 +88,7 @@ async function removePhoto(userId, photoId) {
         await db.profileReport.deleteMany({ where: { aboutId: userId, about: 'picture' } });
         return true;
     });
-    avatars.delete(userId); // asked for again: a new pick may be landing now
+    forgetLook(userId);
     dashboardCache.invalidate(userId);
     return removed;
 }
@@ -144,7 +117,23 @@ async function profilesToCheck() {
         .slice(0, MAX_LISTED);
 }
 
-module.exports = {
-    avatarOf, avatarsFor, noteAvatar, withoutBadges, hasEarned, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck,
-    _reset: () => avatars.clear(),
-};
+/** The badges only a reviewer gives, and which this learner holds. */
+async function givenBadges(userId) {
+    const held = await prisma.userBadge.findMany({ where: { userId }, select: { badge: true } });
+    return GIVEN.map(({ id, name, about }) => ({ id, name, about, held: held.some((h) => h.badge === id) }));
+}
+
+async function giveBadge(userId, badge) {
+    const key = { userId, badge, level: 1 };
+    await prisma.userBadge.upsert({ where: { userId_badge_level: key }, create: key, update: {} });
+}
+
+/** Taken back, with whatever it brought. */
+async function takeBadge(userId, badge) {
+    await prisma.userBadge.deleteMany({ where: { userId, badge } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { avatar: true, frame: true, banner: true, title: true, shownBadges: true } });
+    if (user) await prisma.user.update({ where: { id: userId }, data: withoutBadges(user, (id) => id === badge) });
+    forgetLook(userId);
+}
+
+module.exports = { withoutBadges, hasEarned, profileCard, photoBytes, choosePicture, removePhoto, profilesToCheck, givenBadges, giveBadge, takeBadge };

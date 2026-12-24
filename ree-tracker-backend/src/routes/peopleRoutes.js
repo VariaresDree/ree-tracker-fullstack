@@ -7,7 +7,8 @@ const { validate } = require('../middlewares/validate');
 const { MAX_PHOTO_BYTES, readPhoto } = require('../utils/photos');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
-const { profileCard, choosePicture, removePhoto, profilesToCheck } = require('../services/people');
+const { profileCard, choosePicture, removePhoto, profilesToCheck, givenBadges, giveBadge, takeBadge } = require('../services/people');
+const { GIVEN } = require('../services/badges');
 
 const router = express.Router();
 
@@ -67,6 +68,39 @@ router.delete('/:id/photo/:photoId', authMiddleware, requireAdmin, async (req, r
     } catch (error) {
         logger.error('removing a photo failed', { error: error.message });
         return res.status(500).json({ error: 'Couldn’t remove it. Try again.' });
+    }
+});
+
+// The badges only a reviewer gives: which this learner holds, give one, take one back.
+const givenBadge = z.object({ badge: z.enum(GIVEN.map((b) => b.id)) });
+router.get('/:id/badges', authMiddleware, requireAdmin, async (req, res) => {
+    try {
+        return res.status(200).json({ items: await givenBadges(req.params.id) });
+    } catch (error) {
+        logger.error('given badges read failed', { error: error.message });
+        return res.status(500).json({ error: 'Couldn’t load the badges.' });
+    }
+});
+router.post('/:id/badges', authMiddleware, requireAdmin, validate(givenBadge), async (req, res) => {
+    try {
+        await giveBadge(req.params.id, req.body.badge);
+        logger.info('badge given', { by: req.user.id, learner: req.params.id, badge: req.body.badge });
+        return res.status(201).json({ success: true });
+    } catch (error) {
+        if (error.code === 'P2003') return res.status(404).json({ error: 'No learner found.' });
+        logger.error('giving a badge failed', { error: error.message });
+        return res.status(500).json({ error: 'Couldn’t give it. Try again.' });
+    }
+});
+router.delete('/:id/badges/:badge', authMiddleware, requireAdmin, async (req, res) => {
+    if (!givenBadge.safeParse(req.params).success) return res.status(400).json({ error: 'Only a badge you gave can be taken back.' });
+    try {
+        await takeBadge(req.params.id, req.params.badge);
+        logger.info('badge taken back', { by: req.user.id, learner: req.params.id, badge: req.params.badge });
+        return res.status(200).json({ success: true });
+    } catch (error) {
+        logger.error('taking a badge back failed', { error: error.message });
+        return res.status(500).json({ error: 'Couldn’t take it back. Try again.' });
     }
 });
 

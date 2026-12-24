@@ -18,6 +18,7 @@ vi.mock('../../services/aiExplanations', async (orig) => ({
 let answered = 0;
 vi.mock('../../store/useStore', () => ({ useStore: (sel) => sel({ stats: { totalAnswered: answered } }) }));
 
+vi.mock('../achievements/NewBadgeCard', () => ({ default: () => <p>new badges here</p> }));
 const { default: GauntletDiagnostics } = await import('./GauntletDiagnostics');
 
 const base = {
@@ -51,6 +52,11 @@ describe('GauntletDiagnostics', () => {
     expect(screen.getByText(/A conditional pass/)).toBeInTheDocument();
     expect(screen.getByText(/opens again/)).toBeInTheDocument();
     expect(screen.getByText('Under the 50% floor')).toBeInTheDocument();
+  });
+
+  it('a new badge comes before the topics', () => {
+    renderResult();
+    expect(screen.getByText('new badges here').compareDocumentPosition(screen.getByText('By subject')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('opens the run item by item', () => {

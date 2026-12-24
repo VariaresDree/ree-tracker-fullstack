@@ -15,7 +15,7 @@ vi.mock('../../hooks/useSyncedUserData', async () => {
   return {
     useSyncedUserData: ({ cacheName }) => {
       const [value, setValue] = useState(lists[cacheName].value);
-      return { status: lists[cacheName].status, value, reload: () => reload(cacheName), trackWrite: (run) => run(), setServer: (next) => { setServer(next); setValue(next); } };
+      return { status: lists[cacheName].status, value, reload: () => { reload(cacheName); setValue(lists[cacheName].value); }, trackWrite: (run) => run(), setServer: (next) => { setServer(next); setValue(next); } };
     },
   };
 });
@@ -30,6 +30,7 @@ vi.mock('../../store/useStore', async () => {
 });
 const { useStore } = await import('../../store/useStore');
 const { default: ProfilePage } = await import('./ProfilePage');
+await import('./PicturePicker'); // lazy: loaded here, not on a test's clock
 
 const badge = (id, name, count, level, over = {}) => ({ id, name, group: 'skill', about: `About ${name}`, one: 'right answer', levels: [25, 150, 600, 2000], to: '/practice', count, level, earnedAt: null, isNew: false, ...over });
 const CARD = { uid: 'me', displayName: 'Rey', avatar: 'pic:owl', bio: 'Hello', school: 'USC', examMonth: '2027-04', rank: 4, frame: null, banner: null, title: null, badges: [] };
@@ -149,6 +150,19 @@ describe('your profile page', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Reconnect to change your profile.'));
     expect(screen.getByRole('radio', { name: 'Mathematics, Copper' })).toBeChecked();
     expect(setServer).not.toHaveBeenCalled();
+  });
+
+  it('a badge the reviewer took back mid-try leaves the page standing', async () => {
+    const all = lists.badges.value;
+    lists.badges.value = { ...all, badges: [...all.badges, badge('given-champion', 'Night champion', 1, 1, { single: true, levels: [1] })] };
+    show();
+    kind('Title');
+    fireEvent.click(screen.getByRole('radio', { name: 'Night champion' }));
+    lists.badges.value = all;
+    updateUserProfile.mockRejectedValue(Object.assign(new Error('x'), { status: 403 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Needs a badge your reviewer gives.'));
+    expect(screen.getByRole('link', { name: 'Earn it' })).toHaveAttribute('href', '/progress?tab=achievements');
   });
 
   it('says so when it can’t load', () => {

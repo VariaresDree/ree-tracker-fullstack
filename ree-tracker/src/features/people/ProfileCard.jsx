@@ -3,7 +3,7 @@
 // A learner as others see them, opened from the Leaderboard, a battle room or its
 // results, and from Account to check your own. The name and picture come from
 // the list, so it opens at once; the words are fetched (GET /api/people/:id).
-// `children` are the list's own figures; without them it gives the overall place.
+// `children` are the list's own figures; without them it gives the overall place. `extra` goes last.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -16,7 +16,7 @@ import { CalendarDays, Flag, GraduationCap, Pencil } from '../../components/ui/i
 
 const REASONS = [['picture', 'The picture'], ['name', 'The name'], ['words', 'The bio or school']];
 
-export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, children }) {
+export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose, extra, children }) {
   const { currentUser, isAdmin } = useAuth();
   const me = currentUser?.uid === uid;
   const [attempt, setAttempt] = useState(0);
@@ -60,7 +60,7 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
   return (
     <Modal open onClose={onClose} size="sm" eyebrow={eyebrow} title={me ? `${name} (you)` : name}>
       <div className="flex flex-col gap-5">
-        <ProfileHeader name={name} avatar={card ? card.avatar : avatar} look={card} badges={card?.badges}>
+        <ProfileHeader name={name} avatar={card ? card.avatar : avatar} look={card} frame={frame} badges={card?.badges}>
           <div className="min-w-0 flex flex-col gap-1.5 text-sm text-textMain">
             {!settled && <div role="status"><span className="sr-only">Loading the profile…</span><Skeleton className="h-4 w-3/4" /></div>}
             {card?.school && (
@@ -105,6 +105,7 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
               </div>
             ) : <Button size="sm" variant="ghost" className="self-start text-muted2" onClick={() => setReport('ask')}><Flag size={14} strokeWidth={1.75} aria-hidden="true" /> Report</Button>
         )}
+        {extra}
       </div>
     </Modal>
   );

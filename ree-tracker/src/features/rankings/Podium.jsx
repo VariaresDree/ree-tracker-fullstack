@@ -3,18 +3,19 @@
 // places. Each column is one button that opens that learner's details.
 // Gold, silver and bronze are mixed into the card's own colour, so the score on
 // each step keeps the text colour's contrast in every theme.
-import Avatar from '../../components/Avatar';
+import { BANNERS } from '@ree/shared/rewards';
+import FramedAvatar from '../people/FramedAvatar';
 import { Star } from '../../components/ui/icons';
 import { ChangeMark, Presence } from './RankRow';
 
 const STEP = {
-  1: { hue: 'var(--rank-gold)', col: 'col-start-2', height: 'h-28', avatar: '!w-16 !h-16 !text-2xl' },
-  2: { hue: 'var(--rank-silver)', col: 'col-start-1', height: 'h-20', avatar: '!w-12 !h-12 !text-lg' },
-  3: { hue: 'var(--rank-bronze)', col: 'col-start-3', height: 'h-16', avatar: '!w-12 !h-12 !text-lg' },
+  1: { hue: 'var(--rank-gold)', col: 'col-start-2', height: 'h-28', avatar: 'size-24', initial: '!text-2xl' },
+  2: { hue: 'var(--rank-silver)', col: 'col-start-1', height: 'h-20', avatar: 'size-20', initial: '!text-lg' },
+  3: { hue: 'var(--rank-bronze)', col: 'col-start-3', height: 'h-16', avatar: 'size-20', initial: '!text-lg' },
 };
 const mix = (hue, pct) => `color-mix(in srgb, ${hue} ${pct}%, var(--bg-surface))`;
 
-/** `rows`: up to three, each { uid, rank, name, avatar, main, unit, change, presence }. */
+/** `rows`: up to three, each { uid, rank, name, avatar, frame, banner, main, unit, change, presence }. */
 export default function Podium({ rows, uid, onOpen }) {
   return (
     <ol aria-label="Top three" className="grid grid-cols-3 items-end gap-2 sm:gap-3 w-full max-w-xl mx-auto pt-2">
@@ -30,10 +31,13 @@ export default function Podium({ rows, uid, onOpen }) {
               className="group w-full flex flex-col items-center gap-1.5 rounded-[var(--radius-lg)] cursor-pointer btn-press"
             >
               {r.rank === 1 && <Star size={20} strokeWidth={1.75} aria-hidden="true" fill="currentColor" style={{ color: step.hue }} />}
-              <span className="relative rounded-full p-0.5 border-2 mb-1.5" style={{ borderColor: step.hue }}>
-                <Avatar name={r.name} avatar={r.avatar} className={step.avatar} />
+              <span className="relative w-full flex justify-center pt-6 mb-1.5">
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-16 overflow-hidden rounded-[var(--radius-default)] border-2 bg-surface2" style={{ borderColor: step.hue }}>
+                  <img src={`/rewards/banners/${r.banner ?? BANNERS[0].id}.svg`} alt="" width="640" height="200" draggable="false" className="size-full object-cover" />
+                </span>
+                <FramedAvatar name={r.name} avatar={r.avatar} frame={r.frame} className={step.avatar} initial={step.initial} ringed />
                 <span
-                  className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 min-w-6 h-6 px-1 rounded-full border-2 flex items-center justify-center text-xs font-bold tabular-nums text-textMain"
+                  className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 min-w-6 h-6 px-1 rounded-full border-2 flex items-center justify-center text-xs font-bold tabular-nums text-textMain"
                   style={{ borderColor: step.hue, background: mix(step.hue, 25) }}
                 >
                   <span className="sr-only">Place </span>{r.rank}

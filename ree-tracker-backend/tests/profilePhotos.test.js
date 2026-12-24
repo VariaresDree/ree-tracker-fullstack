@@ -9,7 +9,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken: async (t) => ({ uid: t, email: `${t}@example.com` }) });
 
 const prisma = require('../src/config/db');
-const people = require('../src/services/people');
+const looks = require('../src/services/looks');
 
 // The smallest thing the checks read as a JPEG: its start, any extra block, one
 // frame header, then the scan.
@@ -24,7 +24,7 @@ let app;
 let db; // what the transaction wrote
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
 beforeEach(() => {
-    people._reset();
+    looks._reset();
     app = express();
     app.use(express.json({ limit: '2mb' }));
     app.use('/api/people', require('../src/routes/peopleRoutes'));
@@ -51,7 +51,6 @@ describe('POST /api/people/me/photo', () => {
         expect(db.profilePhoto.deleteMany).toHaveBeenCalledWith({ where: { userId: 'ana' } });
         expect(db.profilePhoto.create.mock.calls[0][0].data).toMatchObject({ userId: 'ana', id: res.body.avatar.slice(6) });
         expect(db.user.update.mock.calls[0][0]).toMatchObject({ where: { id: 'ana' }, data: { avatar: res.body.avatar, photoRemovedAt: null } });
-        expect(people.avatarOf('ana')).toBe(res.body.avatar);
         expect((await post(b64(jpeg()))).body.avatar).not.toBe(res.body.avatar); // never a guessable address
     });
 
@@ -100,7 +99,8 @@ describe('GET /api/photos/:file', () => {
 describe('an admin', () => {
     const PHOTO = 'b'.repeat(32);
     it('removes the photo they saw: the initial is back, the learner is told, its reports are settled', async () => {
-        people.noteAvatar('ana', `photo:${PHOTO}`);
+        vi.spyOn(prisma.user, 'findMany').mockResolvedValueOnce([{ id: 'ana', avatar: `photo:${PHOTO}` }]);
+        await looks.looksFor(['ana']);
         const res = await request(app).delete(`/api/people/ana/photo/${PHOTO}`).set(as('boss1'));
         expect(res.status).toBe(200);
         expect(db.profilePhoto.deleteMany).toHaveBeenCalledWith({ where: { userId: 'ana', id: PHOTO } });
@@ -109,7 +109,7 @@ describe('an admin', () => {
         expect(db.profileReport.deleteMany).toHaveBeenCalledWith({ where: { aboutId: 'ana', about: 'picture' } });
         // Lists ask again rather than trust memory.
         const find = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', avatar: null }]);
-        expect((await people.avatarsFor(['ana'])).get('ana')).toBeNull();
+        expect((await looks.looksFor(['ana'])).get('ana').avatar).toBeNull();
         expect(find).toHaveBeenCalled();
     });
 

@@ -27,7 +27,8 @@ function Pieces({ legend, pieces, badges, value, onPick, draw, cols }) {
     <fieldset className="min-w-0">
       <legend className="sr-only">{legend}</legend>
       <div className={cn('grid gap-2', cols)}>
-        {pieces.map((p) => {
+        {/* One that needs a badge only a reviewer gives isn't listed until it's given. */}
+        {pieces.filter((p) => !p.needs || badges.some((b) => b.id === p.needs.badge)).map((p) => {
           const held = isHeld(p, badges);
           const need = !held && needText(p.needs, badges);
           return (

@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 // carried by the lists.
 const prisma = require('../../src/config/db');
 const people = require('../../src/services/people');
+const looks = require('../../src/services/looks');
 
 const U = `ppl${Date.now().toString(36)}`;
 beforeAll(async () => {
@@ -26,9 +27,18 @@ describe('profiles', () => {
         expect(await people.profileCard(U)).toMatchObject({ frame: 'mathematics-2', badges: [{ id: 'mathematics', level: 2 }] });
     });
 
-    it('a list gets the picture', async () => {
-        people._reset();
-        expect((await people.avatarsFor([U])).get(U)).toBe('pic:owl');
+    it('one given by hand is kept once, and taken back with its title', async () => {
+        await people.giveBadge(U, 'given-champion');
+        await people.giveBadge(U, 'given-champion');
+        expect((await people.givenBadges(U)).filter((b) => b.held).map((b) => b.id)).toEqual(['given-champion']);
+        await prisma.user.update({ where: { id: U }, data: { title: 'night-champion' } });
+        await people.takeBadge(U, 'given-champion');
+        expect(await people.profileCard(U)).toMatchObject({ title: null, frame: 'mathematics-2', badges: [{ id: 'mathematics' }] });
+    });
+
+    it('a list gets what they wear', async () => {
+        looks._reset();
+        expect((await looks.looksFor([U])).get(U)).toEqual({ avatar: 'pic:owl', frame: 'mathematics-2', banner: null, badge: { id: 'mathematics', level: 2 } });
     });
 });
 

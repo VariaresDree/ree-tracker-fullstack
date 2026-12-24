@@ -43,7 +43,9 @@ describe('DELETE /api/analytics/purge', () => {
         const before = Date.now();
         const { res, tx } = await run();
         expect(res.status).toBe(200);
-        for (const table of TABLES) expect(tx[table].deleteMany).toHaveBeenCalledWith({ where: { userId: UID } });
+        for (const table of TABLES.filter((t) => t !== 'userBadge')) expect(tx[table].deleteMany).toHaveBeenCalledWith({ where: { userId: UID } });
+        // One the reviewer gave was not earned by an answer.
+        expect(tx.userBadge.deleteMany).toHaveBeenCalledWith({ where: { userId: UID, badge: { not: { startsWith: 'given-' } } } });
         const { where, data } = tx.user.update.mock.calls[0][0];
         expect(where).toEqual({ id: UID });
         expect(data.analyticsResetAt.getTime()).toBeGreaterThanOrEqual(before);
@@ -56,6 +58,9 @@ describe('DELETE /api/analytics/purge', () => {
         const earned = await worn({ avatar: 'art:eagle', frame: 'mathematics-2', banner: 'terraces', title: 'regular' });
         expect(earned.data).toMatchObject({ avatar: null, frame: null, banner: null, title: null, shownBadges: [] });
         expect(earned.body.avatar).toBeNull();
+        const given = await worn({ title: 'night-champion', shownBadges: ['ee', 'given-champion'] });
+        expect(given.data).not.toHaveProperty('title');
+        expect(given.data.shownBadges).toEqual(['given-champion']);
         const free = await worn({ avatar: 'pic:owl', banner: 'waves', title: 'reviewee' });
         for (const k of ['avatar', 'frame', 'banner', 'title']) expect(free.data).not.toHaveProperty(k);
         expect(free.data.shownBadges).toEqual([]);

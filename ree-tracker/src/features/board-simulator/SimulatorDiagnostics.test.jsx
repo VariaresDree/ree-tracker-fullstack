@@ -5,7 +5,7 @@
 // "%" and the raw word "GRADING"), weak topics open a drill, and the sitting
 // links to its full review.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../../test/headings';
 
@@ -17,6 +17,7 @@ vi.mock('../../services/dbQueries', async (importOriginal) => ({ ...(await impor
 const listAssignedExams = vi.fn(() => Promise.resolve([]));
 vi.mock('../assigned-exams/assignedExamsApi', () => ({ listAssignedExams: (...a) => listAssignedExams(...a) }));
 
+vi.mock('../achievements/NewBadgeCard', () => ({ default: () => <p>new badges here</p> }));
 const { default: SimulatorDiagnostics } = await import('./SimulatorDiagnostics');
 function Where() {
   return <p data-testid="where">{useLocation().search}</p>;
@@ -34,6 +35,18 @@ describe('what comes next', () => {
     </MemoryRouter>,
   );
   const engine = () => ({ config: { timeLimitMins: 60 }, resetToSetup: vi.fn(), startSimulation: vi.fn() });
+
+  it('a new badge comes just under the score, a battle’s too, and not while others are still answering', () => {
+    results(engine());
+    const card = screen.getByText('new badges here');
+    expect(card.compareDocumentPosition(screen.getByRole('heading', { name: /By (sub)?(topic|subject)/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    results(engine(), { isBattle: true });
+    expect(screen.getByText('new badges here')).toBeInTheDocument();
+    cleanup();
+    render(<MemoryRouter><SimulatorDiagnostics session={{ ...session({ pending: true, totalItems: 3 }), questions: QS }} engine={engine()} isBattle /></MemoryRouter>);
+    expect(screen.queryByText('new badges here')).toBeNull();
+  });
 
   it('retakes just the ones missed, without the old answers', () => {
     const e = engine();

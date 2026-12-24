@@ -36,7 +36,7 @@ describe('answersSaved', () => {
 
 describe('pickedFromAnswers', () => {
   it('covers what is chosen or counted from answers, and nothing else', () => {
-    for (const url of ['/api/user/today-loop', '/api/srs/due?limit=20', '/api/srs/summary', '/api/smart-drill?limit=10', '/api/user/mistakes', '/api/assigned-exams', '/api/assigned-exams/x/questions']) expect(pickedFromAnswers(url), url).toBe(true);
+    for (const url of ['/api/user/today-loop', '/api/srs/due?limit=20', '/api/srs/summary', '/api/smart-drill?limit=10', '/api/user/mistakes', '/api/user/badges', '/api/assigned-exams', '/api/assigned-exams/x/questions']) expect(pickedFromAnswers(url), url).toBe(true);
     for (const url of ['/api/config/flags', '/api/analytics/dashboard/u', '/api/questions?limit=3', '/api/admin/assigned-exams']) expect(pickedFromAnswers(url), url).toBe(false);
   });
 });

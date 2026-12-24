@@ -21,6 +21,7 @@ import { questionTarget } from '../notebook/targets';
 import { useItemTools } from '../quiz/useItemTools';
 import LatexRenderer from '../../components/LatexRenderer';
 import NotificationOptIn from '../../components/NotificationOptIn';
+import NewBadgeCard from '../achievements/NewBadgeCard';
 import { Badge, Button, Card, CardTitle, Grid, Page, PageHeader, ProgressIndicator } from '../../components/ui';
 import { ClipboardList, Play } from '../../components/ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -93,6 +94,7 @@ export default function GauntletDiagnostics({ diagnostics, level }) {
           </>
         )}
       />
+      <NewBadgeCard />
 
       {subjects.length > 0 && (
         <Card padding="md" className="flex flex-col gap-4">
