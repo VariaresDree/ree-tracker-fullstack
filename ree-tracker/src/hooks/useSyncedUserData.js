@@ -33,7 +33,7 @@ const memory = new Map();
 // and re-ran the load effect each render (a request loop).
 const IDENTITY = (res) => res;
 
-/** Test seam: forget a list's module-level copy (all lists when no name). */
+/** Forget a list's module-level copy (all lists when no name): after its data is deleted, and in tests. */
 export function resetSyncedMemory(name) {
   if (name) memory.delete(name);
   else memory.clear();

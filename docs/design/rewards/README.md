@@ -48,6 +48,7 @@ The lower left stays quiet, since the picture sits there.
 - Each must read on black and on white, and at 52 px in a list.
 - They stand still.
 - `node scripts/rewards/draw.mjs`, from `ree-tracker/`, draws them all: `kit.mjs` has the brushes, crystals, stars and flowers;
-  `badges.mjs`, `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. Each picture loads only where it shows.
+  `badges.mjs`, `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. Each picture loads only where it shows,
+  and a device keeps it for up to 30 days: to replace one that is live, give the file a new name.
 
 The frames, pictures and banners here are samples. The app gets the full set with the achievements phases.

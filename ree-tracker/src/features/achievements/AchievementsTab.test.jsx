@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -11,15 +11,16 @@ const DATA = () => ({
 });
 let value; let status;
 const reload = vi.fn();
+const setServer = vi.fn();
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
-vi.mock('../../hooks/useSyncedUserData', () => ({ useSyncedUserData: () => ({ value, status, reload }) }));
+vi.mock('../../hooks/useSyncedUserData', () => ({ useSyncedUserData: () => ({ value, status, reload, setServer }) }));
 const apiRequest = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../../services/dbQueries', () => ({ apiRequest }));
 vi.mock('../profile/CredentialsTab', () => ({ default: () => <p>certificate</p> }));
 const { default: AchievementsTab } = await import('./AchievementsTab');
 const show = () => render(<MemoryRouter><AchievementsTab /></MemoryRouter>);
 
-beforeEach(() => { value = DATA(); status = 'ready'; apiRequest.mockClear(); });
+beforeEach(() => { value = DATA(); status = 'ready'; apiRequest.mockClear(); setServer.mockReset(); });
 
 describe('Progress › Achievements', () => {
   it('leads with what is closest, then every badge with where it stands', async () => {
@@ -40,8 +41,12 @@ describe('Progress › Achievements', () => {
     const { rerender } = show();
     expect(screen.getAllByText('New')).toHaveLength(1);
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/api/user/badges/seen', 'POST'));
-    value = DATA();
+    // The kept copy forgets the mark, for the next visit; this one goes on showing it.
+    await waitFor(() => expect(setServer).toHaveBeenCalledTimes(1));
+    value = setServer.mock.calls[0][0](value);
+    expect(value.badges.some((b) => b.isNew)).toBe(false);
     rerender(<MemoryRouter><AchievementsTab /></MemoryRouter>);
+    expect(screen.getAllByText('New')).toHaveLength(1);
     expect(apiRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -65,5 +70,13 @@ describe('the pictures', () => {
     const { BADGES } = await import('../../../../ree-tracker-backend/src/services/badges.js');
     const missing = BADGES.flatMap((b) => b.levels.map((_, i) => `public/rewards/badges/${b.id}-${i + 1}.svg`)).filter((f) => !existsSync(f));
     expect(missing).toEqual([]);
+  });
+
+  // Answered with the app's page instead, a phone would keep that as the picture for a month.
+  it('a missing one is a 404, not the app’s page', () => {
+    const { rewrites } = JSON.parse(readFileSync('../vercel.json', 'utf8'));
+    const toApp = new RegExp(`^${rewrites.find((r) => r.destination === '/index.html').source}$`);
+    expect(toApp.test('/rewards/badges/none-1.svg')).toBe(false);
+    expect(toApp.test('/progress')).toBe(true);
   });
 });

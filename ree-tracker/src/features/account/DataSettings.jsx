@@ -13,6 +13,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { forgetDashboardStats } from '../../services/analyticsSync';
 import { purgeApiCache } from '../../services/apiCache';
+import { deleteUserCache } from '../../services/userCache';
+import { resetSyncedMemory } from '../../hooks/useSyncedUserData';
 import { Button, Modal } from '../../components/ui';
 import { Trash2, ShieldAlert } from '../../components/ui/icons';
 
@@ -35,6 +37,9 @@ export default function DataSettings() {
       // service worker keeps copies of the analytics responses for cold
       // starts. Both still held the deleted numbers until the next refetch.
       forgetDashboardStats();
+      // So does the badges' copy, in memory and on this device.
+      resetSyncedMemory('badges');
+      await deleteUserCache('badges');
       await purgeApiCache();
       setConfirm(false);
       toast.success('Analytics deleted.', { id: toastId });
@@ -50,7 +55,7 @@ export default function DataSettings() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <p className="text-sm font-medium text-textMain">Delete all analytics</p>
-          <p className="text-xs text-muted2">Permanently deletes your topic mastery, ability rating, readiness trend, confidence data, study time, history, due reviews and mistake tags, on all your devices. Your exam plan, notes, bookmarks and formula card ratings stay.</p>
+          <p className="text-xs text-muted2">Permanently deletes your topic mastery, ability rating, readiness trend, confidence data, study time, history, badges, due reviews and mistake tags, on all your devices. Your exam plan, notes, bookmarks and formula card ratings stay.</p>
         </div>
         <Button size="sm" tone="danger" variant="secondary" onClick={() => setConfirm(true)}>
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Delete all analytics
@@ -71,7 +76,7 @@ export default function DataSettings() {
           </>
         }
       >
-        <p className="text-sm text-muted2">This permanently deletes your topic mastery, ability rating, readiness trend, confidence data, study time, history, due reviews and mistake tags. It can’t be undone. Your exam plan, notes, bookmarks and formula card ratings are kept.</p>
+        <p className="text-sm text-muted2">This permanently deletes your topic mastery, ability rating, readiness trend, confidence data, study time, history, badges, due reviews and mistake tags. It can’t be undone. Your exam plan, notes, bookmarks and formula card ratings are kept.</p>
         {unsynced > 0 && (
           <p className="text-sm text-textMain mt-3">
             {unsynced === 1 ? '1 change on this device hasn’t' : `${unsynced} changes on this device haven’t`} synced yet. {unsynced === 1 ? 'It is' : 'They are'} discarded too.

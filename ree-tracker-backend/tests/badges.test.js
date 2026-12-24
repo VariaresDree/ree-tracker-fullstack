@@ -7,10 +7,10 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
-const { BADGES, balancedWeeks, cameBack, lessonsRead, levelAt } = require('../src/services/badges');
+const { BADGES, balancedWeeks, cameBack, levelAt } = require('../src/services/badges');
 const badgeRoutes = require('../src/routes/badgeRoutes');
 
-const FACTS = { mocks: 1, passed: 0, bestMock: 71.6, sets: 0, placed: 1, battles: 4, nights: 0, fixed: 0, mastered: 0, putRight: 6 };
+const FACTS = { mocks: 1, passed: 0, bestMock: 71.6, sets: 0, placed: 1, battles: 4, nights: 0, fixed: 0, mastered: 0, putRight: 6, read: 1, whole: 0, bestDay: 42 };
 let app;
 let kept;
 const get = async () => (await request(app).get('/api/user/badges').set({ Authorization: 'Bearer ana' })).body;
@@ -26,12 +26,9 @@ beforeEach(() => {
         const sql = strings.join('?');
         if (sql.includes('WITH sat')) return [FACTS];
         if (sql.includes("'week'")) return [];
-        if (sql.includes('LIMIT 1')) return [{ n: 42 }];
         return [{ subject: 'EE', n: 30 }, { subject: 'Mathematics', n: 700 }];
     });
     vi.spyOn(prisma.activityLog, 'findMany').mockResolvedValue(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-20'].map((date) => ({ date })));
-    vi.spyOn(prisma.syllabusSubtopic, 'findMany').mockResolvedValue([{ id: 's1', topicId: 't1' }, { id: 's2', topicId: 't1' }]);
-    vi.spyOn(prisma.userSubtopic, 'findMany').mockResolvedValue([{ id: 's1', done: true, hidden: false }]);
     vi.spyOn(prisma.userBadge, 'findMany').mockImplementation(async () => kept);
     vi.spyOn(prisma.userBadge, 'createMany').mockImplementation(async ({ data }) => { kept = [...kept, ...data.map((d) => ({ seenAt: null, ...d }))]; return { count: data.length }; });
     vi.spyOn(prisma.userBadge, 'updateMany').mockImplementation(async ({ data }) => { kept = kept.map((k) => ({ ...k, ...data })); return { count: kept.length }; });
@@ -72,6 +69,14 @@ describe('GET /api/user/badges', () => {
         expect((await get()).badges.some((b) => b.isNew)).toBe(false);
     });
 
+    it('a level that couldn’t be written still shows, and is written next time', async () => {
+        prisma.userBadge.createMany.mockRejectedValueOnce(new Error('busy'));
+        expect(of(await get(), 'ee')).toMatchObject({ level: 1, isNew: true });
+        expect(kept).toEqual([]);
+        await get();
+        expect(kept.length).toBeGreaterThan(0);
+    });
+
     it('a failure is a plain 500', async () => {
         prisma.$queryRaw.mockRejectedValue(new Error('secret detail'));
         const res = await request(app).get('/api/user/badges').set({ Authorization: 'Bearer ana' });
@@ -100,11 +105,5 @@ describe('the rules', () => {
         expect(cameBack(['2026-12-01', '2026-12-08'])).toBe(false);
         expect(cameBack(['2026-12-01'])).toBe(false);
         expect(cameBack([])).toBe(false);
-    });
-    it('a whole topic is every subtopic of it, and one switched off isn’t read', () => {
-        const list = [{ id: 'a', topicId: 't' }, { id: 'b', topicId: 't' }, { id: 'c', topicId: 'u' }];
-        const row = (id, hidden = false) => ({ id, done: true, hidden });
-        expect(lessonsRead(list, [row('a'), row('b')])).toEqual({ read: 2, whole: 1 });
-        expect(lessonsRead(list, [row('a'), row('b', true)])).toEqual({ read: 1, whole: 0 });
     });
 });

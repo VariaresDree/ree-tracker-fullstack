@@ -730,7 +730,6 @@ model BattleNight {
   signups       BattleNightSignup[]
 }
 
-// "I'm in", for one date of a night.
 // A badge level a learner has reached (services/badges.js), written the first time and
 // never taken back. Looks only: nothing that scores, ranks or forecasts reads it.
 model UserBadge {
@@ -745,6 +744,7 @@ model UserBadge {
   @@id([userId, badge, level])
 }
 
+// "I'm in", for one date of a night.
 model BattleNightSignup {
   nightId   String
   userId    String

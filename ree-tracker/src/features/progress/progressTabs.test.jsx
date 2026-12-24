@@ -4,7 +4,7 @@
 // syllabus and the study plan are checked in their own test files
 // (SyllabusTab.test.jsx, StrategicPlannerTab.test.jsx), which mock their data.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../../test/headings';
 

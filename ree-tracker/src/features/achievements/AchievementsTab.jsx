@@ -3,7 +3,7 @@
 // Progress › Achievements (2026-12-24): the badges closest to being earned, every badge
 // with its level, the learner's records, and the readiness certificate. Five milestones at
 // the foot of Overview before, worked out afresh each time, so one could vanish.
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSyncedUserData } from '../../hooks/useSyncedUserData';
@@ -52,17 +52,20 @@ function BadgeTile({ badge, levels }) {
 
 export default function AchievementsTab() {
   const { currentUser } = useAuth();
-  const { value, status, reload } = useSyncedUserData({ endpoint: '/api/user/badges', cacheName: 'badges', overlay: noOverlay });
+  const { value, status, reload, setServer } = useSyncedUserData({ endpoint: '/api/user/badges', cacheName: 'badges', overlay: noOverlay });
   const data = value?.badges ? value : null;
 
-  // The New marks have been on screen once the list has come from the server; they stay until the tab is next opened.
-  const told = useRef(false);
-  const anyNew = status === 'ready' && !!data?.badges.some((b) => b.isNew);
+  // Once the list has come from the server its New marks have been on screen. This copy
+  // forgets them, so the next visit doesn't show them again; this one still does.
+  const [shown, setShown] = useState([]);
+  const news = (data?.badges ?? []).filter((b) => b.isNew).map((b) => b.id).join();
   useEffect(() => {
-    if (!anyNew || told.current) return;
-    told.current = true;
-    apiRequest('/api/user/badges/seen', 'POST').catch(() => { /* marked again next time */ });
-  }, [anyNew]);
+    if (status !== 'ready' || !news) return;
+    apiRequest('/api/user/badges/seen', 'POST').then(() => {
+      setShown((s) => [...s, ...news.split(',')]);
+      setServer((v) => ({ ...v, badges: v.badges.map((b) => ({ ...b, isNew: false })) }));
+    }).catch(() => { /* marked again next time */ });
+  }, [status, news, setServer]);
 
   if (!data) {
     if (status === 'loading') return <div role="status" className="flex flex-col gap-4"><span className="sr-only">Loading your badges…</span><Skeleton className="h-28" /><Skeleton className="h-64" /></div>;
@@ -83,13 +86,13 @@ export default function AchievementsTab() {
       <section aria-labelledby="badges-all" className="flex flex-col gap-5">
         <div>
           <h2 id="badges-all" className="text-h2 text-textMain">Your badges</h2>
-          <p className="text-sm text-muted2 mt-1">{held} of {badges.length} earned. A badge is yours for good, whatever happens later. Most have four levels: {levels.join(', ')}.</p>
+          <p className="text-sm text-muted2 mt-1">{held} of {badges.length} earned. A badge stays yours even if a number drops later. Most have four levels: {levels.join(', ')}.</p>
         </div>
         {GROUPS.map((g) => (
           <div key={g.id} className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold text-muted2">{g.label}</h3>
             <Grid as="ul" kind="kpi" gap="sm">
-              {inGroup(badges, g.id).map((b) => <li key={b.id}><BadgeTile badge={b} levels={levels} /></li>)}
+              {inGroup(badges, g.id).map((b) => <li key={b.id}><BadgeTile badge={shown.includes(b.id) ? { ...b, isNew: true } : b} levels={levels} /></li>)}
             </Grid>
           </div>
         ))}

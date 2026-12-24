@@ -31,6 +31,8 @@ const forgetDashboardStats = vi.fn();
 vi.mock('../../services/analyticsSync', () => ({ forgetDashboardStats: () => forgetDashboardStats() }));
 const purgeApiCache = vi.fn(() => Promise.resolve(true));
 vi.mock('../../services/apiCache', () => ({ purgeApiCache: () => purgeApiCache() }));
+const deleteUserCache = vi.fn(() => Promise.resolve());
+vi.mock('../../services/userCache', async (original) => ({ ...(await original()), deleteUserCache: (name) => deleteUserCache(name) }));
 const deleteAccount = vi.fn(() => Promise.resolve());
 const generateStudyPlan = vi.fn(() => Promise.resolve({ tasksCreated: 42 }));
 vi.mock('../../services/dbQueries', () => ({ deleteAccount: () => deleteAccount(), generateStudyPlan: (...a) => generateStudyPlan(...a) }));
@@ -172,6 +174,7 @@ describe('DataSettings — nothing destructive without a confirm', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete analytics' }));
         await waitFor(() => expect(state.purgeAnalytics).toHaveBeenCalledTimes(1));
         await waitFor(() => expect(forgetDashboardStats).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(deleteUserCache).toHaveBeenCalledWith('badges'));
         expect(purgeApiCache).toHaveBeenCalledTimes(1);
     });
 

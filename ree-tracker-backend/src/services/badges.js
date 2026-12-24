@@ -7,6 +7,7 @@
 'use strict';
 
 const prisma = require('../config/db');
+const logger = require('../utils/logger');
 const { MASTERY_BANDS, longestStreak, normalizeSubject } = require('@ree/shared');
 
 const WEEK_MIN = 10; // answers in each subject for a week to count as balanced
@@ -32,8 +33,8 @@ const FAMILIES = [
 const SINGLES = [
     { id: 'placed', group: 'exams', name: 'Placed', about: 'Finish the placement test', to: '/diagnostic' },
     { id: 'pass-mark', group: 'exams', name: 'Pass mark', about: 'Pass a mock board of 50 questions or more', to: '/exams' },
-    { id: 'first-lesson', group: 'skill', name: 'First lesson', about: 'Read a subtopic in Lessons', to: '/library?tab=lessons' },
-    { id: 'whole-topic', group: 'skill', name: 'Whole topic', about: 'Read every subtopic of one topic', to: '/library?tab=lessons' },
+    { id: 'first-lesson', group: 'skill', name: 'First lesson', about: 'Mark a subtopic as read', to: '/library?tab=lessons' },
+    { id: 'whole-topic', group: 'skill', name: 'Whole topic', about: 'Mark every subtopic of one topic as read', to: '/library?tab=lessons' },
     { id: 'comeback', group: 'habit', name: 'Comeback', about: 'Come back and study after a week away', to: '/' },
     { id: 'good-eye', group: 'together', name: 'Good eye', about: 'Report a question that gets fixed', to: '/library?tab=notebook&view=reports' },
 ].map((s) => ({ ...s, single: true, one: 'time', levels: [1] }));
@@ -60,24 +61,22 @@ function cameBack(days) {
     return at.some((t, i) => i > 0 && t - at[i - 1] > AWAY_DAYS * DAY_MS);
 }
 
-/** Pure: subtopics read, and topics read whole, from the learner's rows and the syllabus's. */
-function lessonsRead(subtopics, mine) {
-    const done = new Set(mine.filter((m) => m.done && !m.hidden).map((m) => m.id));
-    const topics = new Map();
-    for (const s of subtopics) topics.set(s.topicId, [...(topics.get(s.topicId) || []), s.id]);
-    return { read: done.size, whole: [...topics.values()].filter((ids) => ids.every((id) => done.has(id))).length };
-}
-
-/** Every badge's count now, and the learner's records. */
+/**
+ * Every badge's count now, and the learner's records.
+ *
+ * An answer is one where a choice was picked, as on the Leaderboard (rankScores.js): not a
+ * flashcard they rated themself, nor an item left blank. Its day is when it was answered,
+ * not when an offline device sent it.
+ */
 async function countsFor(userId) {
     const mastered = MASTERY_BANDS[0].min;
-    const [subjects, weeks, days, [facts], subtopics, mine, bestDay] = await Promise.all([
+    const [subjects, weeks, days, [facts]] = await Promise.all([
         prisma.$queryRaw`
             SELECT "subject", COUNT(DISTINCT "questionId")::int AS "n" FROM "QuestionAttempt"
-            WHERE "userId" = ${userId} AND "isCorrect" GROUP BY "subject"`,
+            WHERE "userId" = ${userId} AND "isCorrect" AND "selectedAnswer" <> '' GROUP BY "subject"`,
         prisma.$queryRaw`
-            SELECT to_char(date_trunc('week', "createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila'), 'YYYY-MM-DD') AS "week", "subject", COUNT(*)::int AS "n"
-            FROM "QuestionAttempt" WHERE "userId" = ${userId} GROUP BY 1, 2`,
+            SELECT to_char(date_trunc('week', COALESCE("answeredAt", "createdAt") AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila'), 'YYYY-MM-DD') AS "week", "subject", COUNT(*)::int AS "n"
+            FROM "QuestionAttempt" WHERE "userId" = ${userId} AND "selectedAnswer" <> '' GROUP BY 1, 2`,
         prisma.activityLog.findMany({ where: { userId, count: { gt: 0 } }, select: { date: true } }),
         prisma.$queryRaw`
             WITH sat AS (
@@ -86,6 +85,16 @@ async function countsFor(userId) {
                 FROM "ExamSession" WHERE "userId" = ${userId} AND COALESCE("config"->>'hiddenFromHistory', 'false') <> 'true'
             ), mocks AS (
                 SELECT * FROM sat WHERE "mode" = 'BOARD_SIM' AND "finished" AND "totalQuestions" >= 20 AND COALESCE("kind", '') NOT IN ('assigned', 'retake', 'mistakes')
+            ), fought AS ( -- the clock finishes a battle for someone who answered nothing, too
+                SELECT b."scheduledFor" FROM "BattleParticipant" p JOIN "Battle" b ON b."id" = p."battleId"
+                WHERE p."userId" = ${userId} AND p."finishedAt" IS NOT NULL AND p."answers" <> '{}'::jsonb
+            ), lessons AS (
+                SELECT COUNT(*) AS "all", COUNT(u."id") AS "read" FROM "SyllabusSubtopic" s JOIN "Topic" t ON t."id" = s."topicId" AND t."active"
+                LEFT JOIN "UserSubtopic" u ON u."id" = s."id" AND u."userId" = ${userId} AND u."done" AND NOT u."hidden"
+                WHERE s."active" GROUP BY s."topicId"
+            ), answers AS (
+                SELECT "questionId", "isCorrect", COALESCE("answeredAt", "createdAt") AS "at" FROM "QuestionAttempt"
+                WHERE "userId" = ${userId} AND "selectedAnswer" IS NOT NULL -- a blank is a miss
             )
             SELECT
                 (SELECT COUNT(*) FROM mocks)::int AS "mocks",
@@ -93,34 +102,31 @@ async function countsFor(userId) {
                 (SELECT MAX("average") FROM mocks) AS "bestMock",
                 (SELECT COUNT(DISTINCT "assigned") FROM sat WHERE "finished")::int AS "sets",
                 (SELECT COUNT(*) FROM sat WHERE "kind" = 'placement' AND "verdict" = 'COMPLETED')::int AS "placed",
-                (SELECT COUNT(*) FROM "BattleParticipant" WHERE "userId" = ${userId} AND "finishedAt" IS NOT NULL)::int AS "battles",
-                (SELECT COUNT(*) FROM "BattleParticipant" p JOIN "Battle" b ON b."id" = p."battleId" AND b."nightId" IS NOT NULL
-                    WHERE p."userId" = ${userId} AND p."finishedAt" IS NOT NULL)::int AS "nights",
+                (SELECT COUNT(*) FROM fought)::int AS "battles",
+                (SELECT COUNT(*) FROM fought WHERE "scheduledFor" IS NOT NULL)::int AS "nights", -- kept when the night is removed
                 (SELECT COUNT(*) FROM "QuestionFlag" WHERE "userId" = ${userId} AND "resolution" = 'fixed')::int AS "fixed",
-                (SELECT COUNT(*) FROM "UserTopicPerformance" WHERE "userId" = ${userId} AND "topicId" IS NOT NULL AND "pMastery" >= ${mastered})::int AS "mastered",
+                (SELECT COUNT(DISTINCT "topicId") FROM "UserTopicPerformance" WHERE "userId" = ${userId} AND "pMastery" >= ${mastered})::int AS "mastered",
+                (SELECT COALESCE(SUM("read"), 0) FROM lessons)::int AS "read",
+                (SELECT COUNT(*) FROM lessons WHERE "read" = "all")::int AS "whole",
                 (SELECT COUNT(*) FROM (
-                    SELECT 1 FROM "QuestionAttempt" WHERE "userId" = ${userId} GROUP BY "questionId"
-                    HAVING MIN("createdAt") FILTER (WHERE NOT "isCorrect") < MAX("createdAt") FILTER (WHERE "isCorrect")
-                ) AS x)::int AS "putRight"`,
-        prisma.syllabusSubtopic.findMany({ where: { active: true, topic: { active: true } }, select: { id: true, topicId: true } }),
-        prisma.userSubtopic.findMany({ where: { userId, done: true }, select: { id: true, done: true, hidden: true } }),
-        prisma.$queryRaw`
-            SELECT COUNT(DISTINCT "questionId")::int AS "n" FROM "QuestionAttempt" WHERE "userId" = ${userId} AND "isCorrect"
-            GROUP BY ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila')::date ORDER BY 1 DESC LIMIT 1`,
+                    SELECT 1 FROM answers GROUP BY "questionId" HAVING MIN("at") FILTER (WHERE NOT "isCorrect") < MAX("at") FILTER (WHERE "isCorrect")
+                ) AS x)::int AS "putRight",
+                (SELECT COALESCE(MAX("n"), 0) FROM (
+                    SELECT COUNT(DISTINCT "questionId") AS "n" FROM answers WHERE "isCorrect" GROUP BY ("at" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila')::date
+                ) AS d)::int AS "bestDay"`,
     ]);
     const bySubject = { Mathematics: 0, ESAS: 0, EE: 0 };
     for (const r of subjects) { const s = normalizeSubject(r.subject); if (s in bySubject) bySubject[s] += r.n; }
     const dates = days.map((d) => d.date);
     const run = longestStreak(Object.fromEntries(dates.map((d) => [d, 1])));
-    const lessons = lessonsRead(subtopics, mine);
     return {
         counts: {
             ee: bySubject.EE, esas: bySubject.ESAS, mathematics: bySubject.Mathematics, 'topics-mastered': facts.mastered, 'put-right': facts.putRight,
             'days-studied': dates.length, 'days-in-a-row': run, 'balanced-weeks': balancedWeeks(weeks),
             'mock-boards': facts.mocks, 'assigned-sets': facts.sets, battles: facts.battles, 'battle-nights': facts.nights,
-            placed: facts.placed, 'pass-mark': facts.passed, 'first-lesson': lessons.read, 'whole-topic': lessons.whole, comeback: cameBack(dates) ? 1 : 0, 'good-eye': facts.fixed,
+            placed: facts.placed, 'pass-mark': facts.passed, 'first-lesson': facts.read, 'whole-topic': facts.whole, comeback: cameBack(dates) ? 1 : 0, 'good-eye': facts.fixed,
         },
-        records: { run, day: bestDay[0]?.n ?? 0, mock: facts.bestMock === null ? null : Math.round(facts.bestMock) },
+        records: { run, day: facts.bestDay, mock: facts.bestMock === null ? null : Math.round(facts.bestMock) },
     };
 }
 
@@ -130,8 +136,9 @@ async function badgesFor(userId, now = new Date()) {
     const has = new Set(kept.map((k) => `${k.badge}:${k.level}`));
     const fresh = BADGES.flatMap((b) => b.levels.map((_, i) => ({ badge: b.id, level: i + 1 })).slice(0, levelAt(b.levels, counts[b.id])))
         .filter((x) => !has.has(`${x.badge}:${x.level}`)).map((x) => ({ userId, ...x, earnedAt: now }));
-    // Two tabs open at once would both write the same rows.
-    if (fresh.length > 0) await prisma.userBadge.createMany({ data: fresh, skipDuplicates: true });
+    // Two tabs open at once would both write the same rows. A failed write is made again on
+    // the next look, so it doesn't cost the learner this one.
+    if (fresh.length > 0) await prisma.userBadge.createMany({ data: fresh, skipDuplicates: true }).catch((e) => logger.error('Badges not written', { error: e.message }));
     const held = [...kept, ...fresh.map((x) => ({ ...x, seenAt: null }))];
     return {
         levels: LEVELS,
@@ -146,4 +153,4 @@ async function badgesFor(userId, now = new Date()) {
 
 const markSeen = (userId, now = new Date()) => prisma.userBadge.updateMany({ where: { userId, seenAt: null }, data: { seenAt: now } });
 
-module.exports = { BADGES, LEVELS, levelAt, balancedWeeks, cameBack, lessonsRead, countsFor, badgesFor, markSeen };
+module.exports = { BADGES, LEVELS, levelAt, balancedWeeks, cameBack, countsFor, badgesFor, markSeen };
