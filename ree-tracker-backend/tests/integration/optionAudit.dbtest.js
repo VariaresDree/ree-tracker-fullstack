@@ -34,6 +34,10 @@ const rows = [
     { n: 16, options: ['p', 'q'], answer: 'p', fixedExplanation: 'Options are listed; the optional term drops.' },
     { n: 17, options: ['p', 'q'], answer: 'p', fixedExplanation: `See choice${NBSP}D.` },
     { n: 18, options: ['p', 'q'], answer: 'p', fixedExplanation: 'option b is lower case' },
+    { n: 20, options: ['x', 'y', 'Either of (a) and (b) above', 'z'], answer: 'x' },
+    { n: 21, options: ['x', 'y', 'in both of the above cases', 'z'], answer: 'x' },
+    { n: 22, options: ['x', 'y', 'z', 'Both the second and third options are correct.'], answer: 'x' },
+    { n: 23, options: ['$f(a, b)$', 'a, b', 'both motors', 'run above rated speed'], answer: 'a, b' },
     // Flagged rows stay out.
     { n: 19, options: ['Both A and B', 'x'], answer: 'nope', isFlagged: true },
 ];
@@ -82,7 +86,7 @@ describe('auditLiveBank, reading only the suspect rows', () => {
         const mine = (list) => list.filter((x) => x.startsWith(RUN)).sort();
         expect(mine(live.samples.missing)).toEqual([id(4)]);
         expect(live.keyFixes.filter((k) => k.id.startsWith(RUN))).toEqual([{ id: id(4), from: '5 V', to: '$5$ V' }]);
-        expect(mine(live.samples.fixedOrder)).toEqual([id(5), id(6)].sort());
+        expect(mine(live.samples.fixedOrder)).toEqual([id(5), id(6), id(20), id(21), id(22)].sort());
         expect(mine(live.samples.brokenMath)).toEqual([id(10), id(8)].sort());
         expect(mine(live.samples.duplicateOptions)).toEqual([id(11), id(12)].sort());
         expect(mine(live.samples.letterInExplanation)).toEqual([id(14), id(15), id(17)].sort());

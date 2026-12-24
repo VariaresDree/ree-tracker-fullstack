@@ -48,7 +48,7 @@ function headline(item) {
   if (item.reason === 'explanation-doubts') return { tone: 'danger', text: 'Its explanation says the numbers or choices don’t fit' };
   if (item.reason === 'learners-chose-other') return { tone: 'amber', text: `${n(d.chose)} of ${n(d.learners)} learners chose another option` };
   const [a, b] = Array.isArray(d.options) ? d.options : [];
-  return { tone: 'neutral', text: a != null ? `Options ${letter(a)} and ${letter(b)} read the same` : 'Two options read the same' };
+  return { tone: 'neutral', text: a != null ? `Options ${letter(a)} and ${letter(b)} are the same answer` : 'Two options are the same answer' };
 }
 /** Whether a finding can take "use the explanation's answer" without a choice. */
 const usesExplanation = (item) => item.reason === 'explanation-names-other' && item.question.options.includes(item.detail?.option);

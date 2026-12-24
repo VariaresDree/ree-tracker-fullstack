@@ -10,8 +10,8 @@
 //     fixed here in one press (POST /api/questions/option-audit/fix-keys);
 //   • explanations that name an option by letter, which stop matching once
 //     the choices are shuffled;
-//   • questions kept in their stored order because an option names others by
-//     letter ("Both A and B").
+//   • questions kept in their stored order because an option points at
+//     others ("Both A and B", "either of the above").
 //   • math that won't render (a stray `$`) and questions with two identical
 //     options.
 // Every listed id opens that question in the editor (QuestionEditModal), so
@@ -249,7 +249,7 @@ export default function AnswerPositions() {
               {audit.letterInExplanation === 1 ? 'explanation names' : 'explanations name'} an option by letter (“option B”). Reword to name the option by its content.
             </Finding>
             <Finding count={p.fixedOrder} ids={audit.samples.fixedOrder} onOpen={open}>
-              {p.fixedOrder === 1 ? 'question keeps' : 'questions keep'} the stored order because an option names others by letter (“Both A and B”). Rewrite those options to shuffle {p.fixedOrder === 1 ? 'it' : 'them'}.
+              {p.fixedOrder === 1 ? 'question keeps' : 'questions keep'} the stored order because an option points at others (“Both A and B”, “either of the above”). Nothing to fix.
             </Finding>
           </ul>
         </div>

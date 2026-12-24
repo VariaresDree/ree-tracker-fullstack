@@ -13,8 +13,8 @@ const { orderOptions, hasUnbalancedMath } = require('@ree/shared');
 
 /**
  * The order a new question's choices are stored in: an unbiased shuffle (the
- * shared optionOrder rules: "All of the above" stays last, choices naming
- * others by letter keep their order), keyed on `key` (random by default).
+ * shared optionOrder rules: "All of the above" stays last, choices
+ * that point at others keep their order), keyed on `key` (random by default).
  * Generated questions came with the key first far more often than not, and
  * edits put it back there; learners now see a per-sitting order anyway, but
  * the stored one shouldn't lean either (the printed key, admin previews, an

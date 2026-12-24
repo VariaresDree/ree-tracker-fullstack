@@ -126,7 +126,7 @@ describe('Questions to check', () => {
 
     it('a duplicate says which two options, and can be marked "They differ"', async () => {
       render(<KeyCheck />);
-      expect(await screen.findByText('Options A and B read the same')).toBeInTheDocument();
+      expect(await screen.findByText('Options A and B are the same answer')).toBeInTheDocument();
       const card = screen.getByText('Simplify…').closest('li');
       expect(within(card).getByText('Same as B')).toBeInTheDocument();
       expect(within(card).getByText('Same as A')).toBeInTheDocument();

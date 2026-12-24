@@ -61,6 +61,27 @@ describe('explanationNamesOther', () => {
 });
 
 describe('explanationDoubts', () => {
+    it('catches a choice equal to the key but written another way', () => {
+        const twins = (key, other) => duplicateOptions(['$7$', other, '$9$', key], key);
+        for (const [key, other] of [
+            ['$\\frac{\\sqrt{3}}{3}$', '$\\frac{1}{\\sqrt{3}}$'], ['$25\\pi$', '$75\\pi/3$'], ['$\\frac{116}{495}$', '$\\frac{232}{990}$'],
+            ['$\\frac{\\sqrt{6} - \\sqrt{2}}{4}$', '$\\frac{\\sqrt{3} - 1}{2\\sqrt{2}}$'], ['1/2', '0.5'], ['2√3', '√12'], ['$2^{8}$', '$16^2$'], ['-(1/4)', '$-0.25$'],
+        ]) expect(twins(key, other), `${key} ${other}`).toEqual([1, 3]);
+        for (const [key, other] of [
+            ['1.0', '1'], ['1/2 A', '0.5 A'], ['$1\\frac{1}{2}$', '$\\frac{1}{2}$'], ['$10^{-23}$', '$10^{-19}$'], ['$10^{20} - 100$', '$10^{20} - 2^{10}$'],
+            ['$7/0$', '$0/7$'], ['$\\sqrt[3]{8}$', '$\\sqrt{8}$'], ['$\\frac{x}{2}$', '$\\frac{2x}{4}$'], ['(1/2', '0.5'], ['1:2', '1/2'],
+        ]) expect(twins(key, other), `${key} ${other}`).toBeNull();
+        // Two wrong choices that match each other don't cost anyone a mark.
+        expect(duplicateOptions(['3/13', '6/26', '1/2', '6/13'], '6/13')).toBeNull();
+    });
+
+    it('catches a key that only the key itself supports', () => {
+        for (const text of ['In this review set, the maximum is 48.', 'OSI is keyed as the standard.', 'The marked code value is 48.', 'the ratio used in the source key']) {
+            expect(explanationDoubts(text), text).toBeTruthy();
+        }
+        for (const text of ['The pulley is keyed to the shaft.', 'Review the set of forces.', 'A marked increase in current.']) expect(explanationDoubts(text), text).toBeNull();
+    });
+
     it("catches an explanation that admits its question doesn't fit (live bank, 2026-12-25)", () => {
         const live = [
             'The printed choices do not\n\ncontain $19.2$. The listed $0.192$ is the intended printed key.',
@@ -94,6 +115,7 @@ describe('the other checks', () => {
         expect(duplicateOptions(['$\\left(x\\right)$', 'x.', '1', '2'])).toEqual([0, 1]);
         expect(duplicateOptions(['1', '2', '2', '3'])).toEqual([1, 2]);
         expect(duplicateOptions(['1', '2', '3', '4'])).toBeNull();
+        expect(duplicateOptions(['$\\sqrt[3]{x+1}$', '$\\sqrt[3]{x + 1}$', '1', '2'])).toEqual([0, 1]);
     });
 
     // 2026-11-16: all 46 open findings in the live bank were of this kind, and
@@ -101,6 +123,9 @@ describe('the other checks', () => {
     // operators matter in an option, unlike in an explanation's sentence.
     it('options that differ in case, brackets or an operator are not the same', () => {
         expect(duplicateOptions(['$h = \\frac{H}{R}(R - r)$', '$h = \\frac{R}{H}(H - r)$', '$h = \\frac{H}{R}(R + r)$', '$h = \\frac{H}{r}(R - r)$'])).toBeNull();
+        // What a root or a function covers (both were false alarms, 2026-12-25).
+        expect(duplicateOptions(['$\\sqrt[5]{x - 1}$', '$\\sqrt[5]{x} - 1$', '$x^5$', '$x$'])).toBeNull();
+        expect(duplicateOptions(['y′ + (tan x)y = eˣ', 'y′ + tan(xy) = eˣ', 'a', 'b'])).toBeNull();
         expect(duplicateOptions(['$s^2 R$', '$s^2 r$', '$s K$', '$K^2 / s$'])).toBeNull();
         expect(duplicateOptions(['$1 - k^3$', '$1 - k^2$', '$k^3$', '$(1-k)^3$'])).toBeNull();
         expect(duplicateOptions(['$\\frac{180(n-2)}{n}$', '$\\frac{360}{n}$', '$180 - \\frac{360}{n^2}$', '$\\frac{180n - 2}{n}$'])).toBeNull();

@@ -6,13 +6,13 @@
 'use strict';
 
 const { paperSetHash } = require('./paperSets');
-const { isClosingOption, isLetterReference } = require('./optionOrder');
+const { isClosingOption, namesOtherOptions } = require('./optionOrder');
 
 /** Stands for a question's content, so an edit since it was exported is noticed. */
 const questionContentHash = (q) => paperSetHash(JSON.stringify([q?.text, q?.options, q?.answer, q?.fixedExplanation ?? null]));
 
 const looseKey = (text) => String(text ?? '').toLowerCase().replace(/[\s$]/g, '');
-const shufflePinned = (option) => isClosingOption(option) || isLetterReference(option);
+const shufflePinned = (option) => isClosingOption(option) || namesOtherOptions(option);
 
 /**
  * `before`: the live question. `after`: { hash, text, options, answer,
