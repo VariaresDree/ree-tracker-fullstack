@@ -16,6 +16,8 @@ const SRC = resolve(__dirname, '..', 'src');
 // The learner's own data export reads every table and hands the rows back to them.
 // It feeds no engine, so it doesn't weaken what this guards.
 const EXPORT = 'routes/dataExportRoutes.js';
+// The Library's front page counts a learner's own rows for them: figures on a screen.
+const LIBRARY = 'services/librarySummary.js';
 
 // model accessor / SQL table name -> the only files allowed to use it
 const DISPLAY_ONLY = {
@@ -25,11 +27,11 @@ const DISPLAY_ONLY = {
     // selfReportSignals reads the learner's own topic ratings for the planner only.
     syllabusProgress: ['routes/syllabusRoutes.js', 'services/selfReportSignals.js', EXPORT],
     // learnerOverview counts ticks for Admin › Learners: a figure on a screen.
-    userSubtopic: ['routes/userSubtopicRoutes.js', 'services/learnerOverview.js', EXPORT],
+    userSubtopic: ['routes/userSubtopicRoutes.js', 'services/learnerOverview.js', LIBRARY, EXPORT],
     // The notebook's reads live in services/mistakeList.js (shared with the
     // Today loop, which only picks which questions to practise).
     mistakeTag: ['routes/mistakeRoutes.js', 'services/mistakeList.js', EXPORT],
-    userNote: ['routes/noteRoutes.js', EXPORT],
+    userNote: ['routes/noteRoutes.js', LIBRARY, EXPORT],
     focusBlock: ['services/focusTime.js', EXPORT],
     // Printed paper sets and their scanned sheets: scores on the learner's
     // own printouts, marked from photos, never θ, readiness or the rankings.
