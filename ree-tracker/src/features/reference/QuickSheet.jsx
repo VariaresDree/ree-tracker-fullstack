@@ -200,7 +200,7 @@ export default function QuickSheet({ cards, scopeLabel, by = 'topic', topicOrder
           className="flex flex-col gap-1 scroll-mt-20 min-w-0"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
-            <h3 id={`${anchorOf(g)}-${gi}-h`} className="text-fluid-base font-bold text-textMain min-w-0 [overflow-wrap:anywhere]">
+            <h3 id={`${anchorOf(g)}-${gi}-h`} className="text-h3 text-textMain min-w-0 [overflow-wrap:anywhere]">
               {g.label} <span className="ml-1 text-xs font-normal text-muted2 tabular-nums">{g.cards.length}</span>
             </h3>
             {onStudy && (

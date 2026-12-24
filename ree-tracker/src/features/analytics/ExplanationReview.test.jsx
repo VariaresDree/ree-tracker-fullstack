@@ -21,9 +21,23 @@ describe('ExplanationReview', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading review queue…');
 
     resolve([]);
-    expect(await screen.findByText('No pending explanations to review')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waiting for review')).toBeInTheDocument();
     fetchPendingExplanations.mockResolvedValueOnce([]);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(fetchPendingExplanations).toHaveBeenCalledTimes(2);
+  });
+
+  // Offline, the request answers null: the skeleton cards stayed for good.
+  it.each([
+    ['offline', () => Promise.resolve(null)],
+    ['a failed request', () => Promise.reject(new Error('500'))],
+  ])('says it couldn’t load, never that nothing is waiting: %s', async (_, answer) => {
+    fetchPendingExplanations.mockImplementationOnce(answer);
+    render(<ExplanationReview />);
+    expect(await screen.findByText('Couldn’t load the explanations')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting for review')).toBeNull();
+    fetchPendingExplanations.mockResolvedValueOnce({ items: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Nothing waiting for review')).toBeInTheDocument();
   });
 });

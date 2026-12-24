@@ -12,7 +12,7 @@ it('leads with the badges nobody holds, and says how far the others got', async 
   apiRequest.mockResolvedValue(DATA);
   render(<BadgesPanel />);
   expect(await screen.findByText(/^9 of 36 learners hold at least one badge/)).toBeInTheDocument();
-  expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Nobody yet', 'Held', 'Given by you']);
+  expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Badges', 'Nobody yet', 'Held', 'Given by you']);
   const [nobody, held] = screen.getAllByRole('list').map((l) => within(l).getAllByRole('listitem').map((li) => li.textContent));
   expect(nobody).toEqual(['EEAbout EE. The first level asks for 250 learners']);
   expect(held).toEqual(['ComebackAbout Comeback1 learner', 'MathematicsAbout Mathematics9 learners4 reached Silver, 1 reached Gold']);

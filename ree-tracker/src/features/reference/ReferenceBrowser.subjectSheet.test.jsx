@@ -15,9 +15,10 @@ const CARDS = [
   { id: 'e', name: 'Permittivity', kind: 'constant', subject: 'EE', topic: { name: 'AC Circuits' }, valueUnit: '8.854\\times10^{-12}\\ \\text{F/m}' },
   { id: 'd', name: 'Coulomb', kind: 'constant', subject: 'ESAS', topic: { name: 'Physics' } },
 ];
+const reload = vi.fn();
 vi.mock('./useReferenceCards', async (orig) => ({
   ...(await orig()),
-  useReferenceCards: () => ({ cards: CARDS, loading: false, loadError: false, reload: vi.fn() }),
+  useReferenceCards: () => ({ cards: CARDS, loading: false, loadError: false, reload }),
 }));
 vi.mock('../../store/useStore', () => ({
   useStore: (sel) => sel({ dynamicTOS: { EE: ['AC Circuits', 'DC Circuits'], ESAS: ['Physics'] } }),
@@ -44,6 +45,17 @@ describe('ReferenceBrowser — formulas and constants', () => {
     expect(screen.getByText('2 formulas · 1 constant')).toBeInTheDocument();
     const kinds = within(screen.getByRole('radiogroup', { name: 'Card kind' })).getAllByRole('radio').map((r) => r.textContent);
     expect(kinds).toEqual(['All', 'Formulas', 'Constants']);
+  });
+
+  // The server waking up counts as offline too, so there must be a way to ask again.
+  it('no cards on this device: says why, and tries again', () => {
+    const all = CARDS.splice(0);
+    try {
+      render(<MemoryRouter><ReferenceBrowser /></MemoryRouter>);
+      expect(screen.getByText('No formula cards on this device yet')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(reload).toHaveBeenCalled();
+    } finally { CARDS.push(...all); }
   });
 
   const openTopic = async () => {

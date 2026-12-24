@@ -46,7 +46,7 @@ beforeEach(() => {
 describe('My files', () => {
   it('starts empty and says what to do', async () => {
     renderTab();
-    expect(await screen.findByText('No files yet')).toBeInTheDocument();
+    expect(await screen.findByText(/^No files yet/)).toBeInTheDocument();
     expect(screen.getByText(/never uploaded/)).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('My files', () => {
     expect(screen.getByRole('button', { name: 'Open notes.txt' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete notes.txt' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete this file?' })).getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText('No files yet')).toBeInTheDocument();
+    expect(await screen.findByText(/^No files yet/)).toBeInTheDocument();
     expect(idb.__data.size).toBe(0);
   });
 
@@ -132,7 +132,7 @@ describe('My files', () => {
     await addFile('u1', text(), { name: 'notes.txt', kind: 'text' });
     uid = 'u2';
     renderTab();
-    expect(await screen.findByText('No files yet')).toBeInTheDocument();
+    expect(await screen.findByText(/^No files yet/)).toBeInTheDocument();
     expect(screen.queryByText('notes.txt')).toBeNull();
   });
 

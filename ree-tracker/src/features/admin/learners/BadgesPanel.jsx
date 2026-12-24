@@ -4,7 +4,7 @@
 // The ones nobody holds come first, since those may ask too much.
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../../services/dbQueries';
-import { Button, EmptyState, Panel, Skeleton } from '../../../components/ui';
+import { Button, EmptyState, Panel, SectionHeader, Skeleton } from '../../../components/ui';
 import BadgeArt from '../../achievements/BadgeArt';
 
 const people = (n) => `${n} ${n === 1 ? 'learner' : 'learners'}`;
@@ -48,7 +48,7 @@ export default function BadgesPanel() {
   ].filter(([, list]) => list.length > 0);
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-sm text-muted2">{data.holders} of {people(data.learners)} {data.holders === 1 ? 'holds' : 'hold'} at least one badge. A badge is counted once its learner finishes a session or opens Achievements, so these numbers start low.</p>
+      <SectionHeader title="Badges" description={`${data.holders} of ${people(data.learners)} ${data.holders === 1 ? 'holds' : 'hold'} at least one badge. A badge is counted once its learner finishes a session or opens Achievements, so these numbers start low.`} />
       {lists.map(([title, list]) => <Panel key={title} title={title}><ul className="flex flex-col divide-y divide-border">{list.map((b) => <Row key={b.id} badge={b} levels={data.levels} />)}</ul></Panel>)}
     </div>
   );

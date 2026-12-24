@@ -25,7 +25,7 @@ function Row({ title, parts, counts }) {
   return (
     <div role="group" aria-label={title} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold text-textMain">{title}</h3>
+        <h3 className="text-h3 text-textMain">{title}</h3>
         <span className="text-xs text-muted2 tabular-nums">{total > 0 ? `${total} ${total === 1 ? 'answer' : 'answers'}` : 'No answers yet'}</span>
       </div>
       {total > 0 && (

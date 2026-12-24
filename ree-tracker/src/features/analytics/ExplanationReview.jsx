@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { fetchPendingExplanations, updateExplanationStatus, bulkApproveExplanations } from '../../services/dbQueries';
-import { Button, Card, EmptyState, Modal, Skeleton } from '../../components/ui';
-import { Check, CheckCircle2, X } from '../../components/ui/icons';
+import { Button, Card, EmptyState, Modal, SectionHeader, Skeleton } from '../../components/ui';
+import { Check, CheckCircle2, TriangleAlert, X } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
 import ExplanationBody from '../quiz/ExplanationBody';
 import toast from 'react-hot-toast';
@@ -22,31 +22,26 @@ const StatusBadge = ({ status }) => {
 export default function ExplanationReview() {
     const [questions, setQuestions] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
     const [expandedId, setExpandedId] = useState(null);
     const [processing, setProcessing] = useState(null);
     // "Accept All" batch approval (confirmation-gated, server-reconciled).
     const [showBulkConfirm, setShowBulkConfirm] = useState(false);
     const [isBulkApproving, setIsBulkApproving] = useState(false);
 
+    // Offline, the request answers null rather than failing.
+    const show = (data) => { setFailed(!data); if (data) setQuestions(data.items || []); setLoading(false); };
+
     // Reload (after a batch approve). The first load is the effect below,
     // which sets state only in the request's callbacks.
     const loadPending = async () => {
         setLoading(true);
-        try {
-            const data = await fetchPendingExplanations();
-            setQuestions(data.items || []);
-        } catch {
-            toast.error('Failed to load pending explanations');
-        }
-        setLoading(false);
+        show(await fetchPendingExplanations().catch(() => null));
     };
 
     useEffect(() => {
         let live = true;
-        fetchPendingExplanations().then(
-            (data) => { if (live) { setQuestions(data.items || []); setLoading(false); } },
-            () => { if (live) { toast.error('Failed to load pending explanations'); setLoading(false); } },
-        );
+        fetchPendingExplanations().catch(() => null).then((data) => { if (live) show(data); });
         return () => { live = false; };
     }, []);
 
@@ -83,49 +78,55 @@ export default function ExplanationReview() {
         setProcessing(null);
     };
 
+    const header = (actions = null) => (
+        <SectionHeader
+            title="Explanation review"
+            description="Explanations nobody has checked yet, from the AI or imported with their questions. Learners see them already. Rejecting one takes it off this list only: to change it, edit the question."
+            actions={actions}
+        />
+    );
+    const refresh = <Button size="sm" variant="secondary" onClick={loadPending}>Refresh</Button>;
+
     if (loading) {
         // Cards in the queue's own shape, not a spinner.
         return (
-            <div role="status" className="flex flex-col gap-3">
-                <span className="sr-only">Loading review queue…</span>
-                {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-[var(--radius-lg)]" />)}
+            <div className="flex flex-col gap-4">
+                {header()}
+                <div role="status" className="flex flex-col gap-3">
+                    <span className="sr-only">Loading review queue…</span>
+                    {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-[var(--radius-lg)]" />)}
+                </div>
+            </div>
+        );
+    }
+
+    if (failed) {
+        return (
+            <div className="flex flex-col gap-4">
+                {header(refresh)}
+                <EmptyState icon={TriangleAlert} title="Couldn’t load the explanations" description="Check your connection, then refresh." />
             </div>
         );
     }
 
     if (questions.length === 0) {
         return (
-            <EmptyState
-                icon={CheckCircle2}
-                title="No pending explanations to review"
-                description="New AI explanations wait here until an admin approves them."
-                action={<Button size="sm" variant="secondary" onClick={loadPending}>Refresh</Button>}
-            />
+            <div className="flex flex-col gap-4">
+                {header(refresh)}
+                <EmptyState icon={CheckCircle2} title="Nothing waiting for review" />
+            </div>
         );
     }
 
     return (
-        <div className="space-y-3">
-            <div className="flex flex-wrap items-start justify-between mb-2 gap-3">
-                <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-textMain">
-                        Explanation review queue ({questions.length === 50 ? 'the first 50' : questions.length})
-                    </h2>
-                    <p className="text-xs text-muted2 mt-1 leading-relaxed max-w-2xl">
-                        Approve or reject explanations not checked yet: written by the AI, or imported with their questions.
-                        Approved text becomes the canonical solution shown when you review that item;
-                        rejected explanations are discarded so the question can be re-derived later.
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    <Button size="sm" tone="success" onClick={() => setShowBulkConfirm(true)} disabled={isBulkApproving}>
-                        Accept all {questions.length} shown
-                    </Button>
-                    <button onClick={loadPending} className="text-xs text-reeBlue-text hover:underline cursor-pointer">
-                        Refresh
-                    </button>
-                </div>
-            </div>
+        <div className="flex flex-col gap-4">
+            {header(<>
+                {refresh}
+                <Button size="sm" tone="success" onClick={() => setShowBulkConfirm(true)} disabled={isBulkApproving}>
+                    Accept all {questions.length} shown
+                </Button>
+            </>)}
+            <p className="text-sm text-muted2 tabular-nums">{questions.length === 50 ? 'The first 50 waiting' : `${questions.length} waiting`}</p>
 
             {/* Accept-All confirmation — the queue pages 50 at a time, so the
                 count is exactly what's shown, not the whole backlog. */}
@@ -145,9 +146,8 @@ export default function ExplanationReview() {
                 }
             >
                 <p className="text-sm text-muted2">
-                    Each approved explanation becomes the canonical solution users see for that
-                    question. The queue shows up to 50 at a time — refresh afterwards to load any
-                    remaining backlog. Every approval is logged.
+                    This marks them as checked; learners see them already. The list shows up to 50 at
+                    a time, so refresh afterwards for the rest. Every approval is logged.
                 </p>
             </Modal>
 

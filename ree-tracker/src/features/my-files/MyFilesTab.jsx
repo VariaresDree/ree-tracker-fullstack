@@ -8,7 +8,7 @@
 import React, { Suspense, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import FileDrop from '../../components/FileDrop';
-import { Button, Card, EmptyState, FormField, IconChip, Input, Modal, StatusPill } from '../../components/ui';
+import { Button, Card, EmptyState, FormField, IconChip, Input, Modal, SectionHeader, StatusPill } from '../../components/ui';
 import { CircleAlert, Clock, Download, FileAudio, FileImage, FileText, FileType, FolderInput, FolderOpen, Lock, Pencil, Plus, Search, Trash2 } from '../../components/ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { fileKind, getDeviceFileBlob, MAX_FILE_BYTES } from '../../services/deviceFiles';
@@ -221,10 +221,7 @@ export default function MyFilesTab() {
 
   return (
     <div className="flex flex-col gap-5 min-w-0">
-      <div>
-        <h2 className="sr-only">My files</h2>
-        <p className="text-sm text-muted2">Your own PDFs, images, notes and audio, ready offline. They stay on this device.</p>
-      </div>
+      <SectionHeader title="My files" description="Your own PDFs, images, notes and audio, ready offline. They stay on this device." />
 
       {crumbs.length > 1 && (
         <nav aria-label="Folder path" className="flex items-center gap-1 flex-wrap text-xs text-muted2 font-mono">
@@ -298,7 +295,7 @@ export default function MyFilesTab() {
         ? <EmptyState compact icon={Search} title="Nothing matches" description={`No file or folder has “${query.trim()}” in its name.`} />
         : dir !== 'root'
           ? <EmptyState compact icon={FolderOpen} title="This folder is empty" description="Add a file above, or move one here." />
-          : <EmptyState compact icon={FileText} title="No files yet" description="Add a file above, or save a handout for offline from Handouts." />)}
+          : <p className="text-sm text-muted2">No files yet. You can also save a handout for offline from Handouts.</p>)}
 
       <div className="flex items-start gap-2.5 rounded-[var(--radius-default)] border border-border2 bg-surface2/40 p-3.5">
         <Lock size={15} strokeWidth={1.75} className="shrink-0 mt-0.5 text-muted2" aria-hidden="true" />

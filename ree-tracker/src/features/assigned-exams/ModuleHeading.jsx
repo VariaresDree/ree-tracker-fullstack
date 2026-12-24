@@ -16,7 +16,7 @@ export default function ModuleHeading({ id, name, subject, foldable, open, onTog
   );
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <h3 id={id} className="min-w-0 text-base font-semibold text-textMain">
+      <h3 id={id} className="min-w-0 text-h3 text-textMain">
         {foldable ? (
           <button
             type="button"

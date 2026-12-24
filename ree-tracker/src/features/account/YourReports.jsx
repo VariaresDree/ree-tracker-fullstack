@@ -2,7 +2,8 @@
 // what was done about each, with the reviewer's note when there is one. A
 // report used to vanish once sent.
 import { useEffect, useState } from 'react';
-import { Badge, Button, Skeleton, StatusPill } from '../../components/ui';
+import { Badge, Button, EmptyState, Skeleton, StatusPill } from '../../components/ui';
+import { Flag } from '../../components/ui/icons';
 import { apiRequest } from '../../services/dbQueries';
 import { useStore } from '../../store/useStore';
 
@@ -43,7 +44,7 @@ export default function YourReports() {
   if (state.status === 'loading') return <Skeleton className="h-24" />;
   if (state.status === 'error') return <p className="text-sm text-muted2">Your reports load over a connection. Open this again when you’re online.</p>;
   if (state.items.length === 0) {
-    return <p className="text-sm text-muted2">You haven’t reported a question. If one looks wrong, use Report a problem on it, and you’ll see here what was done.</p>;
+    return <EmptyState icon={Flag} title="No reports yet" description="If a question looks wrong, use Report a problem on it. You’ll see here what was done." />;
   }
 
   const open = state.items.filter((r) => !r.resolvedAt).length;

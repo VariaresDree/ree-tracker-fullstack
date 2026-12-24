@@ -32,7 +32,7 @@ export default function GiveBadges({ uid }) {
 
   return (
     <section aria-labelledby="give-badges" className="flex flex-col gap-3 pt-4 border-t border-border">
-      <h3 id="give-badges" className="text-sm font-semibold text-textMain">Give a badge</h3>
+      <h3 id="give-badges" className="text-h3 text-textMain">Give a badge</h3>
       {failed && <p className="text-sm text-muted2">Couldn’t load the badges. Open this again to retry.</p>}
       {!items && !failed && <div role="status"><span className="sr-only">Loading the badges…</span><Skeleton className="h-24" /></div>}
       {items && (

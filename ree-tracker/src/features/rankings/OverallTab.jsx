@@ -121,7 +121,7 @@ export default function OverallTab({ onPresence }) {
       )}
       {provisional.length > 0 && (
         <section aria-labelledby="provisional-h" className="flex flex-col gap-2">
-          <h2 id="provisional-h" className="text-sm font-semibold text-textMain">Not ranked yet</h2>
+          <h2 id="provisional-h" className="text-h3 text-textMain">Not ranked yet</h2>
           <p className="text-sm text-muted2 -mt-1">A place comes after {RANKED_MIN} different questions.</p>
           <ul className="flex flex-col gap-2">
             {provisional.map((p) => (

@@ -122,7 +122,7 @@ function Shell({ shape, children }) {
   const id = `shape-${shape.id}`;
   return (
     <Card as="article" padding="sm" aria-labelledby={id} className="flex flex-col gap-3 min-w-0">
-      <h3 id={id} tabIndex={-1} className={`text-base font-semibold text-textMain ${JUMP_TARGET}`}>{shape.name}</h3>
+      <h3 id={id} tabIndex={-1} className={`text-h3 text-textMain ${JUMP_TARGET}`}>{shape.name}</h3>
       {shape.about && <p className="text-sm text-muted2">{shape.about}</p>}
       {children}
     </Card>

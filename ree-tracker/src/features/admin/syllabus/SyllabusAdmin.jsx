@@ -64,7 +64,7 @@ function TopicSheet({ topic, list, nameOf, rows, onDraft, onRows, onRow, onRetir
     <Modal open onClose={onClose} size="lg" title={name}>
       <div className="flex flex-col gap-6">
         <section aria-labelledby="sheet-count" className="flex flex-col gap-2">
-          <h3 id="sheet-count" className="text-sm font-semibold text-textMain">Board count</h3>
+          <h3 id="sheet-count" className="text-h3 text-textMain">Board count</h3>
           <p className="text-sm text-muted2">
             {group
               ? `${group.items} items${others.length ? `, shared with ${others.join(', ')}` : ''}.`
@@ -87,13 +87,13 @@ function TopicSheet({ topic, list, nameOf, rows, onDraft, onRows, onRow, onRetir
         </section>
 
         <section aria-labelledby="sheet-subtopics" className="flex flex-col gap-2">
-          <h3 id="sheet-subtopics" className="text-sm font-semibold text-textMain">Subtopics</h3>
+          <h3 id="sheet-subtopics" className="text-h3 text-textMain">Subtopics</h3>
           <p className="text-sm text-muted2">The suggested list in Progress › Topics › Syllabus. Edits save at once.</p>
           <TopicSubtopics topicId={id} rows={rows} onRows={(items) => onRows(id, items)} onRow={onRow} />
         </section>
 
         <section aria-labelledby="sheet-retire" className="flex flex-col gap-2 border-t border-border pt-4">
-          <h3 id="sheet-retire" className="text-sm font-semibold text-textMain">Retire this topic</h3>
+          <h3 id="sheet-retire" className="text-h3 text-textMain">Retire this topic</h3>
           <p className="text-sm text-muted2">It leaves pickers, the syllabus and the board count. Its questions and learners’ history stay. Add the same name to bring it back.</p>
           {confirming ? (
             <div className="flex flex-wrap gap-2">
@@ -304,7 +304,7 @@ export default function SyllabusAdmin() {
 
       {uncounted.length > 0 && (
         <Card as="section" padding="sm" aria-labelledby="syllabus-uncounted" className="flex flex-col gap-2">
-          <h3 id="syllabus-uncounted" className="text-sm font-semibold text-textMain">No count</h3>
+          <h3 id="syllabus-uncounted" className="text-h3 text-textMain">No count</h3>
           <p className="text-xs text-muted2">These only fill a paper when a topic runs short.</p>
           <ul className="flex flex-col divide-y divide-border">
             {uncounted.map((t) => (

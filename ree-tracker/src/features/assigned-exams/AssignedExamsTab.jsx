@@ -23,7 +23,7 @@
 //     A set in a practice section (Practice Problems) opens on this.
 //   - Battle: hosts a ranked battle on the exam and opens its lobby.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card, EmptyState, FormField, Modal, ProgressIndicator, SegmentedControl, Select, Skeleton } from '../../components/ui';
 import { ClipboardList, Clock, FileText, Layers, Play, RotateCcw, Trophy } from '../../components/ui/icons';
@@ -261,7 +261,7 @@ export default function AssignedExamsTab() {
   }
   if (!state.data) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-44" /><Skeleton className="h-44" /></div>;
   if (items.length === 0) {
-    return <EmptyState icon={FileText} title="No assigned exams yet" description="When your reviewer posts one, it shows here." />;
+    return <EmptyState icon={FileText} title="No assigned exams yet" description="When your reviewer posts one, it shows here." action={<Button size="sm" variant="secondary" as={Link} to="/practice">Practise meanwhile</Button>} />;
   }
 
   const many = items.length > FOLD_ABOVE * 2;

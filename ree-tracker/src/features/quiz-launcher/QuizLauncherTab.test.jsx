@@ -139,7 +139,7 @@ describe('Your quiz files', () => {
     await waitFor(() => expect(screen.queryByText(/36 questions loaded/i)).toBeNull());
     await waitFor(() => expect(idb.__data.size).toBe(0));
     reloadApp(view);
-    expect(await screen.findByText('No quizzes yet')).toBeInTheDocument();
+    expect(await screen.findByText(/^No quizzes yet/)).toBeInTheDocument();
   });
 
   it('a browser that won’t store anything keeps it for now, and says so', async () => {

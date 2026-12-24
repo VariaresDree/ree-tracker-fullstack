@@ -53,7 +53,7 @@ const TopicTile = memo(function TopicTile({ row, rows, ready, onOpen }) {
         {hasList ? `${done}/${total}` : '—'}
       </Ring>
       <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-        <h3 className="text-sm font-semibold text-textMain [overflow-wrap:anywhere]">
+        <h3 className="text-h3 text-textMain [overflow-wrap:anywhere]">
           {/* The whole tile is the target (the ::after), but only the name is the
               button's name, so a screen reader hears the topic and then its figures. */}
           <button type="button" aria-haspopup="dialog" onClick={() => onOpen(row.topicId)} className="text-left cursor-pointer after:absolute after:inset-0 after:content-['']">

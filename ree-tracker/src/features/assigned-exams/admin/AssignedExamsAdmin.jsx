@@ -202,14 +202,14 @@ export default function AssignedExamsAdmin() {
       <SectionHeader
         title="Assigned exams"
         description="Put sets together from the question bank and place each under a syllabus topic and a section (Preboard, Test or Evaluation, Practice Problems, …). Once published, every learner finds them in Exams › Assigned, in the order you arrange here."
-        actions={items.length ? actions : null}
+        actions={state.data && !state.error ? actions : null}
       />
       {state.error ? (
         <EmptyState title="Couldn’t load the exams" description={state.error} action={<Button variant="secondary" onClick={load}>Try again</Button>} />
       ) : !state.data ? (
         <div className="flex flex-col gap-3"><Skeleton className="h-12" /><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
       ) : items.length === 0 ? (
-        <EmptyState icon={ClipboardList} title="No exams yet" description="Pick questions from the bank, set the time, and publish it for your learners." action={actions} />
+        <EmptyState icon={ClipboardList} title="No exams yet" description="Pick questions from the bank, set the time, and publish it for your learners." />
       ) : (
         <>
           <ListToolbar list={list} pickLabel={pickLabel} searchLabel="Find an exam">

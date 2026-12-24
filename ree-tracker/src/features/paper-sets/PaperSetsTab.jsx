@@ -31,7 +31,7 @@ function SetCard({ set, onDelete }) {
     <Card as="li" padding="md" className="flex flex-col gap-3 min-w-0">
       <div className="flex flex-col gap-1 min-w-0">
         <p className="text-eyebrow">{set.label}</p>
-        <h3 className="text-base font-semibold text-textMain [overflow-wrap:anywhere]">{set.title}</h3>
+        <h3 className="text-h3 text-textMain [overflow-wrap:anywhere]">{set.title}</h3>
         <p className="text-xs text-muted2 tabular-nums">
           {`${dateOf(set.createdAt)} \u00B7 `}
           <span className="font-mono">{formatPrintId(set.id)}</span>
@@ -124,7 +124,6 @@ export default function PaperSetsTab() {
             description={status === 'error'
               ? 'Try again in a moment.'
               : 'Set up a mock board and choose Print this paper. Each printed set keeps its answer key, so you can scan its sheets here and see the results.'}
-            action={<Button as={Link} size="sm" to="/simulator">Print a new paper</Button>}
           />
         </Card>
       ) : (

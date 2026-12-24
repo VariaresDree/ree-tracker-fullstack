@@ -12,7 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { lazy } from '../../utils/lazyWithRetry';
 import { useAuth } from '../../contexts/AuthContext';
 import useTabParam from '../../hooks/useTabParam';
-import { Page, PageHeader, SegmentedControl, Tabs, TabPanel, Skeleton } from '../../components/ui';
+import { Page, PageHeader, SectionHeader, SegmentedControl, Tabs, TabPanel, Skeleton } from '../../components/ui';
 import { ChevronLeft } from '../../components/ui/icons';
 import AdminHome from '../../features/admin/home/AdminHome';
 import { EXAM_SCREENS, GROUPS, groupOf } from '../../features/admin/sections';
@@ -111,11 +111,9 @@ export default function Admin() {
 
           {tab === 'explanations' && <ExplanationReview />}
 
-          {/* No title of its own: the "Formula cards" tab above already names
-              it, and a second "Formula cards" heading repeated it. */}
           {tab === 'references' && (
             <div className="flex flex-col gap-4">
-              <p className="text-sm text-muted2">Review AI-generated cards, create and re-categorize cards, manage cited sources, and keep the data debt at zero.</p>
+              <SectionHeader title="Formula cards" description="Review new cards, add or sort them, and keep their sources." />
               <ReferenceAdminV2 />
             </div>
           )}

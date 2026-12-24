@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { CANONICAL_SUBJECTS, USER_LINK_LIMITS, linkKind, linkUrl, userLinkErrors } from '@ree/shared';
-import { Button, EmptyState, FormField, Input, Modal, Select, Skeleton, Textarea, IconChip } from '../../components/ui';
+import { Button, EmptyState, FormField, IconChip, Input, Modal, SectionHeader, Select, Skeleton, Textarea } from '../../components/ui';
 import { ArrowUpRight, ClipboardList, CloudOff, FolderOpen, Layers, Pencil, Pin, PinOff, Play, Plus, ShieldAlert, Trash2 } from '../../components/ui/icons';
 import { useUserLinks } from './useUserLinks';
 
@@ -164,20 +164,11 @@ export default function LinksTab({ embedded = false } = {}) {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col gap-4">
-      {/* Under the handouts (Library › Handouts), the section has a visible title. */}
-      {embedded ? (
-        <h2 className="text-fluid-lg font-bold text-textMain">Your links</h2>
-      ) : (
-        <h2 className="sr-only">Links</h2>
-      )}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-muted2 text-sm max-w-prose">
-          A Drive folder, a video, a flashcard deck, a quiz. Pin the ones you open most.
-        </p>
-        <Button size="sm" onClick={() => open()}>
-          <Plus size={14} strokeWidth={2} aria-hidden="true" /> Add link
-        </Button>
-      </div>
+      <SectionHeader
+        title={embedded ? 'Your links' : 'Links'}
+        description="A Drive folder, a video, a flashcard deck, a quiz. Pin the ones you open most."
+        actions={<Button size="sm" onClick={() => open()}><Plus size={14} strokeWidth={2} aria-hidden="true" /> Add link</Button>}
+      />
 
       {(queuedCount > 0 || status === 'offline' || status === 'unreachable') && (
         <p role="status" className="flex items-center gap-2 text-xs text-muted2">
@@ -196,7 +187,6 @@ export default function LinksTab({ embedded = false } = {}) {
           icon={ArrowUpRight}
           title="No links yet"
           description="Add your Drive folder for each subject, the videos and flashcard decks you trust, and the quizzes you use for terms."
-          action={<Button size="sm" variant="secondary" onClick={() => open()}>Add your first link</Button>}
         />
       ) : (
         SUBJECTS.filter((s) => list.some((l) => l.subject === s)).map((s) => (

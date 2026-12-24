@@ -71,7 +71,7 @@ export default function ScanResult({ draw, result, onNext, resultsTo }) {
   return (
     <section className="ree-scan-result" aria-labelledby="ree-result-title">
       <Card padding="md" className="flex flex-col gap-3">
-        <h2 id="ree-result-title" tabIndex={-1} className="ree-scan-focus text-lg font-semibold text-textMain [overflow-wrap:anywhere]">
+        <h2 id="ree-result-title" tabIndex={-1} className="ree-scan-focus text-h2 text-textMain [overflow-wrap:anywhere]">
           {self ? 'Your score' : name}
         </h2>
         <p className="ree-scan-score">
@@ -132,7 +132,7 @@ export default function ScanResult({ draw, result, onNext, resultsTo }) {
 
       {self && (
         <section className="flex flex-col gap-3" aria-labelledby="ree-missed-title">
-          <h2 id="ree-missed-title" className="text-base font-semibold text-textMain">Items you missed</h2>
+          <h2 id="ree-missed-title" className="text-h2 text-textMain">Items you missed</h2>
           <Missed draw={draw} score={score} answers={answers} />
         </section>
       )}

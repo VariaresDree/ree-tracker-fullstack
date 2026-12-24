@@ -226,7 +226,7 @@ export default function PackImport({ onDone, onProof }) {
       {p && !done && (
         <Card padding="md" className="flex flex-col gap-4" aria-labelledby="pack-preview">
           <div className="flex flex-col gap-1">
-            <h3 id="pack-preview" className="text-base font-semibold text-textMain">{toDisplaySubject(p.subject)} · {p.topic}</h3>
+            <h3 id="pack-preview" className="text-h3 text-textMain">{toDisplaySubject(p.subject)} · {p.topic}</h3>
             <p className="text-sm text-muted2">
               {p.questions.total} questions{p.pictures ? `, ${p.pictures} picture${p.pictures === 1 ? '' : 's'}` : ''}: {p.questions.new} new
               {p.questions.reused > 0 && `, ${p.questions.reused} already in the bank (reused, not copied)`}

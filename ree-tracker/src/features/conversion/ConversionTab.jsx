@@ -5,7 +5,7 @@
 // all of them (everything.js).
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { SegmentedControl, Skeleton } from '../../components/ui';
+import { SectionHeader, SegmentedControl, Skeleton } from '../../components/ui';
 import { Calculator as CalculatorIcon, Ruler, Shapes, Superscript, Wrench } from '../../components/ui/icons';
 import { lazy } from '../../utils/lazyWithRetry';
 import SearchField from './SearchField';
@@ -53,7 +53,7 @@ export default function ConversionTab() {
 
   return (
     <div className="flex flex-col gap-5 min-w-0">
-      <h2 className="sr-only">Units and tools</h2>
+      <SectionHeader title="Units and tools" description="Convert a unit, work a formula, or look one up." />
       <SearchField label="Search units and tools" placeholder="psi, power factor, cone, gas constant…" value={query} onChange={setQuery} />
       {searching && <SearchResults query={query} onOpen={(to) => { update({ ...CLEAR, ...to }, { push: true }); setQuery(''); setOpened((n) => n + 1); }} />}
       {/* Kept while searching: a half-filled tool is still there when the search is cleared. */}

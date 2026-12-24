@@ -157,7 +157,7 @@ export default function ReviewSheet({
       </div>
 
       <div className="ree-scan-review-side">
-        <h2 id="ree-review-title" tabIndex={-1} className="ree-scan-focus text-lg font-semibold text-textMain">Check the answers</h2>
+        <h2 id="ree-review-title" tabIndex={-1} className="ree-scan-focus text-h2 text-textMain">Check the answers</h2>
         <p className="text-sm text-muted2">
           {flags.length
             ? `${flags.length === 1 ? '1 item needs' : `${flags.length} items need`} a look. Choose one to correct it.`
