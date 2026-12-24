@@ -18,6 +18,8 @@ const SRC = resolve(__dirname, '..', 'src');
 const EXPORT = 'routes/dataExportRoutes.js';
 // The Library's front page counts a learner's own rows for them: figures on a screen.
 const LIBRARY = 'services/librarySummary.js';
+// Badges count what a learner has read; a badge is looks only (pinned below).
+const BADGES = 'services/badges.js';
 
 // model accessor / SQL table name -> the only files allowed to use it
 const DISPLAY_ONLY = {
@@ -27,7 +29,7 @@ const DISPLAY_ONLY = {
     // selfReportSignals reads the learner's own topic ratings for the planner only.
     syllabusProgress: ['routes/syllabusRoutes.js', 'services/selfReportSignals.js', EXPORT],
     // learnerOverview counts ticks for Admin › Learners: a figure on a screen.
-    userSubtopic: ['routes/userSubtopicRoutes.js', 'services/learnerOverview.js', LIBRARY, EXPORT],
+    userSubtopic: ['routes/userSubtopicRoutes.js', 'services/learnerOverview.js', LIBRARY, BADGES, EXPORT],
     // The notebook's reads live in services/mistakeList.js (shared with the
     // Today loop, which only picks which questions to practise).
     mistakeTag: ['routes/mistakeRoutes.js', 'services/mistakeList.js', EXPORT],
@@ -36,6 +38,8 @@ const DISPLAY_ONLY = {
     // Printed paper sets and their scanned sheets: scores on the learner's
     // own printouts, marked from photos, never θ, readiness or the rankings.
     // Key dates and rest days shape the study plan's days, and nothing else.
+    // Kept once earned, and nothing that scores or ranks may read one. The analytics reset clears them.
+    userBadge: [BADGES, 'routes/analyticsRoutes.js', EXPORT],
     keyDate: ['routes/keyDateRoutes.js', 'services/planCalendar.js', EXPORT],
     // Personal links (CELE round): display only, every way.
     userLink: ['routes/userLinkRoutes.js', EXPORT],

@@ -348,6 +348,7 @@ router.delete('/purge', authMiddleware, async (req, res) => {
             await tx.questionAttempt.deleteMany({ where: { userId: req.user.id } });
             await tx.examSession.deleteMany({ where: { userId: req.user.id } });
             await tx.activityLog.deleteMany({ where: { userId: req.user.id } });
+            await tx.userBadge.deleteMany({ where: { userId: req.user.id } }); // earned from what is being deleted
             await tx.userTopicPerformance.deleteMany({ where: { userId: req.user.id } });
             await tx.forecastSnapshot.deleteMany({ where: { userId: req.user.id } });
             await tx.userAbility.deleteMany({ where: { userId: req.user.id } });

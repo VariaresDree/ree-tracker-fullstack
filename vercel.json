@@ -14,7 +14,7 @@
       "destination": "https://ree-tracker-backend.onrender.com/api/photos/:file"
     },
     {
-      "source": "/((?!assets/).*)",
+      "source": "/((?!assets/|rewards/).*)",
       "destination": "/index.html"
     }
   ],

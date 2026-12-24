@@ -3,7 +3,7 @@
 // Progress › Overview: am I on track? The PRC-rule board forecast leads, with
 // the one next step (TrajectoryCard). Then the totals behind it, this week
 // against last under the questions answered, and the AI report. Then the
-// trends: ability, and the journey, and what's been reached. The totals used to lead, and the forecast
+// trends: ability, and the journey. The totals used to lead, and the forecast
 // sat below them.
 //
 // With no answers yet, all of that would read 0%, 0, 0.0s and empty charts, so one
@@ -16,8 +16,6 @@ import { Badge, Grid, KpiTile, Panel, SegmentedControl } from '../../components/
 import { ArrowRight, AudioWaveform } from '../../components/ui/icons';
 import { SkeletonChart } from '../../components/SkeletonLoaders';
 import { TrajectoryCard } from '../analytics/TrajectoryCard';
-import LazyMount from '../reference/LazyMount';
-import Achievements from './Achievements';
 import AiBoardReport from './AiBoardReport';
 import JourneyCard from './JourneyCard';
 import NothingYet from './NothingYet';
@@ -37,10 +35,6 @@ export default function OverviewTab({ stats, kpi, today }) {
   const theta = Number(stats?.irt?.theta || 0);
   const week = today ? weeklyAnswers(stats?.activityCalendar, today) : null;
 
-  // /progress?tab=overview#achievements: where Settings used to have them. Read only once
-  // they're near the screen, since they ask the server for two more things.
-  const reached = <div id="achievements" className="scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]"><LazyMount estimate={560}><Achievements /></LazyMount></div>;
-
   if (stats && !kpi.answered) {
     return (
       <div className="flex flex-col gap-6">
@@ -49,7 +43,6 @@ export default function OverviewTab({ stats, kpi, today }) {
           title="Your progress starts with your first answer"
           description="Your accuracy, pace, ability trend and pass forecast appear here as you practise."
         />
-        {reached}
       </div>
     );
   }
@@ -92,7 +85,12 @@ export default function OverviewTab({ stats, kpi, today }) {
 
       <JourneyCard today={today} />
 
-      {reached}
+      <Link
+        to="/progress?tab=achievements"
+        className="self-start inline-flex items-center gap-1.5 pointer-coarse:min-h-11 text-sm text-muted2 hover:text-textMain hover:underline underline-offset-2"
+      >
+        Your badges, records and certificate are in Achievements <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
+      </Link>
 
       <Link
         to="/exams?tab=history"

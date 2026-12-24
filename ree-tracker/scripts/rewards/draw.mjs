@@ -1,9 +1,17 @@
-// Draws the rewards (docs/design/rewards/README.md): node scripts/rewards/draw.mjs [out folder]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+// Draws the rewards (docs/design/rewards/README.md): node scripts/rewards/draw.mjs
+// The badges go to public/rewards/badges, where the app loads them; the rest are samples
+// for docs/design/rewards until the phase that uses them.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { avatars } from './avatars.mjs';
+import { badges } from './badges.mjs';
 import { frames } from './frames.mjs';
+import { scenes } from './scenes.mjs';
 
-const OUT = process.argv[2] || '../docs/design/rewards';
-const more = async (file, key) => (existsSync(new URL(file, import.meta.url)) ? (await import(file))[key] : {});
-const pieces = { ...frames, ...(await more('./avatars.mjs', 'avatars')), ...(await more('./scenes.mjs', 'scenes')) };
-mkdirSync(OUT, { recursive: true });
-for (const [name, draw] of Object.entries(pieces)) { const art = draw(); writeFileSync(`${OUT}/${name}.svg`, art); console.log(name, art.length); }
+function write(folder, pieces) {
+  mkdirSync(folder, { recursive: true });
+  let size = 0;
+  for (const [name, draw] of Object.entries(pieces)) { const art = draw(); size += art.length; writeFileSync(`${folder}/${name}.svg`, art); }
+  console.log(folder, Object.keys(pieces).length, 'files', Math.round(size / 1000), 'kB');
+}
+write('public/rewards/badges', badges);
+write('../docs/design/rewards', { ...frames, ...avatars, ...scenes });

@@ -1,6 +1,6 @@
 // src/features/profile/CredentialsTab.jsx
 //
-// Progress › Overview, under Achievements: the readiness certificate, unlocked at a Board
+// Progress › Achievements: the readiness certificate, unlocked at a Board
 // Readiness Index of 70 — the same composite the Today card shows
 // (/api/readiness). It used to fall back to an ability-only (θ+3)/6 figure
 // while the real score loaded, or whenever it couldn't, so the button could
@@ -49,7 +49,7 @@ export default function CredentialsTab({ currentUser }) {
 
       <div className="flex-1 min-w-0 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-h3 text-textMain">Readiness certificate</h3>
+          <h2 className="text-h3 text-textMain">Readiness certificate</h2>
           {status === 'ready' && (
             <Badge tone={unlocked ? 'success' : 'neutral'}>{unlocked ? 'Unlocked' : `Readiness ${score} of ${CERTIFICATE_MIN_READINESS}`}</Badge>
           )}
