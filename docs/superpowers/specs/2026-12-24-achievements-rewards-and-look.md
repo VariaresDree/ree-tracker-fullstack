@@ -3,7 +3,8 @@
 Asked for on 2026-12-24: achievements in their own Progress tab, many more of them, badges, avatar frames, banners and other
 rewards shown on the Leaderboard and on profiles, a good default for everyone, and a better look: themes, cards, textures, backgrounds.
 
-**State: waiting for the owner's yes.** Each phase gets a short design and its own pull request, as before.
+**State: approved 2026-12-24.** The owner also asked for art that is unique and appealing: the
+[art direction and first samples](../../design/rewards/README.md) are what every piece is held to. Each phase gets a short design and its own pull request, as before.
 
 ## What is there now
 
@@ -90,8 +91,8 @@ picture there is now. Badges add to it:
 
 | Reward | How many | Earned by |
 |---|---|---|
-| **Frames** around the picture | 10 | One for each level reached (Copper ring, Silver ring, Gold ring, Superconductor glow) and for groups: Coil (EE), Gears (ESAS), Compass (Math), Laurel (mocks), Sparks (battles), Sun (days in a row) |
-| **Banners** behind the profile | 10 more | Transmission line, Substation, Solar farm, Phasors, Blueprint, Manila skyline at night, and four for Gold in a group |
+| **Frames** around the picture | 10 | One for each level reached (copper winding, silver conductor, gold meter bezel, superconductor) and for groups: stator (EE), gear train (ESAS), compass scale (Math), breaker panel (mocks), giant lantern (battle nights), insulator ring (days in a row) |
+| **Banners** behind the profile | 10 more | The line over the terraces, the mimic board, the giant lantern, a solar farm, a machine shop, Manila Bay at night, and four for Gold in a group |
 | **Pictures** | 8 more | Single badges |
 | **Titles** under the name | 12 | "Circuit solver", "All-rounder", "Night champion", "Gold in EE"... |
 | **Badges on display** | up to 3 | The learner picks which |

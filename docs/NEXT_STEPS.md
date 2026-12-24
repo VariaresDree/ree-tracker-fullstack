@@ -59,8 +59,8 @@ measured on every screen. Phase 1, [Settings in short pages](superpowers/specs/2
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Library's front page is next.
 
-**Waiting for the owner's yes:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
-to follow Library's front page.
+**Approved, after Library's front page:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
+with its [art direction](design/rewards/README.md).
 
 ## Owner's list
 
