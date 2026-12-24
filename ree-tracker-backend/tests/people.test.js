@@ -109,6 +109,17 @@ describe('PUT /api/user/profile', () => {
         expect((await looksFor(['ana'])).get('ana')).toMatchObject({ avatar: null, frame: 'laurel-1' });
         expect(forget).toHaveBeenCalledWith('ana');
     });
+
+    it('a change shows in the next list, whatever it was, and a room that can’t wait keeps the old look', async () => {
+        const findMany = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana', avatar: 'pic:owl', frame: 'laurel-1' }]);
+        await looksFor(['ana']);
+        expect((await put({ frame: null, banner: 'waves' })).status).toBe(200);
+        expect(lookOf('ana')).toMatchObject({ avatar: 'pic:owl', frame: 'laurel-1' });
+        findMany.mockResolvedValue([{ id: 'ana', avatar: 'pic:owl', banner: 'waves' }]);
+        expect((await looksFor(['ana'])).get('ana')).toMatchObject({ frame: null, banner: 'waves' });
+        await looksFor(['ana']);
+        expect(findMany).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('looksFor', () => {

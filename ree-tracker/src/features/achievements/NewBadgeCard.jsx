@@ -9,7 +9,7 @@ import { LEVELS } from '@ree/shared/rewards';
 import { apiRequest, updateUserProfile } from '../../services/dbQueries';
 import { Button, Card } from '../../components/ui';
 import { unlocks } from '../people/pieces';
-import { said, wearPicture } from '../people/usePicture';
+import { said } from '../people/usePicture';
 import BadgeArt from './BadgeArt';
 
 const MOST = 3;
@@ -17,11 +17,12 @@ const MOST = 3;
 function NewBadge({ badge }) {
   const [state, setState] = useState('new'); // 'new', 'busy' or 'worn'
   const brings = unlocks(badge);
+  // A picture replaces their own photo for good, so it is tried on and saved on the profile page.
+  const byHand = !!brings?.change.avatar;
   const wear = async () => {
     setState('busy');
     try {
       await updateUserProfile(brings.change);
-      if (brings.change.avatar) wearPicture(brings.change.avatar);
       setState('worn');
     } catch (err) {
       toast.error(said(err, 'profile'));
@@ -36,8 +37,8 @@ function NewBadge({ badge }) {
         <p className="text-sm font-semibold text-textMain">{badge.name}{!badge.single && `, ${LEVELS[badge.level - 1]}`}</p>
         <p className="text-sm text-muted2">{brings ? `Unlocks ${brings.text}.` : `${badge.about}.`}</p>
         </div>
-      {brings && (state === 'worn'
-        ? <Button size="sm" variant="ghost" as={Link} to="/profile">On your profile. See it</Button>
+      {brings && (byHand || state === 'worn'
+        ? <Button size="sm" variant={byHand ? 'secondary' : 'ghost'} as={Link} to="/profile">{byHand ? 'Try it on' : 'On your profile. See it'}</Button>
         : <Button size="sm" variant="secondary" onClick={wear} loading={state === 'busy'} disabled={state === 'busy'}>Use it now</Button>)}
       </div>
     </li>

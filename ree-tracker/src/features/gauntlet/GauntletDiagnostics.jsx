@@ -94,6 +94,7 @@ export default function GauntletDiagnostics({ diagnostics, level }) {
           </>
         )}
       />
+      <NewBadgeCard />
 
       {subjects.length > 0 && (
         <Card padding="md" className="flex flex-col gap-4">
@@ -200,7 +201,6 @@ export default function GauntletDiagnostics({ diagnostics, level }) {
         </Card>
       )}
 
-      <NewBadgeCard />
       {/* The one-time reminder offer after a first session, in the page
           rather than floating over the buttons above. */}
       <NotificationOptIn inline />

@@ -11,10 +11,11 @@ part of D3 came with [phase 2](2026-12-24-profile-page-and-rewards-design.md).
 
 ## A new badge, at the end of a session
 
-A card on the results screen of a practice session, a mock board, the Gauntlet and a battle, above the other offers. Never over a
+A card on the results screen of a practice session, a mock board, the Gauntlet and a battle, just under the score. Never over a
 question.
 
-- Up to three new badges: the picture, its name and level, and what it unlocks, with **Use it now**. Showing them clears their New mark.
+- Up to three new badges: the picture, its name and level, and what it unlocks, with **Use it now**. A picture is
+  tried on in the profile page instead: it would replace the learner's own photo for good. Showing them clears their New mark.
 - More than three (a first visit): one line, their pictures, and **See them** in Achievements, where the marks are cleared as before.
 - It waits until the session's answers are saved, since badges are counted from them. Offline, it doesn't show.
 
@@ -26,8 +27,8 @@ show in Achievements under "From your reviewer", only to those who hold one, and
 
 ## How it works
 
-- **One copy in memory** of what each learner wears (picture, frame, banner, first badge on display), as pictures had: a list costs at
-  most one more query, and any change drops that learner's copy (`services/looks.js`).
+- **One copy in memory** of what each learner wears (picture, frame, banner, first badge on display), as pictures had: a list reads
+  only learners it hasn't seen, and any change marks that learner's copy to be read again (`services/looks.js`).
 - **No new columns or tables.** A given badge is a `UserBadge` row whose id starts with `given-`.
 - Nothing joins the first download: the Leaderboard, battles and results screens all load when opened.
 

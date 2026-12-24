@@ -44,7 +44,7 @@ describe('GET /api/user/badges', () => {
     it('gives what is already earned, every level on the way included, and the records', async () => {
         const body = await get();
         expect(of(body, 'ee')).toMatchObject({ count: 30, level: 1, isNew: true });
-        expect(of(body, 'mathematics')).toMatchObject({ level: 3 });
+        expect(of(body, 'mathematics')).toMatchObject({ level: 3, newLevels: 3 });
         expect(kept.filter((k) => k.badge === 'mathematics').map((k) => k.level)).toEqual([1, 2, 3]);
         expect(of(body, 'esas')).toMatchObject({ count: 0, level: 0, earnedAt: null, isNew: false });
         expect(of(body, 'days-in-a-row')).toMatchObject({ count: 3, level: 1 });
@@ -60,6 +60,19 @@ describe('GET /api/user/badges', () => {
         FACTS.battles = 4;
         expect(prisma.userBadge.createMany).toHaveBeenCalledTimes(1);
         expect(of(body, 'battles')).toMatchObject({ count: 0, level: 1 });
+    });
+
+    it('a new level is asked for again by the lists that show it', async () => {
+        const looks = require('../src/services/looks');
+        looks._reset();
+        const read = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'ana' }]);
+        await looks.looksFor(['ana']);
+        await get();
+        await looks.looksFor(['ana']);
+        expect(read).toHaveBeenCalledTimes(2);
+        await get(); // nothing new
+        await looks.looksFor(['ana']);
+        expect(read).toHaveBeenCalledTimes(2);
     });
 
     it('the New marks go once they have been seen', async () => {

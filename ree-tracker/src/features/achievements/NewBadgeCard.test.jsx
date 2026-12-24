@@ -5,8 +5,7 @@ import { axe } from 'vitest-axe';
 
 const apiRequest = vi.fn(); const updateUserProfile = vi.fn();
 vi.mock('../../services/dbQueries', () => ({ apiRequest: (...a) => apiRequest(...a), updateUserProfile: (...a) => updateUserProfile(...a) }));
-const wearPicture = vi.fn();
-vi.mock('../people/usePicture', () => ({ wearPicture: (...a) => wearPicture(...a), said: (_e, what) => `Couldn’t save your ${what}. Try again.` }));
+vi.mock('../people/usePicture', () => ({ said: (_e, what) => `Couldn’t save your ${what}. Try again.` }));
 const toast = Object.assign(vi.fn(), { error: vi.fn() });
 vi.mock('react-hot-toast', () => ({ default: toast }));
 const { default: NewBadgeCard } = await import('./NewBadgeCard');
@@ -36,13 +35,19 @@ describe('a new badge after a session', () => {
   });
 
   it('a failed wear can be tried again', async () => {
-    answer([badge('put-right', 'Put right', 1)]);
+    answer([badge('days-studied', 'Days studied', 1)]);
     updateUserProfile.mockRejectedValue(new Error('x'));
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Use it now' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(wearPicture).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Use it now' })).toBeEnabled();
+  });
+
+  it('a picture is never swapped in from here: it would delete their own photo', async () => {
+    answer([badge('put-right', 'Put right', 1)]);
+    show();
+    expect(await screen.findByRole('link', { name: 'Try it on' })).toHaveAttribute('href', '/profile');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('one that brings nothing says what it is for', async () => {
@@ -75,4 +80,7 @@ it('a level brings its own piece, a frame first', () => {
   expect(unlocks({ id: 'put-right', level: 1 })).toEqual({ change: { avatar: 'art:fluid-mechanics' }, text: 'the picture Navigator' });
   expect(unlocks({ id: 'given-champion', level: 1 })).toEqual({ change: { title: 'night-champion' }, text: 'the title Night champion' });
   expect(unlocks({ id: 'battles', level: 4 })).toBeNull();
+  // Copper to Gold in one go: Gold brings nothing, Silver's title is still new.
+  expect(unlocks({ id: 'days-studied', level: 3 })).toBeNull();
+  expect(unlocks({ id: 'days-studied', level: 3, newLevels: 2 })).toEqual({ change: { title: 'regular' }, text: 'the title One of the regulars' });
 });

@@ -344,7 +344,7 @@ function BattleRoom({ battleId }) {
                                     {/* The tags sit under the name on a phone: beside it they left it no room. */}
                                     <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-3">
                                         <PersonButton person={p} onOpen={setOpened} />
-                                        <div className="flex gap-1.5 max-sm:pl-11 max-sm:empty:hidden">
+                                        <div className="flex gap-1.5 max-sm:pl-12 max-sm:empty:hidden">
                                             {p.isHost && <Badge tone="neutral" className="uppercase shrink-0">Host</Badge>}
                                             {p.id === currentUser?.uid && <Badge tone="velocity" className="uppercase shrink-0">You</Badge>}
                                         </div>
@@ -424,7 +424,7 @@ function BattleRoom({ battleId }) {
                                         <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-3">
                                             <PersonButton person={r} onOpen={setOpened} />
                                             {(r.id === currentUser?.uid || r.late) && (
-                                                <span className="max-sm:pl-11 flex gap-1.5">
+                                                <span className="max-sm:pl-12 flex gap-1.5">
                                                     {r.id === currentUser?.uid && <Badge tone="velocity" className="uppercase">You</Badge>}
                                                     {r.late && <Badge tone="neutral">Joined late</Badge>}
                                                 </span>

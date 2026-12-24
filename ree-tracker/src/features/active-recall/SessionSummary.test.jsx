@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
 vi.mock('../../components/NotificationOptIn', () => ({ default: ({ inline }) => <p>reminder-offer inline={String(inline)}</p> }));
+vi.mock('../achievements/NewBadgeCard', () => ({ default: () => <p>new badges here</p> }));
 
 const { default: SessionSummary } = await import('./SessionSummary');
 const { buildSessionSummary } = await import('./buildSessionSummary');
@@ -46,6 +47,7 @@ describe('SessionSummary', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Review every item' })).toBeInTheDocument();
     expect(screen.getByText('Relay pickup current?')).toBeInTheDocument();
     expect(screen.getByText('5 A')).toBeInTheDocument();
+    expect(screen.getByText('new badges here')).toBeInTheDocument();
     // The reminder offer sits in the page, not over the buttons.
     expect(screen.getByText('reminder-offer inline=true')).toBeInTheDocument();
   });

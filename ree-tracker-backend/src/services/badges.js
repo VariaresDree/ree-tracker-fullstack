@@ -158,7 +158,7 @@ async function badgesFor(userId, now = new Date()) {
         badges: BADGES.map(({ levels, ...b }) => {
             const mine = held.filter((h) => h.badge === b.id).sort((x, y) => x.level - y.level);
             const level = mine.at(-1)?.level ?? 0;
-            return { ...b, levels, count: counts[b.id] ?? level, level, earnedAt: mine.at(-1)?.earnedAt ?? null, isNew: mine.some((h) => !h.seenAt) };
+            return { ...b, levels, count: counts[b.id] ?? level, level, earnedAt: mine.at(-1)?.earnedAt ?? null, isNew: mine.some((h) => !h.seenAt), newLevels: mine.filter((h) => !h.seenAt).length };
         }).filter((b) => !b.given || b.level > 0),
     };
 }

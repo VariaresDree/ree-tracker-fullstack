@@ -8,12 +8,13 @@ export const isHeld = (piece, badges) => !piece?.needs || (holderOf(piece.needs,
 /** "Silver in Mathematics", or the badge's name when it has no levels. */
 export function needText(needs, badges) {
   const b = holderOf(needs, badges);
+  if (!b) return 'a badge your reviewer gives';
   return b.single ? b.name : `${LEVELS[needs.level - 1]} in ${b.name}`;
 }
 /** "7 more right answers", to the level asked for. */
 export function leftText(needs, badges) {
   const b = holderOf(needs, badges);
-  return leftLine({ ...b, level: needs.level - 1 });
+  return b && leftLine({ ...b, level: needs.level - 1 });
 }
 export const nameOf = (piece) => (piece.level ? `${piece.label}, ${LEVELS[piece.level - 1]}` : piece.label);
 /** '2027-04' as "April 2027". */
@@ -26,11 +27,13 @@ const BRINGS = [
   [ART, (p) => ({ avatar: `art:${p.id}` }), (p) => `the picture ${p.label}`],
   [TITLES, (p) => ({ title: p.id }), (p) => `the title ${p.label}`],
 ];
-/** The first piece this badge unlocks at its level, { change, text }, or null. */
-export function unlocks(badge) {
-  for (const [list, change, text] of BRINGS) {
-    const piece = list.find((p) => p.needs?.badge === badge.id && p.needs.level === badge.level);
-    if (piece) return { change: change(piece), text: text(piece) };
+/** What a badge's new levels unlock, the highest first and a frame before the rest: { change, text }, or null. */
+export function unlocks({ id, level, newLevels = 1 }) {
+  for (let at = level; at > level - newLevels; at -= 1) {
+    for (const [list, change, text] of BRINGS) {
+      const piece = list.find((p) => p.needs?.badge === id && p.needs.level === at);
+      if (piece) return { change: change(piece), text: text(piece) };
+    }
   }
   return null;
 }

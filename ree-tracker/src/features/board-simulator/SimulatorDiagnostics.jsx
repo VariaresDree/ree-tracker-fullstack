@@ -231,6 +231,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         )}
       </ResultsCard>
 
+      {!pending && <NewBadgeCard />}
       {isBattle && !pending && engine?.config?.nightId && (
         <Suspense fallback={null}><NextNight nightId={engine.config.nightId} /></Suspense>
       )}
@@ -377,7 +378,6 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
           {/* The one-time reminder offer after a first session, in the page
               rather than floating over the buttons above. */}
           <div className="max-w-md w-full mx-auto flex flex-col gap-4">
-            {!isBattle && <NewBadgeCard />}
             <NotificationOptIn inline />
             <InstallCard />
           </div>
