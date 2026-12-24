@@ -47,7 +47,7 @@ export function deriveKpi(stats, today) {
 /**
  * @param {{ withReadiness?: boolean }} [options] Today shows the composite
  *   readiness index (/api/readiness); Progress doesn't, so it skips the call.
- * @returns {{ activeStats: object|null, readiness: object|null, readinessSettled: boolean, loading: boolean,
+ * @returns {{ activeStats: object|null, readiness: object|null, readinessSettled: boolean, loading: boolean, fresh: boolean,
  *   unavailable: boolean, retry: () => void, kpi: object, today: string }}
  *   `today` is the Manila date the numbers were judged on; it changes at
  *   midnight, which re-merges, re-derives and refetches.
@@ -58,7 +58,8 @@ export function useDashboardStats({ withReadiness = false } = {}) {
   // Three narrow subscriptions. The telemetry slice also carried the sync
   // queue and the session fields, so Today and Progress re-rendered on every
   // answer queued anywhere in the app.
-  const stats = useStore((s) => s.stats);
+  const saved = useStore((s) => s.stats);
+  const stats = saved?.uid && saved.uid !== uid ? null : saved;
   const syncStatus = useStore((s) => s.syncStatus);
   const dynamicTOS = useStore((s) => s.dynamicTOS);
   const today = useManilaDay();
@@ -123,6 +124,14 @@ export function useDashboardStats({ withReadiness = false } = {}) {
   const activeStats = useMemo(() => mergeServerIntoStats(stats, sqlData, today), [stats, sqlData, today]);
   const kpi = useMemo(() => deriveKpi(activeStats, today), [activeStats, today]);
 
+  // The server has answered, or can't: false while these are the numbers this device
+  // saved last time.
+  const fresh = settled || (!!activeStats && !!sqlData);
+  // Those show at once, so a page's other requests go out with this one instead of
+  // after it (it takes about 1.7 s). Only ones a server payload has been through
+  // (they carry the account), with answers in them: an empty copy reads as "new here".
+  const showSaved = !!uid && activeStats?.uid === uid && kpi.answered > 0;
+
   return {
     activeStats,
     readiness,
@@ -130,7 +139,8 @@ export function useDashboardStats({ withReadiness = false } = {}) {
     // Waiting only while this mount's fetch is out. It used to stay true for
     // good when the fetch failed on a device with no saved stats (a first
     // visit offline), so Today and Progress showed a skeleton forever.
-    loading: !settled && (!activeStats || !sqlData),
+    loading: !fresh && !showSaved,
+    fresh,
     // Fetched and still nothing to show: offline, or the server unreachable,
     // on a device that has never loaded this account's stats.
     unavailable: settled && !activeStats,

@@ -15,6 +15,9 @@ import { getOfflinePackMeta, getPackAuto, savePackAuto, savePackSizeName } from 
 let state = { meta: null, isRefreshing: false, auto: getPackAuto() };
 let inFlight = null;
 let autoBuildChecked = false;
+let waiting = null;
+// The server is small: the first screen's own requests go first.
+const AFTER_OPENING_MS = 10_000;
 const listeners = new Set();
 const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
@@ -27,6 +30,7 @@ async function reloadMeta() {
 /** Downloads the pack again; joins a download already running. */
 function refresh() {
   if (!navigator.onLine) return Promise.resolve();
+  clearTimeout(waiting);
   if (inFlight) return inFlight;
   set({ isRefreshing: true });
   inFlight = (async () => {
@@ -52,22 +56,25 @@ function choosePackSize(name) {
 function setAuto(auto) {
   savePackAuto(auto);
   set({ auto });
+  clearTimeout(waiting);
   if (auto) { autoBuildChecked = false; checkOnce().catch(() => {}); }
 }
 
-async function checkOnce() {
+async function checkOnce(wait = 0) {
   const m = await getOfflinePackMeta();
   set({ meta: m });
   // Build once per app session when online and the pack is empty or stale.
   if (state.auto && !autoBuildChecked && navigator.onLine && (!m.exists || m.stale)) {
     autoBuildChecked = true;
-    refresh();
+    if (!wait) refresh();
+    // Offline by then: the next screen that looks tries again.
+    else waiting = setTimeout(() => { if (navigator.onLine) refresh(); else autoBuildChecked = false; }, wait);
   }
 }
 
 export function useOfflinePack() {
   const s = useSyncExternalStore(subscribe, getState, getState);
-  useEffect(() => { checkOnce().catch(() => {}); }, []);
+  useEffect(() => { checkOnce(AFTER_OPENING_MS).catch(() => {}); }, []);
   return { meta: s.meta, isRefreshing: s.isRefreshing, auto: s.auto, setAuto, refresh, reloadMeta, choosePackSize };
 }
 
@@ -76,4 +83,5 @@ export function __resetOfflinePack() {
   state = { meta: null, isRefreshing: false, auto: getPackAuto() };
   inFlight = null;
   autoBuildChecked = false;
+  clearTimeout(waiting);
 }
