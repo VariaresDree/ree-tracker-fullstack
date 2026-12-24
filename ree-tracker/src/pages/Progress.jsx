@@ -18,7 +18,7 @@ import useTabParam from '../hooks/useTabParam';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import StatsUnavailable from '../components/StatsUnavailable';
 import { Page, PageHeader, SegmentedControl, Tabs, TabPanel, Skeleton } from '../components/ui';
-import { CalendarDays, ClipboardList, Crosshair, Gauge, LayoutGrid } from '../components/ui/icons';
+import { Award, CalendarDays, ClipboardList, Crosshair, Gauge, LayoutGrid } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
 
 const OverviewTab = lazy(() => import('../features/progress/OverviewTab'));
@@ -26,6 +26,7 @@ const TopicsTab = lazy(() => import('../features/progress/TopicsTab'));
 const WeakSpotFixes = lazy(() => import('../features/progress/WeakSpotFixes'));
 const ConfidenceTab = lazy(() => import('../features/progress/ConfidenceTab'));
 const HabitsTab = lazy(() => import('../features/progress/HabitsTab'));
+const AchievementsTab = lazy(() => import('../features/achievements/AchievementsTab'));
 const StrategicPlannerTab = lazy(() => import('../features/profile/StrategicPlannerTab'));
 
 const TABS = [
@@ -34,6 +35,7 @@ const TABS = [
   { id: 'weak-spots', label: 'Weak spots', icon: Crosshair },
   { id: 'habits', label: 'Habits', icon: CalendarDays },
   { id: 'plan', label: 'Study plan', icon: ClipboardList },
+  { id: 'achievements', label: 'Achievements', icon: Award },
 ];
 
 // A tab's views, the first by default. `waits`: drawn from the dashboard
@@ -69,6 +71,7 @@ function TabBody({ tab, view, stats, kpi, today, currentUser }) {
     case 'weak-spots': return view === 'confidence' ? <ConfidenceTab stats={stats} /> : <WeakSpotFixes />;
     case 'habits': return <HabitsTab stats={stats} streak={kpi.streak} today={today} />;
     case 'plan': return <StrategicPlannerTab currentUser={currentUser} />;
+    case 'achievements': return <AchievementsTab />;
     default: return <OverviewTab stats={stats} kpi={kpi} today={today} />;
   }
 }
@@ -83,6 +86,8 @@ export default function Progress() {
   const ids = views ? views.options.map((v) => v.value) : [];
   const [view, setView] = useTabParam(ids, ids[0], 'view');
 
+  // Where achievements were, at the foot of Overview.
+  if (location.hash === '#achievements') return <Navigate to="/progress?tab=achievements" replace />;
   const old = params.get('tab');
   if (MOVED[old]) {
     const to = new URLSearchParams(params);

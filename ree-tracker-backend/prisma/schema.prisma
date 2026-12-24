@@ -32,6 +32,7 @@ model User {
   showExam         Boolean  @default(false) // the exam's month, never its date
   photoRemovedAt   DateTime? // an admin removed their photo; cleared by the next pick
   photo            ProfilePhoto?
+  badges           UserBadge[]
   reportsMade      ProfileReport[] @relation("reporter")
   reportsAbout     ProfileReport[] @relation("reported")
   role             Role     @default(USER)
@@ -730,6 +731,20 @@ model BattleNight {
 }
 
 // "I'm in", for one date of a night.
+// A badge level a learner has reached (services/badges.js), written the first time and
+// never taken back. Looks only: nothing that scores, ranks or forecasts reads it.
+model UserBadge {
+  userId   String
+  badge    String // an id in services/badges.js: never reused
+  level    Int // 1 Copper to 4 Superconductor; 1 for a single badge
+  earnedAt DateTime  @default(now())
+  seenAt   DateTime? // when its New mark was on screen
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badge, level])
+}
+
 model BattleNightSignup {
   nightId   String
   userId    String

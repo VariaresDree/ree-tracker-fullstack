@@ -61,8 +61,10 @@ glance. The owner wants the Question bank overview on top, before the search. Ph
 [Library's front page](superpowers/specs/2026-12-24-library-front-page-design.md), is built; the same top and smaller empty screens (B3, B5)
 go with the look phase below.
 
-**Approved, and next:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
-with its [art direction](design/rewards/README.md).
+**Approved, and under way:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
+with its [art direction](design/rewards/README.md). Phase 1,
+[the Achievements tab and badges](superpowers/specs/2026-12-24-achievements-tab-design.md), is built. Then frames, banners and a
+profile page (2), where others see them (3), and backgrounds and themes (4).
 
 ## Owner's list
 

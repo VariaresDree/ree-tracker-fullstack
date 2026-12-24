@@ -25,6 +25,12 @@ One for each field, 240 across, the picture in the middle 66%.
 - **It grows with its level:** the ring alone, then an orbit, then plates and a star, then wisps, lights and the second ornament. The
   outline changes each time, so colour is never the only sign.
 
+## Badges
+
+An emblem for what was earned, in a setting that grows with its level: a copper disc; silver with small wings; gold with wide wings
+and a red gem; a superconductor with crystals, wings and a halo. One to four pips along the foot. A badge earned once has a jade
+star setting. All 54 are in the app (`ree-tracker/public/rewards/badges/`).
+
 ## Pictures
 
 Six young engineers, one for each field, and three companions: a tarsier, a Philippine eagle and a carabao calf. Large lit eyes, two
@@ -42,6 +48,6 @@ The lower left stays quiet, since the picture sits there.
 - Each must read on black and on white, and at 52 px in a list.
 - They stand still.
 - `node scripts/rewards/draw.mjs`, from `ree-tracker/`, draws them all: `kit.mjs` has the brushes, crystals, stars and flowers;
-  `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. 22 files, 463 kB before compression, each loaded only where it shows.
+  `badges.mjs`, `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. Each picture loads only where it shows.
 
-The files here are samples. The app gets the full set, badges included and in this style, with the achievements phases.
+The frames, pictures and banners here are samples. The app gets the full set with the achievements phases.

@@ -125,7 +125,7 @@ describe('Settings', () => {
   });
 
   it.each([
-    ['#achievements', '/progress?tab=overview#achievements'], ['#reports', '/library?tab=notebook&view=reports'], ['#placement', '/diagnostic'],
+    ['#achievements', '/progress?tab=achievements'], ['#reports', '/library?tab=notebook&view=reports'], ['#placement', '/diagnostic'],
   ])('what moved out is still found from its old link: %s', (hash, to) => {
     at(`/account${hash}`);
     expect(where()).toBe(to);
@@ -133,7 +133,7 @@ describe('Settings', () => {
 
   it('says where those went', () => {
     at();
-    expect(within(list()).getByRole('link', { name: 'Achievements' })).toHaveAttribute('href', '/progress?tab=overview#achievements');
+    expect(within(list()).getByRole('link', { name: 'Achievements' })).toHaveAttribute('href', '/progress?tab=achievements');
     expect(within(list()).getByRole('link', { name: 'Your reports' })).toHaveAttribute('href', '/library?tab=notebook&view=reports');
     expect(within(list()).getByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/diagnostic');
   });

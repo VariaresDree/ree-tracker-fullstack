@@ -45,7 +45,7 @@ const PAGES = [
 ];
 // Not settings, so they live with what they're about (2026-12-23). Old links follow them.
 const MOVED = [
-  { id: 'achievements', label: 'Achievements', to: '/progress?tab=overview#achievements' },
+  { id: 'achievements', label: 'Achievements', to: '/progress?tab=achievements' },
   { id: 'reports', label: 'Your reports', to: '/library?tab=notebook&view=reports' },
   { id: 'placement', label: 'Placement test', to: '/diagnostic' },
 ];

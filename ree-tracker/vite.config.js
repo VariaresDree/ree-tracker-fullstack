@@ -239,6 +239,9 @@ export default defineConfig(async ({ mode, command }) => {
         // mjs and wasm are pdf.js's worker and image decoders: without them, My files'
         // PDFs fail offline, and scanned ones come out blank.
         globPatterns: ['**/*.{js,mjs,wasm,css,html,ico,png,svg,woff2}'],
+        // Reward pictures (half a megabyte of badges alone) load where they show, and the
+        // image rule below keeps the ones seen.
+        globIgnores: ['**/node_modules/**/*', 'rewards/**/*'],
         // Adds a `notificationclick` handler to the generated SW (public/) so a
         // tap on the in-page Pomodoro notification focuses/opens the app. Local
         // notifications only — no push subscription or FCM involved.

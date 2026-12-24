@@ -41,6 +41,7 @@ const OWN_ROWS = {
     battles: () => prisma.battleParticipant,
     battleOutcomes: () => prisma.battleOutcome,
     battleNights: () => prisma.battleNightSignup,
+    badges: () => prisma.userBadge,
 };
 
 // Far more than a real learner has: a guard against one request sinking the server.
