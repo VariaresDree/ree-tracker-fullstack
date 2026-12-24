@@ -13,9 +13,17 @@ afterAll(async () => { await prisma.user.deleteMany({ where: { id: U } }); await
 
 describe('profiles', () => {
     it('the exam stays private until shown', async () => {
-        expect(await people.profileCard(U)).toEqual({ uid: U, displayName: 'Ana', avatar: 'pic:owl', bio: 'EE from Cebu', school: 'USC', examMonth: null, rank: null });
+        expect(await people.profileCard(U)).toEqual({ uid: U, displayName: 'Ana', avatar: 'pic:owl', bio: 'EE from Cebu', school: 'USC', examMonth: null, rank: null, frame: null, banner: null, title: null, badges: [] });
         await prisma.user.update({ where: { id: U }, data: { showExam: true } });
         expect((await people.profileCard(U)).examMonth).toBe('2027-04');
+    });
+
+    it('wears only what is earned, and shows only the badges put on display', async () => {
+        await prisma.userBadge.createMany({ data: [1, 2].map((level) => ({ userId: U, badge: 'mathematics', level })).concat({ userId: U, badge: 'pass-mark', level: 1 }) });
+        expect(await people.hasEarned(U, [{ badge: 'mathematics', level: 2 }])).toBe(true);
+        expect(await people.hasEarned(U, [{ badge: 'mathematics', level: 3 }])).toBe(false);
+        await prisma.user.update({ where: { id: U }, data: { frame: 'mathematics-2', shownBadges: ['mathematics'] } });
+        expect(await people.profileCard(U)).toMatchObject({ frame: 'mathematics-2', badges: [{ id: 'mathematics', level: 2 }] });
     });
 
     it('a list gets the picture', async () => {

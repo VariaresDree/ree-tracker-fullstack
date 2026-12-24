@@ -169,7 +169,7 @@ describe('ProfileCard', () => {
   it('your own offers to edit it', async () => {
     apiRequest.mockResolvedValue({ ...ANA, uid: 'me', bio: null, school: null, examMonth: null });
     wrap(<ProfileCard uid="me" name="Rey" onClose={() => {}} />);
-    expect(await screen.findByRole('link', { name: 'Edit your profile' })).toHaveAttribute('href', '/account#profile');
+    expect(await screen.findByRole('link', { name: 'Customize your profile' })).toHaveAttribute('href', '/profile');
     expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
   });
 

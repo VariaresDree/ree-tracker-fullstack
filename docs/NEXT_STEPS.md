@@ -63,8 +63,9 @@ go with the look phase below.
 
 **Approved, and under way:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
 with its [art direction](design/rewards/README.md). Phase 1,
-[the Achievements tab and badges](superpowers/specs/2026-12-24-achievements-tab-design.md), is built. Then frames, banners and a
-profile page (2), where others see them (3), and backgrounds and themes (4).
+[the Achievements tab and badges](superpowers/specs/2026-12-24-achievements-tab-design.md), is live (#475). Phase 2,
+[your profile page, with frames, banners and titles](superpowers/specs/2026-12-24-profile-page-and-rewards-design.md), is built. Then six more
+banners and nine more pictures, frames on the Leaderboard and in battle rooms and the new-badge card (3), and backgrounds and themes (4).
 
 ## Owner's list
 

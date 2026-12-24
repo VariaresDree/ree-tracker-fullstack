@@ -8,7 +8,7 @@ import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useStore } from '../store/useStore';
-import { LogOut, Settings2, ShieldCheck } from '../components/ui/icons';
+import { LogOut, Settings2, ShieldCheck, User } from '../components/ui/icons';
 import Avatar from '../components/Avatar';
 import { lazy } from '../utils/lazyWithRetry';
 
@@ -74,6 +74,9 @@ export default function AccountMenu() {
             <p className="text-sm font-semibold text-textMain truncate">{name}</p>
             {currentUser?.email && <p className="text-xs text-muted2 truncate">{currentUser.email}</p>}
           </div>
+          <Link to="/profile" className={ITEM} onClick={close}>
+            <User size={18} strokeWidth={1.75} aria-hidden="true" /> Your profile
+          </Link>
           <Link to="/account" className={ITEM} onClick={close}>
             <Settings2 size={18} strokeWidth={1.75} aria-hidden="true" /> Settings
           </Link>

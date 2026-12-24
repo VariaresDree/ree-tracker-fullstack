@@ -32,6 +32,7 @@ export {
   BookOpen,
   Info,
   Award,
+  Tag,
   // UI controls
   ChevronRight,
   ChevronLeft,

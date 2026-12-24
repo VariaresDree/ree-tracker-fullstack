@@ -28,7 +28,7 @@ describe('navModel', () => {
         ['/library', 'library'],
         ['/materials', 'library'],
         ['/account', 'account'],
-        ['/profile', 'account'],
+        ['/profile', 'profile'],
         ['/admin', 'admin'],
     ])('%s lights %s', (path, id) => {
         expect(activeNavId(path)).toBe(id);

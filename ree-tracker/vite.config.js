@@ -68,7 +68,7 @@ export default defineConfig(async ({ mode, command }) => {
   // build. Listing it here forces esbuild to convert it to ESM, so named imports
   // resolve in dev, in vitest, and in the production bundle alike.
   optimizeDeps: {
-    include: ['@ree/shared', '@ree/shared/paperSets', '@ree/shared/modelJson', '@ree/shared/explanation', '@ree/shared/questionReplace', '@ree/shared/outsideScores', '@ree/shared/subtopics', '@ree/shared/subtopicTagPrompt', '@ree/shared/boardItems', '@ree/shared/units', '@ree/shared/srs', '@ree/shared/figures', '@ree/shared/profile', '@ree/shared/battleNights'],
+    include: ['@ree/shared', '@ree/shared/paperSets', '@ree/shared/modelJson', '@ree/shared/explanation', '@ree/shared/questionReplace', '@ree/shared/outsideScores', '@ree/shared/subtopics', '@ree/shared/subtopicTagPrompt', '@ree/shared/boardItems', '@ree/shared/units', '@ree/shared/srs', '@ree/shared/figures', '@ree/shared/profile', '@ree/shared/rewards', '@ree/shared/battleNights'],
   },
   ssr: {
     noExternal: ['@ree/shared'],

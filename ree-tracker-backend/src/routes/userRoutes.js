@@ -7,7 +7,8 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const dashboardCache = require('../services/dashboardCache');
 const { fallbackDisplayName } = require('@ree/shared');
-const { choosePicture } = require('../services/people');
+const { badgesNeeded } = require('@ree/shared/rewards');
+const { choosePicture, hasEarned } = require('../services/people');
 
 const emailPrefix = (email) => (email && email.includes('@') ? email.split('@')[0] : null);
 
@@ -24,6 +25,10 @@ const profileView = (u) => ({
     bio: u.bio ?? null,
     school: u.school ?? null,
     showExam: !!u.showExam,
+    frame: u.frame ?? null,
+    banner: u.banner ?? null,
+    title: u.title ?? null,
+    shownBadges: u.shownBadges ?? [],
     photoRemovedAt: u.photoRemovedAt ?? null,
     role: u.role,
     examDate: u.examDate,
@@ -73,8 +78,9 @@ router.get('/profile', authMiddleware, async (req, res) => {
 
 router.put('/profile', authMiddleware, validate(profileUpdateSchema), async (req, res) => {
     try {
-        const { displayName, avatar, bio, school, showExam } = req.body;
-        const data = Object.fromEntries(Object.entries({ displayName, bio, school, showExam }).filter(([, v]) => v !== undefined));
+        const { avatar, ...rest } = req.body;
+        const data = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+        if (!(await hasEarned(req.user.id, badgesNeeded(req.body)))) return res.status(403).json({ error: 'You haven’t earned that yet.' });
         const user = avatar === undefined
             ? await prisma.user.update({ where: { id: req.user.id }, data })
             : await choosePicture(req.user.id, avatar, { data });

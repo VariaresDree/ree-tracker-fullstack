@@ -30,6 +30,7 @@ const RankingsPage = lazy(() => import('./features/rankings/RankingsPage'));
 const BoardSimulator = lazy(() => import('./pages/BoardSimulator'));
 const Library = lazy(() => import('./pages/Library'));
 const Account = lazy(() => import('./pages/Account'));
+const ProfilePage = lazy(() => import('./features/people/ProfilePage'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 const BattleLobby = lazy(() => import('./pages/BattleLobby'));
 const BattleNight = lazy(() => import('./pages/BattleNight'));
@@ -111,6 +112,7 @@ const SecureAppTerminal = () => {
             <Route path="leaderboard" element={page('Leaderboard', <RankingsPage />)} />
             <Route path="library" element={page('Library', <Library />)} />
             <Route path="account" element={page('Account', <Account />)} />
+            <Route path="profile" element={page('Your profile', <ProfilePage />)} />
             <Route path="admin" element={page('Admin', <AdminRoute><Admin /></AdminRoute>)} />
             <Route path="battle/:battleId" element={page('Battle', <BattleLobby />)} />
             <Route path="battle-night/:nightId" element={page('Battle night', <BattleNight />)} />
@@ -121,7 +123,6 @@ const SecureAppTerminal = () => {
               stay: reminders already scheduled on phones open it. */}
           <Route path="/review" element={<LegacyRedirect to="/practice" />} />
           <Route path="/arena" element={<LegacyRedirect to="/exams?tab=battles" />} />
-          <Route path="/profile" element={<LegacyRedirect to="/account" />} />
           <Route path="/rankings" element={<LegacyRedirect to={(loc) => `/leaderboard${loc.search}`} />} />
           <Route path="/materials" element={<LegacyRedirect to={(loc) => materialsTarget(loc.state)} />} />
 

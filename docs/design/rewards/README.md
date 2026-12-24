@@ -21,8 +21,11 @@ One for each field, 240 across, the picture in the middle 66%.
 | Mechanics | Newton's garden: a branch in flower, a golden apple, gears at the roots |
 | Electricity | Amethyst and gold, held together by one long arc |
 
+And three for habits: **Lantern** (a ring that turns from dusk to dawn, with lanterns), **Laurel** (a wreath, a quill and a wax seal) and
+**Parol** (capiz petals, bulbs and a star with long tails).
+
 - **Uneven on purpose:** a large ornament at the lower left, a small one at the upper right, wisps that leave the ring.
-- **It grows with its level:** the ring alone, then an orbit, then plates and a star, then wisps, lights and the second ornament. The
+- **Five grow with their level** (Mathematics, Electricity, Lantern, Laurel, Parol): the ring alone, then an orbit, then plates and a star, then wisps, lights and the second ornament. The
   outline changes each time, so colour is never the only sign.
 
 ## Badges
@@ -39,7 +42,8 @@ or three tones of hair, one shine, a background from the field. Skin runs from f
 ## Banners
 
 Morning on the terraces, the observatory, the floating laboratory, lantern night. Built-up skies, one light source, far things paler.
-The lower left stays quiet, since the picture sits there.
+The lower left stays quiet, since the picture sits there. Four lighter ones are everyone's: a plotting table, a sea of sines, a circuit
+board and the hunter's stars.
 
 ## How they are drawn
 
@@ -51,4 +55,4 @@ The lower left stays quiet, since the picture sits there.
   `badges.mjs`, `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. Each picture loads only where it shows,
   and a device keeps it for up to 30 days: to replace one that is live, give the file a new name.
 
-The frames, pictures and banners here are samples. The app gets the full set with the achievements phases.
+`sheet.png` is the first set of samples, from before the levels and habit frames were drawn.

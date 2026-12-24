@@ -19,7 +19,6 @@ const at = (entry) => render(
         <Routes>
             <Route path="/review" element={<LegacyRedirect to="/practice" />} />
             <Route path="/arena" element={<LegacyRedirect to="/exams?tab=battles" />} />
-            <Route path="/profile" element={<LegacyRedirect to="/account" />} />
             <Route path="/rankings" element={<LegacyRedirect to={(loc) => `/leaderboard${loc.search}`} />} />
             <Route path="/materials" element={<LegacyRedirect to={(loc) => materialsTarget(loc.state)} />} />
             <Route path="*" element={<Probe />} />
@@ -40,14 +39,9 @@ describe('legacy redirects', () => {
         expect(where().path).toBe('/leaderboard?tab=week');
     });
 
-    it('/arena → the battles tab of Exams; /profile → /account', () => {
+    it('/arena → the battles tab of Exams', () => {
         at('/arena');
         expect(where().path).toBe('/exams?tab=battles');
-    });
-
-    it('/profile → /account', () => {
-        at('/profile');
-        expect(where().path).toBe('/account');
     });
 
     it('/materials maps its old tab into the learner Library, keeping the search', () => {

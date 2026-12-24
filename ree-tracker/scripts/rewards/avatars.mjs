@@ -169,4 +169,4 @@ function carabao() {
   ]);
 }
 
-export const avatars = { 'avatar-mathematics': mathematician, 'avatar-thermodynamics': firekeeper, 'avatar-fluid-mechanics': navigator, 'avatar-chemistry': alchemist, 'avatar-electricity': stormcaller, 'avatar-mechanics': machinist, 'avatar-tarsier': tarsier, 'avatar-eagle': eagle, 'avatar-carabao': carabao };
+export const avatars = { 'mathematics': mathematician, 'thermodynamics': firekeeper, 'fluid-mechanics': navigator, 'chemistry': alchemist, 'electricity': stormcaller, 'mechanics': machinist, 'tarsier': tarsier, 'eagle': eagle, 'carabao': carabao };

@@ -284,6 +284,14 @@ describe('deleting analytics', () => {
     await useStore.getState().purgeAnalytics();
     expect(useStore.getState().stats).toMatchObject({ avatar: 'pic:owl', examDate: '2027-04-10', dailyTarget: 60, totalAnswered: 0 });
   });
+
+  it('a picture the deleted badges had earned goes with them', async () => {
+    seed([]);
+    useStore.setState({ stats: { avatar: 'art:eagle' } });
+    apiRequestMock.mockResolvedValueOnce({ analyticsResetAt: '2026-12-23T00:00:00.000Z', avatar: null });
+    await useStore.getState().purgeAnalytics();
+    expect(useStore.getState().stats.avatar).toBeNull();
+  });
 });
 
 describe('saveExamConfig offline', () => {

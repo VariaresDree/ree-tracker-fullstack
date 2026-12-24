@@ -30,10 +30,12 @@ export const PRIMARY_NAV = [
   { id: 'library', to: '/library', label: 'Library', icon: Library, desc: 'Handouts, formula cards, notebook', segments: ['library', 'materials'] },
 ];
 
-export const ACCOUNT_NAV = { id: 'account', to: '/account', label: 'Settings', icon: User, segments: ['account', 'profile'] };
+export const ACCOUNT_NAV = { id: 'account', to: '/account', label: 'Settings', icon: User, segments: ['account'] };
+/** Your own page, opened from your name in the sidebar and the phone's account menu. */
+export const PROFILE_NAV = { id: 'profile', to: '/profile', label: 'Your profile', icon: User, segments: ['profile'] };
 export const ADMIN_NAV = { id: 'admin', to: '/admin', label: 'Admin', icon: ShieldCheck, segments: ['admin'] };
 
-const ALL = [...PRIMARY_NAV, ACCOUNT_NAV, ADMIN_NAV];
+const ALL = [...PRIMARY_NAV, ACCOUNT_NAV, PROFILE_NAV, ADMIN_NAV];
 
 /** The destination a path belongs to — by its whole first segment, never a prefix. */
 export function activeNav(pathname = '/') {

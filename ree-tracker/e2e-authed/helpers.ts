@@ -22,6 +22,7 @@ export const SCREENS = [
   '/library?q=power',
   ...tabs('/library', ['handouts', 'files', 'quizzes', 'lessons', 'formulas', 'conversion', 'notebook', 'bookmarks']),
   '/account',
+  '/profile',
   ...['profile', 'appearance', 'notifications', 'offline', 'data', 'security'].map((section) => `/account#${section}`),
   '/admin',
   ...tabs('/admin', ['questions', 'exams', 'learners', 'explanations', 'references', 'syllabus', 'handouts', 'ai', 'health']),

@@ -1,4 +1,5 @@
 const express = require('express');
+const { noteAvatar, withoutBadges } = require('../services/people');
 const router = express.Router();
 const authMiddleware = require('../middlewares/authMiddleware');
 const { requireSelf } = require('../middlewares/requireSelf');
@@ -344,7 +345,7 @@ router.delete('/purge', authMiddleware, async (req, res) => {
     invalidateDashboard(req.user.id);
     const analyticsResetAt = new Date();
     try {
-        await prisma.$transaction(async (tx) => {
+        const look = await prisma.$transaction(async (tx) => {
             await tx.questionAttempt.deleteMany({ where: { userId: req.user.id } });
             await tx.examSession.deleteMany({ where: { userId: req.user.id } });
             await tx.activityLog.deleteMany({ where: { userId: req.user.id } });
@@ -364,16 +365,21 @@ router.delete('/purge', authMiddleware, async (req, res) => {
             // ratings stay: the learner set those by hand.
             await tx.sRSCard.deleteMany({ where: { userId: req.user.id } });
             await clearMistakeTags(tx, req.user.id);
+            // A free picture or banner stays; one the deleted badges earned goes with them.
+            const wore = await tx.user.findUnique({ where: { id: req.user.id }, select: { avatar: true, frame: true, banner: true, title: true } });
+            const change = withoutBadges(wore ?? {});
             await tx.user.update({
                 where: { id: req.user.id },
                 // standardError too: a purge used to keep the shrunken SE of
                 // the wiped history, so θ then crawled from its reset value.
-                data: { thetaRating: 0.0, standardError: PRIOR_SE, globalStreak: 0, analyticsResetAt }
+                data: { thetaRating: 0.0, standardError: PRIOR_SE, globalStreak: 0, analyticsResetAt, ...change }
             });
+            return change;
         });
+        if ('avatar' in look) noteAvatar(req.user.id, null);
         // A dashboard read while this ran would hold the old numbers.
         invalidateDashboard(req.user.id);
-        res.status(200).json({ success: true, analyticsResetAt });
+        res.status(200).json({ success: true, analyticsResetAt, ...('avatar' in look ? { avatar: null } : {}) });
     } catch (error) {
         res.status(500).json({ error: 'Failed to execute global purge sequence.' });
     }

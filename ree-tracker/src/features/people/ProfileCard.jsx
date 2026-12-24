@@ -9,12 +9,12 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiRequest } from '../../services/dbQueries';
-import Avatar from '../../components/Avatar';
 import { Button, Modal, Skeleton } from '../../components/ui';
+import ProfileHeader from './ProfileHeader';
+import { monthOf } from './pieces';
 import { CalendarDays, Flag, GraduationCap, Pencil } from '../../components/ui/icons';
 
 const REASONS = [['picture', 'The picture'], ['name', 'The name'], ['words', 'The bio or school']];
-const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, children }) {
   const { currentUser, isAdmin } = useAuth();
@@ -60,9 +60,8 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
   return (
     <Modal open onClose={onClose} size="sm" eyebrow={eyebrow} title={me ? `${name} (you)` : name}>
       <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-4">
-          <Avatar name={name} avatar={card ? card.avatar : avatar} className="!w-20 !h-20 !text-3xl" />
-          <div className="min-w-0 flex-1 flex flex-col gap-1.5 text-sm text-textMain">
+        <ProfileHeader name={name} avatar={card ? card.avatar : avatar} look={card} badges={card?.badges}>
+          <div className="min-w-0 flex flex-col gap-1.5 text-sm text-textMain">
             {!settled && <div role="status"><span className="sr-only">Loading the profile…</span><Skeleton className="h-4 w-3/4" /></div>}
             {card?.school && (
               <p className="flex items-start gap-2 min-w-0"><GraduationCap size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" /><span className="min-w-0 [overflow-wrap:anywhere]">{card.school}</span></p>
@@ -72,7 +71,7 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
             )}
             {card && !children && <p className="text-muted2">{card.rank ? `#${card.rank} overall` : 'No overall place yet'}</p>}
           </div>
-        </div>
+        </ProfileHeader>
         {card?.bio && <p className="text-sm text-textMain text-pretty [overflow-wrap:anywhere]">{card.bio}</p>}
         {settled?.error && (
           <p className="text-sm text-muted2 flex flex-wrap items-center gap-2">
@@ -81,8 +80,8 @@ export default function ProfileCard({ uid, name, avatar, eyebrow, onClose, child
         )}
         {children}
         {me && (
-          <Button as={Link} to="/account#profile" variant="secondary" className="self-start" onClick={onClose}>
-            <Pencil size={16} strokeWidth={1.75} aria-hidden="true" /> Edit your profile
+          <Button as={Link} to="/profile" variant="secondary" className="self-start" onClick={onClose}>
+            <Pencil size={16} strokeWidth={1.75} aria-hidden="true" /> Customize your profile
           </Button>
         )}
         {isAdmin && !me && (card?.bio || card?.school) && (

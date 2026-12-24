@@ -237,7 +237,7 @@ export const useStore = create(
                 // Kept here too, so this one doesn't clear answers made after it.
                 analyticsResetAt: purged?.analyticsResetAt || null,
                 examDate,
-                avatar,
+                avatar: purged && 'avatar' in purged ? purged.avatar : avatar, // one the deleted badges had earned goes too
                 ...(dailyTarget ? { dailyTarget } : {}),
             },
             syncQueue: [],

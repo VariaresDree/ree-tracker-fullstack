@@ -11,6 +11,7 @@
       "default": "./src/index.js"
     },
     "./profile": "./src/profile.js",
+    "./rewards": "./src/rewards.js",
     "./paperSets": "./src/paperSets.js",
     "./modelJson": "./src/modelJson.js",
     "./explanation": "./src/explanation.js",

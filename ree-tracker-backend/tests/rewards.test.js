@@ -1,0 +1,89 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+
+// What a learner wears: only what their badges have earned, and badges on display only
+// because they put them there.
+const firebaseAuth = require('firebase-admin/auth');
+firebaseAuth.getAuth = () => ({ verifyIdToken: async (t) => ({ uid: t, email: `${t}@example.com` }) });
+
+const prisma = require('../src/config/db');
+const people = require('../src/services/people');
+const { BADGES } = require('../src/services/badges');
+const { FRAMES, BANNERS, ART, TITLES, badgesNeeded, isArt, isPick } = require('@ree/shared/rewards');
+
+let app;
+let held; // [badge, level]
+let row;
+const as = { Authorization: 'Bearer ana' };
+const put = (body) => request(app).put('/api/user/profile').set(as).send(body);
+
+beforeEach(() => {
+    people._reset();
+    held = [['mathematics', 1], ['mathematics', 2], ['days-studied', 1], ['pass-mark', 1]];
+    row = { id: 'ana', displayName: 'Ana', avatar: null, bio: null, school: null, examDate: null, showExam: false, frame: null, banner: null, title: null, shownBadges: [], createdAt: new Date(0), lastActive: new Date(0) };
+    app = express();
+    app.use(express.json());
+    app.use('/api/people', require('../src/routes/peopleRoutes'));
+    app.use('/api/user', require('../src/routes/userRoutes'));
+    vi.spyOn(prisma.user, 'upsert').mockImplementation(async () => row);
+    vi.spyOn(prisma.user, 'findUnique').mockImplementation(async () => row);
+    vi.spyOn(prisma.user, 'update').mockImplementation(async ({ data }) => { row = { ...row, ...data }; return row; });
+    vi.spyOn(prisma.userBadge, 'findMany').mockImplementation(async () => held.map(([badge, level]) => ({ badge, level })));
+    vi.spyOn(prisma.leaderboardEntry, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma, '$transaction').mockImplementation((fn) => fn({ user: prisma.user, profilePhoto: { deleteMany: vi.fn() } }));
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('the list', () => {
+    const all = { frame: FRAMES, banner: BANNERS, art: ART, title: TITLES };
+    it('every piece has its own id, and needs a badge and level there is', () => {
+        for (const list of Object.values(all)) {
+            expect(new Set(list.map((x) => x.id)).size).toBe(list.length);
+            for (const x of list.filter((y) => y.needs)) expect(BADGES.find((b) => b.id === x.needs.badge)?.levels.length, x.id).toBeGreaterThanOrEqual(x.needs.level);
+        }
+    });
+    it('starts everyone with something of each kind but a frame', () => {
+        expect([BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([4, 5, 1]);
+    });
+    it('knows what it offers', () => {
+        expect(isArt('art:tarsier')).toBe(true);
+        for (const bad of ['art:../x', 'tarsier', 'pic:owl', null]) expect(isArt(bad)).toBe(false);
+        expect(isPick('frame', 'laurel-4')).toBe(true);
+        expect(isPick('frame', 'laurel-5')).toBe(false);
+        expect(badgesNeeded({ avatar: 'pic:owl', banner: 'grid', frame: null })).toEqual([]);
+        expect(badgesNeeded({ frame: 'mathematics-2', shownBadges: ['ee'] })).toEqual([{ badge: 'mathematics', level: 2 }, { badge: 'ee', level: 1 }]);
+    });
+});
+
+describe('PUT /api/user/profile, what they wear', () => {
+    it('saves what is earned or free, in one go', async () => {
+        const res = await put({ frame: 'mathematics-2', banner: 'terraces', title: 'spiral-keeper', avatar: 'art:tarsier', shownBadges: ['pass-mark', 'mathematics'] });
+        expect(res.status).toBe(200);
+        expect(res.body.user).toMatchObject({ frame: 'mathematics-2', banner: 'terraces', title: 'spiral-keeper', avatar: 'art:tarsier', shownBadges: ['pass-mark', 'mathematics'] });
+    });
+    it.each([[{ frame: 'mathematics-3' }], [{ banner: 'lantern-night' }], [{ title: 'mender' }], [{ avatar: 'art:eagle' }], [{ shownBadges: ['ee'] }], [{ bio: 'hi', frame: 'laurel-1' }]])('refuses %j, not earned, and changes nothing', async (body) => {
+        const res = await put(body);
+        expect(res.status).toBe(403);
+        expect(res.body.error).toMatch(/earned/);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+    it.each([[{ frame: 'gold' }], [{ banner: '../x' }], [{ title: 'Admin' }], [{ avatar: 'art:nobody' }], [{ shownBadges: ['a', 'b', 'c', 'd'] }], [{ shownBadges: ['ee', 'ee'] }]])('refuses %j, not offered', async (body) => {
+        expect((await put(body)).status).toBe(400);
+    });
+    it('takes a frame off, and asks nothing of the badges for a change of words', async () => {
+        expect((await put({ frame: null })).status).toBe(200);
+        expect((await put({ bio: 'hello' })).status).toBe(200);
+        expect(prisma.userBadge.findMany).not.toHaveBeenCalled();
+    });
+});
+
+describe('GET /api/people/:id', () => {
+    it('shows what they wear, and only the badges they put on display, at the level held', async () => {
+        row = { ...row, frame: 'mathematics-2', banner: 'terraces', title: 'spiral-keeper', shownBadges: ['mathematics', 'ee'] };
+        const { body } = await request(app).get('/api/people/ana').set({ Authorization: 'Bearer ben' });
+        expect(body).toMatchObject({ frame: 'mathematics-2', banner: 'terraces', title: 'spiral-keeper' });
+        expect(body.badges).toEqual([{ id: 'mathematics', name: 'Mathematics', level: 2, single: false }]);
+        expect(JSON.stringify(body)).not.toContain('pass-mark');
+    });
+});
