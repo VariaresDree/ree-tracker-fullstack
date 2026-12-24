@@ -26,6 +26,7 @@ import { generateStudyPlan } from '../../services/dbQueries';
 import { planTopics } from '../study-plan/planTopics';
 import { launchPractice, quickReviewPreset } from '../active-recall/presets';
 import { daysToExam } from '../today/todayActions';
+import BoardDatePicks from '../account/BoardDatePicks';
 import { todayManila } from '../../utils/manilaDate';
 
 const FIRST_SET = 10;
@@ -131,11 +132,14 @@ function DateAndPlan({ hasDate, onPlanned }) {
       {hasDate ? (
         <Button size="sm" className="self-start" onClick={planOnly} loading={busy}>Make my plan</Button>
       ) : (
-        <form onSubmit={save} noValidate className="flex flex-wrap items-end gap-2">
-          <FormField label="Board exam date" className="min-w-40 flex-1">
-            <Input type="date" min={todayManila()} value={date} onChange={(e) => { setDate(e.target.value); setError(''); }} />
-          </FormField>
-          <Button type="submit" size="sm" loading={busy} disabled={!date}>Save and make my plan</Button>
+        <form onSubmit={save} noValidate className="flex flex-col gap-3">
+          <BoardDatePicks value={date} onPick={(d) => { setDate(d); setError(''); }} />
+          <div className="flex flex-wrap items-end gap-2">
+            <FormField label="Board exam date" className="min-w-40 flex-1">
+              <Input type="date" min={todayManila()} value={date} onChange={(e) => { setDate(e.target.value); setError(''); }} />
+            </FormField>
+            <Button type="submit" size="sm" loading={busy} disabled={!date}>Save and make my plan</Button>
+          </div>
         </form>
       )}
       {error && <p role="alert" className="text-xs" style={{ color: 'var(--accent-danger)' }}>{error}</p>}

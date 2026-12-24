@@ -33,7 +33,7 @@ When a round ends, update this page in place and move what is finished to the ar
   | ...and answered something | 5. Seven of the others had studied before |
   | Learners on battle days | 12 to 15 on the three biggest (22 and 23 Nov, 3 Dec); 4 to 8 on busy days without one |
   | Devices that can get an alert | 0 |
-  | Exam date set | 5 learners |
+  | Exam date set | 5 learners, 4 of them on a day that isn't a board day |
   | Answers by subject, 14 days | Math 91%, EE 6%, ESAS 3%. The board weighs EE 45%, ESAS 30%, Math 25% |
   | Content | 38,610 questions, 237 assigned sets, 50 lessons; 1 assigned set taken in 14 days |
 
@@ -50,7 +50,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
 | 7 | **Phase 6, moving drawings:** pilot on Algebra and Electric Circuits 1 | Approved. The largest item, so it follows the ones that bring learners in | L |
-| 8 | **Exam date in one tap:** offer the next board dates to choose from | The countdown, phases and study plan all depend on it. Needs PRC's official dates | S |
+| 8 | **Add the 2028 board dates** to `features/account/boardDates.js` once PRC publishes them, about October 2027. The 2027 dates are in: learners pick one, and Today offers to correct a date that isn't a board day | Without them the buttons disappear after September 3, 2027 | S |
 | 9 | **Classes** | Needed once a second review group joins. Changes the database | L |
 | 10 | **Split the largest files:** `useSimulatorEngine.js` (1,004 lines), `battleLifecycle.js` (971) | Safer changes; learners see nothing. Before battle nights would be a good time for the second | M |
 
