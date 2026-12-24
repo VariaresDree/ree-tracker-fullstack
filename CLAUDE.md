@@ -34,7 +34,7 @@ npm run test --workspace=ree-tracker                 # about 90 s; add "-- src/f
 npm run test --workspace=ree-tracker-backend
 npm run lint:ratchet --workspace=ree-tracker         # stays at 0 errors
 npm run build --workspace=ree-tracker
-npm run check:bundle --workspace=ree-tracker         # first download, 700 kB at most (98% used)
+npm run check:bundle --workspace=ree-tracker         # first download, 700 kB at most (96% used)
 npm run check:sw --workspace=ree-tracker
 npm run audit:all --workspace=ree-tracker-backend    # SQL, route sign-in checks, committed secrets
 ```

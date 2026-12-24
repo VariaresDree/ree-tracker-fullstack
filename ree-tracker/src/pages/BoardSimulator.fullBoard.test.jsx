@@ -2,7 +2,7 @@
 // at a time on one session, results are withheld between sections, and the
 // board result appears after the last.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../components/PomodoroOwner', () => ({ default: () => null }));
@@ -89,7 +89,7 @@ describe('Board Simulator — full PRC board', () => {
     expect(screen.queryByText('exam-review')).not.toBeInTheDocument();
   });
 
-  it('after the last section, shows the board result on the PRC rule', () => {
+  it('after the last section, shows the board result on the PRC rule', async () => {
     let board = startFullBoard('board-1');
     board = recordSection(board, 0, { correct: 40, total: 100, timeTakenSecs: 15000 });
     board = recordSection(board, 1, { correct: 80, total: 100, timeTakenSecs: 12000 });
@@ -102,7 +102,7 @@ describe('Board Simulator — full PRC board', () => {
     expect(screen.getByText('Full PRC board result')).toBeInTheDocument();
     // One h1: the board result. The last section's diagnostics step down.
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Full PRC board result']);
-    expect(screen.getByRole('heading', { level: 2, name: 'section-diagnostics' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'section-diagnostics' })).toBeInTheDocument();
     expect(screen.getByText('70.0%')).toBeInTheDocument();
     expect(screen.getByText('CONDITIONAL PASS')).toBeInTheDocument();
     expect(screen.getByText(/under the 50% floor/)).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('Board Simulator — full PRC board', () => {
 });
 
 describe('Board Simulator — layout', () => {
-  it('a running exam is in the exam layout; its results are not', () => {
+  it('a running exam is in the exam layout; its results are not', async () => {
     engine = baseEngine({ session: { isActive: true, isFinished: false, answers: {}, questions: [], diagnostics: null } });
     const { unmount } = renderPage();
     expect(screen.getByTestId('exam')).toBeInTheDocument();
@@ -150,7 +150,14 @@ describe('Board Simulator — layout', () => {
     renderPage();
     expect(screen.getByTestId('main')).toBeInTheDocument();
     expect(screen.queryByTestId('exam')).not.toBeInTheDocument();
-    expect(screen.getByText('section-diagnostics')).toBeInTheDocument();
+    expect(await screen.findByText('section-diagnostics')).toBeInTheDocument();
+  });
+
+  it('resuming from Exams goes straight to the exam, not by way of setup', async () => {
+    engine = baseEngine({ hasSavedSession: true });
+    renderPage([{ pathname: '/simulator', state: { resumeDraft: true } }]);
+    expect(screen.queryByText('config-screen')).toBeNull();
+    await waitFor(() => expect(engine.resumeSimulation).toHaveBeenCalledTimes(1));
   });
 
   it('setup has the app chrome', () => {
@@ -171,9 +178,20 @@ describe('Board Simulator — retake of a past sitting', () => {
     }));
   });
 
+  // A setup choice made while it loads would drop which exam this is.
+  it('never shows the setup form while it starts, and shows it if it can’t', async () => {
+    let settle;
+    engine = baseEngine({ startSimulation: vi.fn(() => new Promise((r) => { settle = r; })) });
+    renderPage([{ pathname: '/simulator', state: { retake: { ownerUid: 'u1', sourceSessionId: 's1', questions } } }]);
+    expect(screen.queryByText('config-screen')).toBeNull();
+    settle();
+    expect(await screen.findByText('config-screen')).toBeInTheDocument();
+  });
+
   it('ignores a retake handed over for another account', () => {
     engine = baseEngine();
     renderPage([{ pathname: '/simulator', state: { retake: { ownerUid: 'someone-else', questions } } }]);
     expect(engine.startSimulation).not.toHaveBeenCalled();
+    expect(screen.getByText('config-screen')).toBeInTheDocument();
   });
 });

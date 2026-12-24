@@ -55,13 +55,14 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 10 | **Split the largest files:** `useSimulatorEngine.js` (1,004 lines), `battleLifecycle.js` (971) | Safer changes; learners see nothing. Before battle nights would be a good time for the second | M |
 
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
-measured on every screen. Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
+measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are built. Left: item 10 below.
+ Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Phase 3,
 [Library's front page](superpowers/specs/2026-12-24-library-front-page-design.md), is live (#474); the same top and smaller empty screens (B3, B5)
 are phase 5 below.
 
-**Approved, and under way:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
+**Approved, and complete:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
 with its [art direction](design/rewards/README.md). Phase 1,
 [the Achievements tab and badges](superpowers/specs/2026-12-24-achievements-tab-design.md), is live (#475). Phase 2,
 [your profile page, with frames, banners and titles](superpowers/specs/2026-12-24-profile-page-and-rewards-design.md), is live (#477). Phase 3,

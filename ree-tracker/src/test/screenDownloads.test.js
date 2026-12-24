@@ -18,10 +18,17 @@ describe('what a screen downloads first', () => {
     expect(downloads('pages/Library.jsx').files).toContain('components/ErrorBoundary.jsx');
   });
 
-  it.each(['pages/Library.jsx', 'pages/Practice.jsx', 'pages/Today.jsx', 'pages/Exams.jsx', 'pages/Progress.jsx', 'pages/Account.jsx', 'pages/admin/Admin.jsx'])('%s comes without the maths typesetter', (page) => {
+  it.each(['pages/Library.jsx', 'pages/Practice.jsx', 'pages/Today.jsx', 'pages/Exams.jsx', 'pages/BoardSimulator.jsx', 'pages/Progress.jsx', 'pages/Account.jsx', 'pages/admin/Admin.jsx'])('%s comes without the maths typesetter', (page) => {
     const { files, packages } = downloads(page);
     expect(files).not.toContain('components/LatexRenderer.jsx');
     expect(packages.filter((p) => p.startsWith('katex'))).toEqual([]);
+  });
+
+  it('the mock board’s setup comes without the exam, the battle connection, the AI or the print code', () => {
+    const { files, packages } = downloads('pages/BoardSimulator.jsx');
+    expect(files).toContain('features/board-simulator/SimulatorConfig.jsx');
+    for (const f of ['features/board-simulator/SimulatorActive.jsx', 'features/board-simulator/SimulatorDiagnostics.jsx', 'services/geminiApi.js', 'features/exam-export/drawExamPaper.js']) expect(files).not.toContain(f);
+    expect(packages).not.toContain('socket.io-client');
   });
 
   it('a learner’s handouts come without the upload code', () => {

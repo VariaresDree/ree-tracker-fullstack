@@ -49,11 +49,14 @@ const serverAnswers = async (fetchImpl) => {
 let recovering = false;
 let warming = 0;
 
-/** Fetch a screen's code before it's needed. If that fails nothing happens: it's asked for again when it is needed. */
-export function warmUp(load) {
+/** Fetch code a button or a start asked for. A failure is the caller's to show: the page doesn't reload under the learner. */
+export function loadQuietly(load) {
   warming += 1;
-  return load().catch(() => {}).finally(() => { warming -= 1; });
+  return load().finally(() => { warming -= 1; });
 }
+
+/** Fetch a screen's code before it's needed. If that fails nothing happens: it's asked for again when it is needed. */
+export const warmUp = (load) => loadQuietly(load).catch(() => {});
 
 /** Vite reports each retried import, so only the first of a page's reports acts. */
 export async function recoverFromChunkFailure(err, {

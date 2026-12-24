@@ -22,5 +22,12 @@ export async function importWithRetry(factory, delays = IMPORT_RETRY_DELAYS_MS) 
     }
 }
 
-/** React.lazy with retries. Same signature, so screens import it as `lazy`. */
-export const lazy = (factory) => reactLazy(() => importWithRetry(factory));
+/**
+ * React.lazy with retries. Same signature, so screens import it as `lazy`.
+ * `ready`: the module if it's already here (fetched ahead), else nothing. It then shows
+ * at once: React otherwise holds the fallback for about 0.3 s, on an exam's clock.
+ */
+export const lazy = (factory, ready) => reactLazy(() => {
+    const module = ready?.();
+    return module ? { then: (show) => show(module) } : importWithRetry(factory);
+});

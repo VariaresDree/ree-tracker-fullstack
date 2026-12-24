@@ -50,6 +50,34 @@ describe('useSimulatorEngine — retake', () => {
     expect(result.current.session.diagnostics.timedOut).toBe(true);
   });
 
+  // The exam's screens load after setup shows: the clock can't run before they can.
+  it('the clock starts once the exam’s screens are here', async () => {
+    let arrive;
+    const screens = vi.fn(() => new Promise((r) => { arrive = r; }));
+    const { result } = renderHook(() => useSimulatorEngine({ uid: 'u1' }, true, { screens }));
+    let started;
+    act(() => { started = result.current.startSimulation({
+      mode: 'subject', subject: 'Mixed', isPrcStandard: false, count: 2, source: 'retake',
+      cognitiveFocus: 'mixed', retake: { sourceSessionId: 's1' }, retakeQuestions: QUESTIONS,
+    }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screens).toHaveBeenCalled();
+    expect(result.current.session).toMatchObject({ loading: true, isActive: false });
+    await act(async () => { arrive(); await started; });
+    expect(result.current.session.isActive).toBe(true);
+  });
+
+  it('no exam starts, and no time runs, when its screens can’t be downloaded', async () => {
+    const screens = () => Promise.reject(new Error('The exam couldn’t be downloaded.'));
+    const { result } = renderHook(() => useSimulatorEngine({ uid: 'u1' }, true, { screens }));
+    await act(() => result.current.startSimulation({
+      mode: 'subject', subject: 'Mixed', isPrcStandard: false, count: 2, source: 'retake',
+      cognitiveFocus: 'mixed', retake: { sourceSessionId: 's1' }, retakeQuestions: QUESTIONS,
+    }));
+    expect(result.current.session).toMatchObject({ isActive: false, loading: false, error: 'The exam couldn’t be downloaded.' });
+    expect(localStorage.getItem('ree_sim_cache')).toBeNull();
+  });
+
   it('an assigned exam keeps its numbered order', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ id: 'n' + (i + 1), subject: 'EE', subtopic: 'Machines', text: 'N' + i, options: ['A', 'B'], answer: 'A' }));
     const { result } = renderHook(() => useSimulatorEngine({ uid: 'u1' }, true));

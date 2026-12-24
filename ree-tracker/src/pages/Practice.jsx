@@ -14,9 +14,11 @@ import { drillPreset, itemsPreset, todayLoopPreset } from '../features/active-re
 import { useReviewSession } from '../features/active-recall/useReviewSession';
 import { warmUp } from '../services/chunkRecovery';
 
-const loadScreens = () => import('../features/active-recall/sessionScreens');
-const PracticeSession = lazy(() => loadScreens().then((m) => ({ default: m.PracticeSession })));
-const SessionSummary = lazy(() => loadScreens().then((m) => ({ default: m.SessionSummary })));
+let screens = null;
+const loadScreens = () => import('../features/active-recall/sessionScreens').then((m) => { screens = m; return m; });
+const part = (name) => lazy(() => loadScreens().then((m) => ({ default: m[name] })), () => screens && { default: screens[name] });
+const PracticeSession = part('PracticeSession');
+const SessionSummary = part('SessionSummary');
 
 const Starting = () => (
   <div role="status" className="flex flex-col items-center justify-center gap-4 h-[60vh] text-[var(--accent-text)]">

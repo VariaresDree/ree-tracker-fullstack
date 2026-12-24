@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { io } from 'socket.io-client';
 import { auth } from '../config/firebaseDb';
 import { confidenceField } from '../utils/confidence';
 
@@ -75,7 +74,8 @@ export function useBattleSocket(battleId) {
             const user = auth.currentUser;
             if (!user) { clearTimeout(failTimer); if (!cancelled) setFailedFor(battleId); return; }
 
-            await user.getIdToken();
+            // Loaded with the first battle: the mock board's setup uses this hook too.
+            const [{ io }] = await Promise.all([import('socket.io-client'), user.getIdToken()]);
             if (cancelled) return; // torn down during the await — don't open a socket
 
             const socket = io(`${BACKEND_URL}/battle`, {
@@ -219,7 +219,7 @@ export function useBattleSocket(battleId) {
             });
         };
 
-        connect();
+        connect().catch(() => { if (!cancelled) setFailedFor(battleId); });
 
         return () => {
             cancelled = true;

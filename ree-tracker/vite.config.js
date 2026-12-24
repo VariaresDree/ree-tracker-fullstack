@@ -107,6 +107,10 @@ export default defineConfig(async ({ mode, command }) => {
   build: {
     target: 'es2022',
     rollupOptions: {
+      // The first screen imports a few parts from components/ui/index.js, which put
+      // every part of it (tables, sliders, charts) in the first download. They do
+      // nothing when imported, so one nobody asked for is left to the page that does.
+      treeshake: { moduleSideEffects: (id) => !/[\\/]src[\\/]components[\\/]ui[\\/][^\\/]+\.jsx?$/.test(id) },
       output: {
         // "v2-": new addresses for every file. Browsers hold a wrong answer for a
         // chunk (the app page, from before missing assets were a 404) for a year,
