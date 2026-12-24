@@ -469,7 +469,7 @@ every feature add, change, or removal, not on a schedule.
     - Tiles are tiny seamless SVGs (all under 4 KB), written by `scripts/brand/build-textures.mjs`. They are fetched by URL, not inlined into the stylesheet.
     - The simple patterns are CSS gradients.
   - **Readable by construction:** `themeContrast.test.js` › page textures checks text that sits straight on the page (`--text-main`, both muted tones and accent text at 4.5:1, the focus ring at 3:1). It measures against each glow at its peak, a pattern line at full strength, and both together, in every theme. The tile test checks that every tile is used, small and inert.
-  - **Off switch:** Settings › Look › **Background: Plain** sets `data-texture="off"`. It is kept in the store and `localStorage` (`ree-texture`) and applied before first paint, so a reload never flashes the texture. After the store restores from IndexedDB it rewrites both `localStorage` copies (Plain and the theme), so another tab can't leave the first paint and the restored look apart. Like the theme, it survives a sign-out.
+  - **Off switch:** Settings › Look › Background › **Off** sets `data-texture="off"`, and **Soft** sets it to `soft`, half strength. The look is kept in the store and `localStorage` (`ree-look`) and applied before first paint, so a reload never flashes the texture. After the store restores from IndexedDB it rewrites both `localStorage` copies (the look and the theme), so another tab can't leave the first paint and the restored look apart. Like the theme, it survives a sign-out.
   - The texture is also off whenever the system asks for less: reduced transparency, more contrast, forced colours, and print.
   - **Shell:**
     - The page wrappers no longer paint over the texture (the layout, login, boot, error and "still reaching your session" screens). Login's two blurred orbs are gone; the theme's glow replaces them.
@@ -486,7 +486,7 @@ every feature add, change, or removal, not on a schedule.
     - dialogs (`Modal`) and the question card (`QuestionSurface`), which pass `glass={false}`;
     - a card inside another card (no glass on glass);
     - every card on an exam screen (`.exam-environment`);
-    - whenever there's no texture to show: Background: Plain, reduced transparency, more contrast, forced colours and print.
+    - whenever there's no texture to show: Background Off, reduced transparency, more contrast, forced colours and print.
   - **Paper's controls are a warm cream** (`--bg-surface2`, `--bg-surface3`). They were strong yellows, so every secondary and disabled button looked alike and competed with the primary button.
   - **Readable by construction:** `themeContrast.test.js` › glass cards re-checks everything that sits on a card on the mix, in every theme and unblurred, at the page, each glow's peak, and a pattern line over each. That covers body and accent text, success and danger, status pills on their 12% tint, accent and signal tints, every button tone's label, and the focus ring. Lowering a theme's alpha past what it can take fails the test. The unused `.glass-card` class is gone.
 - [x] **Figures that change keep their width** (`components/ui/Badge.jsx`, `StatusPill.jsx`): badges and status pills (countdowns, streaks, scores, counts) use tabular figures, so a ticking or updating number doesn't jitter the pill. The same applies to:
