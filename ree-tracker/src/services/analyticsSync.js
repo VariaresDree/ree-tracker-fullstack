@@ -265,12 +265,13 @@ export function subscribeDashboardStats(listener) {
  * answers, and a session that ended without a sign-out leaves the last account's here.
  */
 function hydrateFromRaw(raw, uid) {
-  const { dynamicTOS, stats, setStats } = useStore.getState();
+  const { dynamicTOS, stats, setStats, ownerUid } = useStore.getState();
   const normalized = {
     ...raw,
     microTopics: normalizeMicroTopics(raw.microTopics || {}, dynamicTOS || {}),
   };
-  const own = stats?.uid && stats.uid !== uid ? {} : stats || {};
+  const owner = stats?.uid ?? ownerUid;
+  const own = owner && owner !== uid ? {} : stats || {};
   setStats({ ...mergeServerIntoStats(own, normalized), uid });
   return normalized;
 }

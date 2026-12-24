@@ -43,6 +43,36 @@ describe('useOfflinePack', () => {
     expect(screen.getByText('account:idle:300')).toBeInTheDocument();
   });
 
+  it('downloaded by hand in the meantime, it isn’t downloaded again', async () => {
+    refreshOfflinePack.mockResolvedValue({ exists: true, stale: false, total: 300 });
+    vi.useFakeTimers();
+    let refresh;
+    const Tap = () => { ({ refresh } = useOfflinePack()); return null; };
+    render(<Tap />);
+    await act(async () => {});
+    await act(async () => { await refresh(); });
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    vi.useRealTimers();
+    expect(refreshOfflinePack).toHaveBeenCalledTimes(1);
+  });
+
+  it('offline when its turn comes, the next screen that looks tries again', async () => {
+    vi.useFakeTimers();
+    const first = render(<Badge label="shell" />);
+    await act(async () => {});
+    Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    expect(refreshOfflinePack).not.toHaveBeenCalled();
+    first.unmount();
+    Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+    refreshOfflinePack.mockResolvedValue({ exists: true, stale: false, total: 300 });
+    render(<Badge label="shell" />);
+    await act(async () => {});
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    vi.useRealTimers();
+    expect(refreshOfflinePack).toHaveBeenCalledTimes(1);
+  });
+
   it('turned off before it starts, nothing downloads', async () => {
     vi.useFakeTimers();
     let setAuto;

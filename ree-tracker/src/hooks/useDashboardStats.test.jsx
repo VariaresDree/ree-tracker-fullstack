@@ -45,7 +45,7 @@ beforeEach(() => {
   uid = 'u1';
   day = TODAY;
   __resetDashboardCache();
-  useStore.setState({ stats: { dailyTarget: 50 }, dynamicTOS: {}, syncStatus: 'synced' });
+  useStore.setState({ stats: { dailyTarget: 50 }, dynamicTOS: {}, syncStatus: 'synced', ownerUid: null });
   apiRequest.mockResolvedValue(payload(10));
   fetchReadinessScore.mockResolvedValue({ score: 61 });
 });
@@ -108,6 +108,14 @@ describe('useDashboardStats', () => {
       const { result } = renderHook(() => useDashboardStats());
       expect(result.current.loading).toBe(true);
       await waitFor(() => expect(result.current.loading).toBe(false));
+    });
+
+    it('with no name on them, belong to whoever this device’s answers do', async () => {
+      saved({ uid: undefined, activityCalendar: { [TODAY]: 500 }, totalAnswered: 500 });
+      useStore.setState({ ownerUid: 'u2' });
+      const { result } = renderHook(() => useDashboardStats());
+      await waitFor(() => expect(result.current.fresh).toBe(true));
+      expect(result.current.activeStats.totalAnswered).toBe(10);
     });
 
     it('take the name of the account they came from, and leave another’s behind', async () => {

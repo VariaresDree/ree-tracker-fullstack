@@ -281,11 +281,11 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   // 30 draw the trend.
   const [history, setHistory] = useState(null);
   useEffect(() => {
-    if (!isOnline) return undefined;
+    if (!isOnline || !readinessSettled) return undefined; // the server saves today's score as it answers
     let live = true;
     fetchReadinessHistory().then((r) => { if (live && r) setHistory(r.items || []); }).catch(() => {});
     return () => { live = false; };
-  }, [isOnline, reconnect]);
+  }, [isOnline, reconnect, readinessSettled]);
   const [waitedOut, setWaitedOut] = useState(false);
   useEffect(() => {
     if (!fresh) return undefined;

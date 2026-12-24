@@ -30,9 +30,10 @@ vi.mock('../diagnostic/usePlacement', () => ({ usePlacement: () => placement, NE
 let planCalendar = { items: [], prefs: { restWeekdays: [], reviewMode: 'self' } };
 vi.mock('../onboarding/FirstRunCard', () => ({ default: ({ show }) => (show ? <div>first-run-card</div> : null) }));
 let historyItems = [];
+const fetchHistory = vi.fn(() => Promise.resolve({ items: historyItems }));
 let plannerItems = [];
 vi.mock('../../services/dbQueries', () => ({
-  fetchReadinessHistory: () => Promise.resolve({ items: historyItems }),
+  fetchReadinessHistory: () => fetchHistory(),
   fetchPlannerTasks: () => Promise.resolve({ items: plannerItems }),
 }));
 let assignedItems = [];
@@ -159,6 +160,16 @@ describe('TodayPanel', () => {
     expect(screen.getByText(/question you reported/)).toBeInTheDocument();
   });
 
+  // The server saves today's score as it answers the readiness request.
+  it('asks for the readiness trend after today’s score, so the line ends on it', () => {
+    fetchHistory.mockClear();
+    const page = (settled) => <MemoryRouter><TodayPanel uid="u1" calendar={planCalendar} readiness={null} readinessSettled={settled} stats={{ dailyTarget: 50 }} answered={500} /></MemoryRouter>;
+    const { rerender } = render(page(false));
+    expect(fetchHistory).not.toHaveBeenCalled();
+    rerender(page(true));
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+  });
+
   it('draws the readiness trend from the daily snapshots', async () => {
     const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
     historyItems = [
@@ -166,7 +177,7 @@ describe('TodayPanel', () => {
       { score: 50, createdAt: day(3) },
       { score: 47, createdAt: day(8) },
     ];
-    renderPanel({ readiness: { score: 54, breakdown: {} }, stats: {} });
+    renderPanel({ readinessSettled: true, readiness: { score: 54, breakdown: {} }, stats: {} });
     expect(await screen.findByText('+7 this week')).toBeInTheDocument();
     historyItems = [];
   });

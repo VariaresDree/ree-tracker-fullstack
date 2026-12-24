@@ -30,6 +30,7 @@ async function reloadMeta() {
 /** Downloads the pack again; joins a download already running. */
 function refresh() {
   if (!navigator.onLine) return Promise.resolve();
+  clearTimeout(waiting);
   if (inFlight) return inFlight;
   set({ isRefreshing: true });
   inFlight = (async () => {
@@ -65,8 +66,9 @@ async function checkOnce(wait = 0) {
   // Build once per app session when online and the pack is empty or stale.
   if (state.auto && !autoBuildChecked && navigator.onLine && (!m.exists || m.stale)) {
     autoBuildChecked = true;
-    if (wait) waiting = setTimeout(refresh, wait);
-    else refresh();
+    if (!wait) refresh();
+    // Offline by then: the next screen that looks tries again.
+    else waiting = setTimeout(() => { if (navigator.onLine) refresh(); else autoBuildChecked = false; }, wait);
   }
 }
 
