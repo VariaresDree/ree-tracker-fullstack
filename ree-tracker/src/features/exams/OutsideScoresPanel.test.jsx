@@ -85,7 +85,7 @@ describe('OutsideScoresPanel', () => {
     render(<OutsideScoresPanel />);
     expect(await screen.findByText('No outside scores yet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Outside scores' })).toBeInTheDocument();
-    expect(screen.getByText(/don’t count toward your readiness, forecast or rankings/)).toBeInTheDocument();
+    expect(screen.getByText(/don’t count toward your readiness, forecast or leaderboard place/)).toBeInTheDocument();
   });
 
   it('adds a score with an id made on the device, and lists it with its percentage', async () => {

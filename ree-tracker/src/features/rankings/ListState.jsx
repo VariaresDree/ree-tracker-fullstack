@@ -6,9 +6,9 @@ import { Button, Skeleton } from '../../components/ui';
 
 export const ListSkeleton = () => <Skeleton className="h-64" />;
 
-const OFFLINE_MESSAGE = "You're offline. Reconnect to see the rankings.";
+const OFFLINE_MESSAGE = "You're offline. Reconnect to see the leaderboard.";
 
-export function LoadError({ onRetry, error = null, message = "Couldn't load the rankings." }) {
+export function LoadError({ onRetry, error = null, message = "Couldn't load the leaderboard." }) {
   const text = error?.message === '[OFFLINE]' ? OFFLINE_MESSAGE : message;
   return (
     <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">

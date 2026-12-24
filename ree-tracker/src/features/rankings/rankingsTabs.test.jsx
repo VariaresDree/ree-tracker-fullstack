@@ -98,7 +98,7 @@ describe('OverallTab', () => {
   it('offline, it says so and offers Retry', async () => {
     api.fetchOverall.mockRejectedValueOnce(new Error('[OFFLINE]')).mockResolvedValueOnce(overallReply());
     ui(<OverallTab />);
-    expect(await screen.findByText("You're offline. Reconnect to see the rankings.")).toBeInTheDocument();
+    expect(await screen.findByText("You're offline. Reconnect to see the leaderboard.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Name a')).toBeInTheDocument();
   });
@@ -119,17 +119,17 @@ describe('OverallTab', () => {
       .mockResolvedValueOnce(overallReply());
     ui(<OverallTab />);
     await userEvent.click(await screen.findByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText('Rankings updated')).toBeInTheDocument();
+    expect(await screen.findByText('Leaderboard updated')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Name a')).toBeInTheDocument();
-    expect(screen.queryByText('Rankings updated')).toBeNull();
+    expect(screen.queryByText('Leaderboard updated')).toBeNull();
     expect(api.fetchOverall).toHaveBeenLastCalledWith(null);
   });
 
   it('a stale first reply without provisional or presence keys is tolerated', async () => {
     api.fetchOverall.mockResolvedValue({ stale: true, items: [], me: null, nextCursor: null });
     ui(<OverallTab onPresence={vi.fn()} />);
-    expect(await screen.findByText('Rankings updated')).toBeInTheDocument();
+    expect(await screen.findByText('Leaderboard updated')).toBeInTheDocument();
   });
 
   it('learners with no place yet are listed with how far they are, and open their card', async () => {
@@ -205,7 +205,7 @@ describe('PeriodTab', () => {
   it('offline says so', async () => {
     api.fetchPeriod.mockRejectedValueOnce(new Error('[OFFLINE]'));
     ui(<PeriodTab period="week" />);
-    expect(await screen.findByText("You're offline. Reconnect to see the rankings.")).toBeInTheDocument();
+    expect(await screen.findByText("You're offline. Reconnect to see the leaderboard.")).toBeInTheDocument();
   });
 });
 
@@ -220,7 +220,7 @@ describe('StandingCard', () => {
     expect(screen.getByText('Not ranked yet · 64 of 100 questions')).toBeInTheDocument();
     expect(screen.getByText('Answer 36 more to get a rank')).toBeInTheDocument();
     rerender(<StandingCard tab="overall" standing={{ rank: null, provisional: true, needed: 0 }} />);
-    expect(screen.getByText('Answer a question to rejoin the rankings')).toBeInTheDocument();
+    expect(screen.getByText('Answer a question to rejoin the leaderboard')).toBeInTheDocument();
     rerender(<StandingCard tab="overall" standing={null} />);
     expect(screen.queryByText('Your standing')).toBeNull();
   });

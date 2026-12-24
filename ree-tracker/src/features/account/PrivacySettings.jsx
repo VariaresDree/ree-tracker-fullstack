@@ -1,7 +1,7 @@
 // src/features/account/PrivacySettings.jsx
 //
 // Settings › Alerts and privacy: whether others see you as "Online" and "Active
-// today" in Rankings, and its Today list (being on it says you studied
+// today" on the Leaderboard, and its Today list (being on it says you studied
 // today). You still appear in This week and Overall.
 // The saved value comes from the profile (GET /api/user/profile replies
 // { success, user: { showPresence, ... } }; on unless it is false) and is
@@ -50,7 +50,7 @@ export default function PrivacySettings() {
   return (
     <Switch
       label="Show when I’m online"
-      hint="Others see ‘Online’ beside your name when you are, and ‘Active today’ after you study. When it’s off, you’re also left out of the Today ranking others see; you still appear in This week and Overall."
+      hint="Others see ‘Online’ beside your name when you are, and ‘Active today’ after you study. When it’s off, you’re also left out of the Today leaderboard others see; you still appear in This week and Overall."
       on={on}
       onChange={toggle}
     >

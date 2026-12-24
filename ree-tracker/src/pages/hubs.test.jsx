@@ -120,15 +120,15 @@ describe('Exams', () => {
         listAssignedBoard.mockResolvedValue({ items: [], seenAt: SEEN });
     });
 
-    it('?tab=rankings lands on the Rankings page', () => {
+    it('?tab=rankings lands on the Leaderboard', () => {
         at('/exams?tab=rankings', Exams);
-        expect(screen.getByTestId('url')).toHaveTextContent(/^\/rankings$/);
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/leaderboard$/);
     });
 
-    it('Rankings is in the nav only: no tab and no link on the Exams page', () => {
+    it('Leaderboard is in the nav only: no tab and no link on the Exams page', () => {
         at('/exams', Exams);
-        expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /rankings/i })).toBeNull();
-        expect(screen.queryByRole('link', { name: /rankings/i })).toBeNull();
+        expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /rankings|leaderboard/i })).toBeNull();
+        expect(screen.queryByRole('link', { name: /rankings|leaderboard/i })).toBeNull();
     });
 
     it('arrow keys along the tabs never leave the page', () => {

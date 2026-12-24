@@ -5,7 +5,7 @@ import { signIn } from './helpers';
 
 // An assigned exam from Today's link to its results, on a phone: the Start
 // sheet, the timed sitting, the score by topic, the tagged try on the set's row,
-// and the Rankings page after it. Named to run last: it records answers. Its
+// and the Leaderboard after it. Named to run last: it records answers. Its
 // rows are its own, so no other spec's counts change.
 
 const require = createRequire(import.meta.url);
@@ -60,7 +60,7 @@ test('an assigned exam: open it, sit it, see the score by topic and the try on i
   await page.goto('/exams?tab=assigned&subject=EE');
   await expect(page.getByText(/1 try/).first()).toBeVisible({ timeout: 20_000 });
 
-  await page.goto('/rankings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Rankings' })).toBeVisible();
+  await page.goto('/leaderboard');
+  await expect(page.getByRole('heading', { level: 1, name: 'Leaderboard' })).toBeVisible();
   await expect(page.getByText('You', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 });

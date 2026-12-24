@@ -288,7 +288,7 @@ router.get('/overall', async (req, res) => {
         });
     } catch (error) {
         logger.error('rankings/overall error', { error: error.message });
-        return res.status(500).json({ error: 'Failed to fetch rankings.' });
+        return res.status(500).json({ error: 'Failed to fetch the leaderboard.' });
     }
 });
 
@@ -355,7 +355,7 @@ const periodList = (period) => async (req, res) => {
         return res.status(200).json({ items, me, presence: counts });
     } catch (error) {
         logger.error(`rankings/${period} error`, { error: error.message });
-        return res.status(500).json({ error: 'Failed to fetch the rankings.' });
+        return res.status(500).json({ error: 'Failed to fetch the leaderboard.' });
     }
 };
 

@@ -2,7 +2,7 @@ import { cn } from './cn';
 
 // Each label leans to the theme's text colour, on a light tint of its tone, the same
 // as StatusPill: a stronger tint brings the background up towards the label, and "You"
-// on Rankings read 4.25:1. themeContrast.test.js measures these numbers on every theme.
+// on the Leaderboard read 4.25:1. themeContrast.test.js measures these numbers on every theme.
 const tones = {
   neutral: 'bg-surface2 text-muted2 border-border',
   velocity:

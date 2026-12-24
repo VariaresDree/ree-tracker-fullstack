@@ -190,7 +190,7 @@ export default function SyllabusTab({ examDate = null }) {
         {pace && <p className="text-sm text-muted2">{pace}</p>}
         {showInfo && (
           <p className="text-xs text-muted2 leading-relaxed">
-            A topic counts as covered once you’ve read it and drilled it. Drilled ticks itself after 20 answers in the topic, or 10 at Developing mastery or better. Ticking every subtopic ticks Read. Watched is for your own tracking. Subjects count by their share of the exam: {tiles.map((t) => `${t.label} ${t.share}%`).join(', ')}. None of this changes your readiness, forecast or rankings.
+            A topic counts as covered once you’ve read it and drilled it. Drilled ticks itself after 20 answers in the topic, or 10 at Developing mastery or better. Ticking every subtopic ticks Read. Watched is for your own tracking. Subjects count by their share of the exam: {tiles.map((t) => `${t.label} ${t.share}%`).join(', ')}. None of this changes your readiness, forecast or leaderboard place.
           </p>
         )}
       </Panel>

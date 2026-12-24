@@ -1,0 +1,47 @@
+# Rewards: the art direction
+
+![The samples](sheet.png)
+
+The owner's direction (2026-12-24): ornate and artistic, not plain; in the spirit of HoYoverse games and HoYoLAB; flat vector with a
+little depth (2.5D); anime-style characters and scenery; across Mathematics, the engineering sciences and allied subjects, not mostly EE.
+
+**Everything is our own.** The games are a reference for how rich a frame can be. No character, emblem, costume or drawing of theirs
+is copied, traced or closely imitated, and no piece is named after one.
+
+## Frames
+
+One for each field, 240 across, the picture in the middle 66%.
+
+| Field | Frame |
+|---|---|
+| Mathematics | A protractor ring, a golden spiral in a ringed sphere, an integral drawn as a gold ribbon |
+| Thermodynamics | Frost climbs one side and fire runs down the other: a cold and a hot reservoir |
+| Fluid mechanics | One long wave that breaks, and a pawikan riding it |
+| Chemistry | A flask of light, a chain of atoms, honeycomb glass, leaves that took to it |
+| Mechanics | Newton's garden: a branch in flower, a golden apple, gears at the roots |
+| Electricity | Amethyst and gold, held together by one long arc |
+
+- **Uneven on purpose:** a large ornament at the lower left, a small one at the upper right, wisps that leave the ring.
+- **It grows with its level:** the ring alone, then an orbit, then plates and a star, then wisps, lights and the second ornament. The
+  outline changes each time, so colour is never the only sign.
+
+## Pictures
+
+Six young engineers, one for each field, and three companions: a tarsier, a Philippine eagle and a carabao calf. Large lit eyes, two
+or three tones of hair, one shine, a background from the field. Skin runs from fair to brown.
+
+## Banners
+
+Morning on the terraces, the observatory, the floating laboratory, lantern night. Built-up skies, one light source, far things paler.
+The lower left stays quiet, since the picture sits there.
+
+## How they are drawn
+
+- A coloured outline (never black), a gradient of two or three tones, one line of light, one of shade. Soft lights only behind an
+  ornament, and inside the picture's edge, or the edge shows as a box.
+- Each must read on black and on white, and at 52 px in a list.
+- They stand still.
+- `node scripts/rewards/draw.mjs`, from `ree-tracker/`, draws them all: `kit.mjs` has the brushes, crystals, stars and flowers;
+  `frames.mjs`, `avatars.mjs` and `scenes.mjs` the pieces. 22 files, 463 kB before compression, each loaded only where it shows.
+
+The files here are samples. The app gets the full set, badges included and in this style, with the achievements phases.

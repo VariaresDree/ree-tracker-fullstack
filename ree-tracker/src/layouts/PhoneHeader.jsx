@@ -1,6 +1,6 @@
 // src/layouts/PhoneHeader.jsx
 //
-// The phone's top bar: brand (home), Rankings, the focus timer's launcher and the
+// The phone's top bar: brand (home), Leaderboard, the focus timer's launcher and the
 // account menu. The five destinations are in the bottom bar; there is no
 // hamburger drawer any more — everything a learner needs is one tap away.
 //
@@ -41,7 +41,7 @@ export default function PhoneHeader() {
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
-        <Link to="/rankings" aria-label="Rankings" className="touch-target inline-flex items-center justify-center text-muted hover:text-textMain">
+        <Link to="/leaderboard" aria-label="Leaderboard" className="touch-target inline-flex items-center justify-center text-muted hover:text-textMain">
           <Trophy size={20} aria-hidden="true" />
         </Link>
         {/* Opens the full-screen timer (/focus), with a dot while a block runs. */}

@@ -1,6 +1,6 @@
 // src/features/people/ProfileCard.jsx
 //
-// A learner as others see them, opened from Rankings, a battle room or its
+// A learner as others see them, opened from the Leaderboard, a battle room or its
 // results, and from Account to check your own. The name and picture come from
 // the list, so it opens at once; the words are fetched (GET /api/people/:id).
 // `children` are the list's own figures; without them it gives the overall place.

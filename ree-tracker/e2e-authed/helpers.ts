@@ -16,7 +16,7 @@ export const SCREENS = [
   '/',
   '/practice',
   ...tabs('/exams', ['mock', 'assigned', 'gauntlet', 'battles', 'rankings', 'history', 'paper']),
-  ...tabs('/rankings', ['today', 'week', 'overall']),
+  ...tabs('/leaderboard', ['today', 'week', 'overall']),
   ...tabs('/progress', ['overview', 'topics', 'topics&view=syllabus', 'weak-spots', 'weak-spots&view=confidence', 'habits', 'plan']),
   ...tabs('/library', ['handouts', 'files', 'quizzes', 'lessons', 'formulas', 'conversion', 'notebook', 'bookmarks']),
   '/account',

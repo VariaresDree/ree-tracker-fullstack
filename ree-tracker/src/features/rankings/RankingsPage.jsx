@@ -45,11 +45,11 @@ export default function RankingsPage() {
 
   return (
     <Page width="narrow">
-      <PageHeader title="Rankings" about={<AboutRankings />} meta={<PresenceLine presence={presence} />} />
-      <Tabs id="rankings" label="Rankings" active={tab} onChange={setTab} tabs={TABS} />
-      <TabPanel id="rankings" active={tab}>
+      <PageHeader title="Leaderboard" about={<AboutRankings />} meta={<PresenceLine presence={presence} />} />
+      <Tabs id="leaderboard" label="Leaderboard" active={tab} onChange={setTab} tabs={TABS} />
+      <TabPanel id="leaderboard" active={tab}>
         <p className="text-sm text-muted2 mb-4">{COUNTS[tab]}</p>
-        <ErrorBoundary name="Rankings" key={`${tab}:${day}`}>
+        <ErrorBoundary name="Leaderboard" key={`${tab}:${day}`}>
           <Suspense fallback={<ListSkeleton />}>
             {tab === 'overall' ? <OverallTab onPresence={onPresence} /> : <PeriodTab period={tab} onPresence={onPresence} />}
           </Suspense>

@@ -1,6 +1,6 @@
 // src/features/rankings/rankingsApi.js
 //
-// The Rankings page's requests (backend routes/rankingsRoutes.js). Every GET
+// The Leaderboard's requests (backend routes/rankingsRoutes.js). Every GET
 // names today's Manila day (day=), so a copy of a reply saved under its address
 // can't answer the next day's request. The server ignores it.
 import { todayManila } from '@ree/shared';
