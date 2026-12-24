@@ -13,7 +13,7 @@
 // around it are stubbed — so the test exercises both listeners exactly as they
 // coexist in the app.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
 import { expectNoSkippedLevels } from '../test/headings';
