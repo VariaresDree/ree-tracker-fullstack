@@ -731,10 +731,25 @@ router.put('/:id/explanation-status', authMiddleware, requireAdmin, async (req, 
             return res.status(400).json({ error: 'Status must be APPROVED, REJECTED, or PENDING.' });
         }
 
-        await prisma.question.update({
-            where: { id: req.params.id },
-            data: { explanationStatus: status }
-        });
+        const id = req.params.id;
+        if (status === 'REJECTED') {
+            // Learners are shown fixedExplanation whatever its status, so rejecting takes
+            // the text out and keeps it in the question's history.
+            const found = await prisma.$transaction(async (db) => {
+                const q = await db.question.findUnique({ where: { id }, select: { fixedExplanation: true } });
+                if (!q) return false;
+                await db.question.update({ where: { id }, data: { fixedExplanation: null, explanationStatus: status } });
+                if (q.fixedExplanation) {
+                    await db.questionVersion.create({
+                        data: { questionId: id, action: 'EXPLANATION_REJECTED', editor: req.user.id, snapshot: { fixedExplanation: q.fixedExplanation } },
+                    });
+                }
+                return true;
+            });
+            if (!found) return res.status(404).json({ error: 'Question not found.' });
+        } else {
+            await prisma.question.update({ where: { id }, data: { explanationStatus: status } });
+        }
         res.status(200).json({ success: true });
     } catch (error) {
         if (error.code === 'P2025') return res.status(404).json({ error: 'Question not found.' });

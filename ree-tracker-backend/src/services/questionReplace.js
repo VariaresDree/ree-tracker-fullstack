@@ -78,7 +78,8 @@ function refusalFor(row, item, plan, open) {
     if (open.has(row.id)) return 'in-battle';
     if (plan.refusal) return plan.refusal;
     if (plan.keyChanged && !item.confirmKeyChange) return 'needs-key-confirmation';
-    if (!String(item.fixedExplanation ?? '').trim()) return 'missing-explanation';
+    // One that isn't there (rejected in review) isn't asked for.
+    if (String(row.fixedExplanation ?? '').trim() && !String(item.fixedExplanation ?? '').trim()) return 'missing-explanation';
     if ([item.text, ...item.options, item.fixedExplanation].some(hasUnbalancedMath)) return 'unbalanced-math';
     if (picturesIn(row).some((src) => !picturesIn(item).includes(src))) return 'missing-picture';
     return null;

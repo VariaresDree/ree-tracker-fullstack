@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { fetchPendingExplanations, updateExplanationStatus, bulkApproveExplanations } from '../../services/dbQueries';
+import { fetchPendingExplanations, restoreExplanation, updateExplanationStatus, bulkApproveExplanations } from '../../services/dbQueries';
 import { Button, Card, EmptyState, Modal, SectionHeader, Skeleton } from '../../components/ui';
 import { Check, CheckCircle2, TriangleAlert, X } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
@@ -66,14 +66,32 @@ export default function ExplanationReview() {
         }
     };
 
-    const handleAction = async (questionId, status) => {
-        setProcessing(questionId);
+    // `toast` with one button; a rejected explanation can only come back from here.
+    const offer = (q, message, label, duration) => toast((t) => (
+        <span className="flex items-center gap-3">
+            {message}
+            <Button size="sm" variant="secondary" onClick={() => { toast.dismiss(t.id); undoReject(q); }}>{label}</Button>
+        </span>
+    ), { duration });
+
+    const undoReject = async (q) => {
         try {
-            await updateExplanationStatus(questionId, status);
-            setQuestions(prev => prev.filter(q => q.id !== questionId));
-            toast.success(`Explanation ${status.toLowerCase()}`);
+            await restoreExplanation(q.id, q.fixedExplanation);
+            setQuestions((prev) => [q, ...prev]);
         } catch {
-            toast.error(`Failed to ${status.toLowerCase()} explanation`);
+            offer(q, 'Couldn’t put it back.', 'Try again', Infinity);
+        }
+    };
+
+    const handleAction = async (q, status) => {
+        setProcessing(q.id);
+        try {
+            await updateExplanationStatus(q.id, status);
+            setQuestions((prev) => prev.filter((x) => x.id !== q.id));
+            if (status === 'APPROVED') toast.success('Explanation approved.');
+            else offer(q, 'Explanation removed.', 'Undo', 8000);
+        } catch {
+            toast.error('Couldn’t save that. Try again.');
         }
         setProcessing(null);
     };
@@ -81,7 +99,7 @@ export default function ExplanationReview() {
     const header = (actions = null) => (
         <SectionHeader
             title="Explanation review"
-            description="Explanations nobody has checked yet, from the AI or imported with their questions. Learners see them already. Rejecting one takes it off this list only: to change it, edit the question."
+            description="Explanations nobody has checked yet, from the AI or imported with their questions. Learners see them already. Reject one and they stop seeing it."
             actions={actions}
         />
     );
@@ -210,7 +228,7 @@ export default function ExplanationReview() {
                                     variant="outline"
                                     tone="success"
                                     className="flex-1"
-                                    onClick={() => handleAction(q.id, 'APPROVED')}
+                                    onClick={() => handleAction(q, 'APPROVED')}
                                     disabled={processing === q.id}
                                 >
                                     {processing === q.id ? 'Saving…' : <><Check size={14} strokeWidth={2} aria-hidden="true" />Approve</>}
@@ -220,7 +238,7 @@ export default function ExplanationReview() {
                                     variant="outline"
                                     tone="danger"
                                     className="flex-1"
-                                    onClick={() => handleAction(q.id, 'REJECTED')}
+                                    onClick={() => handleAction(q, 'REJECTED')}
                                     disabled={processing === q.id}
                                 >
                                     <X size={14} strokeWidth={2} aria-hidden="true" />Reject
