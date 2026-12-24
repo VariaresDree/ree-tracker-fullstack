@@ -36,12 +36,14 @@ star setting, and one the reviewer gave a rose one with rays. All 58 are in the 
 
 ## Pictures
 
-Six young engineers, one for each field, and three companions: a tarsier, a Philippine eagle and a carabao calf. Large lit eyes, two
+Ten people: six young engineers, one for each field, a surveyor in a hijab, a programmer, a professor and a lineworker. Eight
+companions: a tarsier, a Philippine eagle, a carabao calf, a pawikan hatchling, a butanding, a workshop cat, a site dog and a robot. Large lit eyes, two
 or three tones of hair, one shine, a background from the field. Skin runs from fair to brown.
 
 ## Banners
 
-Morning on the terraces, the observatory, the floating laboratory, lantern night. Built-up skies, one light source, far things paler.
+Morning on the terraces, the observatory, the floating laboratory, lantern night, a storm over the line, the breakwater, the glass
+garden, the clockwork orchard, the forge valley, the library at night. Built-up skies, one light source, far things paler.
 The lower left stays quiet, since the picture sits there. Four lighter ones are everyone's: a plotting table, a sea of sines, a circuit
 board and the hunter's stars.
 
