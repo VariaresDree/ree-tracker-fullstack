@@ -11,14 +11,16 @@ import { RANKED_MIN } from './constants';
 function Lines({ look, title, lines, change }) {
   const { currentUser } = useAuth();
   return (
-    <Card padding="sm" glass={false} aria-label="Your standing" className="@container group relative isolate overflow-hidden min-h-28 flex items-center gap-3 @2xl:gap-4">
-      <BannerFade banner={look?.banner} uid={currentUser?.uid} className="right-0 w-[56%] @2xl:w-[60%]" />
-      <FramedAvatar name={currentUser?.displayName} avatar={look?.avatar} frame={look?.frame} className="size-20 @2xl:size-24 -m-2" initial="!text-xl" />
-      <div className="min-w-0 flex-1 flex flex-col gap-0.5 [text-shadow:0_0_3px_var(--bg-surface),0_0_8px_var(--bg-surface),0_0_14px_var(--bg-surface)]">
-        <p className="text-eyebrow">Your standing</p>
-        <p className="text-lg @2xl:text-xl font-bold text-textMain tabular-nums">{title}</p>
-        {change}
-        {lines.map((l) => <p key={l} className="text-sm text-textMain tabular-nums">{l}</p>)}
+    <Card glass={false} aria-label="Your standing" className="@container group overflow-hidden">
+      <div className="min-h-28 flex items-center gap-3 @2xl:gap-4 pl-3 @2xl:pl-4">
+        <FramedAvatar name={currentUser?.displayName} avatar={look?.avatar} frame={look?.frame} className="size-20 @2xl:size-24 -mx-1" initial="!text-xl" />
+        <div className="min-w-0 flex flex-col gap-0.5 py-3">
+          <p className="text-eyebrow">Your standing</p>
+          <p className="text-lg @2xl:text-xl font-bold text-textMain tabular-nums">{title}</p>
+          {change}
+          {lines.map((l) => <p key={l} className="text-sm text-textMain tabular-nums">{l}</p>)}
+        </div>
+        <BannerFade banner={look?.banner} uid={currentUser?.uid} className="min-w-14 @lg:min-w-48" />
       </div>
     </Card>
   );

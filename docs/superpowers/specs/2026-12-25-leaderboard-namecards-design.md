@@ -22,7 +22,8 @@ same one, so a list of banners would have shown one picture many times.
 
 ## Rules it keeps
 
-- Nobody's name or figures lose contrast: text sits on the card's own colour, and the picture has faded out by there.
+- Nobody's name or figures lose contrast: the banner stands after the words and takes only the room they
+  leave, so nothing is written on a picture.
 - Our own art and layout. The games are a reference for how much a row can carry; nothing of theirs is copied.
 - The order, the ways in (tap anyone), the pinned copy of your row and what screen readers hear stay as they are.
 - The server sends the title and the badges on display with each row; both were already public on the card a tap opens.

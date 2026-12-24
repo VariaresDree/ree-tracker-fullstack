@@ -6,8 +6,8 @@
 import BadgeArt from '../achievements/BadgeArt';
 import FramedAvatar from '../people/FramedAvatar';
 import { Star } from '../../components/ui/icons';
-import { bannerFile } from './BannerFade';
-import { ChangeMark, Presence, titleOf } from './RankRow';
+import { bannerFile, titleOf } from './constants';
+import { ChangeMark, Presence } from './RankRow';
 
 const STEP = {
   1: { hue: 'var(--rank-gold)', col: 'col-start-2', banner: 'h-20 @2xl:h-36', avatar: 'size-24 -mt-12 @2xl:size-32 @2xl:-mt-16', initial: '!text-2xl', foot: 'py-5 @2xl:py-7', main: 'text-3xl @2xl:text-4xl' },

@@ -151,7 +151,7 @@ describe('OverallTab', () => {
     await screen.findByText('Name a');
     const drawn = (name) => [...li(name).querySelectorAll('img')].map((i) => i.getAttribute('src'));
     expect(drawn('Name a')).toEqual(['/rewards/banners/waves.svg', '/avatars/owl.svg']);
-    expect(drawn('Name d')).toEqual(['/rewards/banners/terraces.svg', '/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/badges/ee-2.svg', '/rewards/badges/esas-1.svg']);
+    expect(drawn('Name d')).toEqual(['/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/banners/terraces.svg', '/rewards/badges/ee-2.svg', '/rewards/badges/esas-1.svg']);
     expect(li('Name d')).toHaveTextContent('Mender of mistakes');
     // A server from before 2026-12-25 sends one badge; someone who never picked a banner has a starting one.
     expect(drawn('Name old')).toEqual([`/rewards/banners/${startingBanner('old')}.svg`, '/rewards/badges/ee-1.svg']);
@@ -180,7 +180,7 @@ describe('OverallTab', () => {
     const { container } = ui(<OverallTab />);
     await screen.findByText('Name a');
     const drawn = [...container.querySelector('[aria-label="Your standing"]').querySelectorAll('img')].map((i) => i.getAttribute('src'));
-    expect(drawn).toEqual(['/rewards/banners/breakwater.svg', '/rewards/frames/parol-1.svg']);
+    expect(drawn).toEqual(['/rewards/frames/parol-1.svg', '/rewards/banners/breakwater.svg']);
   });
 
   it('reports presence and shows your standing', async () => {
@@ -257,10 +257,19 @@ describe('Today\u2019s list', () => {
 describe('RankRow', () => {
   it('says who is online in words, before the row\u2019s details', () => {
     render(<ul><RankRow rank={5} name="Ann" main="50" presence="online" detail="82% accuracy" /><RankRow rank={6} name="Bo" main="40" presence="today" /><RankRow rank={7} name="Cy" main="30" presence={null} /></ul>);
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Online·82% accuracy');
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Online, 82% accuracy');
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Active today');
     expect(screen.getAllByRole('listitem')[2]).not.toHaveTextContent(/online|active/i);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  // The words come before the banner in the row, so they can't run onto it.
+  it('writes nothing on the banner, and shows the keyboard which row it is on', () => {
+    render(<ul><RankRow uid="u" rank={4} name="Ann" main="50" banner="waves" title="mender" detail="82% accuracy" onOpen={vi.fn()} /></ul>);
+    const banner = document.querySelector('img[src="/rewards/banners/waves.svg"]').parentElement;
+    expect(screen.getByText('Mender of mistakes').compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.className).not.toMatch(/absolute/);
+    expect(screen.getByRole('listitem').className).toMatch(/has-focus-visible:outline-2/);
   });
 
   it('the pinned copy of your row is hidden from screen readers and holds no button', () => {
