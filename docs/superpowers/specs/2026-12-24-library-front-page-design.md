@@ -35,7 +35,7 @@ Every link: `?tab=` and the older `/materials`, `?tab=links`, `?material=` and `
   shows at once and works offline.
 - What is on this device (files, quizzes, the last handout and lesson) is read there.
 - The search's data loads on the first letter typed, not when the page opens.
-- "New" is by this device: the time you last opened Handouts.
+- "New" is by this device: anything added after the newest handout you had seen there.
 
 ## Approaches
 

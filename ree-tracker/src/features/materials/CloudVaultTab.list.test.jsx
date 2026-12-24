@@ -112,11 +112,17 @@ describe('what came since the last visit', () => {
     const first = show();
     const fresh = within(screen.getByRole('region', { name: 'New since your last visit' }));
     expect(fresh.getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Core losses']);
-    expect(localStorage.getItem('ree.handouts.seen.u1') > '2026-01-02T00:00:00.000Z').toBe(true);
+    expect(localStorage.getItem('ree.handouts.seen.u1')).toBe('2026-01-03'); // the newest in the list
     first.unmount();
     show();
     fireEvent.change(screen.getByLabelText('Search handouts'), { target: { value: 'core' } });
     expect(screen.getByText('New')).toBeInTheDocument();
+  });
+
+  it('one handout opened from elsewhere is remembered, and the others stay new', () => {
+    show({ openMaterialId: 'm1' });
+    expect(localStorage.getItem('ree.handouts.seen.u1')).toBe('2026-01-02T00:00:00.000Z');
+    expect(JSON.parse(localStorage.getItem('ree.handouts.last.u1'))).toEqual({ id: 'm1', name: 'Top notes' });
   });
 
   it('isn’t shown to the admin, who put it there', () => {

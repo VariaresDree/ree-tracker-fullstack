@@ -56,9 +56,13 @@ export default function Library() {
   const [params, setParams] = useSearchParams();
   const materialId = params.get('material');
   const wantsLinks = params.get('tab') === 'links' || params.get('view') === 'links';
-  const [tab, pickTab] = useTabParam(TABS.map((t) => t.id), toCards ? 'formulas' : ALL);
+  const [tab] = useTabParam(TABS.map((t) => t.id), toCards ? 'formulas' : ALL);
   // The front page has an address of its own: a section's folder or search doesn't follow.
-  const setTab = (id) => (id === ALL ? navigate('/library', { replace: true }) : pickTab(id));
+  // A section always names itself, and from a search it is a step, so Back returns there.
+  const setTab = (id) => {
+    if (id === ALL) { navigate('/library', { replace: true }); return; }
+    setParams((prev) => { const p = new URLSearchParams(prev); p.delete('q'); p.set('tab', id); return p; }, { replace: !params.get('q') });
+  };
   const linksRef = useRef(null);
   useEffect(() => {
     if (!wantsLinks || tab !== 'handouts') return undefined;

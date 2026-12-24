@@ -24,6 +24,13 @@ export function lastHandout(uid) {
   }
 }
 
+/** The last handout is no longer in the list (deleted, or hidden): nothing to carry on with. */
+export function forgetMissingHandout(uid, ids) {
+  const last = lastHandout(uid);
+  if (!last || ids.has(last.id)) return;
+  try { localStorage.removeItem(lastKey(uid)); } catch { /* storage unavailable */ }
+}
+
 /** Puts `id` first, and returns the new list. A website opens elsewhere, so it isn't one to carry on with (no `name`). */
 export function rememberHandout(uid, id, name = null) {
   const ids = [id, ...readRecentHandouts(uid).filter((x) => x !== id)].slice(0, MAX);

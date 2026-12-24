@@ -22,7 +22,7 @@ import { hiddenBy, forLearner } from './handoutVisibility';
 import { lazy } from '../../utils/lazyWithRetry';
 import { byName, readSort, sortItems, writeSort } from './sortNames';
 import { marksSince, newSince, seeHandouts } from './handoutsSeen';
-import { readRecentHandouts, rememberHandout } from './recentHandouts';
+import { forgetMissingHandout, readRecentHandouts, rememberHandout } from './recentHandouts';
 import SaveOffline from './SaveOffline';
 import { useMyFiles } from '../my-files/filesStore';
 import { linkHint, linkHost, readHandoutLink } from './handoutLink';
@@ -121,6 +121,8 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
     const m = materials.find((x) => String(x.id) === String(openMaterialId));
     if (m) {
       onViewMaterial(m);
+      // Opened from the Library's front page, its search or a shared link.
+      if (m.type !== 'link') rememberHandout(uid, m.id, m.name);
       if ((m.folderId || 'root') !== currentFolderId) revealFolder(m.folderId || 'root');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -148,8 +150,12 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
   }, [folders]);
 
   // Learners: what has come since the last visit, marked and listed first.
-  const loadedAny = materials.length > 0;
-  useEffect(() => { if (!isAdmin && loadedAny) seeHandouts(uid); }, [isAdmin, loadedAny, uid]);
+  // Not while a handout opened from elsewhere covers the list: the others aren't seen yet.
+  useEffect(() => {
+    if (isAdmin || materials.length === 0) return;
+    forgetMissingHandout(uid, new Set(materials.map((m) => m.id)));
+    if (!openMaterialId) seeHandouts(uid, materials);
+  }, [isAdmin, materials, openMaterialId, uid]);
   const fresh = isAdmin ? [] : newSince(materials, marksSince(uid));
   const freshIds = new Set(fresh.map((m) => m.id));
 

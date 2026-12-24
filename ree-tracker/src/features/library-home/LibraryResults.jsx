@@ -36,15 +36,15 @@ export default function LibraryResults({ query }) {
   const uid = useAuth().currentUser?.uid;
   const tos = useStore((s) => s.dynamicTOS) || NO_TOS;
   const { folders, materials, status } = useHandouts();
-  const { byTopic, topicIdOf } = useSubtopics();
+  const { byTopic, topicIdOf, ready } = useSubtopics();
   const { cards, loading: cardsLoading } = useReferenceCards();
-  const { items: notes } = useNotes();
-  const { files } = useMyFiles(uid);
+  const { items: notes, status: notesStatus } = useNotes();
+  const { files, loaded } = useMyFiles(uid);
   const subtopics = useMemo(() => Object.entries(tos).flatMap(([subject, topics]) => topics.flatMap((topic) => (
     (byTopic.get(topicIdOf(subject, topic)) || []).filter((r) => !r.off).map((r) => ({ id: r.id, name: r.name, subject, topic }))
   ))), [tos, byTopic, topicIdOf]);
   const groups = useMemo(() => searchLibrary(query, { folders, materials, tos, subtopics, cards, notes: notes || [], files }), [query, folders, materials, tos, subtopics, cards, notes, files]);
-  const looking = status === 'loading' || cardsLoading;
+  const looking = status === 'loading' || cardsLoading || !ready || notesStatus === 'loading' || !loaded;
   const count = groups.reduce((n, g) => n + g.hits.length + g.more, 0);
 
   return (

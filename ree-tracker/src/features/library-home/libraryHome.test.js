@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { __resetHandoutsSeen, lastSeen, marksSince, newSince, seeHandouts } from '../materials/handoutsSeen';
-import { lastHandout, rememberHandout } from '../materials/recentHandouts';
+import { forgetMissingHandout, lastHandout, rememberHandout } from '../materials/recentHandouts';
 import { factsOf } from './sections';
 import { searchLibrary } from './search';
 
 const NOTHING = { summary: null, fresh: 0, files: null, quizzes: null };
+const upTo = (createdAt) => [{ createdAt }];
 const summary = (over = {}) => ({ handouts: { total: 240, newest: [] }, lessons: { read: 12, total: 214 }, cardsDue: 8, notes: 3, bookmarks: 1, ...over });
 
 beforeEach(() => { localStorage.clear(); __resetHandoutsSeen(); });
@@ -16,6 +17,11 @@ describe('factsOf', () => {
       handouts: '240 files, 3 new', lessons: '12 of 214 subtopics read', formulas: '8 due for review', conversion: 'Convert, calculate, look up',
       files: '4 on this device', quizzes: '2 on this device', notebook: '3 notes, and your mistakes', bookmarks: '1 question saved',
     });
+  });
+  it('doesn’t give the twenty it was sent as the whole count', () => {
+    const newest = Array.from({ length: 20 }, () => ({}));
+    expect(factsOf({ summary: summary({ handouts: { total: 240, newest } }), fresh: 20, files: 0, quizzes: 0 }).handouts).toBe('240 files, 20+ new');
+    expect(factsOf({ summary: summary({ handouts: { total: 20, newest } }), fresh: 20, files: 0, quizzes: 0 }).handouts).toBe('20 files, 20 new');
   });
   it('says what a section is for when there’s nothing to count, or it isn’t known', () => {
     const bare = factsOf({ summary: summary({ lessons: { read: 0, total: 214 }, cardsDue: 0, notes: 0, bookmarks: 0 }), fresh: 0, files: 0, quizzes: 0 });
@@ -28,19 +34,33 @@ describe('what’s new in Handouts', () => {
   const items = [{ id: 'old', createdAt: '2026-12-01T00:00:00Z' }, { id: 'new', createdAt: '2026-12-20T00:00:00Z' }, { id: 'newer', createdAt: '2026-12-21T00:00:00Z' }];
   it('is nothing on a first visit, and what came since on the next', () => {
     expect(newSince(items, lastSeen('ana'))).toEqual([]);
-    seeHandouts('ana', '2026-12-10T00:00:00.000Z');
+    seeHandouts('ana', upTo('2026-12-10T00:00:00.000Z'));
     expect(newSince(items, lastSeen('ana')).map((m) => m.id)).toEqual(['newer', 'new']);
     expect(lastSeen('ben')).toBeNull();
   });
   it('clears the count on opening, but keeps the marks until the app is opened again', () => {
     localStorage.setItem('ree.handouts.seen.ana', '2026-12-10T00:00:00.000Z');
-    seeHandouts('ana', '2026-12-24T00:00:00.000Z');
+    seeHandouts('ana', items);
     expect(newSince(items, lastSeen('ana'))).toEqual([]);
     expect(newSince(items, marksSince('ana'))).toHaveLength(2);
-    seeHandouts('ana', '2026-12-24T01:00:00.000Z'); // back to the tab
+    seeHandouts('ana', items); // back to the tab
     expect(newSince(items, marksSince('ana'))).toHaveLength(2);
     __resetHandoutsSeen();
     expect(newSince(items, marksSince('ana'))).toEqual([]);
+  });
+  it('goes by the handouts’ own dates, so a wrong clock on the phone changes nothing', () => {
+    seeHandouts('ana', items);
+    expect(lastSeen('ana')).toBe('2026-12-21T00:00:00Z');
+    expect(newSince([...items, { id: 'next', createdAt: '2026-12-21T00:00:01Z' }], lastSeen('ana')).map((m) => m.id)).toEqual(['next']);
+    seeHandouts('ana', items.slice(0, 1)); // the newest was deleted: nothing becomes new again
+    expect(lastSeen('ana')).toBe('2026-12-21T00:00:00Z');
+  });
+  it('forgets the last handout once it’s gone', () => {
+    rememberHandout('ana', 'm1', 'AC notes');
+    forgetMissingHandout('ana', new Set(['m1']));
+    expect(lastHandout('ana')).not.toBeNull();
+    forgetMissingHandout('ana', new Set(['m2']));
+    expect(lastHandout('ana')).toBeNull();
   });
   it('remembers the last handout by name, but not a website', () => {
     rememberHandout('ana', 'm1', 'AC notes');

@@ -32,8 +32,10 @@ const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? 
  */
 export function factsOf({ summary, fresh, files, quizzes }) {
   const s = summary;
+  // The summary names only the newest; when all of them are new there may be more.
+  const more = s && fresh > 0 && fresh === s.handouts.newest.length && s.handouts.total > fresh ? '+' : '';
   return {
-    handouts: s ? `${plural(s.handouts.total, 'file')}${fresh > 0 ? `, ${fresh} new` : ''}` : 'Files your reviewer shares',
+    handouts: s ? `${plural(s.handouts.total, 'file')}${fresh > 0 ? `, ${fresh}${more} new` : ''}` : 'Files your reviewer shares',
     lessons: !s?.lessons.total ? 'Every topic, summed up' : s.lessons.read > 0 ? `${s.lessons.read} of ${s.lessons.total} subtopics read` : `${plural(s.lessons.total, 'subtopic')} to read`,
     formulas: s?.cardsDue > 0 ? `${s.cardsDue} due for review` : 'Formulas and constants',
     conversion: 'Convert, calculate, look up',

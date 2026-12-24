@@ -173,6 +173,21 @@ describe('Library (learner)', () => {
         expect(screen.getByTestId('url')).toHaveTextContent(/^\/library$/);
     });
 
+    it('tapping Formula cards again stays there, after a link that named no tab', () => {
+        at({ pathname: '/library', state: { search: 'Ohm' } }, Library);
+        fireEvent.click(screen.getByRole('tab', { name: 'Formula cards' }));
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/library\?tab=formulas$/);
+    });
+
+    it('a section picked while searching is a step, so Back returns to the search', async () => {
+        window.history.replaceState(null, '', '/library?q=ohm');
+        const before = window.history.length;
+        render(<BrowserRouter><Library /><UrlProbe /></BrowserRouter>);
+        fireEvent.click(screen.getByRole('tab', { name: 'Notebook' }));
+        await waitFor(() => expect(screen.getByTestId('url')).toHaveTextContent(/^\/library\?tab=notebook$/));
+        expect(window.history.length).toBe(before + 1);
+    });
+
     it.each([['?material=m1', '?material=m1&tab=handouts'], ['?folder=f1', '?folder=f1&tab=handouts'], ['?tab=links', '?tab=handouts&view=links'], ['?view=links', '?view=links&tab=handouts']])('an address from before the front page, %s, still opens Handouts', async (old, now) => {
         at(`/library${old}`, Library);
         expect(await screen.findByText(/handouts admin=false/)).toBeInTheDocument();

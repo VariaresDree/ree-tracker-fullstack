@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { axe } from 'vitest-axe';
 
@@ -52,15 +52,32 @@ describe('Library front page', () => {
     expect(screen.getByRole('link', { name: 'Handouts 240 files, 2 new' })).toBeInTheDocument();
   });
 
-  it('searches from the address, so Back returns to what was found', async () => {
+  it('keeps every letter as it’s typed, before the address has caught up', async () => {
+    show();
+    const box = screen.getByRole('searchbox', { name: 'Search the Library' });
+    fireEvent.change(box, { target: { value: 'pow' } });
+    expect(box).toHaveValue('pow');
+    expect(search).toBe('');
+    fireEvent.change(box, { target: { value: 'power' } });
+    await waitFor(() => expect(search).toBe('?q=power'));
+    expect(box).toHaveValue('power');
+  });
+
+  it('opens on a search in the address, as Back does', async () => {
+    show('/library?q=ohm');
+    expect(await screen.findByText('results for ohm')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('ohm');
+  });
+
+  it('puts the search in the address, so Back returns to what was found', async () => {
     show();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the Library' }), { target: { value: 'power factor' } });
     expect(await screen.findByText('results for power factor')).toBeInTheDocument();
-    expect(search).toBe('?q=power+factor');
+    await waitFor(() => expect(search).toBe('?q=power+factor'));
     expect(screen.queryByRole('region', { name: 'Read' })).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     expect(await screen.findByRole('region', { name: 'Read' })).toBeInTheDocument();
-    expect(search).toBe('');
+    await waitFor(() => expect(search).toBe(''));
   });
 
   it('still opens every section when the summary can’t be read', async () => {

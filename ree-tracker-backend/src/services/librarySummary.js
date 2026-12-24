@@ -24,8 +24,9 @@ async function librarySummary(userId, now = new Date()) {
     const [folders, materials, subtopics, mine, cardsDue, notes, bookmarks] = await Promise.all([
         prisma.folder.findMany({ select: { id: true, parentId: true, hidden: true }, take: 2000, orderBy: { name: 'asc' } }),
         prisma.material.findMany({ select: { id: true, name: true, type: true, url: true, folderId: true, hidden: true, createdAt: true }, take: 2000, orderBy: { createdAt: 'desc' } }),
-        prisma.syllabusSubtopic.findMany({ select: { id: true, active: true } }),
-        prisma.userSubtopic.findMany({ where: { userId }, select: { id: true, subtopicId: true, name: true, hidden: true, done: true } }),
+        // A retired topic isn't listed in Lessons, so its subtopics aren't counted.
+        prisma.syllabusSubtopic.findMany({ where: { topic: { active: true } }, select: { id: true, active: true } }),
+        prisma.userSubtopic.findMany({ where: { userId, topic: { active: true } }, select: { id: true, subtopicId: true, name: true, hidden: true, done: true } }),
         prisma.cardReview.count({ where: { userId, nextReviewDate: { lte: now }, card: LEARNER_CARD_WHERE } }),
         prisma.userNote.count({ where: { userId } }),
         prisma.bookmark.count({ where: { userId } }),

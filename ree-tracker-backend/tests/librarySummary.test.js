@@ -49,6 +49,12 @@ describe('GET /api/user/library', () => {
         for (const spy of [prisma.userSubtopic.findMany, prisma.cardReview.count, prisma.userNote.count, prisma.bookmark.count]) expect(spy.mock.calls[0][0].where.userId).toBe('ana');
     });
 
+    it('leaves out retired topics, which Lessons doesn’t list', async () => {
+        await get();
+        expect(prisma.syllabusSubtopic.findMany.mock.calls[0][0].where).toEqual({ topic: { active: true } });
+        expect(prisma.userSubtopic.findMany.mock.calls[0][0].where.topic).toEqual({ active: true });
+    });
+
     it('a failure is a plain 500', async () => {
         prisma.folder.findMany.mockRejectedValue(new Error('secret detail'));
         const res = await get();

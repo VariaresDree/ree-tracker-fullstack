@@ -59,11 +59,26 @@ function Group({ group, facts }) {
 
 export default function LibraryHome() {
   const uid = useAuth().currentUser?.uid;
-  // In the address, so Back from something found returns to what was found.
+  // The search is in the address too, so Back from something found returns to it. The box
+  // keeps its own text: the address follows a moment later, and driving the box from it
+  // dropped letters typed quickly. What the address brings (Back) replaces the text.
   const [params, setParams] = useSearchParams();
-  const query = params.get('q') || '';
+  const inAddress = params.get('q') || '';
+  const [query, setQuery] = useState(inAddress);
+  const [address, setAddress] = useState({ seen: inAddress, sent: inAddress });
+  if (inAddress !== address.seen) {
+    setAddress({ ...address, seen: inAddress });
+    if (inAddress !== address.sent) setQuery(inAddress);
+  }
+  useEffect(() => {
+    if (query === address.sent) return undefined;
+    const t = setTimeout(() => {
+      setAddress((a) => ({ ...a, sent: query }));
+      setParams(query ? { q: query } : {}, { replace: true });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, address.sent, setParams]);
   const slowQuery = useDeferredValue(query);
-  const setQuery = (text) => setParams(text ? { q: text } : {}, { replace: true });
 
   const { value: summary } = useSyncedUserData({ endpoint: '/api/user/library', cacheName: 'librarySummary', overlay: noOverlay });
   const known = summary?.handouts ? summary : null;
@@ -105,7 +120,7 @@ export default function LibraryHome() {
                   </li>
                 ))}
               </ul>
-              {fresh.length > 3 && <Link to="/library?tab=handouts" className="px-3 pb-1 inline-flex items-center pointer-coarse:min-h-11 text-sm text-[var(--accent-text)] hover:underline underline-offset-2">See all {fresh.length} new</Link>}
+              {fresh.length > 3 && <Link to="/library?tab=handouts" className="px-3 pb-1 inline-flex items-center pointer-coarse:min-h-11 text-sm text-[var(--accent-text)] hover:underline underline-offset-2">See all new handouts</Link>}
             </Card>
           )}
         </>
