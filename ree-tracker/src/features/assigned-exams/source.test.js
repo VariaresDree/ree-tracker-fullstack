@@ -8,6 +8,7 @@ describe('review-center codes', () => {
     ['P2026L Math 01 Evaluation Exam', 'P2026L', 'Powerline'],
     ['D2026F Quiz No.1', 'D2026F', 'Dreamforce'],
     ['Math Preboard 1 (MATH) M2022V', 'M2022V', 'Multivector'],
+    ['EE Refresher 1 - Solving (EE) U2024G', 'U2024G', 'Undergrounds'],
     ['Topic - Test (EE) RMay2027X', 'RMay2027X', null],
   ])('%s', (title, code, center) => {
     expect(codeOf(title)).toBe(code)
