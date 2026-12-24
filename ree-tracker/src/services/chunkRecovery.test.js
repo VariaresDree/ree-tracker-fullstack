@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const healStuckWorker = vi.fn(async () => true);
 vi.mock('./appUpdate', () => ({ APP_VERSION: 'build-1', healStuckWorker: (...a) => healStuckWorker(...a) }));
 
-const { failedChunkUrl, isChunkLoadError, recoverFromChunkFailure, recoveryWasTried, refreshChunk, warmUp, __resetChunkRecovery } = await import('./chunkRecovery');
+const { failedChunkUrl, isChunkLoadError, recoverFromChunkFailure, recoveryWasTried, refreshChunk, loadQuietly, warmUp, __resetChunkRecovery } = await import('./chunkRecovery');
 
 const ORIGIN = window.location.origin;
 const LIBRARY = `${ORIGIN}/assets/v2-Library-abc.js`;
@@ -127,6 +127,12 @@ describe('recoverFromChunkFailure', () => {
     expect(reload).not.toHaveBeenCalled();
     await recoverFromChunkFailure(failure, when);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('code asked for by a button says it failed, and leaves the screen where it is', async () => {
+    const when = { reload, fetchImpl: makeFetch(), now: () => 1_000_000 };
+    await expect(loadQuietly(async () => { await recoverFromChunkFailure(failure, when); throw failure; })).rejects.toBe(failure);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('a slow server can’t hold the reload up for long', async () => {

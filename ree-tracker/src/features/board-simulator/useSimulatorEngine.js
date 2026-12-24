@@ -7,6 +7,7 @@ import {
   fetchMultiplayerBattle, fetchSyllabusWeights, fetchBoardGroups
 } from '../../services/dbQueries';
 import { removeBookmark, saveBookmark } from '../../services/bookmarks';
+import { loadAi } from '../../services/loadAi';
 import { useStore } from '../../store/useStore';
 import { normalizeMicroTopics } from '../../services/analyticsSync';
 import { useEngineActionsSlice } from '../../store/slices';
@@ -34,7 +35,7 @@ const confidenceFor = (answer, picked) => (answer != null ? (picked || 'UNRATED'
 import toast from 'react-hot-toast';
 import { confidenceField } from '../../utils/confidence';
 
-// `screens`: loads the exam's screens (pages/BoardSimulator). The clock starts after them.
+// `screens`: loads the exam's screens (pages/BoardSimulator). The clock starts after them, and not at all if they can't be had.
 export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {}) => {
   // Narrow, stable-reference slice — no whole-store subscription on the
   // per-answer hot path (see useEngineActionsSlice).
@@ -277,7 +278,7 @@ export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {
           const subjectTopics = dynamicTOS[config.subject];
           if (!subjectTopics || subjectTopics.length === 0) throw new Error("TOS configuration missing.");
           
-          const { generateQuestionsAI } = await import('../../services/geminiApi');
+          const { generateQuestionsAI } = await loadAi();
           const aiPromises = [];
           for (let i = 0; i < Math.ceil(totalCount / 3); i++) {
               const subT = subjectTopics[Math.floor(Math.random() * subjectTopics.length)];
@@ -823,7 +824,9 @@ export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {
   const startMultiplayerBattle = async (battleId) => {
     setSession(prev => ({ ...prev, loading: true, error: '' }));
     try {
-      const [data] = await Promise.all([fetchMultiplayerBattle(battleId), screens?.()]);
+      // First: the time left is counted from the server's answer.
+      await screens?.();
+      const data = await fetchMultiplayerBattle(battleId);
       if (!data?.battle) throw new Error('Battle not found');
 
       const battle = data.battle;

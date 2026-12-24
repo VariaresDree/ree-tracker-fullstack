@@ -3,7 +3,7 @@
 // never practised) and the end-of-session summary (new: a session used to end
 // on a toast). The store and network are mocked; the hook runs for real.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 
 vi.mock('react-hot-toast', () => {
   const toast = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn(() => 'id') });
@@ -199,6 +199,7 @@ describe('flag, AI explanation and leaving mid-session', () => {
     act(() => { explaining = result.current.explainQuestion(first); });
     expect(result.current.aiLoading).toBe(true);
     act(() => result.current.setSession((s) => ({ ...s, currentIndex: 1 })));
+    await waitFor(() => expect(resolveAi).toBeDefined());
     await act(async () => { resolveAi('Worked solution for the first'); await explaining; });
     // The current (second) question has none; the first keeps its own.
     expect(result.current.aiText).toBeNull();

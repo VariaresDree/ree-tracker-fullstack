@@ -69,6 +69,16 @@ describe('useSimulatorEngine — coming back to a battle', () => {
     expect(left).toBeLessThanOrEqual(20 * 60000);
   });
 
+  // The server says how long is left as it answers: nothing slow may come between that and the clock.
+  it('asks the server for the battle after its screens are here', async () => {
+    const order = [];
+    const screens = async () => { await new Promise((r) => setTimeout(r, 10)); order.push('screens'); };
+    api.fetchMultiplayerBattle.mockImplementation(async () => { order.push('battle'); return battle(); });
+    const { result } = renderHook(() => useSimulatorEngine({ uid: 'u1' }, true, { screens }));
+    await act(() => result.current.startMultiplayerBattle('ABC123'));
+    expect(order).toEqual(['screens', 'battle']);
+  });
+
   it("keeps a player's order of questions and choices on every open, and gives each player their own", async () => {
     // Four choices on each, so the orders can differ visibly.
     const four = QUESTIONS.map((q, i) => ({ ...q, options: [`${i}a`, `${i}b`, `${i}c`, `${i}d`] }));

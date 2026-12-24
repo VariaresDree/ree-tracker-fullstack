@@ -67,6 +67,17 @@ describe('useSimulatorEngine — retake', () => {
     expect(result.current.session.isActive).toBe(true);
   });
 
+  it('no exam starts, and no time runs, when its screens can’t be downloaded', async () => {
+    const screens = () => Promise.reject(new Error('The exam couldn’t be downloaded.'));
+    const { result } = renderHook(() => useSimulatorEngine({ uid: 'u1' }, true, { screens }));
+    await act(() => result.current.startSimulation({
+      mode: 'subject', subject: 'Mixed', isPrcStandard: false, count: 2, source: 'retake',
+      cognitiveFocus: 'mixed', retake: { sourceSessionId: 's1' }, retakeQuestions: QUESTIONS,
+    }));
+    expect(result.current.session).toMatchObject({ isActive: false, loading: false, error: 'The exam couldn’t be downloaded.' });
+    expect(localStorage.getItem('ree_sim_cache')).toBeNull();
+  });
+
   it('an assigned exam keeps its numbered order', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ id: 'n' + (i + 1), subject: 'EE', subtopic: 'Machines', text: 'N' + i, options: ['A', 'B'], answer: 'A' }));
     const { result } = renderHook(() => useSimulatorEngine({ uid: 'u1' }, true));

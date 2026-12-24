@@ -23,13 +23,23 @@ import { toDisplaySubject } from '@ree/shared';
 import { getAnalyticsProfile } from '../services/dbQueries';
 import { useStore } from '../store/useStore';
 import { normalizeMicroTopics } from '../services/analyticsSync';
-import { warmUp } from '../services/chunkRecovery';
+import { loadQuietly, warmUp } from '../services/chunkRecovery';
 import { lazy } from '../utils/lazyWithRetry';
 
-const loadScreens = () => import('../features/board-simulator/examScreens');
-const SimulatorActive = lazy(() => loadScreens().then((m) => ({ default: m.SimulatorActive })));
-const SimulatorDiagnostics = lazy(() => loadScreens().then((m) => ({ default: m.SimulatorDiagnostics })));
-const ENGINE = { screens: () => warmUp(loadScreens) };
+let screens = null;
+const loadScreens = () => import('../features/board-simulator/examScreens').then((m) => { screens = m; return m; });
+const part = (name) => lazy(() => loadScreens().then((m) => ({ default: m[name] })), () => screens && { default: screens[name] });
+const SimulatorActive = part('SimulatorActive');
+const SimulatorDiagnostics = part('SimulatorDiagnostics');
+// No exam starts without them: its clock would run with nothing on screen.
+const ENGINE = {
+  screens: () => loadQuietly(loadScreens).catch(() => {
+    throw new Error('The exam couldn’t be downloaded. Check your connection, then reload the page.');
+  }),
+};
+
+/** Questions handed over in the address's state are run only for the account they were handed to. */
+const canRun = (retake, user) => !!user?.uid && retake?.ownerUid === user.uid && Array.isArray(retake.questions) && retake.questions.length > 0;
 
 const formatTimerMinutes = (s) => formatClock(s, { pad: true });
 
@@ -40,7 +50,7 @@ export default function BoardSimulator() {
 
   // Setup is up first, and the exam's screens follow while it's being read.
   useEffect(() => {
-    const t = setTimeout(ENGINE.screens, 300);
+    const t = setTimeout(() => warmUp(loadScreens), 300);
     return () => clearTimeout(t);
   }, []);
 
@@ -124,23 +134,24 @@ export default function BoardSimulator() {
   // come in router state, checked against the signed-in account, then the
   // state is cleared so Back doesn't start it again.
   const retakeStarted = useRef(false);
+  // Until one of these starts, no setup form: a change there would drop which exam it is.
+  const [arriving, setArriving] = useState(() => canRun(location.state?.retake, currentUser) || (!!location.state?.resumeDraft && engine.hasSavedSession));
   useEffect(() => {
     const retake = location.state?.retake;
     if (!retake || retakeStarted.current) return;
     retakeStarted.current = true;
     navigate(location.pathname, { replace: true, state: null });
-    if (!currentUser?.uid || retake.ownerUid !== currentUser.uid || !Array.isArray(retake.questions) || retake.questions.length === 0) return;
-    engine.startSimulation(retakeConfig(engine.config, { questions: retake.questions, sourceSessionId: retake.sourceSessionId || null, kind: retake.kind, assigned: retake.assigned }));
+    if (!canRun(retake, currentUser)) return;
+    Promise.resolve(engine.startSimulation(retakeConfig(engine.config, { questions: retake.questions, sourceSessionId: retake.sourceSessionId || null, kind: retake.kind, assigned: retake.assigned }))).finally(() => setArriving(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
   // Resume from Exams › Assigned (a set's card, or "Resume that one"): the
   // saved timed sitting on this device, then the state is cleared.
-  const [resuming, setResuming] = useState(() => !!location.state?.resumeDraft && engine.hasSavedSession);
   useEffect(() => {
     if (!location.state?.resumeDraft) return;
     navigate(location.pathname, { replace: true, state: null });
-    if (engine.hasSavedSession) ENGINE.screens().then(engine.resumeSimulation).finally(() => setResuming(false));
+    if (engine.hasSavedSession) warmUp(loadScreens).then(engine.resumeSimulation).finally(() => setArriving(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
@@ -327,8 +338,8 @@ export default function BoardSimulator() {
 
       {showBoardResult && board && <FullBoardResults board={board} />}
 
-      {showSetup && resuming && <Skeleton className="h-96" />}
-      {showSetup && !resuming && (
+      {showSetup && arriving && <Skeleton className="h-96" />}
+      {showSetup && !arriving && (
         <SimulatorConfig
             initialProfile={searchParams.get('profile')}
             onStartFullBoard={beginFullBoard}

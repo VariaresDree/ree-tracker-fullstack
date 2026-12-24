@@ -178,9 +178,20 @@ describe('Board Simulator — retake of a past sitting', () => {
     }));
   });
 
+  // A setup choice made while it loads would drop which exam this is.
+  it('never shows the setup form while it starts, and shows it if it can’t', async () => {
+    let settle;
+    engine = baseEngine({ startSimulation: vi.fn(() => new Promise((r) => { settle = r; })) });
+    renderPage([{ pathname: '/simulator', state: { retake: { ownerUid: 'u1', sourceSessionId: 's1', questions } } }]);
+    expect(screen.queryByText('config-screen')).toBeNull();
+    settle();
+    expect(await screen.findByText('config-screen')).toBeInTheDocument();
+  });
+
   it('ignores a retake handed over for another account', () => {
     engine = baseEngine();
     renderPage([{ pathname: '/simulator', state: { retake: { ownerUid: 'someone-else', questions } } }]);
     expect(engine.startSimulation).not.toHaveBeenCalled();
+    expect(screen.getByText('config-screen')).toBeInTheDocument();
   });
 });
