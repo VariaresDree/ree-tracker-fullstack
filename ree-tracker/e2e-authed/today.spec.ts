@@ -79,23 +79,37 @@ test('Today in a dark colour theme has no serious accessibility violations', asy
   await expectNoSeriousViolations(page);
 });
 
-test('a theme sets its texture and the browser colour; Plain turns the texture off and stays off', async ({ page }) => {
+test('a theme sets its texture and the browser colour; Off takes the texture away and stays off', async ({ page }) => {
   const layer = (pseudo: '::before' | '::after') => page.evaluate((p) => getComputedStyle(document.body, p).content, pseudo);
   await page.goto('/account#appearance');
   await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: /^Light/ }).click();
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
   expect(await layer('::after')).not.toBe('none');
 
-  await page.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Plain' }).click();
+  await page.getByRole('radiogroup', { name: 'Background strength' }).getByRole('radio', { name: 'Off' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-texture', 'off');
   expect(await layer('::before')).toBe('none');
   expect(await layer('::after')).toBe('none');
 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-texture', 'off');
-  await expect(page.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Plain' })).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
-  await page.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Textured' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Background strength' }).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
+  await page.getByRole('radiogroup', { name: 'Background strength' }).getByRole('radio', { name: 'Clear' }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-texture', 'off');
+});
+
+test('each card style draws a card its own way', async ({ page }) => {
+  await page.goto('/account#appearance');
+  const styles = page.getByRole('radiogroup', { name: 'Card style' });
+  await expect(styles).toBeVisible({ timeout: 20_000 });
+  const card = page.locator('#main-content .surface-glass').filter({ has: styles });
+  const seen = new Set<string>();
+  for (const name of ['Standard', 'Flat', 'Outlined', 'Glass']) {
+    await styles.getByRole('radio', { name }).click();
+    await expect(styles.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
+    seen.add(await card.evaluate((el) => { const c = getComputedStyle(el); return [c.backgroundColor, c.borderTopColor, c.boxShadow].join(' | '); }));
+  }
+  expect([...seen]).toHaveLength(4);
 });
 
 test('Today on a phone has no serious accessibility violations', async ({ page }) => {

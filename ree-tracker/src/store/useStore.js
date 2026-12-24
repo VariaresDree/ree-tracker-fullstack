@@ -15,7 +15,7 @@ import {
   startTimer, pauseTimer, resetTimer, skipTimer, completeTimer, setMode, setExamSection, setExamFullBoard, updateSettings,
   shadeDue, markShadeAlerted,
 } from '../utils/pomodoroLogic';
-import { applyTexture, applyTheme } from '../theme/applyAppearance';
+import { applyLook, applyTheme, savedLook } from '../theme/applyAppearance';
 import { OFFLINE_MIRROR_KEY, cancelDebouncedFlush, createSyncSlice, newId, recoverMirror, resetSyncRuntime } from './syncSlice';
 
 // Focus blocks the timer logs are stamped with the account that ran them, as
@@ -296,13 +296,14 @@ export const useStore = create(
         applyTheme(newTheme);
         set({ theme: newTheme });
       },
-      // Plain background: the page in its flat colour, without the theme's
-      // glow and texture. Kept in localStorage too, for the pre-paint script.
-      plainBackground: localStorage.getItem('ree-texture') === 'off',
-      setPlainBackground: (plain) => {
-        localStorage.setItem('ree-texture', plain ? 'off' : 'on');
-        applyTexture(plain);
-        set({ plainBackground: !!plain });
+      // The background and card style (theme/applyAppearance). Kept in
+      // localStorage too, for the pre-paint script.
+      look: savedLook(),
+      setLook: (change) => {
+        const look = { ...getStore().look, ...change };
+        localStorage.setItem('ree-look', JSON.stringify(look));
+        applyLook(look);
+        set({ look });
       },
 
       // 5. NOTIFICATIONS SLICE — prefs for local + in-page notifications.
@@ -344,7 +345,7 @@ export const useStore = create(
         pomodoro: state.pomodoro,
         pomodoroWidget: state.pomodoroWidget,
         theme: state.theme,
-        plainBackground: state.plainBackground,
+        look: state.look,
         notifications: state.notifications,
         // isAdmin is deliberately NOT persisted. Rehydrating it meant anyone who
         // edited the IndexedDB record in DevTools got the full admin UI on the
@@ -361,14 +362,14 @@ export const useStore = create(
       // IDB hydration completes, so merging is race-free; dedupe by id.
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-        // The pre-paint script (index.html) reads the theme and the Plain
-        // background from localStorage; the store restores them from
+        // The pre-paint script (index.html) reads the theme and the look
+        // from localStorage; the store restores them from
         // IndexedDB. Another tab can leave the two apart, and every load
         // then painted one look and switched to the other. Whatever was
         // restored is what the next load paints first.
         try {
           if (state.theme) localStorage.setItem('ree-theme', state.theme);
-          localStorage.setItem('ree-texture', state.plainBackground ? 'off' : 'on');
+          if (state.look) localStorage.setItem('ree-look', JSON.stringify(state.look));
         } catch { /* storage unavailable: the store still applies them */ }
         // Legacy pomodoro shape ({ timeLeft } counter, isWork) → the current
         // timer, and a block that expired while the app was closed moved on.

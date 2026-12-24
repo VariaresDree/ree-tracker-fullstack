@@ -8,7 +8,7 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 const { freshPomodoro, startTimer, modeDurationSecs } = await import('../utils/pomodoroLogic');
 
-const state = { pomodoro: freshPomodoro(), theme: 'dark', plainBackground: false };
+const state = { pomodoro: freshPomodoro(), theme: 'dark', look: undefined };
 vi.mock('../store/useStore', () => ({
   useStore: Object.assign((sel) => sel(state), { getState: () => state }),
 }));

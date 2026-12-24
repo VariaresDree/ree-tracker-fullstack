@@ -106,6 +106,23 @@ describe('GET /api/user/badges', () => {
     });
 });
 
+describe('GET /api/admin/badges', () => {
+    it('is the admin’s, and counts who reached each level', async () => {
+        vi.spyOn(prisma.user, 'findUnique').mockImplementation(async ({ where }) => ({ id: where.id, role: where.id === 'boss-badges' ? 'ADMIN' : 'USER' }));
+        prisma.userBadge.findMany.mockResolvedValue([{ userId: 'a' }, { userId: 'b' }]);
+        vi.spyOn(prisma.userBadge, 'groupBy').mockResolvedValue([{ badge: 'ee', level: 1, _count: { _all: 2 } }, { badge: 'ee', level: 2, _count: { _all: 1 } }]);
+        vi.spyOn(prisma.user, 'count').mockResolvedValue(36);
+        const admin = express();
+        admin.use('/api/admin', require('../src/routes/adminRoutes'));
+        const ask = (who) => request(admin).get('/api/admin/badges').set({ Authorization: `Bearer ${who}` });
+        expect((await ask('ana')).status).toBe(403);
+        const { body } = await ask('boss-badges');
+        expect(body).toMatchObject({ learners: 36, holders: 2 });
+        expect(body.badges.find((b) => b.id === 'ee')).toMatchObject({ reached: [2, 1, 0, 0], needs: [25, 150, 600, 2000] });
+        expect(body.badges.find((b) => b.id === 'comeback')).toMatchObject({ reached: [0], single: true });
+    });
+});
+
 describe('the rules', () => {
     it('every badge has its own id, rising levels and somewhere to go', () => {
         expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);

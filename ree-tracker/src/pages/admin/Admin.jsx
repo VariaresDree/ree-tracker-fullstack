@@ -28,18 +28,19 @@ const AiStatusPanel = lazy(() => import('../../features/admin/ai/AiStatusPanel')
 const AppHealthPanel = lazy(() => import('../../features/admin/health/AppHealthPanel'));
 const LearnersPanel = lazy(() => import('../../features/admin/learners/LearnersPanel'));
 const ProfilesPanel = lazy(() => import('../../features/admin/learners/ProfilesPanel'));
+const BadgesPanel = lazy(() => import('../../features/admin/learners/BadgesPanel'));
 const AssignedExamsAdmin = lazy(() => import('../../features/assigned-exams/admin/AssignedExamsAdmin'));
 
 const IDS = GROUPS.flatMap((g) => g.sections.map((s) => s.id));
 
-const LEARNER_VIEWS = [{ value: 'study', label: 'Who’s studying' }, { value: 'profiles', label: 'Profiles' }];
+const LEARNER_VIEWS = [{ value: 'study', label: 'Who’s studying' }, { value: 'profiles', label: 'Profiles' }, { value: 'badges', label: 'Badges' }];
 
 function LearnersTab() {
   const [view, setView] = useTabParam(LEARNER_VIEWS.map((v) => v.value), 'study', 'view');
   return (
     <div className="flex flex-col gap-6">
       <SegmentedControl label="Learners view" className="self-start" value={view} onChange={setView} options={LEARNER_VIEWS} />
-      {view === 'profiles' ? <ProfilesPanel /> : <LearnersPanel />}
+      {{ profiles: <ProfilesPanel />, badges: <BadgesPanel /> }[view] ?? <LearnersPanel />}
     </div>
   );
 }

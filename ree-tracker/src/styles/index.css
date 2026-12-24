@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Only the app's own files are read for class names: tests, scripts and docs mention some
+   too, and each one named there was in every learner's download. */
+@import "tailwindcss" source("..");
+@source "../../index.html";
+@source not "../**/*.test.*";
 
 /* `pointer-coarse:` is used in several places (Button.jsx's `icon` size, the
    touch-target fixes below) to grow a hit target on touch devices without
@@ -147,7 +151,6 @@
   --fluid-fine: clamp(0.72rem, 0.68rem + 0.2vw, 0.8rem);   /* fine print / captions */
   --fluid-base: clamp(0.85rem, 0.8rem + 0.25vw, 1rem);     /* body */
   --fluid-lg:   clamp(1.05rem, 0.95rem + 0.5vw, 1.25rem);  /* subhead */
-  --fluid-xl:   clamp(1.3rem, 1.1rem + 1vw, 1.75rem);      /* heading */
   /* The small label size (chips, hints, timer captions): `text-micro`. It
      was written as the arbitrary text-[11px] in 35 places. 12px is the floor for
      any text in the app. */
@@ -250,15 +253,30 @@
   --logo-veil: 0.9;
 }
 
-/* 2. LIGHT MODE (PRC STANDARD) */
-[data-theme="light"] {
-  /* Hero cards: the card colour, and a faint wash (see .card-hero). */
+/* What the light themes share; each one's own block follows and wins. Darker brand hues: the
+   stock ones read at 1.8-3.8:1 as text on near-white, and white-on-colour buttons gain
+   contrast too, so every fill keeps white ink, and purple needs no lighter text. The hero is the card colour with a faint wash
+   (see .card-hero), and the mark takes a dark ink and an amber keyline. */
+:is([data-theme="light"], [data-theme="paper"], [data-theme="sakura"], [data-theme="contrast"]) {
   --hero-base: var(--bg-surface);
-  --hero-wash: 2%;
   --hero-glow: 1%;
   --logo-ink: #0b0f1a;
   --logo-keyline: #b45309;
   --logo-veil: 0.85;
+  --brand-cyan: #155e75;
+  --brand-amber: #92400e;
+  --brand-green: #166534;
+  --accent-signal: #155e75;
+  --brand-purple-text: var(--brand-purple);
+  --on-danger: #ffffff;
+  --on-success: #ffffff;
+  --on-amber: #ffffff;
+  --on-signal: #ffffff;
+}
+
+/* 2. LIGHT MODE (PRC STANDARD) */
+[data-theme="light"] {
+  --hero-wash: 2%;
   --bg-primary: #f8fafc;
   --bg-surface: #ffffff;
   --bg-surface2: #f1f5f9;
@@ -271,25 +289,10 @@
   --accent-text: color-mix(in srgb, var(--accent) 80%, var(--text-main));
   --accent-success: #1a7655;
   --accent-danger: #cb0024;
-  /* The stock brand hues read at 1.8-3.8:1 as text on near-white. Darker
-     shades of the same hues serve both uses on a light theme: text clears
-     4.5:1, and white-on-colour buttons gain contrast too. */
   --brand-blue: #1d4ed8;
   --brand-blue2: #1e40af;
-  --brand-cyan: #155e75;
-  --brand-amber: #92400e;
-  --brand-green: #166534;
   --brand-red: #b91c1c;
   --brand-purple: #6d28d9;
-  --accent-signal: #155e75;
-  /* The default theme lightens purple text (on :root); this theme's darker
-     purple is already tuned for text. */
-  --brand-purple-text: var(--brand-purple);
-  /* The darker hues make deep button fills: white reads on all of them. */
-  --on-danger: #ffffff;
-  --on-success: #ffffff;
-  --on-amber: #ffffff;
-  --on-signal: #ffffff;
 }
 
 /* 3. MIDNIGHT (OLED PURE BLACK) */
@@ -311,13 +314,7 @@
 
 /* 4. PAPER (WARM SEPIA) */
 [data-theme="paper"] {
-  /* Hero cards: the card colour, and a faint wash (see .card-hero). */
-  --hero-base: var(--bg-surface);
   --hero-wash: 2%;
-  --hero-glow: 1%;
-  --logo-ink: #0b0f1a;
-  --logo-keyline: #b45309;
-  --logo-veil: 0.85;
   --bg-primary: #fdf6e3;
   --bg-surface: #fefce8;
   /* A warm cream. These were strong yellows, which made every secondary and
@@ -332,23 +329,10 @@
   --accent-text: color-mix(in srgb, var(--accent) 75%, var(--text-main));
   --accent-success: #187453;
   --accent-danger: #c70024;
-  /* Darker brand hues, as in the light theme. */
   --brand-blue: #1d4ed8;
   --brand-blue2: #1e40af;
-  --brand-cyan: #155e75;
-  --brand-amber: #92400e;
-  --brand-green: #166534;
   --brand-red: #b91c1c;
   --brand-purple: #6d28d9;
-  --accent-signal: #155e75;
-  /* The default theme lightens purple text (on :root); this theme's darker
-     purple is already tuned for text. */
-  --brand-purple-text: var(--brand-purple);
-  /* Deep button fills, as in the light theme. */
-  --on-danger: #ffffff;
-  --on-success: #ffffff;
-  --on-amber: #ffffff;
-  --on-signal: #ffffff;
 }
 
 /* 5. CYBERPUNK (NEON GRIT) */
@@ -450,12 +434,9 @@
 
 /* 9. SAKURA / UME (SOFT CHERRY BLOSSOM) */
 [data-theme="sakura"] {
-  /* Hero cards: a fainter wash (see .card-hero). */
+  --hero-base: var(--bg-primary);
   --hero-wash: 3%;
   --hero-glow: 3%;
-  --logo-ink: #0b0f1a;
-  --logo-keyline: #b45309;
-  --logo-veil: 0.85;
   --bg-primary: #fdf2f8;
   --bg-surface: #fce7f3;
   --bg-surface2: #fbcfe8;
@@ -467,27 +448,15 @@
   --text-muted2: #961951;
   --border-main: rgba(190, 24, 93, 0.1);
   --border-light: rgba(190, 24, 93, 0.2);
-  /* Darker brand hues, as in the light theme; one step deeper for the pink
-     surfaces. Blue stays the theme's pink. */
+  /* One step deeper than the other light themes, for the pink surfaces. Blue
+     stays the theme's pink. */
   --brand-blue: #9d174d;
   --brand-blue2: #831843;
-  --brand-cyan: #155e75;
-  --brand-amber: #92400e;
-  --brand-green: #166534;
   --brand-red: #991b1b;
   --brand-purple: #5b21b6;
-  --accent-signal: #155e75;
   --accent-text: color-mix(in srgb, var(--accent) 60%, var(--text-main));
   --accent-success: #186d4e;
   --accent-danger: #bc0022;
-  /* The default theme lightens purple text (on :root); this theme's darker
-     purple is already tuned for text. */
-  --brand-purple-text: var(--brand-purple);
-  /* Deep button fills, as in the light theme. */
-  --on-danger: #ffffff;
-  --on-success: #ffffff;
-  --on-amber: #ffffff;
-  --on-signal: #ffffff;
 }
 
 /* 10. TERMINAL (HACKER MATRIX) */
@@ -580,15 +549,85 @@
   --brand-cyan-text: color-mix(in srgb, var(--brand-cyan, #06b6d4) 95%, #ffffff);
 }
 
+/* 14. SLATE (CALM GREY-BLUE) */
+[data-theme="slate"] {
+  --bg-primary: #1b232e;
+  --bg-surface: #253040;
+  --bg-surface2: #2f3c4f;
+  --bg-surface3: #38475c;
+  --text-main: #edf2f8;
+  --text-muted: #b9c5d4;
+  --text-muted2: #c7d2df;
+  --border-main: rgba(203, 217, 234, 0.12);
+  --border-light: rgba(203, 217, 234, 0.24);
+  --accent-text: color-mix(in srgb, var(--accent) 45%, var(--text-main));
+  --accent-success: #5fdcab;
+  --accent-danger: #ff9fb0;
+  --accent-signal: #5fdcf0;
+  --brand-red-text: color-mix(in srgb, var(--brand-red, #ef4444) 60%, #ffffff);
+  --brand-purple-text: color-mix(in srgb, var(--brand-purple, #8b5cf6) 60%, #ffffff);
+  --brand-blue-text: color-mix(in srgb, var(--brand-blue, #3b82f6) 70%, #ffffff);
+}
+
+/* 15. GRID DUSK (NAVY & ORANGE) */
+[data-theme="dusk"] {
+  --bg-primary: #0d1328;
+  --bg-surface: #161f3e;
+  --bg-surface2: #1f2b52;
+  --bg-surface3: #273562;
+  --text-main: #fdf2e4;
+  --text-muted: #a9b5d6;
+  --text-muted2: #c0c9e4;
+  --border-main: rgba(255, 176, 112, 0.14);
+  --border-light: rgba(255, 176, 112, 0.28);
+  --accent-velocity: #ff8a3d;
+  --accent: #ff8a3d;
+  --on-accent: #0b0f1a;
+  --accent-text: color-mix(in srgb, var(--accent) 80%, var(--text-main));
+  --accent-danger: #ff7d95;
+  --brand-red-text: color-mix(in srgb, var(--brand-red, #ef4444) 80%, #ffffff);
+  --brand-purple-text: color-mix(in srgb, var(--brand-purple, #8b5cf6) 75%, #ffffff);
+  --brand-blue-text: color-mix(in srgb, var(--brand-blue, #3b82f6) 85%, #ffffff);
+}
+
+/* 16. HIGH CONTRAST (BLACK ON WHITE, FIRM LINES) */
+[data-theme="contrast"] {
+  --hero-wash: 1%;
+  --logo-ink: #000000;
+  --logo-keyline: #7a3503;
+  --bg-primary: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface2: #f0f0f2;
+  --bg-surface3: #dfdfe4;
+  --text-main: #000000;
+  --text-muted: #26262b;
+  --text-muted2: #1c1c21;
+  --border-main: rgba(0, 0, 0, 0.45);
+  --border-light: rgba(0, 0, 0, 0.65);
+  --accent-velocity: #3a1fb8;
+  --accent: #3a1fb8;
+  --accent-text: #2c1594;
+  --accent-success: #0b5a3a;
+  --accent-danger: #9c0019;
+  --brand-blue: #123a9c;
+  --brand-blue2: #0f2f80;
+  --brand-cyan: #0c4a5e;
+  --brand-amber: #6e2f08;
+  --brand-green: #0f4a26;
+  --brand-red: #8a1212;
+  --brand-purple: #4a1a9e;
+  --accent-signal: #0c4a5e;
+}
+
 
 /* Native controls, scrollbars and form fields follow the theme's lightness.
    Written with :is() so the theme parsers in the tests (a theme block is
    [data-theme="x"] followed by its brace) don't read it as a theme. */
 html { color-scheme: dark; accent-color: var(--accent); }
-html:is([data-theme="light"], [data-theme="paper"], [data-theme="sakura"]) { color-scheme: light; }
+html:is([data-theme="light"], [data-theme="paper"], [data-theme="sakura"], [data-theme="contrast"]) { color-scheme: light; }
 /* The light themes' shadows: the black ones drawn for a dark page read as
    smudges on paper. Same three steps, a slate ink at a third the strength. */
-html:is([data-theme="light"], [data-theme="paper"], [data-theme="sakura"]) {
+html:is([data-theme="light"], [data-theme="paper"], [data-theme="sakura"], [data-theme="contrast"]) {
   --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-2: 0 4px 14px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-3: 0 18px 40px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.08);
@@ -606,7 +645,10 @@ html:is([data-theme="light"], [data-theme="paper"], [data-theme="sakura"]) {
    public/textures (written by scripts/brand/build-textures.mjs) and are
    fetched by absolute URL, not inlined into this stylesheet. The simple
    patterns are gradients.
-   Off with Account > Appearance > Plain (data-texture="off" on <html>), and
+   A learner's own pattern (Settings > Look, theme/backgrounds.js) sets --bg-* on
+   <html> instead of the theme's tile, in the theme's ink and at its strength.
+   Soft is half that strength (data-texture="soft"), and Off none ("off"). None
+   either
    whenever the system asks for less: reduced transparency, more contrast,
    forced colours, and print. themeContrast.test.js keeps text on the page
    readable over the strongest point of each theme's texture.
@@ -632,11 +674,13 @@ body::before {
 body::after {
   background-color: var(--texture-ink, var(--text-main));
   opacity: var(--texture-opacity, 0);
-  mask-image: var(--texture-mask, none);
-  mask-size: var(--texture-size, auto);
-  mask-position: var(--texture-position, 0 0);
-  mask-repeat: var(--texture-repeat, repeat);
+  mask-image: var(--bg-mask, var(--texture-mask, none));
+  mask-size: var(--bg-size, var(--texture-size, auto));
+  mask-position: var(--bg-position, var(--texture-position, 0 0));
+  mask-repeat: var(--bg-repeat, var(--texture-repeat, repeat));
 }
+:root[data-texture="soft"] body::before { opacity: 0.5; }
+:root[data-texture="soft"] body::after { opacity: calc(var(--texture-opacity, 0) / 2); }
 @supports not ((mask-image: none) or (-webkit-mask-image: none)) {
   body::after { content: none; }
 }
@@ -656,6 +700,7 @@ body {
   --texture-ink: var(--text-main);
   --texture-opacity: 0.055;
   --glass-alpha: 88%;
+  --glass-low: 80%;
   --glass-blur: 12px;
 }
 /* Light: graph paper under a faint accent light from the top. */
@@ -665,6 +710,7 @@ body {
   --texture-size: 24px 24px;
   --texture-opacity: 0.035;
   --glass-alpha: 88%;
+  --glass-low: 80%;
 }
 /* Midnight: a few stars, and the page stays black. */
 [data-theme="midnight"] body {
@@ -673,6 +719,7 @@ body {
   --texture-size: 280px 280px;
   --texture-opacity: 0.12;
   --glass-alpha: 85%;
+  --glass-low: 50%;
 }
 /* Paper: fibres in the sheet, darker toward the edges. */
 [data-theme="paper"] body {
@@ -681,6 +728,7 @@ body {
   --texture-size: 220px 220px;
   --texture-opacity: 0.055;
   --glass-alpha: 88%;
+  --glass-low: 83%;
 }
 /* Cyberpunk: a neon honeycomb, magenta and cyan in the corners. */
 [data-theme="cyberpunk"] body {
@@ -692,6 +740,7 @@ body {
   --texture-ink: var(--brand-blue);
   --texture-opacity: 0.07;
   --glass-alpha: 98%;
+  --glass-low: 98%;
 }
 /* Retrowave: a synth grid running to a pink horizon. */
 [data-theme="retrowave"] body {
@@ -705,6 +754,7 @@ body {
   --texture-ink: var(--text-muted);
   --texture-opacity: 0.18;
   --glass-alpha: 85%;
+  --glass-low: 55%;
 }
 /* Forest: contour lines under light through the canopy. */
 [data-theme="forest"] body {
@@ -714,6 +764,7 @@ body {
   --texture-ink: var(--text-muted);
   --texture-opacity: 0.08;
   --glass-alpha: 85%;
+  --glass-low: 50%;
 }
 /* Ocean: swell lines, lighter toward the surface. */
 [data-theme="ocean"] body {
@@ -722,6 +773,7 @@ body {
   --texture-size: 120px 36px;
   --texture-opacity: 0.06;
   --glass-alpha: 85%;
+  --glass-low: 50%;
 }
 /* Sakura: petals drifting, blush from the top right. */
 [data-theme="sakura"] body {
@@ -731,6 +783,7 @@ body {
   --texture-ink: #db2777;
   --texture-opacity: 0.09;
   --glass-alpha: 98%;
+  --glass-low: 98%;
 }
 /* Phosphor: scanlines and a green bloom. */
 [data-theme="terminal"] body {
@@ -739,6 +792,7 @@ body {
   --texture-size: auto;
   --texture-opacity: 0.06;
   --glass-alpha: 85%;
+  --glass-low: 50%;
 }
 /* Organs: cells, and a red glow. */
 [data-theme="organs"] body {
@@ -748,6 +802,7 @@ body {
   --texture-ink: var(--text-muted);
   --texture-opacity: 0.07;
   --glass-alpha: 85%;
+  --glass-low: 50%;
 }
 /* Math: a blueprint, minor lines every 20px and major every 100px. */
 [data-theme="math"] body {
@@ -758,6 +813,7 @@ body {
   --texture-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
   --texture-opacity: 0.14;
   --glass-alpha: 98%;
+  --glass-low: 97%;
 }
 /* Electrical: circuit-board traces, amber light from the top left. */
 [data-theme="electrical"] body {
@@ -767,6 +823,34 @@ body {
   --texture-ink: var(--brand-blue);
   --texture-opacity: 0.08;
   --glass-alpha: 85%;
+  --glass-low: 50%;
+}
+/* Slate: contour lines under a cool light. */
+[data-theme="slate"] body {
+  --texture-glow: radial-gradient(80vmax 50vmax at 80% -10%, color-mix(in srgb, #9fc4f0 9%, transparent), transparent 70%);
+  --texture-mask: url("/textures/topo.svg");
+  --texture-size: 260px 260px;
+  --texture-opacity: 0.045;
+  --glass-alpha: 85%;
+  --glass-low: 55%;
+}
+/* Grid dusk: transmission lines against the last of the light. */
+[data-theme="dusk"] body {
+  --texture-glow: radial-gradient(110vmax 50vh at 60% 100%, color-mix(in srgb, #ff8a3d 14%, transparent), transparent 70%);
+  --texture-mask: url("/textures/lines.svg");
+  --texture-size: 320px 200px;
+  --texture-ink: var(--accent);
+  --texture-opacity: 0.07;
+  --glass-alpha: 85%;
+  --glass-low: 55%;
+}
+/* High contrast: nothing behind the words. */
+[data-theme="contrast"] body {
+  --texture-glow: none;
+  --texture-mask: linear-gradient(#000 1px, transparent 1px);
+  --texture-opacity: 0;
+  --glass-alpha: 100%;
+  --glass-low: 100%;
 }
 
 @layer base {
@@ -865,14 +949,6 @@ body {
     to { opacity: 1; transform: translateY(0); }
   }
 
-  /* Scale-fade entrance for cards */
-  .scale-fade-in {
-    animation: scaleFadeIn 0.35s ease-out forwards;
-  }
-  @keyframes scaleFadeIn {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
-  }
 
   /* Modal entrance */
   .modal-entrance {
@@ -987,6 +1063,19 @@ body {
     box-shadow: var(--card-edge);
   }
   .exam-environment .card-edge { --card-edge: 0 0 #0000; }
+
+  /* The learner's card style (Settings > Look, data-card on <html>). Flat: solid,
+     no rim or shadow. Outlined: the page's colour inside a firm line. Glass: as
+     see-through as the theme can go and still be read (--glass-low, beside its
+     texture), with a brighter rim. */
+  :root:is([data-card="flat"], [data-card="outlined"]) .card-edge { box-shadow: none; }
+  :root[data-card="flat"] .surface-glass { background-color: var(--bg-surface); backdrop-filter: none; }
+  :root[data-card="outlined"] .surface-glass { background-color: var(--bg-primary); backdrop-filter: none; }
+  :root[data-card="outlined"] .card-edge:not(.card-interactive:is(:hover, :focus-within)) { border-color: color-mix(in srgb, var(--text-main) 32%, transparent); }
+  :root[data-card="glass"]:not([data-texture="off"]) .surface-glass { --glass-alpha: var(--glass-low); --glass-blur: 18px; }
+  @media screen {
+    :root[data-card="glass"] .card-edge:not(.exam-environment *) { --card-edge: inset 0 1px 0 color-mix(in srgb, var(--text-main) 22%, transparent); }
+  }
   @media (forced-colors: active), print {
     .card-edge { --card-edge: 0 0 #0000; }
   }
@@ -1065,14 +1154,6 @@ body {
     50% { box-shadow: 0 0 16px color-mix(in srgb, var(--brand-blue, #3b82f6) 50%, transparent); }
   }
 
-  /* Number pop for stat counters */
-  .number-pop {
-    animation: numberPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-  }
-  @keyframes numberPop {
-    from { opacity: 0; transform: scale(0.5); }
-    to { opacity: 1; transform: scale(1); }
-  }
 
   /* Editorial display type — hero numerics, dashboard headlines */
   .text-display {
@@ -1145,7 +1226,6 @@ body {
   .text-fluid-sm { font-size: var(--fluid-fine); }
   .text-fluid-base { font-size: var(--fluid-base); }
   .text-fluid-lg { font-size: var(--fluid-lg); line-height: 1.25; }
-  .text-fluid-xl { font-size: var(--fluid-xl); line-height: 1.15; }
 
   /* Indeterminate shuttle for the boot screen. Deliberately not a percentage
      bar — the duration genuinely isn't knowable, so a filling bar would be
