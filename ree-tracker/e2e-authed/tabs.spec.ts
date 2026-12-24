@@ -6,7 +6,7 @@ import { signIn } from './helpers';
 // title, the row scrolls sideways only, and a deep link to the last tab opens
 // with that tab in full view, clear of the edge fade.
 
-const ORDER = ['Overview', 'Topics', 'Weak spots', 'Habits', 'Study plan'];
+const ORDER = ['Overview', 'Topics', 'Weak spots', 'Habits', 'Study plan', 'Achievements'];
 const FADE = 32;
 
 const strip = (page: Page) => page.getByRole('tablist', { name: 'Progress sections' });
@@ -27,11 +27,11 @@ test('Progress tabs: the order, and the first label under the title', async ({ p
 });
 
 for (const width of [360, 390]) {
-  test(`at ${width}px the row scrolls sideways only, and ?tab=plan opens in view`, async ({ page }) => {
+  test(`at ${width}px the row scrolls sideways only, and ?tab=achievements opens in view`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/progress?tab=plan');
+    await page.goto('/progress?tab=achievements');
     const row = strip(page);
-    await expect(row.getByRole('tab', { name: 'Study plan' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+    await expect(row.getByRole('tab', { name: 'Achievements' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
 
     const box = await row.evaluate((el) => ({
       vertical: el.scrollHeight - el.clientHeight,
@@ -43,7 +43,7 @@ for (const width of [360, 390]) {
     // Wait for the strip to settle at its scroll target.
     await expect.poll(() => row.evaluate((el) => el.scrollLeft), { timeout: 5_000 }).toBeGreaterThan(0);
     const rowBox = (await row.boundingBox())!;
-    const tabBox = (await row.getByRole('tab', { name: 'Study plan' }).boundingBox())!;
+    const tabBox = (await row.getByRole('tab', { name: 'Achievements' }).boundingBox())!;
     expect(tabBox.x).toBeGreaterThanOrEqual(rowBox.x + FADE - 1);
     expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 1);
 
