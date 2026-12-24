@@ -27,7 +27,7 @@ vi.mock('../paper-sets/printedSetsApi', () => ({ createPrintedSetFromConfig: (..
 
 const { useStore } = await import('../../store/useStore');
 const { default: SimulatorConfig } = await import('./SimulatorConfig');
-const { AI_SOURCE_MESSAGE } = await import('../exam-export/drawExamPaper');
+const { AI_SOURCE_MESSAGE } = await import('../exam-export/messages');
 
 const AXE_OPTS = {
   rules: {

@@ -10,7 +10,7 @@ import { SIM_PROFILES, configForProfile } from './profiles';
 import { readSavedRuns } from '../exams/savedRuns';
 import { FULL_BOARD_SECTIONS } from './fullBoard';
 import { prcSectionSeconds, SYLLABUS_SUBJECTS, toDisplaySubject } from '@ree/shared';
-import { AI_SOURCE_MESSAGE } from '../exam-export/drawExamPaper';
+import { AI_SOURCE_MESSAGE } from '../exam-export/messages';
 import { drawApplies } from './drawModes';
 import { useDrawPrefs } from './useDrawPrefs';
 import DrawPicker from './DrawPicker';

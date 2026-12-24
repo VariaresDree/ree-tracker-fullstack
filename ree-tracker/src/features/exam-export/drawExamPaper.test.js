@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { optionKey, orderOptions } from '@ree/shared';
+import { AI_SOURCE_MESSAGE } from './messages';
 import {
-  AI_SOURCE_MESSAGE, ExportError, answerIndexFor, drawExamPaper, drawWarningLines, examTimeAllotmentMins,
+  ExportError, answerIndexFor, drawExamPaper, drawWarningLines, examTimeAllotmentMins,
   planSummary, resolveExportPlan,
 } from './drawExamPaper';
 

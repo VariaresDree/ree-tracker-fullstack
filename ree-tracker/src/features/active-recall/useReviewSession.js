@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from 'react';
 import { fetchVaultQuestions, apiRequest, fetchSmartDrillQuestions, fetchSrsDue, fetchTodayLoop, fetchNextItem, saveQuestionToBank } from '../../services/dbQueries';
 import { fetchBookmarks, removeBookmark, saveBookmark } from '../../services/bookmarks';
 import { offlineDrill, offlineMix, unlessOffline } from './offlineSets';
-import { generateQuestionsAI } from '../../services/geminiApi';
 import { TOS as fallbackTOS } from '../../config/constants';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useStore } from '../../store/useStore';
@@ -280,6 +279,7 @@ export const useReviewSession = (currentUser, isOnline) => {
                 const targetTopic = picked.length > 0
                     ? picked[Math.floor(Math.random() * picked.length)]
                     : (topics[Math.floor(Math.random() * topics.length)] || 'General');
+                const { generateQuestionsAI } = await import('../../services/geminiApi');
                 freshData = await generateQuestionsAI(aiSubject, targetTopic, false);
 
                 // AI questions have no DB id, so their attempts were silently

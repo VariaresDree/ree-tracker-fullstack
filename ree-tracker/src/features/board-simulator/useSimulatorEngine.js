@@ -1,7 +1,6 @@
 // src/features/board-simulator/useSimulatorEngine.js
 import { isMultiTopic } from '../syllabus/topicPick';
 import { useState, useEffect, useRef } from 'react';
-import { generateQuestionsAI } from '../../services/geminiApi';
 import {
   fetchVaultQuestions,
   finalizeExamSession, syncTelemetryBatch, getAnalyticsProfile,
@@ -35,7 +34,8 @@ const confidenceFor = (answer, picked) => (answer != null ? (picked || 'UNRATED'
 import toast from 'react-hot-toast';
 import { confidenceField } from '../../utils/confidence';
 
-export const useSimulatorEngine = (currentUser, isOnline) => {
+// `screens`: loads the exam's screens (pages/BoardSimulator). The clock starts after them.
+export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {}) => {
   // Narrow, stable-reference slice — no whole-store subscription on the
   // per-answer hot path (see useEngineActionsSlice).
   const { dynamicTOS, setStats, startSession: startStoreSession, endSession: endStoreSession } = useEngineActionsSlice();
@@ -277,6 +277,7 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
           const subjectTopics = dynamicTOS[config.subject];
           if (!subjectTopics || subjectTopics.length === 0) throw new Error("TOS configuration missing.");
           
+          const { generateQuestionsAI } = await import('../../services/geminiApi');
           const aiPromises = [];
           for (let i = 0; i < Math.ceil(totalCount / 3); i++) {
               const subT = subjectTopics[Math.floor(Math.random() * subjectTopics.length)];
@@ -310,7 +311,7 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
     if (runConfig !== config) setConfig(storedConfig);
     setSession(prev => ({ ...prev, loading: true, error: '' }));
     try {
-      const built = await buildExamPool(runConfig);
+      const [built] = await Promise.all([buildExamPool(runConfig), screens?.()]);
       const { timeLimitSecs } = built;
       // This sitting's id keys the order of every question's choices: random
       // per sitting, kept through a resume (the draft holds the questions as
@@ -822,7 +823,7 @@ export const useSimulatorEngine = (currentUser, isOnline) => {
   const startMultiplayerBattle = async (battleId) => {
     setSession(prev => ({ ...prev, loading: true, error: '' }));
     try {
-      const data = await fetchMultiplayerBattle(battleId);
+      const [data] = await Promise.all([fetchMultiplayerBattle(battleId), screens?.()]);
       if (!data?.battle) throw new Error('Battle not found');
 
       const battle = data.battle;

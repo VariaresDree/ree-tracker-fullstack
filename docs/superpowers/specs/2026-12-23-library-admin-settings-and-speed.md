@@ -26,8 +26,8 @@ the live database's own counters, read only.
 | A2 | **Practice's setup screen doesn't wait for the question screen.** 199 kB → 40 kB; the rest follows while you choose | Done |
 | A3 | **One count of the bank shared by everyone** instead of one each time someone opens Lessons or picks a topic for a set | Done |
 | A4 | **Today opens at once** on the numbers this device saved, and asks for the rest together. Built this way instead of one request for all: the wait was the other requests starting only after the dashboard answered (1.7 s), and one request would answer as slowly as its slowest part. Timed with a made-up slow server: target 1.8 s → under 0.1 s, what to do next 2.7 s → 1.8 s | S |
-| A5 | **Mock board** the same way as Practice: 233 kB before the setup shows, printing included | S |
-| A6 | **Room in the first download:** 98.7% of its limit is used. Find 30 kB that can load later | S |
+| A5 | **Mock board** the same way as Practice. Built: setup loads 87 kB, from 706 kB (the maths renderer, the exam, the battle connection, the AI and the print code came with it) | S |
+| A6 | **Room in the first download.** Built: 96.3% of its limit, from 99.7%. Parts of `components/ui` nobody uses at the start load with the page that does | S |
 
 ## B. Library
 

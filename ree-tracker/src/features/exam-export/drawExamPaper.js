@@ -17,6 +17,7 @@
 //     5 hours for the mixed paper, the board's pace per item for a custom one.
 // Each set shows every question's choices in its own order (presentOptions,
 // keyed by a fresh sitting key), and the key's letters follow that order.
+import { AI_SOURCE_MESSAGE } from './messages';
 import { isMultiTopic, topicsLabel } from '../syllabus/topicPick';
 import {
   PRC_EXAM_FORMAT, DEFAULT_SYLLABUS_WEIGHTS, apportionItems, boardPaceSeconds, matchOption,
@@ -41,7 +42,6 @@ export class ExportError extends Error {
   }
 }
 
-export const AI_SOURCE_MESSAGE = "AI questions are written for each sitting, so they can't be printed. Choose Question bank to print a paper.";
 export const EMPTY_MESSAGE = 'No questions match these settings yet.';
 
 /** Board order: Part I, II, III of a mixed paper. */

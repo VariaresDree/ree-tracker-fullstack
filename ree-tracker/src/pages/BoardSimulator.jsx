@@ -1,13 +1,11 @@
 // src/pages/BoardSimulator.jsx
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useSimulatorEngine } from '../features/board-simulator/useSimulatorEngine';
 import { useBattleSocket } from '../hooks/useBattleSocket';
 import SimulatorConfig from '../features/board-simulator/SimulatorConfig';
-import SimulatorActive from '../features/board-simulator/SimulatorActive';
-import SimulatorDiagnostics from '../features/board-simulator/SimulatorDiagnostics';
 import { FullBoardBreak, FullBoardResults } from '../features/board-simulator/FullBoardScreens';
 import {
   FULL_BOARD_SECTIONS, loadFullBoard, startFullBoard, clearFullBoard, sectionConfig,
@@ -16,7 +14,7 @@ import { hideExamSession } from '../services/dbQueries';
 import MainLayout from '../layouts/MainLayout';
 import ExamLayout from '../layouts/ExamLayout';
 import PomodoroOwner from '../components/PomodoroOwner';
-import { Card, Button, Page, StatusPill } from '../components/ui';
+import { Card, Button, Page, Skeleton, StatusPill } from '../components/ui';
 import { Layers } from '../components/ui/icons';
 import { retakeConfig } from '../features/exams/review/retake';
 import { formatClock } from '../utils/time';
@@ -25,14 +23,26 @@ import { toDisplaySubject } from '@ree/shared';
 import { getAnalyticsProfile } from '../services/dbQueries';
 import { useStore } from '../store/useStore';
 import { normalizeMicroTopics } from '../services/analyticsSync';
+import { warmUp } from '../services/chunkRecovery';
+import { lazy } from '../utils/lazyWithRetry';
+
+const loadScreens = () => import('../features/board-simulator/examScreens');
+const SimulatorActive = lazy(() => loadScreens().then((m) => ({ default: m.SimulatorActive })));
+const SimulatorDiagnostics = lazy(() => loadScreens().then((m) => ({ default: m.SimulatorDiagnostics })));
+const ENGINE = { screens: () => warmUp(loadScreens) };
 
 const formatTimerMinutes = (s) => formatClock(s, { pad: true });
 
 export default function BoardSimulator() {
   const { currentUser } = useAuth();
   const isOnline = useNetworkStatus();
-  const engine = useSimulatorEngine(currentUser, isOnline);
+  const engine = useSimulatorEngine(currentUser, isOnline, ENGINE);
 
+  // Setup is up first, and the exam's screens follow while it's being read.
+  useEffect(() => {
+    const t = setTimeout(ENGINE.screens, 300);
+    return () => clearTimeout(t);
+  }, []);
 
   // Full PRC board (features/board-simulator/fullBoard): three sections on one
   // server session, results withheld until the last. `board` is the between-
@@ -126,10 +136,11 @@ export default function BoardSimulator() {
 
   // Resume from Exams › Assigned (a set's card, or "Resume that one"): the
   // saved timed sitting on this device, then the state is cleared.
+  const [resuming, setResuming] = useState(() => !!location.state?.resumeDraft && engine.hasSavedSession);
   useEffect(() => {
     if (!location.state?.resumeDraft) return;
     navigate(location.pathname, { replace: true, state: null });
-    if (engine.hasSavedSession) engine.resumeSimulation();
+    if (engine.hasSavedSession) ENGINE.screens().then(engine.resumeSimulation).finally(() => setResuming(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
@@ -316,7 +327,8 @@ export default function BoardSimulator() {
 
       {showBoardResult && board && <FullBoardResults board={board} />}
 
-      {showSetup && (
+      {showSetup && resuming && <Skeleton className="h-96" />}
+      {showSetup && !resuming && (
         <SimulatorConfig
             initialProfile={searchParams.get('profile')}
             onStartFullBoard={beginFullBoard}
@@ -329,7 +341,7 @@ export default function BoardSimulator() {
       )}
 
       {engine.session.isFinished && !showBoardBreak && (
-        <SimulatorDiagnostics
+        <Suspense fallback={<Skeleton className="h-64" />}><SimulatorDiagnostics
             onExit={showBoardResult ? leaveBoardResults : undefined}
             headingLevel={showBoardResult ? 2 : 1}
             session={engine.session}
@@ -337,17 +349,17 @@ export default function BoardSimulator() {
             isBattle={!!activeBattleId}
             submitPending={!!activeBattleId && battleSubmitPending}
             onCheckResults={activeBattleId ? rejoinBattle : undefined}
-        />
+        /></Suspense>
       )}
 
       {(engine.session.isActive || engine.session.isFinished) && !showBoardBreak && (
-        <SimulatorActive
+        <Suspense fallback={<Skeleton className="h-96" />}><SimulatorActive
           engine={engine}
           formatTime={formatTimerMinutes}
           onExitReview={exitReview}
           onLeave={() => navigate('/exams?tab=assigned')}
           isOnline={isOnline}
-        />
+        /></Suspense>
       )}
     </Page>
   );

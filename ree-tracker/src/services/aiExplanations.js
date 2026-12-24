@@ -11,7 +11,6 @@
 // simulator and Bookmarks swallowed the 403 and never saved anything. An AI
 // explanation is never written over the official solution now; admins curate
 // those in Admin › Explanation review.
-import { generateMasterExplanation } from './geminiApi';
 import { readUserCache, writeUserCache } from './userCache';
 import { fnv1a } from '../utils/contentHash';
 
@@ -50,6 +49,7 @@ export async function saveExplanation(uid, key, text) {
 
 /** Asks the model for a fresh explanation. Throws when none can be had. */
 export async function requestExplanation(question) {
+  const { generateMasterExplanation } = await import('./geminiApi');
   const text = await generateMasterExplanation(question);
   if (typeof text !== 'string' || !text.trim()) throw new Error('Empty AI explanation');
   return text;
