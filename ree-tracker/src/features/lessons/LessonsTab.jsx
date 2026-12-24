@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SYLLABUS_SUBJECTS } from '@ree/shared';
-import { Card, Grid, IconChip, ProgressIndicator, StatusPill } from '../../components/ui';
+import { Card, Grid, IconChip, ProgressIndicator, SectionHeader, StatusPill } from '../../components/ui';
 import { ChevronRight, Sigma, Wrench, Zap } from '../../components/ui/icons';
 import { useStore } from '../../store/useStore';
 import { useSubtopics } from '../syllabus/useSubtopics';
@@ -122,13 +122,12 @@ export default function LessonsTab() {
 
   return (
     <div className="flex flex-col gap-5 animate-in fade-in">
-      {!topic && <h2 className="sr-only">Lessons</h2>}
+      {!topic && <SectionHeader title="Lessons" description="Every topic of the board exam, subtopic by subtopic: the key ideas, a worked example, the traps." />}
       {/* A topic's page carries the trail in its reading column, so they line up. */}
-      {!topic && <Trail items={trail} />}
+      {!topic && trail.length > 1 && <Trail items={trail} />}
 
       {!subject && (
         <>
-          <p className="text-sm text-muted2 max-w-prose">Every topic of the board exam, subtopic by subtopic: what it's about, the key ideas, a worked example, the traps, and its formula cards and drills.</p>
           <Grid as="ul" kind="cards" gap="sm" aria-label="Subjects">
             {SYLLABUS_SUBJECTS.map((s) => {
               const list = tos[s] || [];

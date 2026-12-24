@@ -82,14 +82,14 @@ describe('Shared quizzes', () => {
     server.list = [];
     renderTab();
     await waitFor(() => expect(apiRequest).toHaveBeenCalled());
-    await screen.findByText('No quizzes yet');
+    await screen.findByText(/^No quizzes yet/);
     expect(screen.queryByText('Shared quizzes')).toBeNull();
   });
 
   it('shows nothing before the server has the route', async () => {
     server.listError = Object.assign(new Error('Not found.'), { status: 404 });
     renderTab();
-    await screen.findByText('No quizzes yet');
+    await screen.findByText(/^No quizzes yet/);
     await waitFor(() => expect(apiRequest).toHaveBeenCalled());
     expect(screen.queryByText(/Shared quizzes/)).toBeNull();
   });

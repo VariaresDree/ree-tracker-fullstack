@@ -64,7 +64,7 @@ describe('Your reports', () => {
   it('none yet, and offline', async () => {
     apiRequest.mockResolvedValueOnce({ items: [] });
     const { unmount } = render(<YourReports />);
-    expect(await screen.findByText(/You haven’t reported a question/)).toBeInTheDocument();
+    expect(await screen.findByText('No reports yet')).toBeInTheDocument();
     unmount();
     apiRequest.mockRejectedValueOnce(new Error('[OFFLINE]'));
     render(<YourReports />);

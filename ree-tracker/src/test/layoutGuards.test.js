@@ -55,6 +55,57 @@ describe('layout standard', () => {
       'features/account/SecuritySettings.jsx': 'a form',
     })).toEqual([]);
   });
+
+  // Headings had been set by hand in six sizes and weights for the same job.
+  it('a heading takes one of the set: .text-h1/h2/h3, or the group label', () => {
+    const allow = [
+      /^components\/ui\//, // Card's and Modal's own titles
+      /^features\/lessons\//, // reading pages, set larger
+      /^features\/paper-sets\/print\//, /^pages\/PrintFormulas/, // paper
+      /^features\/conversion\/ConvertDrill/, // the question being asked
+    ];
+    const onTheSet = /\btext-h[123]\b|\bsr-only\b|\btext-eyebrow\b|\btext-display\b|\btext-sm font-semibold text-muted2\b/;
+    const found = files.filter((f) => !allow.some((a) => a.test(rel(f)))).flatMap((f) => {
+      const src = fs.readFileSync(f, 'utf8');
+      return [...src.matchAll(/<h[1-3]\b(?:[^>{]|\{[^}]*\})*>/g)]
+        .filter((m) => !onTheSet.test(m[0]))
+        .map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}`);
+    });
+    expect(found).toEqual([]);
+  });
+
+  // Eight Library sections opened eight ways. The Question bank isn't here: it
+  // opens on its overview card, as the owner asked.
+  it.each([
+    'pages/Library.jsx', // Formula cards
+    'features/lessons/LessonsTab.jsx',
+    'features/materials/CloudVaultTab.jsx',
+    'features/links/LinksTab.jsx',
+    'features/my-files/MyFilesTab.jsx',
+    'features/quiz-launcher/QuizLauncherTab.jsx',
+    'features/conversion/ConversionTab.jsx',
+    'features/notebook/NotebookTab.jsx',
+    'features/vault/BookmarkVaultTab.jsx',
+    'pages/admin/Admin.jsx', // Formula cards
+    'features/analytics/ExplanationReview.jsx',
+    'features/admin/syllabus/SyllabusAdmin.jsx',
+    'features/admin/learners/LearnersPanel.jsx',
+    'features/assigned-exams/admin/AssignedExamsAdmin.jsx',
+    'features/admin/ai/AiStatusPanel.jsx',
+    'features/admin/health/AppHealthPanel.jsx',
+  ])('%s opens with a <SectionHeader>', (file) => {
+    expect(fs.readFileSync(path.join(SRC, file), 'utf8')).toMatch(/<SectionHeader\b/);
+  });
+
+  it('a filled button is <Button>', () => {
+    const found = files.filter((f) => !rel(f).startsWith('components/ui/')).flatMap((f) => {
+      const src = fs.readFileSync(f, 'utf8');
+      return [...src.matchAll(/<button\b(?:[^>{]|=>|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)]
+        .filter((m) => /(?<![\w:-])bg-(\[var\(--accent\)\]|accent)(?![\w/])/.test(m[0]))
+        .map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}`);
+    });
+    expect(found).toEqual([]);
+  });
 });
 
 // A screen's hero is <Card variant="hero">: the accent wash, the elevation

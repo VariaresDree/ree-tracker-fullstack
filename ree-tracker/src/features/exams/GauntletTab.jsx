@@ -57,7 +57,7 @@ function TierRung({ tier, state, current, cooldown, totalAnswered, offline, onSt
   const content = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h3 className={`text-sm font-semibold ${isPassed || current ? 'text-textMain' : 'text-muted2'}`}>
+        <h3 className={`text-h3 ${isPassed || current ? 'text-textMain' : 'text-muted2'}`}>
           Tier {tier.level}: {tier.name}
         </h3>
         {isPassed && <StatusPill tone="success">Cleared</StatusPill>}
@@ -104,7 +104,7 @@ function BoardTile({ tier, state, primary, cooldown, onStart }) {
   return (
     <Card variant="inset" className="p-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 min-w-0">
       <div className="min-w-0 flex flex-col gap-1">
-        <h3 className={`text-sm font-semibold ${isUnlocked ? 'text-textMain' : 'text-muted2'}`}>{tier.subject}</h3>
+        <h3 className={`text-h3 ${isUnlocked ? 'text-textMain' : 'text-muted2'}`}>{tier.subject}</h3>
         <p className="text-xs text-muted2 tabular-nums">{formatLimit(tier.timeLimitSecs)}</p>
         {isCleared && <StatusPill tone="success" className="self-start">Cleared</StatusPill>}
       </div>

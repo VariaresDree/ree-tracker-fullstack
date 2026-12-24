@@ -279,7 +279,7 @@ export default function BookmarkVaultTab({ currentUser, isOnline }) {
         divider
         title="Bookmarks"
         description="Questions you saved. Open one for its answer, or practise them as a session."
-        actions={(
+        actions={bookmarks.length > 0 && (
           <>
             <span className="text-xs text-muted2 tabular-nums">
               {isFiltered ? `${filtered.length} of ${bookmarks.length}` : `${bookmarks.length} saved`}

@@ -368,7 +368,7 @@ function SetStatus({ status, onBack }) {
   const [title, body] = SET_STATUS_COPY[status] || SET_STATUS_COPY.error;
   return (
     <Card padding="md" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold text-textMain">{title}</h2>
+      <h2 className="text-h2 text-textMain">{title}</h2>
       <p className="text-sm text-muted2">{body}</p>
       <div className="flex flex-wrap gap-2">
         <Button onClick={onBack}>Back</Button>
@@ -422,7 +422,7 @@ export default function Scanner({ setId, badId = false }) {
           Back
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-base font-semibold text-textMain">Scan answer sheets</h1>
+          <h1 className="text-h3 text-textMain">Scan answer sheets</h1>
           {set && (
             <p className="text-xs text-muted2 [overflow-wrap:anywhere]">
               {`${set.label} \u00B7 ${set.title} \u00B7 `}

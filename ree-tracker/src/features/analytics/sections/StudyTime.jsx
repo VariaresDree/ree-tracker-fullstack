@@ -149,7 +149,7 @@ export default function StudyTime() {
               You studied for <strong className="font-semibold text-textMain">{formatMinutes(windowSecs / 60)}</strong> on <strong className="font-semibold text-textMain">{activeDays} of the last 14 days</strong>.
             </p>
             <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-muted2">Minutes per day</h3>
+              <h3 className="text-sm font-semibold text-muted2">Minutes per day</h3>
               {/* All 14 days, oldest first, today last. */}
               <DayColumns days={window14} average={Math.round(windowSecs / 60 / activeDays)} />
             </div>

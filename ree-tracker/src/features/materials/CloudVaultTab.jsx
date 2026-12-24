@@ -16,7 +16,7 @@
 // YouTube plays, and any other website opens in the browser.
 import React, { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useFileManager } from './useFileManager';
-import { Badge, Button, Card, EmptyState, FormField, Grid, IconChip, Input, Modal, Select, Skeleton, StickyToolbar } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, FormField, Grid, IconChip, Input, Modal, SectionHeader, Select, Skeleton, StickyToolbar } from '../../components/ui';
 import { FolderOpen, FolderInput, FileAudio, FileImage, FileText, FileType, FileUp, Globe, Pencil, Plus, SquareCheck, Video, Trash2, Eye, EyeOff, ExternalLink, Search, TriangleAlert, CloudOff } from '../../components/ui/icons';
 import { hiddenBy, forLearner } from './handoutVisibility';
 import { lazy } from '../../utils/lazyWithRetry';
@@ -306,16 +306,15 @@ export default function CloudVaultTab({ currentUser, isAdmin, onViewMaterial, op
 
       <div className="flex flex-wrap justify-between items-end border-b border-border2 pb-6 gap-4">
         <div className="min-w-0 flex-1 basis-72">
-          {/* The tab already says "Handouts"; the heading stays for screen
-              readers' heading list. */}
-          <h2 ref={headingRef} tabIndex={-1} className="sr-only">Handouts</h2>
-          <p className="text-sm text-muted2">
-            {managing
+          <SectionHeader
+            title="Handouts"
+            headingRef={headingRef}
+            description={managing
               ? 'Upload and organize handouts. Hide a folder or file to keep it here without learners seeing it.'
               : isAdmin
                 ? 'You’re viewing the handouts as a learner sees them: hidden folders and files are left out.'
-                : 'Open a folder, then tap a file to read it.'}
-          </p>
+                : 'What your reviewer shares. Open a folder, then tap a file to read it.'}
+          />
           {managing && hiddenCount > 0 && (
             <p className="text-xs text-muted2 mt-1 inline-flex items-center gap-1.5">
               <EyeOff size={12} strokeWidth={1.75} aria-hidden="true" /> {plural(hiddenCount, 'item')} hidden from learners

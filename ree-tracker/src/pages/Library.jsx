@@ -17,7 +17,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import useTabParam from '../hooks/useTabParam';
-import { Page, PageHeader, Tabs, TabPanel, Skeleton } from '../components/ui';
+import { Page, PageHeader, Tabs, TabPanel, Skeleton, SectionHeader } from '../components/ui';
 import ErrorBoundary from '../components/ErrorBoundary';
 import LibraryHome from '../features/library-home/LibraryHome';
 import { ALL, TABS } from '../features/library-home/sections';
@@ -121,11 +121,7 @@ export default function Library() {
 
       {tab === 'formulas' && (
         <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col gap-4">
-          {/* The tab and the location trail below already say "Formula cards":
-              no visible title repeating them. The heading stays for screen
-              readers' heading list, and the topic headings of the quick
-              sheet (h3) sit under it. */}
-          <h2 className="sr-only">Formula cards</h2>
+          <SectionHeader title="Formula cards" description="Every formula, constant and definition by topic, to look up or drill." />
           <ErrorBoundary name="Formula cards"><Suspense fallback={<TabFallback />}><ReferenceBrowser
             // A new deep link opens afresh, even with Formula cards already open.
             key={deepLink.topic ? `${deepLink.subject}|${deepLink.topic}` : deepLink.search || 'browse'}

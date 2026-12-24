@@ -6,7 +6,7 @@
 // boundary. Starting opens a sheet in ?quiz=<id>, so Back closes it.
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, IconChip, Modal } from '../../components/ui';
+import { Button, Card, IconChip, Modal, SectionHeader } from '../../components/ui';
 import { CheckCircle2, CircleAlert, Clock, Download, FileText, Lock, Play, Trash2 } from '../../components/ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { canDownloadFiles, downloadBlob } from '../exam-export/deliver';
@@ -125,14 +125,7 @@ export default function QuizLauncherTab({ shared = null }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        {/* The tab already says "Quizzes"; the heading stays for
-            screen readers' heading list. */}
-        <h2 className="sr-only">Quizzes</h2>
-        <p className="text-sm text-muted2">
-          Your own quiz files, saved on this device. Take each one as practice or as an exam.
-        </p>
-      </div>
+      <SectionHeader title="Quizzes" description="Your own quiz files, saved on this device. Take each one as practice or as an exam." />
 
       <QuizFilePicker compact={!loaded || entries.length > 0} onFilesSelected={(files) => addQuizFiles(uid, files)} />
 
@@ -146,7 +139,7 @@ export default function QuizLauncherTab({ shared = null }) {
           </ul>
         </div>
       ) : loaded && (
-        <EmptyState compact icon={FileText} title="No quizzes yet" description="Add a .quiz or .caq file and it stays here, ready to take offline." />
+        <p className="text-sm text-muted2">No quizzes yet. One you add stays here, ready to take offline.</p>
       )}
 
       {shared}

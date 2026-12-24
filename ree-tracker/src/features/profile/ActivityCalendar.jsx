@@ -21,7 +21,7 @@ function Weeks({ activityCalendar, today }) {
   return (
     <div className="flex flex-col gap-4 min-w-0">
       <div>
-        <h3 className="text-sm font-semibold text-textMain">Days studied each week</h3>
+        <h3 className="text-h3 text-textMain">Days studied each week</h3>
         <p className="mt-1 text-sm text-muted2">You studied on <strong className="font-semibold text-textMain tabular-nums">{studied} of {days} days</strong>{best > 0 && <>. Your best week had <strong className="font-semibold text-textMain tabular-nums">{best}</strong></>}.</p>
       </div>
       <div aria-hidden="true">
@@ -118,7 +118,7 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
           <Button variant="ghost" size="icon" className="touch-target" onClick={prevMonth} aria-label="Previous month">
             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
           </Button>
-          <h3 className="text-sm font-semibold text-textMain">{monthName}</h3>
+          <h3 className="text-h3 text-textMain">{monthName}</h3>
           <Button variant="ghost" size="icon" className="touch-target" onClick={nextMonth} disabled={atCurrentMonth} aria-label="Next month">
             <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
           </Button>

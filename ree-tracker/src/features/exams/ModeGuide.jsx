@@ -33,7 +33,7 @@ function ModeList({ start, here, onGo }) {
               <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-[var(--accent-text)]" />
               <span className="flex flex-col gap-1 min-w-0">
                 <span className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-textMain">{m.name}</h3>
+                  <h3 className="text-h3 text-textMain">{m.name}</h3>
                   {isStart && <Badge tone="velocity">Start here</Badge>}
                   {isHere && <Badge>You’re here</Badge>}
                 </span>

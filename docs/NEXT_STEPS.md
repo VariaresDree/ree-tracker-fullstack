@@ -58,8 +58,8 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 measured on every screen. Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Phase 3,
-[Library's front page](superpowers/specs/2026-12-24-library-front-page-design.md), is built; the same top and smaller empty screens (B3, B5)
-go with the look phase below.
+[Library's front page](superpowers/specs/2026-12-24-library-front-page-design.md), is live (#474); the same top and smaller empty screens (B3, B5)
+are phase 5 below.
 
 **Approved, and under way:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
 with its [art direction](design/rewards/README.md). Phase 1,
@@ -67,8 +67,8 @@ with its [art direction](design/rewards/README.md). Phase 1,
 [your profile page, with frames, banners and titles](superpowers/specs/2026-12-24-profile-page-and-rewards-design.md), is live (#477). Phase 3,
 [where others see them, the new-badge card and badges the reviewer gives](superpowers/specs/2026-12-24-rewards-shown-design.md), is live (#478).
 Six more banners and nine more pictures are live too (#479). Phase 4,
-[backgrounds, card styles and themes](superpowers/specs/2026-12-24-app-look-design.md), is built. Then one set of titles, buttons and empty
-screens (E5, with B3 and B5 of the list above).
+[backgrounds, card styles and themes](superpowers/specs/2026-12-24-app-look-design.md), is live (#480). Phase 5,
+[one set of titles, buttons and empty screens](superpowers/specs/2026-12-24-one-set-design.md) (B3 and B5 above too), is built.
 
 ## Owner's list
 

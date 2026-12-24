@@ -218,7 +218,7 @@ export default function CardsPanel({ live, retired, debt, dynamicTOS, onEdit, on
           <p className="text-eyebrow">{plural(count, show === 'retired' ? 'retired card' : 'card')}{show === 'fix' ? ' to fix' : ''}{subject !== 'All' ? ` in ${subject}` : ''}</p>
           {sort === 'syllabus' ? sections.map((sec) => (
             <section key={sec.subject} aria-label={sec.subject} className="flex flex-col gap-2">
-              <h3 className="text-fluid-base font-bold text-textMain">
+              <h3 className="text-h3 text-textMain">
                 {sec.subject}{sec.topics > 0 && ` · ${sec.covered} of ${sec.topics} topics have cards`}
               </h3>
               {sec.rows.map((g) => {

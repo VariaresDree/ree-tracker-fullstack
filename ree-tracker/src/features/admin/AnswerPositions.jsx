@@ -178,7 +178,7 @@ export default function AnswerPositions() {
     <Card as="section" elevated padding="md" className="flex flex-col gap-4" aria-labelledby="answer-positions-title">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1 min-w-0">
-          <h3 id="answer-positions-title" className="text-base font-semibold text-textMain flex items-center gap-2">
+          <h3 id="answer-positions-title" className="text-h3 text-textMain flex items-center gap-2">
             <ListChecks size={16} strokeWidth={1.75} aria-hidden="true" /> Answer positions
           </h3>
           <p className="text-xs text-muted2 max-w-prose">

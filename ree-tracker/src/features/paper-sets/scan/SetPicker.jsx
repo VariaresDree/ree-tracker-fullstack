@@ -55,7 +55,7 @@ export default function SetPicker({ who, cameraStatus, attachVideo, startCamera,
   const list = sets || [];
   return (
     <section className="flex flex-col gap-3" aria-labelledby="ree-pick-title">
-      <h2 id="ree-pick-title" className="text-lg font-semibold text-textMain">Which paper set?</h2>
+      <h2 id="ree-pick-title" className="text-h2 text-textMain">Which paper set?</h2>
       {qr && (
         <div className="flex flex-col gap-2">
           <div className="ree-scan-frame ree-scan-frame-qr" aria-hidden="true">

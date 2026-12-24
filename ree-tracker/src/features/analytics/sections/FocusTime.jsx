@@ -47,7 +47,7 @@ export default function FocusTime() {
                 <p className="text-sm text-muted2">
                   <strong className="font-semibold text-textMain">{formatMinutes(total14)}</strong> of focus on <strong className="font-semibold text-textMain">{activeDays} of the last 14 days</strong>.
                 </p>
-                <h3 className="text-xs font-medium text-muted2">Focus minutes per day, last 14 days</h3>
+                <h3 className="text-sm font-semibold text-muted2">Focus minutes per day, last 14 days</h3>
                 <DayColumns days={days} average={Math.round(total14 / activeDays)} />
               </div>
             )}

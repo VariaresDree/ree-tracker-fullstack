@@ -329,8 +329,8 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
     return (
       <EmptyState
         icon={Sparkles}
-        title="The formula cards are being rebuilt"
-        description="Flashcards appear here as newly generated content passes review. If you're offline, connect once to download them."
+        title="No formula cards on this device yet"
+        description="Connect once and they’ll be here, offline too."
       />
     );
   }
@@ -378,7 +378,7 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
         </p>
       )}
 
-      {!isSearching && <Breadcrumb items={breadcrumbItems} onNavigate={navigateBreadcrumb} />}
+      {!isSearching && breadcrumbItems.length > 1 && <Breadcrumb items={breadcrumbItems} onNavigate={navigateBreadcrumb} />}
 
       {drilling ? (
         <Suspense fallback={<SheetFallback />}>

@@ -21,7 +21,7 @@ describe('ExplanationReview', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading review queue…');
 
     resolve([]);
-    expect(await screen.findByText('No pending explanations to review')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waiting for review')).toBeInTheDocument();
     fetchPendingExplanations.mockResolvedValueOnce([]);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(fetchPendingExplanations).toHaveBeenCalledTimes(2);

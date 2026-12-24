@@ -115,7 +115,7 @@ export default function RevisionQueue() {
   return (
     <section aria-labelledby="card-rewrites" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3 flex-wrap border border-border bg-surface2/40 rounded-[var(--radius-default)] px-4 py-3">
-        <h3 id="card-rewrites" className="text-sm text-muted2 font-normal">
+        <h3 id="card-rewrites" className="text-sm font-semibold text-muted2">
           <span className="font-bold text-textMain">{plural(items.length, 'rewrite')}</span> of live cards. Each card keeps what it says now until you approve.
         </h3>
         <Button size="sm" tone="success" onClick={approveAll} loading={busy === 'all'} disabled={!!busy}>Approve all {items.length}</Button>
