@@ -360,7 +360,7 @@ every feature add, change, or removal, not on a schedule.
     - **Library overview:**
       - The question-count figures and the per-subject topic lists are inset wells.
       - A topic list is as tall as it needs, up to 280px. It was a fixed 280px box.
-    - **Explanation review:** the queue loads as skeleton cards (it was a spinner). Its title, what it's for and **Refresh** stay on top in every state (`ExplanationReview.test.jsx`).
+    - **Explanation review:** the queue loads as skeleton cards (it was a spinner). Its title, what it's for and **Refresh** stay on top, also when nothing is waiting or it couldn't load; offline it used to load for good (`ExplanationReview.test.jsx`).
     - **Formula-card admin:** card rows are Cards, and source rows are inset wells.
   - **Learners no longer see the AI/PDF ingestion tools**; the server's contribution review gate is unchanged.
   - `routes/AdminRoute.jsx` waits for the role (`roleResolved` in `contexts/AuthContext.jsx`), so a real admin opening `/admin` on a cold start isn't bounced. A learner is sent home, and nobody is bounced while offline. The server stays the real gate, and every tab is lazy, so learners never download it.
@@ -581,7 +581,7 @@ every feature add, change, or removal, not on a schedule.
   - **Page title:** `.text-h1` (Fraunces, 1.5–1.875 rem, balanced lines), from `PageHeader`.
   - **Section on the page:** `.text-h2` (Fraunces, 1.25–1.5 rem), from `SectionHeader`: its title, one line on what it's for, and its main button on the right (under them on a phone). Every section in Library and Admin opens with it (2026-12-24), except the Question bank, which opens on its overview. Hero cards' titles (Today's "Where you stand", the Gauntlet) use it too.
   - **Card title:** `CardTitle` (an h2): `text-base`, or `size="lg"` for a card standing alone at the top of a section (Account's sections, Join and Host a battle, the study calendar and plan). About twenty hand-styled card h2s (results, battles, weak signals, the placement prompt, first-run card) now use it.
-  - **Group inside a card:** `.text-h3`, 15 px semibold. A list's group label is the one other style (14 px semibold, muted). `layoutGuards.test.js` fails on a heading set any other way; lesson pages, print sheets and the conversion drill's question keep their own.
+  - **Group inside a card:** `.text-h3`, 15 px semibold. A list's group label is the one other style (14 px semibold, muted). `layoutGuards.test.js` fails on a heading without one of them, or with a second size or weight beside it; lesson pages, print sheets and the conversion drill's question keep their own.
   - **Empty screens** (`EmptyState`) are short: one thing said, with at most one button, never one already on the screen. Where a drop zone is the way to start (My files, Quizzes), it's the empty screen, with one line under it.
   - **Small labels:** the `text-micro` size (11 px) is a theme token, replacing the arbitrary `text-[11px]` in 35 files. `layoutGuards.test.js` keeps it that way.
   - **Figures line up as they change:** `tabular-nums` on the quiz results score, battle history scores, the study plan's days badge, the focus timer's minute inputs, and every chart axis.
@@ -702,7 +702,7 @@ every feature add, change, or removal, not on a schedule.
 - [x] **Readable text and shorter pages** (2026-11): nothing in the app is under 12 px (`text-micro` and `text-eyebrow` were 10-12 px). Form labels are sentence case in the body font (`text-label`), and `text-eyebrow` is left for a section's heading. The hub pages lose the subtitles their tabs already said.
   - **Exams › Mock board:** one lead card and three small tiles, where the whole tile is the way in. It was a lead plus three cards, each with its own badge, paragraph and button, under an intro line.
   - **Progress › Overview with no answers:** one card that says what will be here, with **Start practising** and **Take the placement test**, instead of 0%, 0, 0.0 s and empty charts.
-  - **Library › Formula cards:** search, kind and **Drill** in one row, with no intro (Random topic and Print weak formulas moved into Drill, 2026-11-19). Topics with no cards are named in a line, not folded.
+  - **Library › Formula cards:** search, kind and **Drill** in one row, under its title (Random topic and Print weak formulas moved into Drill, 2026-11-19). Topics with no cards are named in a line, not folded.
   - **Progress › Confidence and Habits with no answers:** the same one card (`features/progress/NothingYet.jsx`), not empty sections. Confidence keeps your own topic ratings against your answers, and Habits keeps focus time, because both work before any answer.
   - **Exams › Past sittings with none yet:** one invitation to take a mock board, not 0, 0% and 0 of 0 above two empty panels. Outside scores stay.
   - **Account:** the jump links are one row that scrolls sideways and stays in view, marking the section you jumped to. Theme tiles are three across on a phone, with swatches and a name, and the description on hover. Tighter section cards.

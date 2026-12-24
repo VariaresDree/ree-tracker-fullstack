@@ -121,7 +121,7 @@ export default function Library() {
 
       {tab === 'formulas' && (
         <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col gap-4">
-          <SectionHeader title="Formula cards" description="Every formula, constant and definition by topic, to look up or drill." />
+          <SectionHeader title="Formula cards" description="Every formula and constant by topic, to look up or drill." />
           <ErrorBoundary name="Formula cards"><Suspense fallback={<TabFallback />}><ReferenceBrowser
             // A new deep link opens afresh, even with Formula cards already open.
             key={deepLink.topic ? `${deepLink.subject}|${deepLink.topic}` : deepLink.search || 'browse'}

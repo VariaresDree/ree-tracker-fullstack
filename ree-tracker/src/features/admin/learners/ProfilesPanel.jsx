@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import Avatar from '../../../components/Avatar';
 import { apiRequest } from '../../../services/dbQueries';
-import { Button, Panel, Skeleton } from '../../../components/ui';
+import { Button, Panel, SectionHeader, Skeleton } from '../../../components/ui';
 
 const REASON = { picture: 'picture', name: 'name', words: 'bio or school' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
@@ -87,17 +87,19 @@ export default function ProfilesPanel() {
   const onDone = (uid, left) => setItems((all) => all.flatMap((p) => (p.uid !== uid ? [p] : left ? [left] : [])));
 
   return (
-    <Panel title="Profiles">
-      <p className="text-sm text-muted2 mb-1">Learners’ photos show as soon as they’re posted. Take one down here.</p>
-      {failed && !items ? (
-        <div className="flex flex-wrap items-center gap-3 pt-3"><p className="text-sm text-muted2">Couldn’t load the profiles.</p><Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>
-      ) : !items ? (
-        <Skeleton className="h-16 mt-3" />
-      ) : items.length === 0 ? (
-        <p className="text-sm text-textMain pt-3">No photos posted, and nothing reported.</p>
-      ) : (
-        <ul className="flex flex-col">{items.map((p) => <Row key={p.uid} profile={p} onDone={onDone} />)}</ul>
-      )}
-    </Panel>
+    <div className="flex flex-col gap-4">
+      <SectionHeader title="Profiles" description="Learners’ photos show as soon as they’re posted. Take one down here." />
+      <Panel>
+        {failed && !items ? (
+          <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted2">Couldn’t load the profiles.</p><Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>
+        ) : !items ? (
+          <Skeleton className="h-16" />
+        ) : items.length === 0 ? (
+          <p className="text-sm text-textMain">No photos posted, and nothing reported.</p>
+        ) : (
+          <ul className="flex flex-col">{items.map((p) => <Row key={p.uid} profile={p} onDone={onDone} />)}</ul>
+        )}
+      </Panel>
+    </div>
   );
 }

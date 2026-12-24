@@ -330,7 +330,8 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
       <EmptyState
         icon={Sparkles}
         title="No formula cards on this device yet"
-        description="Connect once and they’ll be here, offline too."
+        description="They need a connection the first time. After that they work offline."
+        action={<Button size="sm" variant="secondary" onClick={reload}>Try again</Button>}
       />
     );
   }

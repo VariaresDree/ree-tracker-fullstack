@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { fetchPendingExplanations, updateExplanationStatus, bulkApproveExplanations } from '../../services/dbQueries';
 import { Button, Card, EmptyState, Modal, SectionHeader, Skeleton } from '../../components/ui';
-import { Check, CheckCircle2, X } from '../../components/ui/icons';
+import { Check, CheckCircle2, TriangleAlert, X } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
 import ExplanationBody from '../quiz/ExplanationBody';
 import toast from 'react-hot-toast';
@@ -22,31 +22,26 @@ const StatusBadge = ({ status }) => {
 export default function ExplanationReview() {
     const [questions, setQuestions] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
     const [expandedId, setExpandedId] = useState(null);
     const [processing, setProcessing] = useState(null);
     // "Accept All" batch approval (confirmation-gated, server-reconciled).
     const [showBulkConfirm, setShowBulkConfirm] = useState(false);
     const [isBulkApproving, setIsBulkApproving] = useState(false);
 
+    // Offline, the request answers null rather than failing.
+    const show = (data) => { setFailed(!data); if (data) setQuestions(data.items || []); setLoading(false); };
+
     // Reload (after a batch approve). The first load is the effect below,
     // which sets state only in the request's callbacks.
     const loadPending = async () => {
         setLoading(true);
-        try {
-            const data = await fetchPendingExplanations();
-            setQuestions(data.items || []);
-        } catch {
-            toast.error('Failed to load pending explanations');
-        }
-        setLoading(false);
+        show(await fetchPendingExplanations().catch(() => null));
     };
 
     useEffect(() => {
         let live = true;
-        fetchPendingExplanations().then(
-            (data) => { if (live) { setQuestions(data.items || []); setLoading(false); } },
-            () => { if (live) { toast.error('Failed to load pending explanations'); setLoading(false); } },
-        );
+        fetchPendingExplanations().catch(() => null).then((data) => { if (live) show(data); });
         return () => { live = false; };
     }, []);
 
@@ -105,6 +100,15 @@ export default function ExplanationReview() {
         );
     }
 
+    if (failed) {
+        return (
+            <div className="flex flex-col gap-4">
+                {header(refresh)}
+                <EmptyState icon={TriangleAlert} title="Couldn’t load the explanations" description="Check your connection, then refresh." />
+            </div>
+        );
+    }
+
     if (questions.length === 0) {
         return (
             <div className="flex flex-col gap-4">
@@ -142,9 +146,8 @@ export default function ExplanationReview() {
                 }
             >
                 <p className="text-sm text-muted2">
-                    Each approved explanation becomes the canonical solution users see for that
-                    question. The queue shows up to 50 at a time — refresh afterwards to load any
-                    remaining backlog. Every approval is logged.
+                    This marks them as checked; learners see them already. The list shows up to 50 at
+                    a time, so refresh afterwards for the rest. Every approval is logged.
                 </p>
             </Modal>
 

@@ -68,7 +68,8 @@ describe('layout standard', () => {
     const found = files.filter((f) => !allow.some((a) => a.test(rel(f)))).flatMap((f) => {
       const src = fs.readFileSync(f, 'utf8');
       return [...src.matchAll(/<h[1-3]\b(?:[^>{]|\{[^}]*\})*>/g)]
-        .filter((m) => !onTheSet.test(m[0]))
+        // A second size or weight beside the style is a heading set by hand again.
+        .filter((m) => !onTheSet.test(m[0]) || (/\btext-h[123]\b/.test(m[0]) && /\btext-(xs|sm|base|lg|xl|\dxl|fluid-)|\bfont-(light|normal|medium|semibold|bold|extrabold|black)\b/.test(m[0])))
         .map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}`);
     });
     expect(found).toEqual([]);
@@ -90,10 +91,12 @@ describe('layout standard', () => {
     'features/analytics/ExplanationReview.jsx',
     'features/admin/syllabus/SyllabusAdmin.jsx',
     'features/admin/learners/LearnersPanel.jsx',
+    'features/admin/learners/ProfilesPanel.jsx',
+    'features/admin/learners/BadgesPanel.jsx',
     'features/assigned-exams/admin/AssignedExamsAdmin.jsx',
     'features/admin/ai/AiStatusPanel.jsx',
     'features/admin/health/AppHealthPanel.jsx',
-  ])('%s opens with a <SectionHeader>', (file) => {
+  ])('%s has its <SectionHeader>', (file) => {
     expect(fs.readFileSync(path.join(SRC, file), 'utf8')).toMatch(/<SectionHeader\b/);
   });
 
