@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
-import { ART, BANNERS, FRAMES } from '@ree/shared/rewards';
+import { ART, BANNERS, FRAMES, startingBanner } from '@ree/shared/rewards';
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me', displayName: 'Rey' } }) }));
 const lists = {};
@@ -52,7 +52,7 @@ describe('your profile page', () => {
     expect(screen.getByText('Reviewee')).toBeInTheDocument();
     expect(screen.getByText('#4 overall')).toBeInTheDocument();
     expect(screen.getByText('Board exam in April 2027')).toBeInTheDocument();
-    expect(container.querySelector('img[src="/rewards/banners/grid.svg"]')).not.toBeNull();
+    expect(container.querySelector(`img[src="/rewards/banners/${startingBanner('me')}.svg"]`)).not.toBeNull();
     const frames = screen.getByRole('group', { name: 'Frame' });
     expect(within(frames).getAllByRole('radio')).toHaveLength(FRAMES.length + 1);
     expect(within(frames).getByRole('radio', { name: 'No frame' })).toBeChecked();
@@ -83,6 +83,7 @@ describe('your profile page', () => {
   });
 
   it('going back to what was saved leaves nothing to save', () => {
+    lists.myProfile = { value: { ...CARD, banner: 'grid' }, status: 'ready' };
     show();
     kind('Banner');
     fireEvent.click(screen.getByRole('radio', { name: 'Waves' }));

@@ -123,7 +123,7 @@ describe('PUT /api/user/profile', () => {
 });
 
 describe('looksFor', () => {
-    const PLAIN = { avatar: null, frame: null, banner: null, badge: null };
+    const PLAIN = { avatar: null, frame: null, banner: null, title: null, badge: null, badges: [] };
 
     it('reads each learner once, and never breaks the list it’s for', async () => {
         const findMany = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([{ id: 'a', avatar: 'pic:cat' }]);
@@ -138,13 +138,13 @@ describe('looksFor', () => {
         expect(got.get('c')).toEqual(PLAIN);
     });
 
-    it('gives the first badge on display, at the level held', async () => {
+    it('gives the title and the badges on display, at the levels held, the first one on its own for older apps', async () => {
         const badges = [{ badge: 'ee', level: 1 }, { badge: 'ee', level: 2 }, { badge: 'pass-mark', level: 1 }];
         vi.spyOn(prisma.user, 'findMany').mockResolvedValue([
-            { id: 'a', frame: 'parol-2', banner: 'waves', shownBadges: ['ee', 'battles'], badges }, { id: 'b', shownBadges: [], badges }, { id: 'c', shownBadges: ['battles'], badges },
+            { id: 'a', frame: 'parol-2', banner: 'waves', title: 'mender', shownBadges: ['ee', 'battles', 'pass-mark'], badges }, { id: 'b', shownBadges: [], badges }, { id: 'c', shownBadges: ['battles'], badges },
         ]);
         const got = await looksFor(['a', 'b', 'c']);
-        expect(got.get('a')).toEqual({ avatar: null, frame: 'parol-2', banner: 'waves', badge: { id: 'ee', level: 2 } });
+        expect(got.get('a')).toEqual({ avatar: null, frame: 'parol-2', banner: 'waves', title: 'mender', badge: { id: 'ee', level: 2 }, badges: [{ id: 'ee', level: 2 }, { id: 'pass-mark', level: 1 }] });
         expect([got.get('b').badge, got.get('c').badge]).toEqual([null, null]); // not on display, or no longer held
     });
 

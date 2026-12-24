@@ -55,7 +55,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 10 | **Split the largest files:** `useSimulatorEngine.js` (1,004 lines), `battleLifecycle.js` (971) | Safer changes; learners see nothing. Before battle nights would be a good time for the second | M |
 
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
-measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are built. Left: item 10 below.
+measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). Left: item 10 below.
  Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Phase 3,
@@ -70,7 +70,7 @@ with its [art direction](design/rewards/README.md). Phase 1,
 Six more banners and nine more pictures are live too (#479). Phase 4,
 [backgrounds, card styles and themes](superpowers/specs/2026-12-24-app-look-design.md), is live (#480). Phase 5,
 [one set of titles, buttons and empty screens](superpowers/specs/2026-12-24-one-set-design.md) (B3 and B5 above too), is live (#481).
-The plan is complete.
+The plan is complete. After it, [Leaderboard namecards](superpowers/specs/2026-12-25-leaderboard-namecards-design.md): every row wears its learner's banner.
 
 ## Owner's list
 

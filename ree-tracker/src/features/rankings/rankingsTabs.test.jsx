@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { startingBanner } from '@ree/shared/rewards';
 
 const api = { fetchOverall: vi.fn(), fetchPeriod: vi.fn() };
 vi.mock('./rankingsApi', () => ({ fetchOverall: (...a) => api.fetchOverall(...a), fetchPeriod: (...a) => api.fetchPeriod(...a) }));
@@ -145,12 +146,15 @@ describe('OverallTab', () => {
   });
 
   it('shows pictures and what they wear on the podium, in the rows, and in the card a tap opens', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl', banner: 'waves' }), item(4, 'd', { avatar: 'pic:cat', frame: 'laurel-2', badge: { id: 'ee', level: 2 } })] }));
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl', banner: 'waves' }), item(4, 'd', { avatar: 'pic:cat', frame: 'laurel-2', banner: 'terraces', title: 'mender', badges: [{ id: 'ee', level: 2 }, { id: 'esas', level: 1 }] }), item(5, 'old', { badge: { id: 'ee', level: 1 } })] }));
     ui(<OverallTab />);
     await screen.findByText('Name a');
     const drawn = (name) => [...li(name).querySelectorAll('img')].map((i) => i.getAttribute('src'));
     expect(drawn('Name a')).toEqual(['/rewards/banners/waves.svg', '/avatars/owl.svg']);
-    expect(drawn('Name d')).toEqual(['/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/badges/ee-2.svg']);
+    expect(drawn('Name d')).toEqual(['/rewards/banners/terraces.svg', '/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/badges/ee-2.svg', '/rewards/badges/esas-1.svg']);
+    expect(li('Name d')).toHaveTextContent('Mender of mistakes');
+    // A server from before 2026-12-25 sends one badge; someone who never picked a banner has a starting one.
+    expect(drawn('Name old')).toEqual([`/rewards/banners/${startingBanner('old')}.svg`, '/rewards/badges/ee-1.svg']);
     apiRequest.mockResolvedValue({ avatar: 'pic:cat', bio: 'Hi all', school: null, examMonth: null, rank: 4 });
     await userEvent.click(within(li('Name d')).getByRole('button'));
     const card = within(screen.getByRole('dialog', { name: 'Name d' }));
@@ -169,6 +173,14 @@ describe('OverallTab', () => {
     await screen.findByText('Name me');
     expect(li('Name me')).toHaveAttribute('data-podium', '1');
     expect(within(li('Name me')).getByText('You')).toBeInTheDocument();
+  });
+
+  it('your standing wears your banner, even when your row isn’t on the page', async () => {
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a')], me: { ...overallReply().me, banner: 'breakwater', frame: 'parol-1' } }));
+    const { container } = ui(<OverallTab />);
+    await screen.findByText('Name a');
+    const drawn = [...container.querySelector('[aria-label="Your standing"]').querySelectorAll('img')].map((i) => i.getAttribute('src'));
+    expect(drawn).toEqual(['/rewards/banners/breakwater.svg', '/rewards/frames/parol-1.svg']);
   });
 
   it('reports presence and shows your standing', async () => {
@@ -245,7 +257,7 @@ describe('Today\u2019s list', () => {
 describe('RankRow', () => {
   it('says who is online in words, before the row\u2019s details', () => {
     render(<ul><RankRow rank={5} name="Ann" main="50" presence="online" detail="82% accuracy" /><RankRow rank={6} name="Bo" main="40" presence="today" /><RankRow rank={7} name="Cy" main="30" presence={null} /></ul>);
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Online · 82% accuracy');
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Online·82% accuracy');
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Active today');
     expect(screen.getAllByRole('listitem')[2]).not.toHaveTextContent(/online|active/i);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);

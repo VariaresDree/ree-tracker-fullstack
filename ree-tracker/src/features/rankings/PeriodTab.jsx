@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, EmptyState } from '../../components/ui';
 import { Trophy } from '../../components/ui/icons';
 import { fetchPeriod } from './rankingsApi';
+import { lookIn } from './constants';
 import StandingCard from './StandingCard';
 import RankList from './RankList';
 import useRankingsLoad from './useRankingsLoad';
@@ -39,10 +40,7 @@ export default function PeriodTab({ period, onPresence }) {
     uid: r.uid,
     rank: r.rank,
     name: r.displayName,
-    avatar: r.avatar,
-    frame: r.frame,
-    banner: r.banner,
-    badge: r.badge,
+    ...lookIn(r),
     main: r.right,
     unit: 'right',
     detail: period === 'week' ? `${r.accuracy}% accuracy · ${days(r.days)}` : `${r.accuracy}% accuracy`,

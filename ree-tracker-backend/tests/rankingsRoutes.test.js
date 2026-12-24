@@ -49,6 +49,9 @@ const entry = (rank, extra = {}) => ({
     globalStreak: rank * 2, activeDays: 10 + rank, questionsAnswered: 300 + rank, accuracy: 0.6234, ...extra,
 });
 
+// Someone who wears nothing yet.
+const PLAIN = { avatar: null, frame: null, banner: null, title: null, badge: null, badges: [] };
+
 describe('GET /overall', () => {
     const setup = ({ mine = null, rows = [entry(1), entry(2), entry(3)], total = 3, rank = null } = {}) => {
         vi.spyOn(prisma.leaderboardEntry, 'findFirst').mockResolvedValue({ snapshotAt: SNAP });
@@ -84,7 +87,7 @@ describe('GET /overall', () => {
         expect(res.status).toBe(200);
         const [a, b] = res.body.items;
         expect(a).toEqual({
-            rank: 1, uid: 'u1', displayName: 'User 1', avatar: null, frame: null, banner: null, badge: null, score: 99, // (3.9+4)/8 = 98.75%
+            rank: 1, uid: 'u1', displayName: 'User 1', avatar: null, frame: null, banner: null, title: null, badge: null, badges: [], score: 99, // (3.9+4)/8 = 98.75%
             // Cautious subject values, toPercent(theta - se): (1-0.2+4)/8, (0-0.2+4)/8.
             subjects: { Mathematics: 60, ESAS: 48, EE: 'few' }, change: 2, presence: 'online',
             streak: 2, studiedToday: true, activeDays: 11, answered: 301, accuracy: 62,
@@ -95,6 +98,7 @@ describe('GET /overall', () => {
         expect(prisma.activityLog.findMany.mock.calls[0][0].where).toMatchObject({ userId: { in: ['u1', 'u2'] } });
         expect(res.body.presence).toEqual({ online: 2, today: 5 });
         expect(res.body.me).toEqual({
+            ...PLAIN,
             rank: 2, of: 3, topPercent: 67, gapToNext: 4, change: -1, score: 95, provisional: false, needed: null,
         });
         expect(res.body.stale).toBeFalsy();
@@ -111,7 +115,7 @@ describe('GET /overall', () => {
         const res = await get('/overall');
         expect(res.body.me).toMatchObject({ rank: null, provisional: true, needed: 40, of: 3 });
         expect(res.body.provisional).toEqual([
-            { uid: 'p1', displayName: 'Pat', avatar: null, frame: null, banner: null, badge: null, items: 80, needed: 20, presence: null },
+            { uid: 'p1', displayName: 'Pat', avatar: null, frame: null, banner: null, title: null, badge: null, badges: [], items: 80, needed: 20, presence: null },
             expect.objectContaining({ uid: 'p2', items: 5, needed: 95 }),
         ]);
         const where = prisma.rankScore.findMany.mock.calls[0][0].where;
@@ -187,7 +191,7 @@ describe('GET /overall on the live path (stale snapshot)', () => {
         expect(leaderboardService.noteLeaderboardDemand).toHaveBeenCalled();
         const [a, b, c] = res.body.items;
         expect(a).toEqual({
-            rank: 1, uid: 'a', displayName: 'A', avatar: null, frame: null, banner: null, badge: null, score: 65, subjects: { Mathematics: 60, ESAS: 48, EE: 35 },
+            rank: 1, uid: 'a', displayName: 'A', avatar: null, frame: null, banner: null, title: null, badge: null, badges: [], score: 65, subjects: { Mathematics: 60, ESAS: 48, EE: 35 },
             change: 2, presence: null, streak: 4, studiedToday: true, activeDays: 9, answered: 40, accuracy: 75,
         });
         expect(b).toMatchObject({ rank: 2, change: 0, streak: 3, studiedToday: false, activeDays: 0, answered: 0, accuracy: 0 });
@@ -197,6 +201,7 @@ describe('GET /overall on the live path (stale snapshot)', () => {
         expect(prisma.rankSnapshot.findMany.mock.calls[0][0].where).toEqual({ weekStart: '2026-12-14', userId: { in: ['a', 'b', 'c'] } });
         // #4 of 40: (0.4+4)/8 = 55 against (0.1+4)/8 = 51 is 4 behind; #2 on Monday, so down 2.
         expect(res.body.me).toEqual({
+            ...PLAIN,
             rank: 4, of: 40, topPercent: 10, gapToNext: 4, change: -2, score: 51, provisional: false, needed: null,
         });
         expect(res.body.nextCursor).toBeNull();
@@ -245,7 +250,7 @@ describe('GET /week', () => {
         expect(res.body.items.map((i) => [i.rank, i.uid])).toEqual([[1, UID], [2, 'a'], [3, 'b'], [4, 'c'], [5, 'guesser']]);
         expect(res.body.items[1]).toMatchObject({ right: 25, answers: 30, accuracy: 83, days: 2, presence: null });
         expect(res.body.items[1]).not.toHaveProperty('showPresence');
-        expect(res.body.me).toEqual({ rank: 1, of: 5, right: 40, answers: 80, gapToNext: null });
+        expect(res.body.me).toEqual({ ...PLAIN, rank: 1, of: 5, right: 40, answers: 80, gapToNext: null });
         expect(res.body.presence).toEqual({ online: 2, today: 5 });
         // Monday 2026-12-14 00:00 Manila.
         expect(q.mock.calls[0].flat().some((v) => v instanceof Date && v.toISOString() === '2026-12-13T16:00:00.000Z')).toBe(true);
@@ -267,7 +272,7 @@ describe('GET /week', () => {
         vi.spyOn(prisma, '$queryRaw').mockResolvedValue([...many, row(UID, 60, 300)]);
         const res = await get('/week');
         expect(res.body.items).toHaveLength(100);
-        expect(res.body.me).toEqual({ rank: 121, of: 121, right: 60, answers: 300, gapToNext: 21 });
+        expect(res.body.me).toEqual({ ...PLAIN, rank: 121, of: 121, right: 60, answers: 300, gapToNext: 21 });
     });
 });
 
@@ -280,7 +285,7 @@ describe('GET /today', () => {
         // 2026-12-16 08:00 Manila, so since 2026-12-16 00:00 Manila.
         expect(q.mock.calls[1].flat().some((v) => v instanceof Date && v.toISOString() === '2026-12-15T16:00:00.000Z')).toBe(true);
         expect(res.body.items).toHaveLength(1);
-        expect(res.body.me).toEqual({ rank: null, of: 1, right: 0, answers: 0, gapToNext: null });
+        expect(res.body.me).toEqual({ ...PLAIN, rank: null, of: 1, right: 0, answers: 0, gapToNext: null });
     });
 
     it('leaves out a learner who turned presence off, except from their own list; This week keeps them', async () => {

@@ -1,17 +1,17 @@
 // The top of a profile: banner, framed picture, title and the badges on display. Your own page
 // and the card others open both use it. `look` is null until it is known, so the
 // starting banner doesn't flash before the one they picked; `frame` is the list's, until then.
-import { BANNERS, LEVELS, TITLES } from '@ree/shared/rewards';
+import { LEVELS, startingBanner, TITLES } from '@ree/shared/rewards';
 import { cn } from '../../components/ui';
 import BadgeArt from '../achievements/BadgeArt';
 import FramedAvatar from './FramedAvatar';
 
-export default function ProfileHeader({ name, heading, avatar, frame, look, badges = [], children, className }) {
+export default function ProfileHeader({ uid, name, heading, avatar, frame, look, badges = [], children, className }) {
   const title = look && (TITLES.find((t) => t.id === look.title) ?? TITLES[0]);
   return (
     <div className={cn('flex flex-col min-w-0', className)}>
       <div className="aspect-[16/5] bg-surface2 overflow-hidden rounded-[var(--radius-default)]">
-        {look && <img src={`/rewards/banners/${look.banner ?? BANNERS[0].id}.svg`} alt="" width="640" height="200" draggable="false" className="size-full object-cover" />}
+        {look && <img src={`/rewards/banners/${look.banner ?? startingBanner(uid)}.svg`} alt="" width="640" height="200" draggable="false" className="size-full object-cover" />}
       </div>
       <div className="flex gap-3 px-1">
         <FramedAvatar name={name} avatar={avatar} frame={look ? look.frame : frame} className="size-32 -mt-12" ringed />

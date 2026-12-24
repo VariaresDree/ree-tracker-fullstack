@@ -20,9 +20,10 @@ const FRAMES = [
     ...grown('parol', 'Parol', 'battle-nights'),
 ];
 
-/** Behind the profile. The first is everyone's until they pick. */
+/** Behind the profile and on the Leaderboard. Those with no `needs` are everyone's. */
 const BANNERS = [
     { id: 'grid', label: 'Grid' }, { id: 'waves', label: 'Waves' }, { id: 'circuit', label: 'Circuit' }, { id: 'stars', label: 'Stars' },
+    { id: 'windmills', label: 'Wind on the shore' }, { id: 'bridge', label: 'The long bridge' }, { id: 'chalkboard', label: 'Left on the board' }, { id: 'field-lines', label: 'Field lines' },
     { id: 'terraces', label: 'Morning on the terraces', needs: needs('days-studied') },
     { id: 'floating-laboratory', label: 'The floating laboratory', needs: needs('esas') },
     { id: 'observatory', label: 'The observatory', needs: needs('mathematics', 2) },
@@ -34,6 +35,11 @@ const BANNERS = [
     { id: 'breakwater', label: 'The breakwater', needs: needs('esas', 2) },
     { id: 'clockwork-orchard', label: 'The clockwork orchard', needs: needs('esas', 3) },
 ];
+
+// Until someone picks a banner, their id gives them one of these, the same everywhere, so a list
+// isn't one picture over and over. Adding or moving one here changes whose is whose.
+const STARTERS = ['grid', 'waves', 'circuit', 'stars', 'windmills', 'bridge', 'chalkboard', 'field-lines'];
+const startingBanner = (uid) => STARTERS[[...String(uid ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % STARTERS.length];
 
 /** Pictures drawn in the rewards' style: `art:<id>` in User.avatar, beside the plain ones (profile.js). */
 const ART = [
@@ -80,4 +86,4 @@ function badgesNeeded({ avatar, frame, banner, title, shownBadges }) {
     return [...picks.map((x) => x && x.needs).filter(Boolean), ...(shownBadges || []).map((id) => needs(id))];
 }
 
-module.exports = { LEVELS, FRAMES, BANNERS, ART, TITLES, SHOWN_MAX, isArt, isPick, badgesNeeded };
+module.exports = { LEVELS, FRAMES, BANNERS, startingBanner, ART, TITLES, SHOWN_MAX, isArt, isPick, badgesNeeded };
