@@ -9,8 +9,8 @@ import { rowChips, rowPills } from './rowFacts';
 // One set in a learner's card (Exams › Assigned), in two lines: its name with
 // its status beside it, then small facts (items, time). The action button
 // stretches over the whole row, so a tap anywhere starts the set; the Review
-// last try link stays above it. Only the card's next set to take gets the
-// filled button, so a card never shows a stack of equal purple bars. A shut
+// last try link stays above it. Only the list's first set to take gets the
+// filled button (`primary`, its card's), so none competes with it. A shut
 // set has no button, so nothing on its row is tappable.
 
 // Stretches the button's hit area over the row (the article is `relative`).
@@ -22,7 +22,7 @@ import { rowChips, rowPills } from './rowFacts';
 // z-10`, as Review last try has.
 const STRETCH = "cursor-pointer after:absolute after:inset-0 after:cursor-pointer after:content-[''] active:!transform-none hover:!filter-none";
 
-export default function SetRow({ exam, practice, next, fresh, saved, onStart }) {
+export default function SetRow({ exam, practice, next, primary, fresh, saved, onStart }) {
   const navigate = useNavigate();
   const resuming = saved?.assignedExamId === exam.id;
   const practised = practisedLine(exam.practised, exam.itemCount);
@@ -62,14 +62,15 @@ export default function SetRow({ exam, practice, next, fresh, saved, onStart }) 
         )}
         {when && <p className={shut ? 'text-sm text-textMain' : 'text-sm text-muted2'}>{when}</p>}
         {!shut && resuming && (
-          <Button size="sm" onClick={() => navigate('/simulator', { state: RESUME })} className={`self-start ${STRETCH}`} aria-label={`Resume: ${exam.title}`}>
+          // Quiet: the same Resume leads the page (AssignedExamsTab).
+          <Button size="sm" variant="secondary" onClick={() => navigate('/simulator', { state: RESUME })} className={`self-start ${STRETCH}`} aria-label={`Resume: ${exam.title}`}>
             <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> Resume
           </Button>
         )}
         {!shut && !resuming && (
           <Button
             size="sm"
-            variant={next ? 'primary' : 'secondary'}
+            variant={next && primary ? 'primary' : 'secondary'}
             onClick={() => onStart(exam)}
             className={`self-start ${STRETCH}`}
             aria-label={`${verb}: ${exam.title}`}
