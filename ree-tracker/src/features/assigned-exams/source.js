@@ -1,6 +1,6 @@
 // A set's review-center code, read off its title. Pure.
 // A code is <center letters><season><center letter>: CG2024A is Coach G 2024,
-// PSept2026L Powerline September 2026, D2026F Dreamforce, M2022V Multivector,
+// P2026L Powerline 2026, D2026F Dreamforce, M2022V Multivector,
 // U2024G Undergrounds, O2026S OpenSource. The lists show and filter by the code itself; the center's
 // name only helps Search. Sets with no code are the admin's own.
 import { setLabel } from './setLabel';
@@ -19,7 +19,7 @@ export const OWN = 'own';
 
 const CODE_RE = /^([A-Z]{1,3}?)((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6})?(\d{4})([A-Z])$/;
 
-/** The review-center code in a title ("PSept2026L"), or null. A refresher's month ("August 2024") isn't one. */
+/** The review-center code in a title ("P2026L"), or null. A refresher's month ("August 2024") isn't one. */
 export function codeOf(title) {
   const series = setLabel(title).series;
   return series && CODE_RE.test(series) ? series : null;

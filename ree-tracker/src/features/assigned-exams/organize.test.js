@@ -139,8 +139,8 @@ describe('nextSet: a test waits for its own practice problems', () => {
 
   it('offers the same name and review center’s problems first, then the test', () => {
     const cg = 'Algebra - Practice Problems (MATH) CG2024A';
-    const pl = 'Algebra - Review Problems (MATH) PSept2026L';
-    const tests = [test('Algebra - Test (MATH) CG2024A'), test('Algebra - Supplementary Problems (MATH) PSept2026L')];
+    const pl = 'Algebra - Review Problems (MATH) P2026L';
+    const tests = [test('Algebra - Test (MATH) CG2024A'), test('Algebra - Supplementary Problems (MATH) P2026L')];
     expect(next(...tests, practice(pl), practice(cg))).toBe(cg);
     expect(next(...tests, practice(pl), practice(cg, done))).toBe('Algebra - Test (MATH) CG2024A');
     expect(next(test('Algebra - Test (MATH) CG2024A', done), tests[1], practice(pl), practice(cg, done))).toBe(pl);

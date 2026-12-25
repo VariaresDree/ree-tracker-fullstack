@@ -1,7 +1,7 @@
 // A set's name, worked out from its title. Pure; no I/O.
 // Titles look like "Algebra - Test (MATH) CG2024A": topic, part, subject tag, series.
 
-// A series is a review center's code (CG2024A, PSept2026L; source.js) or the
+// A series is a review center's code (CG2024A, P2026L; source.js) or the
 // month of a board (August 2024, on the refreshers). A code may also lead the
 // title ("D2026F Quiz No.1").
 const CODE = '[A-Z]{1,3}(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6})?\\d{4}[A-Z]?'

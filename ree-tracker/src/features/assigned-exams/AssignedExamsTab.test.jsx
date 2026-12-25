@@ -498,16 +498,16 @@ describe('Exams › Assigned, set names', () => {
   it('the review center filter keeps one center’s sets, and Own sets the ones with no code', async () => {
     items = [
       ...ALG(),
-      exam({ id: 'p1', title: 'Trigonometry - Review Problems (MATH) PSept2026L', subject: 'Mathematics', topicId: 'trig' }),
+      exam({ id: 'p1', title: 'Trigonometry - Review Problems (MATH) P2026L', subject: 'Mathematics', topicId: 'trig' }),
       exam({ id: 'o1', title: 'Algebra - Topic Check (MATH)', subject: 'Mathematics', topicId: 'alg' }),
       ...['b', 'c', 'd', 'e'].map((id) => exam({ id, title: `Algebra drill ${id} (MATH) CG2024A`, subject: 'Mathematics', topicId: 'alg' })),
     ];
     open();
     expect(await screen.findByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
-    expect(screen.getByText('PSept2026L')).toBeInTheDocument();
+    expect(screen.getByText('P2026L')).toBeInTheDocument();
     const picker = screen.getByRole('combobox', { name: 'Review center' });
-    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'CG2024A · 5', 'PSept2026L · 1', 'Own sets · 1']);
-    fireEvent.change(picker, { target: { value: 'PSept2026L' } });
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['All centers · 7', 'CG2024A · 5', 'P2026L · 1', 'Own sets · 1']);
+    fireEvent.change(picker, { target: { value: 'P2026L' } });
     expect(screen.getByRole('article', { name: 'Trigonometry · Review Problems' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Algebra · Test' })).toBeNull();
     expect(screen.queryByRole('article', { name: 'Algebra · Topic Check' })).toBeNull();

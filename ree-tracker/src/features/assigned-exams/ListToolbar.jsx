@@ -3,7 +3,7 @@ import { OWN } from './source';
 
 // The top of an assigned-exam list, shared by Exams › Assigned and Admin ›
 // Assigned exams: subject tabs, By topic / By section, the review-center
-// code (CG2024A, PSept2026L, …, Own sets; shown once there are two), Search (every
+// code (CG2024A, P2026L, …, Own sets; shown once there are two), Search (every
 // subject) and the picker for one topic or section. `pickLabel(block)` words
 // each picker entry (the learner's progress, the admin's set count);
 // `children` are the page's own filters, beside the search. On a phone the
