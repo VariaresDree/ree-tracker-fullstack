@@ -22,7 +22,7 @@ export default function ItemActions({ marked, onMark, onScratchpad, onTools, rep
   const fromSheet = (fn) => () => { setSheet(false); fn(); };
   const inline = !more;
   return (
-    <div className="flex gap-1.5">
+    <div className="flex gap-0.5 sm:gap-1.5">
       {onMark && (
         <Button size="icon" variant="ghost" tone="amber" onClick={onMark} aria-pressed={!!marked} aria-label={marked ? COPY.unmark : COPY.mark} title={marked ? COPY.unmark : COPY.mark} className={marked ? '' : 'text-muted'}>
           <Pin size={16} strokeWidth={1.75} fill={marked ? 'currentColor' : 'none'} aria-hidden="true" />

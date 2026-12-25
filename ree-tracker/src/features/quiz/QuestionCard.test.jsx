@@ -136,6 +136,27 @@ describe('QuestionCard — confidence-required gate', () => {
     expect(group.className).toMatch(/confidence-nudge-0/);
   });
 
+  it('the warning goes with its question: the next one starts quiet', () => {
+    const props = { selectedOption: null, requireConfidence: true, onSelect: vi.fn() };
+    const { rerender } = render(<QuestionCard question={Q} {...props} />);
+    fireEvent.click(getOption('A'));
+    expect(screen.getByText('Pick how sure you are first')).toBeInTheDocument();
+    rerender(<QuestionCard question={{ ...Q, text: 'The question after it' }} {...props} />);
+    expect(screen.queryByText('Pick how sure you are first')).not.toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Confidence level' }).closest('fieldset')).not.toHaveAttribute('data-nudged');
+  });
+
+  // The row used to go once an answer was picked, and the choices jumped up 89 px.
+  it('a rating given first stays in place once answered, and can’t be changed', () => {
+    const { onConfidenceChange } = Harness({ requireConfidence: true, confidence: 'HIGH', state: 'reviewing', selectedOption: Q.options[1] });
+    const high = screen.getByRole('radio', { name: /^HIGH/ });
+    expect(high).toHaveAttribute('aria-checked', 'true');
+    expect(high).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: /^LOW/ }));
+    expect(onConfidenceChange).not.toHaveBeenCalled();
+    expect(screen.queryByText('(required)')).not.toBeInTheDocument();
+  });
+
   it('passes through onSelect once confidence is set, even when required', () => {
     const { onSelect } = Harness({ requireConfidence: true, confidence: 'HIGH' });
     fireEvent.click(getOption('A'));

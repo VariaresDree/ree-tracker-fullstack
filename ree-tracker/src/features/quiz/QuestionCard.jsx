@@ -86,8 +86,10 @@ export default function QuestionCard({
   // An answer tapped before a required confidence: the row lights up and says
   // what to do, and focus goes to it (2026-11-13; a red "Pick a confidence
   // level first" toast used to scold the most natural move). Counts taps, so
-  // a second tap replays the pulse.
-  const [nudges, setNudges] = useState(0);
+  // a second tap replays the pulse. Held with its question, like the roving
+  // index below: one early tap used to light the row on every question after it.
+  const [nudge, setNudge] = useState({ prompt, taps: 0 });
+  const nudges = nudge.prompt === prompt ? nudge.taps : 0;
   const confidenceRef = useRef(null);
   const nudging = requireConfidence && !confidence && nudges > 0;
 
@@ -95,14 +97,14 @@ export default function QuestionCard({
     (opt) => {
       if (isReviewing) return;
       if (requireConfidence && !confidence) {
-        setNudges((n) => n + 1);
+        setNudge((n) => ({ prompt, taps: n.prompt === prompt ? n.taps + 1 : 1 }));
         confidenceRef.current?.querySelector('[role="radio"]')?.focus({ preventScroll: false });
         onConfidenceRequiredBlocked?.();
         return;
       }
       onSelect?.(opt);
     },
-    [isReviewing, requireConfidence, confidence, onSelect, onConfidenceRequiredBlocked],
+    [isReviewing, requireConfidence, confidence, prompt, onSelect, onConfidenceRequiredBlocked],
   );
 
   // Hotkeys — opt-in so parents that manage their own keyboard (Simulator's
@@ -134,7 +136,8 @@ export default function QuestionCard({
 
   const subjectLabel = useMemo(() => {
     if (!question?.subject) return null;
-    return question.subtopic ? `${question.subject} › ${question.subtopic}` : question.subject;
+    // The zero-width space lets "Quantities/units/constants" break at its slashes.
+    return (question.subtopic ? `${question.subject} › ${question.subtopic}` : question.subject).replaceAll('/', '/\u200b');
   }, [question?.subject, question?.subtopic]);
 
   // Roving-tabindex radiogroup: only one option sits in the Tab order; Arrow/
@@ -181,8 +184,11 @@ export default function QuestionCard({
   // and the choices stay close under the question. Where a pick commits the answer
   // (requireConfidence), the rating has to come before it. A blank rating is
   // left out of calibration, so the row asks once something is picked.
+  // A rating given first stays where it is once answered: taking the row away
+  // pulled the choices up under the finger that had just picked one.
   const needsRating = !requireConfidence && selectedOption != null && !confidence;
-  const confidenceRow = showConfidence && !isReviewing && (
+  const rated = isReviewing && requireConfidence && !!confidence;
+  const confidenceRow = showConfidence && (!isReviewing || rated) && (
     <fieldset
       ref={confidenceRef}
       data-nudged={nudging ? 'true' : undefined}
@@ -191,7 +197,7 @@ export default function QuestionCard({
       <legend className="text-eyebrow mb-2 flex items-center gap-2">
         Confidence
         {/* The amber text form, opaque: a 70%-alpha amber read under 4.5:1. */}
-        {requireConfidence && !nudging && <span className="normal-case font-bold ml-1" style={{ color: 'var(--color-reeAmber-text)' }}>(required)</span>}
+        {requireConfidence && !nudging && !rated && <span className="normal-case font-bold ml-1" style={{ color: 'var(--color-reeAmber-text)' }}>(required)</span>}
         {/* Always mounted, so a screen reader hears it when it fills. */}
         <span aria-live="polite" className="normal-case font-bold ml-1" style={{ color: 'var(--accent-text)' }}>
           {nudging ? 'Pick how sure you are first' : ''}
@@ -211,13 +217,16 @@ export default function QuestionCard({
               type="button"
               role="radio"
               aria-checked={isSelected}
-              onClick={() => onConfidenceChange?.(level)}
-              className={`min-h-11 py-2 rounded-[var(--radius-default)] border text-xs font-bold uppercase tracking-wider cursor-pointer flex items-center justify-center gap-2 transition-[color,background-color,border-color] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] ${
-                isSelected
-                  ? 'bg-surface3 border-textMain text-textMain'
+              aria-disabled={rated}
+              onClick={() => { if (!rated) onConfidenceChange?.(level); }}
+              className={`min-h-11 py-2 rounded-[var(--radius-default)] border text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-[color,background-color,border-color] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] ${
+                rated
+                  ? `cursor-default ${isSelected ? 'bg-surface3 border-border text-textMain' : 'border-border2/30 text-muted2'}`
+                  : isSelected
+                  ? 'cursor-pointer bg-surface3 border-textMain text-textMain'
                   : needsRating
-                    ? 'bg-surface2/30 border-[color-mix(in_srgb,var(--color-reeAmber)_60%,transparent)] text-muted hover:text-textMain hover:bg-surface2'
-                    : 'bg-surface2/30 border-border2/50 text-muted hover:border-textMain/40 hover:text-textMain hover:bg-surface2'
+                    ? 'cursor-pointer bg-surface2/30 border-[color-mix(in_srgb,var(--color-reeAmber)_60%,transparent)] text-muted hover:text-textMain hover:bg-surface2'
+                    : 'cursor-pointer bg-surface2/30 border-border2/50 text-muted hover:border-textMain/40 hover:text-textMain hover:bg-surface2'
               }`}
             >
               {level}
@@ -239,10 +248,12 @@ export default function QuestionCard({
           so the change is what gets announced. */}
       {announce && <p role="status" className="sr-only">{announcement}</p>}
 
-      {/* Eyebrow: Item N + subject/subtopic + optional header slot */}
+      {/* Eyebrow: Item N + subject/subtopic + optional header slot. On a phone the
+          topic wraps beside the actions rather than taking a row of its own; it
+          drops above them only when they leave it no room (a mock's five). */}
       {(index != null || subjectLabel || headerSlot) && (
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap min-w-0 grow basis-24 sm:grow-0 sm:basis-auto">
             {index != null && (
               <span className="text-eyebrow bg-surface2/50 border border-border2 px-2 py-0.5 rounded-[var(--radius-sm)]">
                 Item {index + 1}
@@ -250,14 +261,14 @@ export default function QuestionCard({
             )}
             {subjectLabel && (
               <span
-                className="text-eyebrow px-3 py-1 rounded-[var(--radius-sm)] border min-w-0 max-w-full [overflow-wrap:anywhere]"
+                className="text-eyebrow px-2 sm:px-3 py-1 rounded-[var(--radius-sm)] border min-w-0 max-w-full [overflow-wrap:anywhere]"
                 style={{
                   color: 'var(--accent-signal)',
                   background: 'color-mix(in srgb, var(--accent-signal) 10%, transparent)',
                   borderColor: 'color-mix(in srgb, var(--accent-signal) 25%, transparent)',
                 }}
               >
-                {subjectLabel}
+                <span className="max-sm:font-sans max-sm:normal-case max-sm:tracking-normal max-sm:hyphens-auto">{subjectLabel}</span>
               </span>
             )}
           </div>
@@ -273,7 +284,7 @@ export default function QuestionCard({
       {requireConfidence && confidenceRow}
 
       {/* Options A–D */}
-      <div className="flex flex-col gap-2.5 sm:gap-3" role="radiogroup" aria-label="Answer choices" onKeyDown={onOptionsKeyDown}>
+      <div className="flex flex-col gap-2.5 sm:gap-3 scroll-mt-[calc(var(--sticky-top,0.75rem)+4rem)] scroll-mb-[calc(var(--bottom-bar-h,0px)+var(--fab-space,0px)+5rem)]" role="radiogroup" aria-label="Answer choices" onKeyDown={onOptionsKeyDown}>
         {options.map((opt, i) => (
           <OptionRow
             key={i}

@@ -148,9 +148,14 @@ test('a running Practice session has no serious accessibility violations, before
   await expectNoSeriousViolations(page);
 
   // Answered, with the solution open: the result, the solution panel and Next.
+  // The choices stay where they were, under the finger that picked one.
+  const choices = page.getByRole('radiogroup', { name: 'Answer choices' });
+  const top = () => choices.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
   await page.getByRole('radiogroup', { name: 'Confidence level' }).getByRole('radio').first().click();
-  await page.getByRole('radiogroup', { name: 'Answer choices' }).getByRole('radio').first().click();
+  const before = await top();
+  await choices.getByRole('radio').first().click();
   await expect(page.getByRole('heading', { level: 2, name: 'Solution' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Next$|Finish session/ })).toBeVisible();
+  expect(await top()).toBe(before);
   await expectNoSeriousViolations(page);
 });
