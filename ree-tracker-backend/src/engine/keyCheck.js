@@ -51,6 +51,14 @@ function unwrapCommands(s) {
             i = k;
             continue;
         }
+        // The index of \sqrt[5]{x}, so the root still covers its whole group.
+        const root = /^\\sqrt\s*(\[[^\]]*\])/.exec(rest);
+        if (root) {
+            const [a, j] = readArg(s, i + root[0].length);
+            out += `sqrt${root[1]}(${unwrapCommands(a)})`;
+            i = j;
+            continue;
+        }
         const one = /^\\(sqrt|bar|overline|text|mathrm|mathbf|operatorname|textrm|mbox)\b/.exec(rest);
         if (one) {
             const [a, j] = readArg(s, i + one[0].length);
@@ -137,6 +145,10 @@ const DOUBT_RE = '(.{0,80}(?:' + [
     'typo in the (?:original|problem|prompt|source|question)',
     'misprinted',
     'does not match (?:any of )?the (?:listed|given|printed|provided|available) (?:options|choices)',
+    // The key defended only by being the key (2026-12-25: 12 hits, all real).
+    'in this review (?:set|item)',
+    '(?:is keyed as|keyed here|keyed option value|closest key option)',
+    '(?:source key|marked (?:code|key|classification))',
     '(?:result|answer) is not (?:listed|among the (?:printed |listed |given )?(?:choices|options))',
     '(?:printed|listed|given) (?:choices|options) do not contain',
     'intended (?:printed )?(?:key|choice|answer)',
@@ -169,13 +181,79 @@ function sameOptionForm(s) {
         .replace(/[\s$]/g, '')
         .replace(/[{}]/g, '')
         .replace(/\\(?=[a-z])/gi, ''); // \sqrt3 → sqrt3, \pi → pi; \times and \cdot stay apart
-    // (8)/(3) → 8/3 and bold (E) → E: a bracket around one token says nothing.
-    for (let prev = ''; prev !== t;) { prev = t; t = t.replace(/\(([\w.\\]+)\)/g, '$1'); }
+    // (8)/(3) → 8/3 and bold (E) → E: a bracket around one token says nothing,
+    // unless it closes a function: (tan x)y is not tan(xy).
+    for (let prev = ''; prev !== t;) { prev = t; t = t.replace(/\((?!(?:sin|cos|tan|sec|csc|cot|ln|log|exp))([\w.\\]+)\)/g, '$1'); }
     return t.replace(/\.+$/, '');
 }
 
-/** The first two options that read the same, as [i, j], or null. */
-function duplicateOptions(options) {
+/**
+ * The number an option stands for when it is only a number written out
+ * ("$\frac{\sqrt{3}}{3}$", "2π/3", "1.5"), or null: anything with a unit, a
+ * variable or a mixed number ("1 1/2", which reads as a product) is left alone.
+ */
+function constantValue(option) {
+    const raw = String(option ?? '').replace(/\\(left|right|displaystyle)\b/g, '').replace(/\\[,;!: ]/g, ' ');
+    if (/\d\s*\\[dt]?frac|\d\s+\d|sqrt\s*\[/.test(raw)) return null;
+    const t = unwrapCommands(raw)
+        .replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/√/g, 'sqrt')
+        .replace(/\\pi\b|π/g, 'p').replace(/\\(?:cdot|times)\b|[×·]/g, '*').replace(/[−–]/g, '-')
+        .replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/[{[]/g, '(').replace(/[}\]]/g, ')')
+        .replace(/[\s$]/g, '').replace(/\.$/, '');
+    const tokens = t.match(/sqrt|p|\d+(?:\.\d+)?|\.\d+|[-+*/^()]/g) || [];
+    if (!tokens.length || tokens.join('') !== t) return null;
+    let i = 0;
+    // NaN from anything malformed runs through to the end.
+    const atom = () => {
+        const k = tokens[i];
+        i += 1;
+        if (k === 'p') return Math.PI;
+        if (k === '(') { const v = sum(); i += 1; return tokens[i - 1] === ')' ? v : NaN; }
+        if (k === 'sqrt') return Math.sqrt(atom());
+        return /^[\d.]/.test(k ?? '') ? Number(k) : NaN;
+    };
+    const power = () => { const base = atom(); if (tokens[i] !== '^') return base; i += 1; return base ** signed(power); };
+    const signed = (next) => { if (tokens[i] === '-') { i += 1; return -next(); } return next(); };
+    const product = () => {
+        let v = signed(power);
+        while (i < tokens.length && !/^[-+)]$/.test(tokens[i])) {
+            const op = tokens[i];
+            if (op === '*' || op === '/') i += 1;
+            const w = signed(power);
+            v = op === '/' ? v / w : v * w;
+        }
+        return v;
+    };
+    const sum = () => {
+        let v = product();
+        while (tokens[i] === '+' || tokens[i] === '-') { const op = tokens[i]; i += 1; const w = product(); v = op === '+' ? v + w : v - w; }
+        return v;
+    };
+    const value = sum();
+    return i === tokens.length && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * The key and another option that is the same number written another way
+ * ("$\frac{\sqrt{3}}{3}$" and "$\frac{1}{\sqrt{3}}$"), as [i, j], or null: a
+ * learner who picks the other one is marked wrong for a right answer. Two plain
+ * numbers ("1.0" and "1") don't count, nor do two wrong options.
+ */
+function equalToKey(options, answer) {
+    const key = options.indexOf(answer);
+    const v = constantValue(answer);
+    // Past 1e15 a double can't tell 10^20 - 100 from 10^20.
+    if (key < 0 || v === null || Math.abs(v) > 1e15) return null;
+    const plain = (o) => /^[\s$\d.,−–-]+$/.test(String(o));
+    const twin = options.findIndex((o, i) => {
+        const w = i === key || (plain(o) && plain(answer)) ? null : constantValue(o);
+        return w !== null && Math.abs(w - v) <= 1e-9 * Math.abs(v);
+    });
+    return twin < 0 ? null : [Math.min(key, twin), Math.max(key, twin)];
+}
+
+/** The first two options that read the same, or the key and its equal, as [i, j], or null. */
+function duplicateOptions(options, answer) {
     if (!Array.isArray(options)) return null;
     const seen = new Map();
     for (let i = 0; i < options.length; i += 1) {
@@ -183,7 +261,7 @@ function duplicateOptions(options) {
         if (seen.has(k)) return [seen.get(k), i];
         seen.set(k, i);
     }
-    return null;
+    return equalToKey(options, answer);
 }
 
 /**
@@ -211,7 +289,7 @@ function findIssues(q, picks = null) {
     if (named) out.push({ reason: 'explanation-names-other', detail: { option: named, line: answerLine(q.fixedExplanation)?.slice(0, 300) ?? null } });
     const doubt = q.doubt === undefined ? explanationDoubts(q.fixedExplanation) : q.doubt;
     if (doubt) out.push({ reason: 'explanation-doubts', detail: { line: doubt } });
-    const twins = duplicateOptions(q.options);
+    const twins = duplicateOptions(q.options, q.answer);
     if (twins) out.push({ reason: 'duplicate-options', detail: { options: twins } });
     const crowd = learnersChoseOther(picks);
     if (crowd) out.push({ reason: 'learners-chose-other', detail: crowd });
@@ -222,5 +300,5 @@ const REASONS = Object.freeze(['explanation-names-other', 'explanation-doubts', 
 
 module.exports = {
     MIN_LEARNERS, LEARNER_MARGIN, REASONS, DOUBT_RE,
-    explanationDoubts, normMath, sameOptionForm, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
+    explanationDoubts, normMath, sameOptionForm, constantValue, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
 };

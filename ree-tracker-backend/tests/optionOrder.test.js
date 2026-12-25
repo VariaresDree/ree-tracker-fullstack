@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 
 const {
     seededRng, optionKey, optionOrder, orderOptions, shuffleWithKey, answerPositions,
-    isClosingOption, isLetterReference, newSittingKey, battleQuestionOrder, battleOrderKey,
+    isClosingOption, namesOtherOptions, newSittingKey, battleQuestionOrder, battleOrderKey,
 } = require('@ree/shared');
 
 const FOUR = ['10 A', '20 A', '30 A', '40 A'];
@@ -50,15 +50,37 @@ describe('optionOrder', () => {
     it('keeps the stored order when an option names others by letter', () => {
         const options = ['Ohm', 'Watt', 'Joule', 'Both A and B'];
         expect(orderOptions(options, 'any')).toEqual(options);
-        for (const ref of ['A and C', 'A, B and C', 'Either A or D', 'B & C only', '(A) and (B)']) expect(isLetterReference(ref)).toBe(true);
-        for (const text of ['10 A and 5 V', 'A and B phases', 'Phase A']) expect(isLetterReference(text)).toBe(false);
+        for (const ref of ['A and C', 'A, B and C', 'Either A or D', 'B & C only', '(A) and (B)']) expect(namesOtherOptions(ref)).toBe(true);
+        for (const text of ['10 A and 5 V', 'A and B phases', 'Phase A']) expect(namesOtherOptions(text)).toBe(false);
         // Ordinary words that spell a letter, "or" and a letter, and lower case.
-        for (const word of ['Core', 'Bore', 'Cord', 'Ford', 'Fore', 'a, b', 'Both a and b']) expect(isLetterReference(word)).toBe(false);
-        for (const ref of ['A, B, and C', 'BOTH A AND B', 'neither B nor D', 'A,B', 'A & B']) expect(isLetterReference(ref)).toBe(true);
+        for (const word of ['Core', 'Bore', 'Cord', 'Ford', 'Fore', 'a, b', 'a and b', '$a$ and $b$', 'Projects A and C']) expect(namesOtherOptions(word)).toBe(false);
+        for (const ref of ['A, B, and C', 'BOTH A AND B', 'neither B nor D', 'A,B', 'A & B']) expect(namesOtherOptions(ref)).toBe(true);
         // A question with such a word among its choices is still shuffled.
         const transformer = ['Core', 'Winding', 'Tank', 'Bushing'];
         const keys = Array.from({ length: 12 }, (_, i) => optionOrder(transformer, `k${i}`).join());
         expect(new Set(keys).size).toBeGreaterThan(1);
+    });
+
+    it('keeps the stored order for every way of pointing at two or more others', () => {
+        for (const ref of [
+            'Both a and b', 'both (a) and (b)', '(a) and (b)', 'either of (a) and (b) above', 'Any combination of (A), (B) and (C)',
+            'Both A and B are correct', 'Options A and C', 'both of these', 'either of the above', 'in both of the above cases',
+            'both of the two units', 'Both the second and third options are correct.',
+        ]) {
+            expect(namesOtherOptions(ref), ref).toBe(true);
+            expect(orderOptions(['Ohm', ref, 'Joule', 'Watt'], 'any')).toEqual(['Ohm', ref, 'Joule', 'Watt']);
+        }
+        for (const text of ['both windings', 'Both options are equally risky', 'on the line joining A and B', 'all of the above', 'either side']) {
+            expect(namesOtherOptions(text), text).toBe(false);
+        }
+    });
+
+    it('moves every closing wording last, wherever it is stored', () => {
+        for (const last of ['any of the above', 'Any of these', 'all above', 'none of theses', 'in none of the above positions', 'none of the other choices', 'Not in the choices', 'all of them']) {
+            expect(isClosingOption(last), last).toBe(true);
+            expect(orderOptions([last, 'x', 'y', 'z'], 'k')[3]).toBe(last);
+        }
+        for (const text of ['run above synchronous speed', 'all these losses', '126 choices', 'tangent to all of them at once']) expect(isClosingOption(text), text).toBe(false);
     });
 
     it('leaves fewer than two options, and non-arrays, alone', () => {

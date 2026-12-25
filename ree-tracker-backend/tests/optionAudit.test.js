@@ -43,6 +43,7 @@ describe('auditOptions', () => {
     it('flags an option named by letter, not units or ordinary words', () => {
         expect(namesOptionByLetter('Choice (D) uses line voltage.')).toBe(true);
         expect(namesOptionByLetter('so letter A is right')).toBe(true);
+        expect(namesOptionByLetter('ASCII gives a number to the letter A; a circle with the letter F inside.')).toBe(false);
         expect(namesOptionByLetter('I = 5 (A) and C = 2 F.')).toBe(false);
         expect(namesOptionByLetter('An optional breaker; the options differ.')).toBe(false);
         expect(namesOptionByLetter(null)).toBe(false);

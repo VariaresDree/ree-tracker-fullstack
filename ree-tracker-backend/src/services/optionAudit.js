@@ -11,8 +11,8 @@
 //     matchOption) is listed as a fix, applied by fixKeys;
 //   • explanations that name an option by letter ("option B is wrong"),
 //     which stop making sense once the options are shuffled;
-//   • questions whose options name others by letter ("Both A and B"), which
-//     keep their stored order and so aren't shuffled at all;
+//   • questions with an option that points at others ("Both A and B", "either
+//     of the above"), which keep their stored order and so aren't shuffled at all;
 //   • math that won't render: a stray `$` in the text, an option or the
 //     explanation leaves the rest of it as raw LaTeX;
 //   • two identical options, where a learner can't tell which is meant.
@@ -21,15 +21,17 @@
 'use strict';
 
 const prisma = require('../config/db');
-const { answerPositions, isLetterReference, matchOption, hasUnbalancedMath } = require('@ree/shared');
+const { answerPositions, namesOtherOptions, matchOption, hasUnbalancedMath } = require('@ree/shared');
 const { buildVersionSnapshot } = require('./reviewService');
 const questionBankCache = require('./questionBankCache');
 
 const SAMPLE = 20;
-// "option B", "choice (C)", "letter D", "the answer is A". Units in brackets
-// ("5 (A)") and bare letters are left alone: too many false alarms.
+// "option B", "choice (C)", "letter D is right", "the answer is A". Units in
+// brackets ("5 (A)"), bare letters and "the letter A" on its own ("ASCII gives
+// the letter A 65") are left alone: too many false alarms.
 const LETTER_IN_TEXT = [
-    /\b(?:[Oo]ption|[Cc]hoice|[Ll]etter)\s*\(?[A-F]\)?(?![A-Za-z0-9])/,
+    /\b(?:[Oo]ption|[Cc]hoice)\s*\(?[A-F]\)?(?![A-Za-z0-9])/,
+    /\b[Ll]etter\s*\(?[A-F]\)?\s+is\s+(?:right|correct|wrong|the\s+(?:answer|key))\b/,
     /\b[Aa]nswer\s+is\s+\(?[A-F]\)?(?![A-Za-z0-9])/,
 ];
 
@@ -63,7 +65,7 @@ function auditOptions(rows) {
             const to = matchOption(q.answer, options);
             if (to !== null && keyFixes.length < SAMPLE) keyFixes.push({ id: q.id, from: q.answer, to });
         }
-        if (options.some(isLetterReference) && fixedOrder.length < SAMPLE) fixedOrder.push(q.id);
+        if (options.some(namesOtherOptions) && fixedOrder.length < SAMPLE) fixedOrder.push(q.id);
         if ([q.text, q.fixedExplanation, ...options].some(hasUnbalancedMath)) {
             brokenMathCount += 1;
             if (brokenMath.length < SAMPLE) brokenMath.push(q.id);
@@ -102,9 +104,9 @@ function auditOptions(rows) {
  *   • key not an option: exact (answer = ANY(options));
  *   • unbalanced math: exact, the same rule (drop each backslash-$, then $,
  *     and count the $ left);
- *   • letter references: an option of only the characters LETTERS_ONLY can
- *     match (A-F, brackets, "& , .", spaces, the letters of both, either,
- *     neither, only, and, or, nor), with a capital A-F;
+ *   • options pointing at others: two letters A-F joined by a comma, "&", and,
+ *     or, nor; "both", "either" or "neither" near "above", "these", "them",
+ *     "two" or "choices"; or an ordinal before "options" or "choices";
  *   • two identical options: equal once every space is removed;
  *   • an explanation naming an option: the JS patterns, ignoring case.
  * The space classes list JS's whitespace: [[:space:]] alone misses the
@@ -125,7 +127,9 @@ async function auditLiveBank() {
         WHERE q."isFlagged" = false AND (
             NOT (q."answer" = ANY(q."options"))
             OR EXISTS (SELECT 1 FROM unnest(q."options") o
-                       WHERE o ~ '[A-F]' AND o ~ '^[A-FHILNORTYabdehilnorty()&,.[:space:]\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*$')
+                       WHERE o ~* '(^|[^[:alnum:]])[a-f][^[:alnum:]]*(and|or|nor|,|&)[^[:alnum:]]*[a-f]([^[:alnum:]]|$)'
+                          OR o ~* '(both|either|neither).{0,30}(above|these|them|two|choices)'
+                          OR o ~* '(second|third|fourth|last).{0,5}(options|choices)')
             OR EXISTS (SELECT 1 FROM unnest(q."options" || ARRAY[q."text", COALESCE(q."fixedExplanation", '')]) x,
                        LATERAL (SELECT replace(replace(x, '\\$', ''), '$$', '') AS m) d
                        WHERE (length(d.m) - length(replace(d.m, '$', ''))) % 2 = 1)
