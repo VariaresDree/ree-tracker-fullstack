@@ -2,7 +2,7 @@
 // target — they had three editors (Profile, the Daily targets "Config" and the
 // planner) — plus the data actions that used to hide inside Daily targets, and
 // password reset / change, which the app never had.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const state = {
@@ -300,6 +300,24 @@ describe('Login — forgot password', () => {
         fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'rey@example.com' } });
         fireEvent.click(screen.getByRole('button', { name: /forgot password/i }));
         await waitFor(() => expect(auth.resetPassword).toHaveBeenCalledWith('rey@example.com'));
+    });
+});
+
+describe('Login — someone sent a link', () => {
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('says what the link opens, and that signing in or up goes to it', () => {
+        window.history.replaceState(null, '', '/battle-night/SUNDAY');
+        render(<Login />);
+        expect(screen.getByText('This link opens a battle night. Sign in and you’ll go straight to it.')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+        expect(screen.getByText('This link opens a battle night. Create an account and you’ll go straight to it.')).toBeInTheDocument();
+        expect(screen.getByLabelText('Display name')).toBeInTheDocument();
+    });
+
+    it('says nothing extra at the front door', () => {
+        render(<Login />);
+        expect(screen.queryByText(/This link opens/)).not.toBeInTheDocument();
     });
 });
 
