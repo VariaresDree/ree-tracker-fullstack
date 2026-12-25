@@ -54,10 +54,14 @@ export async function signInAt(page: Page, path: string, who: keyof typeof ACCOU
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/**
+ * Today has settled: its hero shows once every source that can lead has answered (until
+ * then it is a skeleton with no text). An account with no answers gets "Start here".
+ */
+export const todayReady = (page: Page) => expect(page.getByText(/^(Up next|Start here)$/)).toBeVisible({ timeout: 20_000 });
+
 /** Sign in and wait for Today (the learner unless told otherwise). */
 export async function signIn(page: Page, who: keyof typeof ACCOUNTS = 'learner') {
   await signInAt(page, '/', who);
-  // Today has settled: its "Up next" hero shows once every source that can
-  // lead has answered (until then it is a skeleton with no text).
-  await expect(page.getByText('Up next', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await todayReady(page);
 }

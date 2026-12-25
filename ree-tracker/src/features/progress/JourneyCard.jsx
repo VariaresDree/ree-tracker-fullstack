@@ -15,6 +15,7 @@ import { Card, DataTable, Panel, Sparkline } from '../../components/ui';
 import { TrendingUp } from '../../components/ui/icons';
 import { fetchForecastHistory, fetchReadinessHistory } from '../../services/dbQueries';
 import { useDeepAnalytics } from '../analytics/useDeepAnalytics';
+import { chance } from '../analytics/chance';
 import { MIN_WEEK_ANSWERS, SUBJECTS, passPoints, readinessPoints, subjectTrends, trendOf, weekLine, weekRows } from './journey';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -32,14 +33,14 @@ function changeLine(trend, { weekly }) {
   return `${trend.change > 0 ? 'Up' : 'Down'} ${by} point${by === 1 ? '' : 's'} ${since}.`;
 }
 
-function Tile({ label, trend, unit = '', weekly = false, needs }) {
+function Tile({ label, trend, unit = '', weekly = false, needs, figure = trend?.latest }) {
   return (
     <Card as="li" variant="inset" padding="sm" className="flex flex-col gap-1.5 min-w-0">
       <p className="text-eyebrow">{label}</p>
       {trend ? (
         <>
           <div className="flex items-end justify-between gap-2">
-            <p className="text-h2 text-textMain tabular-nums">{trend.latest}{unit}</p>
+            <p className="text-h2 text-textMain tabular-nums">{figure}{unit}</p>
             <Sparkline scores={trend.values} width={60} height={24} />
           </div>
           <p className="text-xs text-muted2">{changeLine(trend, { weekly })}</p>
@@ -83,7 +84,7 @@ export default function JourneyCard({ today }) {
       {line && <p className="text-sm text-textMain">{line}</p>}
       <ul className="grid grid-cols-2 @3xl:grid-cols-5 gap-3 @max-3xl:[&>:last-child]:col-span-2">
         <Tile label="Readiness" trend={readiness} needs="Shows once you have studied on a day." />
-        <Tile label="Pass chance" trend={pass} unit="%" needs="Shows after your forecast is worked out on a day." />
+        <Tile label="Pass chance" trend={pass} figure={pass ? chance(pass.latest / 100) : undefined} unit="%" needs="Shows after your forecast is worked out on a day." />
         {subjects.map((s) => (
           <Tile
             key={s.subject}

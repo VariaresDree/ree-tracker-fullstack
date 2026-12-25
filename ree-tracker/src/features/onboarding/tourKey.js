@@ -12,3 +12,6 @@ export const tourSeen = (uid) => {
 export const forgetTourSeen = (uid) => {
   try { localStorage.removeItem(tourKey(uid)); } catch { /* nothing kept */ }
 };
+
+/** "Later" to the exam date on this device: Set up your review, and Today's one-tap ask. */
+export const dateLaterKey = (uid) => `ree_firstrun_dismissed:${uid}`;

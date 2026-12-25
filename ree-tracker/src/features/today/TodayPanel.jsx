@@ -31,7 +31,8 @@ import { tourSeen } from '../onboarding/tourKey';
 import RematchInvites from '../exams/RematchInvites';
 import BoardDateFix from './BoardDateFix';
 import { isEarlyEstimate } from '../analytics/earlyEstimate';
-import { forecastPlan } from '../exams/startingPlan';
+import { chance } from '../analytics/chance';
+import { forecastPlan, NEW_LEARNER_MAX } from '../exams/startingPlan';
 
 const FirstRunTour = lazy(() => import('../onboarding/FirstRunTour'));
 const TodayNight = lazy(() => import('../battle-nights/TodayNight'));
@@ -137,7 +138,7 @@ function PassTile({ snapshot, loading, isOnline, early }) {
       {snapshot ? (
         <>
           <span className={BIG_FIGURE}>
-            {Math.round((snapshot.passProbability ?? 0) * 100)}<span className="text-lg text-muted2">%</span>
+            {chance(snapshot.passProbability)}<span className="text-lg text-muted2">%</span>
           </span>
           <span className="text-xs text-muted2">
             {projection?.projectedGWA
@@ -155,6 +156,20 @@ function PassTile({ snapshot, loading, isOnline, early }) {
       ) : (
         <span className="text-sm text-muted2">{isOnline ? 'Forecast unavailable right now.' : 'Unavailable offline.'}</span>
       )}
+    </Card>
+  );
+}
+
+// In place of both tiles for a new learner: five answers, one right, read "Pass
+// probability 2%" (2026-12-26). So few can't say, and a first day isn't a verdict.
+function ForecastLater({ answered }) {
+  const left = NEW_LEARNER_MAX - answered;
+  return (
+    <Card padding="sm" className="col-span-2 flex flex-col gap-2 min-w-0">
+      <TileTitle>Your forecast</TileTitle>
+      <p className="text-sm text-textMain">{left} more answer{left === 1 ? '' : 's'} to your readiness and chance of passing.</p>
+      <ProgressIndicator value={answered} max={NEW_LEARNER_MAX} size="sm" ariaLabel={`${answered} of ${NEW_LEARNER_MAX} answers toward your forecast`} />
+      <p className="mt-auto text-xs text-muted2">Fewer than {NEW_LEARNER_MAX} can’t say much.</p>
     </Card>
   );
 }
@@ -301,7 +316,10 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   const [tourDone, setTourDone] = useState(false);
   const placed = placement.status?.status === 'completed';
   const setUp = placed && !!stats?.examDate && hasPlan && answered > 0;
-  const showTour = fresh && !!uid && stats?.tourDoneAt === null && !tourDone && !setUp && !tourSeen(uid);
+  // Past being new, the set-up cards go: 17 of the 20 learners last here still had
+  // Getting started, some with a thousand answers (2026-12-26). The header keeps the date.
+  const isNew = answered < NEW_LEARNER_MAX;
+  const showTour = fresh && !!uid && isNew && stats?.tourDoneAt === null && !tourDone && !setUp && !tourSeen(uid);
   const early = isEarlyEstimate({ snapshot, answered });
   // One onboarding card at a time: the placement prompt, then the exam plan.
   const placementCard = !!placement.status && placement.status.status !== 'completed' && !placement.dismissed
@@ -379,18 +397,21 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
     <Suspense key="night" fallback={null}><TodayNight onUrgent={setNightOn} /></Suspense>
   );
 
-  const leadCard = settled
+  // Before a first answer Getting started is the one thing to do. An exam left
+  // unfinished on this device still leads: its clock is running.
+  const firstStep = showTour && answered === 0 && !unfinished;
+  const leadCard = firstStep ? null : settled
     ? lead && <LeadCard key="lead" action={lead} navigate={navigate} />
     : <LeadSkeleton key="lead-loading" />;
 
   const prompts = fresh && !showTour && (
     <Fragment key="prompts">
       <PlacementPrompt status={placement.status} answered={answered} dismissed={placement.dismissed} onDismiss={placement.dismiss} />
-      <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
+      <FirstRunCard uid={uid} show={isNew && !stats?.examDate && placement.settled && !placementCard} />
     </Fragment>
   );
   // Under what to do next: above it, a wrong exam date pushed Start off a small phone's screen.
-  const dateCheck = fresh && <BoardDateFix key="date" uid={uid} examDate={stats?.examDate} />;
+  const dateCheck = fresh && <BoardDateFix key="date" uid={uid} examDate={stats?.examDate} ask={!isNew} />;
   // Back after a gap, nothing stands above the easy start.
   const easyStart = actions.some((a) => a.key === 'easy');
   const order = easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard];
@@ -417,13 +438,15 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
         </Link>
       )}
 
-      <Grid kind="duo" gap="sm">
+      {answered > 0 && <Grid kind="duo" gap="sm">
+        {isNew ? <ForecastLater answered={answered} /> : <>
         <ReadinessTile readiness={readiness} trend={trend} settled={readinessSettled} isOnline={isOnline} early={early} />
         <PassTile snapshot={snapshot} loading={loading} isOnline={isOnline} early={early} />
+        </>}
         <TargetTile daily={daily} leading={settled && lead?.key === 'target'} />
-      </Grid>
+      </Grid>}
 
-      {settled && also.length > 0 && (
+      {settled && !firstStep && also.length > 0 && (
         <Card as="section" padding="md" aria-labelledby="today-also" className="flex flex-col gap-1">
           <CardTitle id="today-also">Also today</CardTitle>
           <ol className="flex flex-col divide-y divide-border">

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { signIn } from './helpers';
+import { signIn, todayReady } from './helpers';
 
 // A battle night with three real players and one late one: Today's card opens
 // the lobby, the battle starts by itself, everyone answers, and the results show
@@ -46,7 +46,7 @@ test('a battle night, from Today to the next date', async ({ browser }) => {
       await page.getByLabel(/Email address/i).fill(who.email);
       await page.getByLabel('Password', { exact: true }).fill(who.password);
       await page.getByRole('button', { name: 'Sign in' }).click();
-      await expect(page.getByText('Up next', { exact: true })).toBeVisible({ timeout: 20_000 });
+      await todayReady(page);
     }
     return page;
   };

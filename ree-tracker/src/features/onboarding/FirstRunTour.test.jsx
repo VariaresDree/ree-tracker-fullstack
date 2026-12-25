@@ -1,5 +1,5 @@
-// Getting started: three steps that tick themselves, the quickest first (10
-// questions in one tap, then the exam date with the plan in the same save,
+// Getting started: before a first answer, one thing to do (five questions). Then
+// three steps that tick themselves, the quickest first (the questions, then the exam date with the plan in the same save,
 // then the placement test, optional), the five places on request, and Skip
 // kept on the account and on this device.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -43,23 +43,37 @@ beforeEach(() => {
 });
 
 describe('Getting started', () => {
-  it('three steps, the quickest first, the placement test last and optional', () => {
+  // Three accounts in a row opened a page of three filled buttons and a date form, and answered nothing.
+  it('before a first answer: one filled button, the rest as links, no form', () => {
     renderTour();
+    expect(screen.getByRole('heading', { level: 2, name: 'Answer your first five questions' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button').filter((b) => /--btn-ink/.test(b.className)).map((b) => b.textContent)).toEqual(['Start']);
+    expect(screen.queryByLabelText('Board exam date')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Take the placement test' })).toHaveAttribute('href', '/diagnostic');
+  });
+
+  it('a placement test already taken isn’t offered again', () => {
+    renderTour({ placed: true });
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('then three steps, the quickest first, the placement test last and optional', () => {
+    renderTour({ practised: true });
     expect(screen.getByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
-    expect(screen.getByText(/^0 of 3 done/)).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '0 of 3 steps done' })).toBeInTheDocument();
+    expect(screen.getByText(/^1 of 3 done/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '1 of 3 steps done' })).toBeInTheDocument();
     const steps = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(steps.map((li) => li.querySelector('span span').textContent)).toEqual([
-      'Answer your first 10 questions', 'Set your exam date and plan', 'Take the placement test (optional)',
+      'Answer your first five questions (done)', 'Set your exam date and plan', 'Take the placement test (optional)',
     ]);
     expect(screen.getByRole('link', { name: 'Take the test' })).toHaveAttribute('href', '/diagnostic');
   });
 
-  it('the first set starts with one tap: 10 mixed questions', async () => {
+  it('the first set starts with one tap: five mixed questions', async () => {
     renderTour();
-    fireEvent.click(screen.getByRole('button', { name: /Start 10 questions/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     const preset = JSON.parse((await screen.findByText(/^practice:/)).textContent.slice('practice: '.length));
-    expect(preset).toMatchObject({ count: 10, source: 'library', studyMode: 'interleaved' });
+    expect(preset).toMatchObject({ count: 5, source: 'library', studyMode: 'interleaved' });
   });
 
   it('saving the exam date makes the plan in the same tap, from every syllabus topic', async () => {
@@ -77,7 +91,7 @@ describe('Getting started', () => {
 
   it('a date already set: only the plan is left to make', async () => {
     store.stats = { examDate: later(90) };
-    renderTour({ hasDate: true });
+    renderTour({ hasDate: true, practised: true });
     expect(screen.getByText('Make your study plan')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Make my plan' }));
     await waitFor(() => expect(generateStudyPlan).toHaveBeenCalledWith(store.stats.examDate, expect.any(Array)));
@@ -85,7 +99,7 @@ describe('Getting started', () => {
   });
 
   it('a past date is refused on the card; offline, the date waits and no plan is made', async () => {
-    renderTour();
+    renderTour({ practised: true });
     fireEvent.change(screen.getByLabelText('Board exam date'), { target: { value: '2020-01-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and make my plan' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Pick a date after today.');
@@ -102,12 +116,12 @@ describe('Getting started', () => {
     expect(screen.getByText(/^2 of 3 done/)).toBeInTheDocument();
     expect(screen.getAllByText('(done)')).toHaveLength(2);
     expect(screen.queryByRole('link', { name: 'Take the test' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Start 10 questions/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save and make my plan' })).toBeInTheDocument();
   });
 
   it('shows the five places when asked', () => {
-    renderTour();
+    renderTour({ practised: true });
     const toggle = screen.getByRole('button', { name: 'Your way around' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('link', { name: /^Library/ })).not.toBeInTheDocument();
