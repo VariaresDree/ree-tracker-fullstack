@@ -7,13 +7,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { useStore } from '../../store/useStore';
+import { useDashboardStats } from '../../hooks/useDashboardStats';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { Button, Card, CardWatermark, Grid, ProgressIndicator, Skeleton, StatusPill } from '../../components/ui';
 import { Check, Lock, Shield, Swords, Trophy } from '../../components/ui/icons';
 import { GAUNTLET_TIERS, SUBJECT_UNLOCK_LEVEL, isSubjectTier } from '../../config/examStandards';
 import { cooldownLabel, formatLimit, tierState } from './gauntletTierState';
 import SavedRunCard from './SavedRunCard';
+import StatsUnavailable from '../../components/StatsUnavailable';
 import { readSavedRuns } from './savedRuns';
 
 const tinted = (accent) => ({
@@ -122,7 +123,9 @@ function BoardTile({ tier, state, primary, cooldown, onStart }) {
 }
 
 export default function GauntletTab() {
-  const stats = useStore((s) => s.stats);
+  // Asks for the stats itself. It read what Today had saved on this device, so opened
+  // before Today ever loaded there, it stayed on its skeleton for good.
+  const { activeStats: stats, loading, unavailable, retry } = useDashboardStats();
   const navigate = useNavigate();
   const lockUntil = stats?.gauntletLockUntil;
 
@@ -152,7 +155,8 @@ export default function GauntletTab() {
 
   // Before the stats first load, the ladder would read "Level 1" with every
   // tier locked — wrong for anyone past it.
-  if (!stats) {
+  if (unavailable) return <StatsUnavailable onRetry={retry} />;
+  if (loading || !stats) {
     return (
       <div role="status" className="flex flex-col gap-4">
         <span className="sr-only">Loading the Gauntlet…</span>
