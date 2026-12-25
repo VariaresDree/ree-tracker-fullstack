@@ -46,7 +46,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | # | Improvement | Why | Size |
 |---|---|---|---|
 | 1 | **Set the first battle night** (owner): Battle nights are live (#466), and none is set yet. Exams › Battles › **Set a battle night**, then post its link in the group chat. Compare players and answers over the first four with the figures above | The biggest battle days had about twice the learners of other busy days | S |
-| 2 | **Measure the way back in and the subject balance** (both live, #463), about 2027-01-06: how many who open the app answer something (5 of 13), and EE's share (6%) | Says whether to go further or try something else | S |
+| 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), and EE's share (6%) | Says whether to go further or try something else | S |
 | 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
 | 7 | **Phase 6, moving drawings:** pilot on Algebra and Electric Circuits 1 | Approved. The largest item, so it follows the ones that bring learners in | L |
@@ -61,7 +61,11 @@ glance. The owner wants the Question bank overview on top, before the search. Ph
 [Library's front page](superpowers/specs/2026-12-24-library-front-page-design.md), is live (#474); the same top and smaller empty screens (B3, B5)
 are phase 5 below.
 
-**Approved 2026-12-25:** [five improvements from an audit](superpowers/specs/2026-12-25-five-improvements-design.md), each its own pull request.
+**Live 2026-12-26:** [five improvements from an audit](superpowers/specs/2026-12-25-five-improvements-design.md) (#490 to #494). After them,
+**from opening to answering** (#496 to #498): one first step for a new account, Getting started gone after 30 answers, the exam date in
+one tap, a shared link that says what it opens, and AI failures that name their feature. Read just before them, to compare with later
+(totals only): 17 of 36 opened the app in 14 days and 6 answered; the 3 accounts made in 30 days never answered (13 of 36 never have);
+17 of the 20 learners last here still had Getting started; 0 devices with alerts; no battle night set.
 
 **Approved, and complete:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
 with its [art direction](design/rewards/README.md). Phase 1,
@@ -85,6 +89,9 @@ The plan is complete. After it, [Leaderboard namecards](superpowers/specs/2026-1
 
 ## Still to check
 
+- **Small updates, seen live (#491):** two releases in a row after 2026-12-26 should share all but a handful of the files listed in
+  `/sw.js`. Compare the live one before and after a deploy.
+- **AI failures (#498):** a week after it is live, Admin › App health says which features fail and why. It had 238 with neither.
 - **Grouped saves, seen live:** one real practice session's answered count equals its recorded answers (#445).
 - **The difficulty scale:** measure it again once ESAS and EE have about 1,000 first tries each. Before running
   `calibrate.js`, note that the forecast and ability would read a calibrated question differently; none is calibrated yet.
