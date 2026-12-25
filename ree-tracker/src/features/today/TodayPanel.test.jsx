@@ -520,8 +520,22 @@ describe('back after a week or more', () => {
   });
 });
 
+const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe('an exam date that isn’t a board day', () => {
+  it('asks under what to do next, so Start stays on a small phone’s screen', async () => {
+    renderPanel({ readiness: null, stats: { dailyTarget: 50, examDate: '2027-04-24' } });
+    const lead = await screen.findByText('Up next');
+    expect(after(lead, screen.getByRole('region', { name: 'Check your exam date' }))).toBe(true);
+  });
+
+  it('waits for the server’s own date', async () => {
+    renderPanel({ readiness: null, fresh: false, stats: { dailyTarget: 50, examDate: '2027-04-24' } });
+    expect(screen.queryByRole('region', { name: 'Check your exam date' })).toBeNull();
+  });
+});
+
 describe('a battle night on Today', () => {
-  const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   it('sits under what to do next, and goes above it once its lobby is open', async () => {
     nightOn = false;
     const { unmount } = renderPanel({ readiness: null, stats: { dailyTarget: 50 } });

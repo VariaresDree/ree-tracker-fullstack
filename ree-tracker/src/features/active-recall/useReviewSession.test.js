@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
 vi.mock('react-hot-toast', () => {
-  const toast = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn(() => 'id') });
+  const toast = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn(), loading: vi.fn(() => 'id') });
   return { default: toast };
 });
 vi.mock('../../services/geminiApi', () => ({ generateQuestionsAI: vi.fn(), generateMasterExplanation: vi.fn() }));
@@ -707,7 +707,9 @@ describe('holding answers while practice is open', () => {
     answerOne(hook);
     await act(() => hook.result.current.endSession());
     expect(engine.releasePractice).toHaveBeenCalledWith({ refreshed: false, hold: 'hold-1' });
-    expect(toast.success).toHaveBeenCalledWith('Session saved.', expect.anything());
+    // Saved: the summary says so, and no toast covers its title.
+    expect(toast.dismiss).toHaveBeenCalledWith('id');
+    expect(toast.success).not.toHaveBeenCalled();
     expect(hook.result.current.session.isActive).toBe(false);
   });
 
