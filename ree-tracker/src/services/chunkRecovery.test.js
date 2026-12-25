@@ -65,6 +65,18 @@ describe('refreshChunk', () => {
     for (const [, options] of fetchImpl.mock.calls) expect(options).toEqual({ cache: 'reload' });
   });
 
+  it('follows the page’s import map: a built file imports others by their unchanging names', async () => {
+    const map = document.createElement('script');
+    map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports: { '/assets/v2-b.js': '/assets/v2-a.js' } });
+    document.head.append(map);
+    const fetchImpl = makeFetch();
+    await refreshChunk(LIBRARY, fetchImpl);
+    map.remove();
+    const asked = fetchImpl.mock.calls.map(([u]) => new URL(u).pathname).sort();
+    expect(asked).toEqual(['/assets/v2-Library-abc.js', '/assets/v2-a.js']);
+  });
+
   it('survives a failure anywhere in the tree, and never fetches another site', async () => {
     const fetchImpl = vi.fn(async () => { throw new Error('down'); });
     await expect(refreshChunk(LIBRARY, fetchImpl)).resolves.toBeUndefined();

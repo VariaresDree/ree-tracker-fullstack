@@ -31,12 +31,14 @@ beforeEach(() => {
   vi.stubGlobal('caches', { keys: async () => ['ree-2-precache-v2-x', 'workbox-precache-v2-x', 'api-user-data'], delete: del });
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistrations: async () => [{ unregister }] } });
   vi.stubGlobal('location', { reload });
+  HTMLScriptElement.supports = () => true;
   // eslint-disable-next-line no-new-func
   new Function(script)();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete HTMLScriptElement.supports;
   vi.restoreAllMocks();
 });
 
@@ -62,6 +64,16 @@ describe('blank-page recovery', () => {
     const reloaded = fetch.mock.calls.filter(([, opts]) => opts?.cache === 'reload').map(([url]) => url);
     expect(reloaded).toEqual(['http://x/assets/entry.js', 'http://x/assets/useStore.js']);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a browser too old for import maps is told so, not reloaded into the same blank page', async () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    HTMLScriptElement.supports = undefined;
+    fireScriptError();
+    await settle();
+    expect(document.getElementById('root')).toHaveTextContent('needs a newer browser');
+    expect(reload).not.toHaveBeenCalled();
+    document.body.innerHTML = '';
   });
 
   it('tries once a session, so it can never loop', async () => {
