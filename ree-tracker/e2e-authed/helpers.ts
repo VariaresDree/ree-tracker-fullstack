@@ -45,13 +45,18 @@ export async function visit(page: Page, screen: string) {
   await page.goto(screen);
 }
 
-/** Sign in through the real login form, against the Auth emulator (the learner unless told otherwise). */
-export async function signIn(page: Page, who: keyof typeof ACCOUNTS = 'learner') {
+/** Sign in through the real login form at an address, against the Auth emulator, and land there. */
+export async function signInAt(page: Page, path: string, who: keyof typeof ACCOUNTS = 'learner') {
   const { email, password } = ACCOUNTS[who];
-  await page.goto('/');
+  await page.goto(path);
   await page.getByLabel(/Email address/i).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/** Sign in and wait for Today (the learner unless told otherwise). */
+export async function signIn(page: Page, who: keyof typeof ACCOUNTS = 'learner') {
+  await signInAt(page, '/', who);
   // Today has settled: its "Up next" hero shows once every source that can
   // lead has answered (until then it is a skeleton with no text).
   await expect(page.getByText('Up next', { exact: true })).toBeVisible({ timeout: 20_000 });

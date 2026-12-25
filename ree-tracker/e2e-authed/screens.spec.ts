@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SCREENS, signIn, visit } from './helpers';
+import { SCREENS, signIn, signInAt, visit } from './helpers';
 
 // Every screen and every tab, signed in as an admin (so Admin opens too),
 // against the real backend: none may throw or fall back to an error screen.
@@ -25,6 +25,13 @@ test('every screen and tab opens without an error', async ({ page }) => {
   }
 
   expect(errors).toEqual([]);
+});
+
+// It read the stats Today saves on a device and never asked for them, so a device
+// that opened it first (a shared link) stayed on its placeholder for good.
+test('the Gauntlet opens on a device that has never opened Today', async ({ page }) => {
+  await signInAt(page, '/exams?tab=gauntlet');
+  await expect(page.getByRole('heading', { level: 3, name: /^Tier 1/ })).toBeVisible({ timeout: 20_000 });
 });
 
 // The last content on a screen, skipping what a closed or scrolling box hides,

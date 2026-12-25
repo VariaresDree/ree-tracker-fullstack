@@ -23,6 +23,12 @@ const openTopics = () => {
   return screen.getByRole('group', { name: 'Topics' });
 };
 vi.mock('../../store/useStore', () => ({ useStore: (sel) => sel({ stats: storeStats, dynamicTOS: TOS }) }));
+// The hook has its own tests (useDashboardStats.test.jsx).
+let statsFailed;
+const retryStats = vi.fn();
+vi.mock('../../hooks/useDashboardStats', () => ({
+  useDashboardStats: () => ({ activeStats: storeStats, loading: !storeStats && !statsFailed, unavailable: !storeStats && statsFailed, retry: retryStats }),
+}));
 const createMultiplayerBattle = vi.hoisted(() => vi.fn(async () => 'ABC123'));
 vi.mock('../../services/dbQueries', () => ({
   createMultiplayerBattle,
@@ -56,6 +62,7 @@ const renderTab = (ui) => render(tabTree(ui));
 beforeEach(() => {
   vi.clearAllMocks();
   online = true;
+  statsFailed = false;
   storeStats = { gauntletLevel: 2, totalAnswered: 600 };
 });
 
@@ -254,6 +261,16 @@ describe('GauntletTab — loading and cleared boards', () => {
     renderTab(<GauntletTab />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading the Gauntlet');
     expect(screen.queryByText('Level 1')).not.toBeInTheDocument();
+  });
+
+  it('says so when the stats can’t be loaded, with a way to try again', () => {
+    storeStats = null;
+    statsFailed = true;
+    renderTab(<GauntletTab />);
+    expect(screen.queryByText('Loading the Gauntlet…')).not.toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your progress")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retryStats).toHaveBeenCalledTimes(1);
   });
 
   it('a cleared subject board says so and can be taken again', () => {
