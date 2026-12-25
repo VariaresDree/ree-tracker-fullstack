@@ -37,7 +37,9 @@ router.post('/generate', authMiddleware, validate(aiGenerateSchema), async (req,
                 logger.warn('AI generate called but no provider is configured', { task });
                 return res.status(503).json({ error: 'AI is not set up on the server yet.', code: 'AI_UNCONFIGURED' });
             }
-            logger.error('AI generation exhausted its chain', { task, tried: error.tried });
+            // `error` is the part App health groups by (serverErrorCapture): which feature, and why.
+            const why = [...new Set(error.tried.map((t) => t.status))].sort().join(', ');
+            logger.error('AI generation exhausted its chain', { error: `${task} (${why})`, tried: error.tried });
             return res.status(502).json({
                 error: 'AI is unavailable right now. Every model for this feature failed or timed out; try again in a minute.',
                 code: 'AI_EXHAUSTED',
