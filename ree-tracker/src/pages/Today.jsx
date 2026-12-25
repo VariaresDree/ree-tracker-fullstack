@@ -49,8 +49,10 @@ function ExamCountdown({ examDate, next, reviewMode }) {
   const phase = reviewPhase(days === -1 ? 0 : days);
   if (days == null) {
     return (
-      <Link to="/account#exam-plan" className="touch-target inline-flex items-center text-xs text-muted2 hover:text-textMain hover:underline underline-offset-2">
-        Set your exam date
+      <Link to="/account#exam-plan" className="touch-target inline-flex items-center rounded-full hover:opacity-90">
+        <StatusPill tone="velocity" dot={false}>
+          <CalendarDays size={13} strokeWidth={2} aria-hidden="true" /> Set your exam date
+        </StatusPill>
       </Link>
     );
   }

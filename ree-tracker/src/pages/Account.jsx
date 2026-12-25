@@ -30,6 +30,7 @@ import PrivacySettings from '../features/account/PrivacySettings';
 import SecuritySettings from '../features/account/SecuritySettings';
 import AppVersion from '../features/account/AppVersion';
 import { forgetTourSeen, tourSeen } from '../features/onboarding/tourKey';
+import { NEW_LEARNER_MAX } from '../features/exams/startingPlan';
 
 // Lazy: it brings the quiz parser, and most visits to Settings never use it.
 const BackupSettings = lazy(() => import('../features/backup/BackupSettings'));
@@ -68,7 +69,7 @@ function TourAgain({ uid, skipped }) {
   };
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted2">Getting started is the checklist on Today for a new account: placement test, exam date, study plan, first practice set. It leaves once all four are done, or when skipped.</p>
+      <p className="text-sm text-muted2">Getting started is the checklist on Today for a new account: first questions, exam date, study plan, placement test. It leaves once they’re done, when skipped, or after {NEW_LEARNER_MAX} answers.</p>
       {skipped && <Button variant="secondary" className="self-start" onClick={again} loading={busy} disabled={busy}>Show Getting started again</Button>}
     </div>
   );
@@ -194,7 +195,7 @@ export default function Account() {
       <>
         <Section first id="security" title="Sign-in & security"><SecuritySettings /></Section>
         <Section id="about" title="About this app">
-          <TourAgain uid={currentUser?.uid} skipped={!!stats?.tourDoneAt || tourSeen(currentUser?.uid)} />
+          <TourAgain uid={currentUser?.uid} skipped={(stats?.totalAnswered || 0) < NEW_LEARNER_MAX && (!!stats?.tourDoneAt || tourSeen(currentUser?.uid))} />
           <AppVersion />
         </Section>
       </>

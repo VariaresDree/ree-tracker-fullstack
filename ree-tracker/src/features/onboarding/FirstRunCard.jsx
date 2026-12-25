@@ -9,10 +9,10 @@ import { useState } from 'react';
 import { Button, Card, CardTitle, IconChip } from '../../components/ui';
 import { CalendarDays } from '../../components/ui/icons';
 import ExamPlanForm from '../account/ExamPlanForm';
+import { dateLaterKey } from './tourKey';
 
-const dismissKey = (uid) => `ree_firstrun_dismissed:${uid}`;
 const readDismissed = (uid) => {
-  try { return localStorage.getItem(dismissKey(uid)) === '1'; } catch { return false; }
+  try { return localStorage.getItem(dateLaterKey(uid)) === '1'; } catch { return false; }
 };
 
 export default function FirstRunCard({ uid, show }) {
@@ -20,7 +20,7 @@ export default function FirstRunCard({ uid, show }) {
   if (!show || !uid || hiddenFor === uid || readDismissed(uid)) return null;
 
   const hide = () => {
-    try { localStorage.setItem(dismissKey(uid), '1'); } catch { /* private mode: hide for this view only */ }
+    try { localStorage.setItem(dateLaterKey(uid), '1'); } catch { /* private mode: hide for this view only */ }
     setHiddenFor(uid);
   };
 

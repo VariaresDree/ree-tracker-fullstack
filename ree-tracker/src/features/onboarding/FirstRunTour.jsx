@@ -1,7 +1,11 @@
 // src/features/onboarding/FirstRunTour.jsx
 //
 // Getting started: Today's first card (second, after Up next, once they have
-// answered) until its steps are done or it's skipped. Three steps, the quickest first (2026-11-12): 10 questions that
+// answered) until its steps are done, it's skipped, or they're past being new
+// (NEW_LEARNER_MAX answers, TodayPanel). Before a first answer it is one step
+// (FirstStep): the three newest accounts opened a page of three filled buttons and a
+// date form, and none of them answered a thing (2026-12-26).
+// Then three steps, the quickest first (2026-11-12): five questions that
 // start with one tap, the exam date with the study plan made in the same
 // save, and the placement test, optional. It led with the 19-question test
 // and sent the date and the plan to two other pages: 8 of 20 accounts never
@@ -16,8 +20,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useShallow } from 'zustand/react/shallow';
-import { Button, Card, CardTitle, FormField, Input, ProgressIndicator } from '../../components/ui';
-import { ArrowRight, Check, ChevronDown } from '../../components/ui/icons';
+import { Button, Card, CardTitle, CardWatermark, FormField, Input, ProgressIndicator } from '../../components/ui';
+import { ArrowRight, Check, ChevronDown, Compass } from '../../components/ui/icons';
 import { PRIMARY_NAV } from '../../layouts/navModel';
 import { useStore } from '../../store/useStore';
 import { cn } from '../../components/ui/cn';
@@ -29,7 +33,8 @@ import { daysToExam } from '../today/todayActions';
 import BoardDatePicks from '../account/BoardDatePicks';
 import { todayManila } from '../../utils/manilaDate';
 
-const FIRST_SET = 10;
+const FIRST_SET = 5;
+const LINK = 'touch-target inline-flex items-center text-sm text-muted2 hover:text-textMain underline underline-offset-2';
 
 function Place({ item }) {
   const Icon = item.icon;
@@ -147,6 +152,25 @@ function DateAndPlan({ hasDate, onPlanned }) {
   );
 }
 
+/** A new account's first screen: the one thing to do. The exam date is in Today's header, just above. */
+function FirstStep({ placed, onStart, onSkip }) {
+  return (
+    <Card as="section" variant="hero" aria-labelledby="tour-title" className="flex flex-col gap-3">
+      <CardWatermark icon={Compass} />
+      <p className="text-eyebrow">Start here</p>
+      <h2 id="tour-title" className="text-h2 text-textMain">Answer your first five questions</h2>
+      <p className="text-sm text-muted2 max-w-prose">Mixed questions from across the board. Each shows its solution as soon as you answer. About three minutes.</p>
+      <div className="pt-2">
+        <Button size="lg" className="w-full sm:w-auto" onClick={onStart}>Start</Button>
+      </div>
+      <div className="flex flex-wrap gap-x-5">
+        {!placed && <Link to="/diagnostic" className={LINK}>Take the placement test</Link>}
+        <button type="button" className={cn(LINK, 'cursor-pointer')} onClick={onSkip}>Skip</button>
+      </div>
+    </Card>
+  );
+}
+
 /** @param {{ uid: string, placed: boolean, hasDate: boolean, hasPlan: boolean, practised: boolean, onDone: () => void }} props */
 export default function FirstRunTour({ uid, placed, hasDate, hasPlan, practised, onDone }) {
   const saveExamConfig = useStore((s) => s.saveExamConfig);
@@ -155,16 +179,7 @@ export default function FirstRunTour({ uid, placed, hasDate, hasPlan, practised,
   // Made here, before Today's plan read catches up.
   const [planned, setPlanned] = useState(false);
   const steps = [
-    {
-      done: practised,
-      title: `Answer your first ${FIRST_SET} questions`,
-      detail: 'A mixed set across Math, ESAS and EE, each with its solution as you go. About ten minutes.',
-      children: (
-        <Button size="sm" className="self-start mt-1" onClick={() => launchPractice(navigate, quickReviewPreset(FIRST_SET))}>
-          Start {FIRST_SET} questions <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
-        </Button>
-      ),
-    },
+    { done: true, title: 'Answer your first five questions' }, // or this card is FirstStep
     {
       // A plan made here was made from a date, so it is the whole step.
       done: planned || (hasDate && hasPlan),
@@ -190,6 +205,8 @@ export default function FirstRunTour({ uid, placed, hasDate, hasPlan, practised,
     saveExamConfig?.({ tourDone: true }).catch(() => {});
     onDone();
   };
+
+  if (!practised) return <FirstStep placed={placed} onStart={() => launchPractice(navigate, quickReviewPreset(FIRST_SET))} onSkip={skip} />;
 
   return (
     <Card as="section" elevated aria-labelledby="tour-title" className="p-5 sm:p-6 flex flex-col gap-4">

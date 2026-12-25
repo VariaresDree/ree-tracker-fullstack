@@ -11,11 +11,11 @@ import { Badge, Button, Card, CardEyebrow, CardWatermark, Skeleton, Stat } from 
 import { MarkBar } from '../../components/ui/MarkBar';
 import { useForecast } from '../../hooks/useForecast';
 import { DEFAULT_SYLLABUS_WEIGHTS, GENERAL_AVERAGE, SUBJECT_FLOOR, toDisplaySubject } from '@ree/shared';
+import { chance } from './chance';
 import { isEarlyEstimate } from './earlyEstimate';
 import { passFill } from './passBar';
 import { forecastHeadline } from './forecastHeadline';
 
-const pctFmt = (p) => Math.round((p ?? 0) * 100);
 const SUBJECTS = ['Mathematics', 'ESAS', 'EE'];
 
 // One-line definition of the feature, shown in every state so the user
@@ -91,15 +91,15 @@ export function TrajectoryCard({ answered = Infinity } = {}) {
                 <span className="text-xs text-muted2 tabular-nums">likely {Math.round(gwa.low)}–{Math.round(gwa.high)}%</span>
               </div>
             ) : (
-              <Stat label="Topnotcher chance" value={pctFmt(snapshot.topnotcherProbability)} suffix="%" />
+              <Stat label="Topnotcher chance" value={chance(snapshot.topnotcherProbability)} suffix="%" />
             )}
-            <Stat label="Chance of passing" value={pctFmt(pass)} suffix="%" />
+            <Stat label="Chance of passing" value={chance(pass)} suffix="%" />
           </div>
 
           {conditional >= 0.05 && (
             <p className="text-xs rounded-[var(--radius-default)] border px-3 py-2"
               style={{ borderColor: 'color-mix(in srgb, var(--color-reeAmber) 40%, transparent)', color: 'var(--text-main)' }}>
-              <strong className="font-semibold">{pctFmt(conditional)}% chance of a conditional result</strong> — the
+              <strong className="font-semibold">{chance(conditional)}% chance of a conditional result</strong> — the
               average is met but a subject falls under {SUBJECT_FLOOR}%, so that subject would have to be retaken.
             </p>
           )}
@@ -127,7 +127,7 @@ export function TrajectoryCard({ answered = Infinity } = {}) {
       <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
         <p className="text-xs text-muted2 max-w-prose">{ABOUT_TRAJECTORY}</p>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted2 tabular-nums">
-          <span>Topnotcher {pctFmt(snapshot.topnotcherProbability)}% (estimate)</span>
+          <span>Topnotcher {chance(snapshot.topnotcherProbability)}% (estimate)</span>
           {/* Inline text-link visually; the tap AREA grows to 44px on touch
               via padding + matching negative margin. */}
           <button

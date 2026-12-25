@@ -85,23 +85,36 @@ beforeEach(() => {
   };
 });
 
+const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
 describe('TodayPanel', () => {
-  it('a new account gets Getting started first, in place of the other onboarding cards', async () => {
+  it('a new account gets one thing to do, and no made-up numbers', async () => {
     localStorage.removeItem('ree_tour_seen:u1');
     placement = { ...placement, status: { status: 'not_started' }, isNew: true };
     renderPanel({ readiness: null, stats: { dailyTarget: 50, tourDoneAt: null }, answered: 0 });
-    expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Answer your first five questions' })).toBeInTheDocument();
     expect(screen.queryByText('placement-prompt')).not.toBeInTheDocument();
     expect(screen.queryByText('first-run-card')).not.toBeInTheDocument();
-    // Up next still leads underneath: nothing is covered.
-    const lead = await screen.findByText('Up next');
-    expect(screen.getByRole('heading', { name: 'Getting started' }).compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+    // The forecast's starting guess isn't this learner's chance of passing.
+    expect(screen.queryByText('Pass probability')).not.toBeInTheDocument();
+    expect(screen.queryByText('Readiness index')).not.toBeInTheDocument();
+    // Skipped: what to do next takes its place.
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Answer your first five questions' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Up next')).toBeInTheDocument();
     expect(localStorage.getItem('ree_tour_seen:u1')).toBe('1');
   });
 
-  it('someone who has answered but never set up sees it too, ticked as far as they got', async () => {
+  it('past 30 answers, Getting started is gone, set up or not', async () => {
+    localStorage.removeItem('ree_tour_seen:u1');
+    renderPanel({ readiness: null, stats: { dailyTarget: 50, tourDoneAt: null }, answered: 480 });
+    await screen.findByText('Up next');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+  });
+
+  it('someone who has answered a few but never set up sees it, ticked as far as they got', async () => {
     localStorage.removeItem('ree_tour_seen:u1');
     renderPanel({ readiness: null, stats: { dailyTarget: 50, tourDoneAt: null }, answered: 12 });
     expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
@@ -110,6 +123,9 @@ describe('TodayPanel', () => {
     expect(lead.compareDocumentPosition(screen.getByRole('heading', { name: 'Getting started' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Placed (the default here) and practised.
     expect(screen.getByText(/^2 of 3 done/)).toBeInTheDocument();
+    // Twelve answers can't say much: how far to a forecast, not a number.
+    expect(screen.getByText('18 more answers to your readiness and chance of passing.')).toBeInTheDocument();
+    expect(screen.queryByText('Pass probability')).not.toBeInTheDocument();
   });
 
   it('keeps a date being typed when the first answers arrive from another device', async () => {
@@ -117,7 +133,7 @@ describe('TodayPanel', () => {
     const page = (answered) => (
       <MemoryRouter><TodayPanel uid="u1" calendar={planCalendar} readiness={null} stats={{ dailyTarget: 50, tourDoneAt: null }} answered={answered} /></MemoryRouter>
     );
-    const { rerender } = render(page(0));
+    const { rerender } = render(page(3));
     fireEvent.change(await screen.findByLabelText('Board exam date'), { target: { value: '2027-04-10' } });
     rerender(page(12));
     expect(screen.getByLabelText('Board exam date')).toHaveValue('2027-04-10');
@@ -148,7 +164,8 @@ describe('TodayPanel', () => {
     );
     const { rerender } = render(page(false));
     expect(screen.getByText('Today’s target')).toBeInTheDocument();
-    await screen.findByText('31'); // the forecast is in
+    await screen.findByText(/^18 more answers/);
+    await new Promise((res) => setTimeout(res, 0)); // the forecast is in
     expect(screen.getByLabelText('Finding your next step')).toBeInTheDocument();
     expect(screen.queryByText('Up next')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Getting started' })).toBeNull();
@@ -330,9 +347,11 @@ describe('TodayPanel', () => {
     const rows = await actionRows();
     expect(rows[0]).toMatch(/Lift ESAS above the 50% floor/);
     expect(rows[0]).toMatch(/Your placement test put ESAS at 44%/);
+    // From 30 answers the numbers show, and say they are early until 100.
+    expect(screen.getAllByText('Early estimate')).toHaveLength(2);
   });
 
-  it('a new learner: the placement plan leads the actions, the numbers say they are early, and the exam plan is asked for', async () => {
+  it('a new learner: the placement plan leads the actions, the forecast waits, and the exam plan is asked for', async () => {
     placement = { ...placement, plan: { mode: 'practice', subject: 'ESAS', reason: 'floor' }, isNew: true };
     renderPanel({ readiness: { score: 41, breakdown: {} }, stats: { dailyTarget: 50 }, answered: 6 });
     const rows = await actionRows();
@@ -340,7 +359,7 @@ describe('TodayPanel', () => {
     expect(rows[0]).toMatch(/Practise ESAS first/);
     expect(rows[1]).toMatch(/Review 6 due questions/);
     expect(rows.some((t) => /mock board/i.test(t))).toBe(false);
-    expect(screen.getAllByText('Early estimate')).toHaveLength(2);
+    expect(screen.getByText('24 more answers to your readiness and chance of passing.')).toBeInTheDocument();
     expect(screen.getByText('first-run-card')).toBeInTheDocument();
   });
 
@@ -435,10 +454,14 @@ describe('TodayPanel', () => {
 });
 
 describe('date and plan nudges', () => {
-  it('asks for an exam date past the first 30 answers too', async () => {
+  it('asks for an exam date past the first 30 answers too, in one tap under what to do next', async () => {
     placement = { ...placement, isNew: false };
     renderPanel({ readiness: null, stats: { dailyTarget: 50 }, answered: 400 });
-    expect(await screen.findByText('first-run-card')).toBeInTheDocument();
+    const lead = await screen.findByText('Up next');
+    const card = screen.getByRole('region', { name: 'Check your exam date' });
+    expect(after(lead, card)).toBe(true);
+    expect(card).toHaveTextContent('When is your board exam?');
+    expect(screen.queryByText('first-run-card')).not.toBeInTheDocument();
   });
 
   it('a plan counts as made with no task today (a rest day, or today’s done)', async () => {
@@ -497,7 +520,7 @@ describe('back after a week or more', () => {
   it('goes above the exam date card', async () => {
     renderPanel({ readiness: null, stats: away, today: '2026-10-08' });
     const lead = await screen.findByText('Up next');
-    expect(lead.compareDocumentPosition(screen.getByText('first-run-card')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(after(lead, screen.getByRole('region', { name: 'Check your exam date' }))).toBe(true);
   });
 
   it('shows without waiting for the reviews, the loop or the forecast', async () => {
@@ -520,7 +543,6 @@ describe('back after a week or more', () => {
   });
 });
 
-const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('an exam date that isn’t a board day', () => {
   it('asks under what to do next, so Start stays on a small phone’s screen', async () => {
