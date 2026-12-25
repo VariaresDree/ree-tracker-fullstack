@@ -6,6 +6,7 @@ import { Button, FormField, Input, Logo } from '../components/ui';
 import { Eye, EyeOff } from '../components/ui/icons';
 import toast from 'react-hot-toast';
 import { authErrorMessage } from '../utils/authErrors';
+import { sharedLinkOpens } from '../utils/sharedLink';
 
 export default function Login() {
     const { login, register, resetPassword } = useAuth();
@@ -17,6 +18,8 @@ export default function Login() {
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [sendingReset, setSendingReset] = useState(false);
+    // The address is kept through sign-in, so the link opens by itself after it.
+    const [opens] = useState(() => sharedLinkOpens());
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -71,6 +74,11 @@ export default function Login() {
                             ? "Create your profile to start tracking your board-exam readiness."
                             : "Sign in to continue your board-exam prep."}
                     </p>
+                    {opens && (
+                        <p className="mt-3 text-sm font-medium text-textMain">
+                            This link opens {opens}. {isRegistering ? 'Create an account' : 'Sign in'} and you’ll go straight to it.
+                        </p>
+                    )}
                 </div>
 
                 {error && (
@@ -135,9 +143,11 @@ export default function Login() {
                     </Button>
                 </form>
 
-                <div className="mt-6 pt-6 border-t border-border text-center">
-                    <Button variant="ghost" size="sm" onClick={() => setIsRegistering(!isRegistering)} className="text-muted hover:text-textMain">
-                        {isRegistering ? 'Already have an account? Sign in' : 'New here? Create an account'}
+                {/* A button, not faint text: someone new, sent here by a classmate, has to find it. */}
+                <div className="mt-6 pt-6 border-t border-border flex flex-col gap-3 text-center">
+                    <p id="other-way" className="text-sm text-muted2">{isRegistering ? 'Already have an account?' : 'New here?'}</p>
+                    <Button variant="secondary" fullWidth aria-describedby="other-way" onClick={() => { setIsRegistering(!isRegistering); setError(''); }}>
+                        {isRegistering ? 'Sign in instead' : 'Create an account'}
                     </Button>
                 </div>
             </div>
