@@ -11,7 +11,7 @@ const rows = [
   ['Quantities/units/constants (EE) - Topic Check (EE)', 'Quantities/units/constants (EE)', 'Topic Check', null, 'EE'],
   ['D2026F Quiz No.1', 'Quiz No.1', null, 'D2026F', null],
   ['P2026L Math 01 Evaluation Exam', 'Math 01 Evaluation Exam', null, 'P2026L', null],
-  ['Electromagnetics - Review Problems (EE) PSept2026L', 'Electromagnetics', 'Review Problems', 'PSept2026L', 'EE'],
+  ['Electromagnetics - Review Problems (EE) P2026L', 'Electromagnetics', 'Review Problems', 'P2026L', 'EE'],
   ['AC 3-Phase - Test (EE) CG2024A', 'AC 3-Phase', 'Test', 'CG2024A', 'EE'],
   ['Fault Analysis – Test (EE) CG2024A', 'Fault Analysis', 'Test', 'CG2024A', 'EE'],
   ['Algebra - Test (math) CG2024A', 'Algebra', 'Test', 'CG2024A', 'MATH'],
