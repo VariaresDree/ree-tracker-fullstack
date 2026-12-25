@@ -13,6 +13,7 @@ import { useLocation } from 'react-router-dom';
 import FloatingPomodoro from '../components/FloatingPomodoro';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { useAppearance } from '../hooks/useAppearance';
+import { useOverlays } from '../store/overlays';
 import Sidebar from './Sidebar';
 import PhoneHeader from './PhoneHeader';
 import BottomBar from './BottomBar';
@@ -30,6 +31,9 @@ export default function MainLayout({ children }) {
   // app that has arrived (services/appUpdate); a no-op when there is none.
   useEffect(() => { applyUpdateIfSafe({ pathname: location.pathname }); }, [location.pathname]);
   const hasSidebar = useMediaQuery(RAIL_QUERY);
+  // A phone's bars took a third of the screen from a Practice question: with them
+  // up, a typical one showed one of its four choices.
+  const barsAway = useOverlays((s) => s.sessionOpen) && !hasSidebar;
 
   // A new page starts at its top — or at the section a link points to
   // (/account#offline). The router keeps the old scroll position otherwise.
@@ -87,7 +91,8 @@ export default function MainLayout({ children }) {
   // toolbar used the exam banner's 2.25rem and slid under the phone header.
   const chromeOffsets = hasSidebar
     ? { '--sticky-top': '0.75rem', '--bottom-bar-h': '0px' }
-    : {
+    // The same as ExamLayout's: nothing above or below but the device's own insets.
+    : barsAway ? { '--sticky-top': 'max(0.5rem, env(safe-area-inset-top))', '--bottom-bar-h': 'env(safe-area-inset-bottom, 0px)' } : {
         '--phone-header-h': 'calc(max(0.5rem, env(safe-area-inset-top)) + 3.4rem)',
         '--sticky-top': 'calc(var(--phone-header-h) + 0.25rem)',
         '--bottom-bar-h': 'calc(3.6rem + env(safe-area-inset-bottom))',
@@ -115,7 +120,7 @@ export default function MainLayout({ children }) {
         Skip to main content
       </a>
 
-      {hasSidebar ? <Sidebar /> : <PhoneHeader />}
+      {hasSidebar ? <Sidebar /> : <PhoneHeader hidden={barsAway} />}
 
       {/* overflow-x-clip, not overflow-y-auto: <main> has no fixed height so it
           never scrolled itself (the window does), but overflow-y-auto still
@@ -126,7 +131,7 @@ export default function MainLayout({ children }) {
         key={location.pathname}
         id="main-content"
         tabIndex={-1}
-        className="flex-1 w-full min-w-0 max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 pb-[calc(var(--bottom-bar-h)+2rem+var(--fab-space,0px))] overflow-x-clip relative page-fade-in outline-hidden"
+        className={`flex-1 w-full min-w-0 max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 pb-[calc(var(--bottom-bar-h)+2rem+var(--fab-space,0px))] overflow-x-clip relative page-fade-in outline-hidden ${barsAway ? 'pt-[max(0.5rem,env(safe-area-inset-top))]' : ''}`}
       >
         {children}
       </main>
@@ -138,7 +143,7 @@ export default function MainLayout({ children }) {
           on time. /focus, outside this layout, owns the clock itself. */}
       <FloatingPomodoro />
 
-      {!hasSidebar && <BottomBar />}
+      {!hasSidebar && !barsAway && <BottomBar />}
     </div>
   );
 }

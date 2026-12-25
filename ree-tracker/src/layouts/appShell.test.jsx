@@ -9,6 +9,7 @@ import MainLayout from './MainLayout';
 import { freshPomodoro } from '../utils/pomodoroLogic';
 import { CloudOff } from '../components/ui/icons';
 import { clearNavCounts, setNavCount } from './navCounts';
+import { useOverlays } from '../store/overlays';
 
 vi.mock('../components/FloatingPomodoro', () => ({ default: () => null }));
 const connection = { state: 'Online', notice: null };
@@ -62,6 +63,27 @@ describe('phone shell', () => {
         expect(links.map((l) => l.textContent)).toEqual(['Today', 'Practice', 'Exams', 'Progress', 'Library']);
         expect(links).toHaveLength(5);
         expect(screen.queryByRole('button', { name: /navigation menu/i })).toBeNull();
+    });
+
+    it('both bars make room for a running Practice session, and come back after it', () => {
+        at('/practice');
+        act(() => useOverlays.getState().setSessionOpen(true));
+        expect(screen.queryByRole('navigation', { name: 'Primary' })).toBeNull();
+        expect(screen.queryByRole('banner')).toBeNull();
+        expect(document.documentElement.style.getPropertyValue('--phone-header-h')).toBe('');
+        // Still mounted, once: the connection notice in it keeps the saved questions fresh.
+        expect(pack.mock.calls.length).toBeGreaterThan(0);
+        act(() => useOverlays.getState().setSessionOpen(false));
+        expect(primaryNav()).toBeInTheDocument();
+        expect(screen.getByRole('banner')).toBeInTheDocument();
+    });
+
+    it('a sidebar stays during a session: it takes no height from the question', () => {
+        desktop();
+        at('/practice');
+        act(() => useOverlays.getState().setSessionOpen(true));
+        expect(primaryNav()).toBeInTheDocument();
+        act(() => useOverlays.getState().setSessionOpen(false));
     });
 
     it('the phone header has a Leaderboard link, since the bar keeps five', () => {

@@ -20,14 +20,16 @@ import { activeNav } from './navModel';
 // The page's title is above the fold until about here.
 const TITLE_GONE_PX = 72;
 
-export default function PhoneHeader() {
+// `hidden`: out of sight during a Practice session, but still mounted, since the
+// connection notice keeps the saved questions fresh.
+export default function PhoneHeader({ hidden = false }) {
   const { pathname } = useLocation();
   const connection = useConnectionNotice();
   const scrolled = useScrolledPast(TITLE_GONE_PX);
   const page = scrolled && !connection.notice ? activeNav(pathname)?.label : null;
 
   return (
-    <header className="sticky top-0 z-[50] h-[var(--phone-header-h,auto)] bg-surface/95 backdrop-blur-md reduce-transparency:bg-surface reduce-transparency:backdrop-blur-none border-b border-border2 shadow-sm flex items-center justify-between gap-2 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+    <header hidden={hidden} className="sticky top-0 z-[50] h-[var(--phone-header-h,auto)] bg-surface/95 backdrop-blur-md reduce-transparency:bg-surface reduce-transparency:backdrop-blur-none border-b border-border2 shadow-sm flex items-center justify-between gap-2 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <div className="flex items-center gap-2 min-w-0">
         <Link to="/" className="shrink-0 inline-flex items-center gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
           <Logo decorative size={28} />

@@ -133,7 +133,7 @@ describe('StickyToolbar and QuestionSurface', () => {
   it('the toolbar sticks under the header on the toolbar layer; the question card has one inset', () => {
     render(<><StickyToolbar data-testid="bar">x</StickyToolbar><QuestionSurface data-testid="q">y</QuestionSurface></>);
     expect(screen.getByTestId('bar').className).toMatch(/sticky top-\[var\(--sticky-top,0\.75rem\)\] z-30/);
-    expect(screen.getByTestId('q').className).toMatch(/p-6 sm:p-8/);
+    expect(screen.getByTestId('q').className).toMatch(/p-4 sm:p-8/);
     expect(screen.getByTestId('q').className).toMatch(/rounded-\[var\(--radius-lg\)\]/);
   });
 });

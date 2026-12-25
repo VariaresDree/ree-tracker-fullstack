@@ -17,6 +17,7 @@ import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
 import { expectNoSkippedLevels } from '../test/headings';
+import { useOverlays } from '../store/overlays';
 
 vi.mock('../components/LatexRenderer', () => ({
   default: ({ content }) => <span>{content}</span>,
@@ -170,6 +171,25 @@ describe('A session that starts from low on the page', () => {
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
     expect(document.activeElement).toHaveTextContent('Unit of inductance?');
     vi.restoreAllMocks();
+  });
+});
+
+describe('A session on a phone', () => {
+  it('asks for the bars’ room while it runs, and gives it back', async () => {
+    const { unmount } = await renderPage();
+    expect(useOverlays.getState().sessionOpen).toBe(true);
+    unmount();
+    expect(useOverlays.getState().sessionOpen).toBe(false);
+  });
+
+  it('brings the choices clear of the Next bar once answered', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    sessionState = { ...sessionState, isAnswered: true, selectedOption: 'Henry' };
+    await renderPage();
+    const choices = screen.getByRole('radiogroup', { name: 'Answer choices' });
+    expect(scrolled.mock.calls.map(([o]) => o.block)).toContain('nearest');
+    expect(scrolled.mock.instances).toContain(choices);
   });
 });
 

@@ -3,7 +3,7 @@
 // The running session: the question, its solution and the bar that moves on.
 // Apart from Practice.jsx because it brings the maths typesetter and the question
 // card, which the setup screen shouldn't wait for.
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import LatexRenderer from '../../components/LatexRenderer';
 import Scratchpad from '../../components/Scratchpad';
 import { lazy } from '../../utils/lazyWithRetry';
@@ -24,6 +24,8 @@ import NoteButton, { NoteView } from '../notebook/NoteButton';
 import { questionTarget } from '../notebook/targets';
 import TopicCardsLink from '../reference/TopicCardsLink';
 import { shouldIgnoreHotkey } from '../../utils/hotkeys';
+import { useOverlays } from '../../store/overlays';
+import { prefersReducedMotion } from '../../motion/presets';
 
 // Only when asked for: a calculator most sessions never open.
 const ToolsSheet = lazy(() => import('../conversion/ToolsSheet'));
@@ -38,8 +40,22 @@ export default function PracticeSession({ review, isOnline }) {
   const [showScratchpad, setShowScratchpad] = useState(false);
   const [showTools, setShowTools] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Before paint, so a phone's bars don't show for a frame over the first question.
+  const setSessionOpen = useOverlays((s) => s.setSessionOpen);
+  useLayoutEffect(() => {
+    setSessionOpen(true);
+    return () => setSessionOpen(false);
+  }, [setSessionOpen]);
   const currentQ = session.questions[session.currentIndex];
   const itemRef = useItemFocus(session.currentIndex, { atOnce: true });
+  // Next arrives over the foot of the screen with the verdict: bring the choices
+  // clear of it, and only when some are covered.
+  const { isAnswered } = session;
+  useEffect(() => {
+    if (!isAnswered) return;
+    itemRef.current?.querySelector('[aria-label="Answer choices"]')
+      ?.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [isAnswered, itemRef]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {

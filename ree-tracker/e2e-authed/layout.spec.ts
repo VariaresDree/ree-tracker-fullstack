@@ -3,9 +3,9 @@ import { signIn, visit } from './helpers';
 
 // The layout standard, measured in a real browser at phone and tablet widths:
 // no screen scrolls sideways, a page ends clear of the bottom bar and the
-// floating focus timer, and the phone header's account menu opens over a
-// session's sticky toolbar (it opened under the simulator's). The header's
-// timer link opens the full-screen timer (/focus), and Escape comes back.
+// floating focus timer, and a Practice session has a phone's screen to itself.
+// The header's timer link opens the full-screen timer (/focus), and Escape
+// comes back.
 
 const sidewaysOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const todaysLoop = (page: Page) => page.getByRole('region', { name: "Start today's loop" }); // Today's "Up next" hero
@@ -53,16 +53,14 @@ test('on a phone, a page ends clear of the bottom bar and the focus timer', asyn
   expect(contentBottom).toBeLessThanOrEqual(barTop);
 });
 
-test("on a phone, the account menu opens over a session's toolbar", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('on a phone, a Practice session has the screen to itself, and ending it brings the bars back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 667 });
+  const bars = [page.getByRole('navigation', { name: 'Primary' }), page.getByRole('button', { name: 'Account menu' })];
   await todaysLoop(page).getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('E2E question 1: pick A')).toBeVisible({ timeout: 20_000 });
-  // Scrolled, so the sticky toolbar sits just under the header, where the menu opens.
-  await page.evaluate(() => window.scrollTo(0, 300));
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  const account = page.getByRole('link', { name: 'Settings', exact: true });
-  await expect(account).toBeVisible();
-  const box = (await account.boundingBox())!;
-  const onTop = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.textContent?.trim(), [box.x + box.width / 2, box.y + box.height / 2]);
-  expect(onTop).toBe('Settings');
+  for (const bar of bars) await expect(bar).toBeHidden();
+
+  // Nothing answered yet, so it ends at once, on the setup screen.
+  await page.getByRole('button', { name: 'End session' }).click();
+  for (const bar of bars) await expect(bar).toBeVisible();
 });
