@@ -40,6 +40,8 @@ describe('WeakSignalsPanel', () => {
 
   it('"Fix this" starts a blind-spot drill on that topic', () => {
     renderPanel(DATA);
+    // Quiet, so the drill at the top of the page is the one filled button.
+    expect(screen.getByRole('button', { name: 'Fix this' }).className).not.toMatch(/--btn-ink/);
     fireEvent.click(screen.getByRole('button', { name: 'Fix this' }));
     expect(lastLocation().pathname).toBe('/practice');
     expect(lastLocation().state.preset).toMatchObject({ source: 'smart-drill', drillMode: 'blind-spot', drillTopicId: 't-p' });

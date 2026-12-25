@@ -53,7 +53,8 @@ const placeLine = (exam, ctx) => {
 // A card (a topic, the whole subject, or a section). Folded (a long list), it
 // shows how far the learner is and the one set to take next, with its
 // button, so most visits need no opening.
-function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onToggle, subject }) {
+// `primary`: the list's one filled button is this card's.
+function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onToggle, subject, primary }) {
   const navigate = useNavigate();
   const taken = block.exams.filter(isDone).length;
   const total = block.exams.length;
@@ -80,6 +81,7 @@ function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onTog
           {lead && (
             <Button
               size="sm"
+              variant={primary ? 'primary' : 'secondary'}
               onClick={() => (unfinished ? navigate('/simulator', { state: RESUME }) : onStart(lead))}
               className="shrink-0"
               aria-label={`${verb}: ${lead.title}`}
@@ -99,6 +101,7 @@ function LearnerCard({ block, ctx, saved, seenAt, onStart, foldable, open, onTog
             exam={exam}
             practice={startsAsPractice(exam, ctx.sectionOf(exam))}
             next={exam === next}
+            primary={primary}
             fresh={isNewFor(exam, seenAt)}
             saved={saved}
             onStart={onStart}
@@ -265,6 +268,9 @@ export default function AssignedExamsTab() {
   }
 
   const many = items.length > FOLD_ABOVE * 2;
+  // One filled button: Resume at the top, or the first card with something to take.
+  // One a card was fifteen of them down the page, and none of them stood out.
+  const leadKey = unfinished ? null : blocks.find((b) => nextSet(b.exams, ctx.sectionOf))?.key;
   const pickLabel = (b) => `${b.kind === WHOLE ? 'Whole subject' : b.name} · ${b.exams.filter(isDone).length} of ${b.exams.length} done`;
 
   return (
@@ -289,6 +295,7 @@ export default function AssignedExamsTab() {
           value={show}
           onChange={setShow}
           options={SHOW.map((o) => ({ ...o, label: `${o.label} · ${counts[o.value]}` }))}
+          tight
           className="sm:max-w-xs"
         />
         {foldable && (
@@ -322,6 +329,7 @@ export default function AssignedExamsTab() {
           seenAt={state.data?.seenAt}
           onStart={setTaking}
           foldable={foldable}
+          primary={b.key === leadKey}
           open={folds.isOpen(b.key)}
           onToggle={() => folds.toggle(b.key)}
           subject={searching && list.tabs.length > 1 && b.kind !== 'section' ? subjectName(b.exams[0]) : null}

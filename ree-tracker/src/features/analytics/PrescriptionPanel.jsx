@@ -126,11 +126,12 @@ function PrescriptionRow({ action, onAction }) {
   return (
     <div className="flex items-center justify-between gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border hover:bg-surface3 transition-colors">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <Badge tone={tone}>{label}</Badge>
-          <span className="text-textMain text-sm font-medium truncate">{topic}</span>
+        {/* One above the other on a phone: side by side, the label broke in two and the topic was cut off. */}
+        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+          <Badge tone={tone} className="shrink-0 whitespace-nowrap">{label}</Badge>
+          <span className="min-w-0 text-textMain text-sm font-medium [overflow-wrap:anywhere]">{topic}</span>
         </div>
-        <p className="text-muted2 text-xs mt-1 line-clamp-2">{action.reason}</p>
+        <p className="text-muted2 text-xs mt-1">{action.reason}</p>
       </div>
       <Button size="sm" variant="ghost" onClick={() => onAction?.(action)}>
         Start <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />

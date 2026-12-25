@@ -53,12 +53,13 @@ export default function WeakSignalsPanel({ data }) {
             {blindSpots.map((b) => (
               <li key={`${b.subject}:${b.topic}`} className="flex items-center gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-textMain truncate">{b.topic}</p>
+                  <p className="text-sm font-medium text-textMain [overflow-wrap:anywhere]">{b.topic}</p>
                   <p className="text-xs text-muted2 tabular-nums">
                     {toDisplaySubject(b.subject)} · {b.confidentMisses} confident misses of {b.attempts} answers ({Math.round(b.rate * 100)}%)
                   </p>
                 </div>
-                <Button size="sm" onClick={() => drill(b, 'blind-spot')}>Fix this</Button>
+                {/* Quiet: the page's one filled button is the drill at its top (WeakSpotFixes). */}
+                <Button size="sm" variant="secondary" onClick={() => drill(b, 'blind-spot')}>Fix this</Button>
               </li>
             ))}
           </ul>
@@ -77,7 +78,7 @@ export default function WeakSignalsPanel({ data }) {
             {timeSinks.map((t) => (
               <li key={`${t.subject}:${t.topic}`} className="flex flex-wrap items-center gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-textMain truncate">{t.topic}</p>
+                  <p className="text-sm font-medium text-textMain [overflow-wrap:anywhere]">{t.topic}</p>
                   <p className="text-xs text-muted2">{toDisplaySubject(t.subject)} · median {fmtSecs(t.medianSecs)} per item</p>
                 </div>
                 <div className="flex gap-2">

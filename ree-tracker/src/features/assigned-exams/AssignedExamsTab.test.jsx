@@ -403,6 +403,19 @@ describe('Exams › Assigned, a long list', () => {
     expect(screen.queryAllByRole('article')).toHaveLength(0);
   });
 
+  // One a card was fifteen down the page, and none of them stood out.
+  it('one filled button: the first card with something to take, folded or open', async () => {
+    items = big();
+    const filled = () => screen.getAllByRole('button').filter((b) => /--btn-ink/.test(b.className)).map((b) => b.getAttribute('aria-label'));
+    renderAt();
+    await screen.findByRole('button', { name: 'Electric Circuits 1' });
+    expect(filled()).toHaveLength(1);
+    expect(filled()[0]).toMatch(/^Start: Electric Circuits 1/);
+    fireEvent.click(screen.getByRole('button', { name: 'Open all' }));
+    expect(filled()).toHaveLength(1);
+    expect(filled()[0]).toMatch(/^Start: Electric Circuits 1/);
+  });
+
   it('Up next names the set in full', async () => {
     items = big();
     items[0] = { ...items[0], mine: { attempts: 1, best: 80, first: 80 } };

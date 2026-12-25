@@ -13,6 +13,7 @@ export function SegmentedControl({
   fullWidth = false,
   columns,
   stackIcons = false,
+  tight = false, // less side padding on a phone, for one that shares its row
   className,
 }) {
   const refs = useRef([]);
@@ -76,6 +77,7 @@ export function SegmentedControl({
               // setup — deliberately larger than the 44px touch floor so it
               // feels chunky/tactile on desktop too, not just compliant.
               stackIcons && 'max-sm:px-1 max-sm:text-xs',
+              tight && 'max-sm:px-1',
               size === 'sm' ? 'min-h-8 px-2.5 text-xs' : size === 'lg' ? 'min-h-12 px-4 text-sm' : 'min-h-9 px-3 text-sm',
               selected
                 ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--accent-text)] border border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
