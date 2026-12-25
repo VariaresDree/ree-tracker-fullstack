@@ -72,6 +72,15 @@
         window.addEventListener('error', function(e) {
           var s = e.target;
           if (!s || s.tagName !== 'SCRIPT' || s.type !== 'module') return;
+          // Before Safari 16.4 and Chrome 89 there are no import maps, and the app's
+          // files find each other through one (vite.config.js): no reload fixes that.
+          if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) {
+            var root = document.getElementById('root');
+            root.setAttribute('role', 'alert');
+            root.style.cssText = 'max-width:24rem;margin:20vh auto;padding:1rem;font:1rem/1.6 system-ui,sans-serif;text-align:center';
+            root.textContent = 'REE.ai needs a newer browser. On an iPhone or iPad, update to iOS 16.4 or later in Settings, then open this page again. On other devices, update Chrome.';
+            return;
+          }
           try {
             if (sessionStorage.getItem(KEY)) return;
             sessionStorage.setItem(KEY, '1');

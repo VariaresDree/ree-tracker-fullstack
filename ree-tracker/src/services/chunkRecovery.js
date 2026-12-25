@@ -25,16 +25,26 @@ export function failedChunkUrl(err) {
 // have to load for this file to. Chrome's error names only the file asked for.
 const STATIC_IMPORT = /(?:from|import)\s*["'`](\.\/[\w.-]+\.m?js)["'`]/g;
 
+// A built file imports others by a name that never changes, and the page's import map
+// (vite.config.js, chunkImportMap) gives the file behind it. Only the browser's own
+// imports go through the map, so a fetch of that name would be a 404.
+const importMap = () => {
+  try { return JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports; } catch { return {}; }
+};
+
 /** Replace the browser's copy of a file and everything it imports with the server's. */
-export async function refreshChunk(url, fetchImpl = (...a) => globalThis.fetch(...a), seen = new Set()) {
+export async function refreshChunk(url, fetchImpl = (...a) => globalThis.fetch(...a), seen = new Set(), map = importMap()) {
   if (!url || seen.has(url) || seen.size >= MAX_FILES) return;
   if (new URL(url).origin !== globalThis.location.origin) return;
   seen.add(url);
   try {
     const res = await fetchImpl(url, { cache: 'reload' });
     if (!res.ok || url.endsWith('.css')) return;
-    const imports = [...(await res.text()).matchAll(STATIC_IMPORT)].map((m) => new URL(m[1], url).href);
-    await Promise.all(imports.map((next) => refreshChunk(next, fetchImpl, seen)));
+    const imports = [...(await res.text()).matchAll(STATIC_IMPORT)].map((m) => {
+      const { href, pathname } = new URL(m[1], url);
+      return map[pathname] ? new URL(map[pathname], url).href : href;
+    });
+    await Promise.all(imports.map((next) => refreshChunk(next, fetchImpl, seen, map)));
   } catch { /* the reload still goes ahead */ }
 }
 

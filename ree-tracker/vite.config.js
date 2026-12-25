@@ -106,6 +106,12 @@ export default defineConfig(async ({ mode, command }) => {
   },
   build: {
     target: 'es2022',
+    // A file's name carries its contents' hash, and its contents name the files it
+    // imports, so one changed line renamed 182 of the app's 486 stored files and every
+    // device fetched them again (963 kB). With the map, files import each other by names
+    // that don't change, and only the changed file gets a new one: 4 files, 25 kB. The
+    // map is in index.html. Vite marks the option experimental; removing the line is safe.
+    chunkImportMap: true,
     rollupOptions: {
       // The first screen imports a few parts from components/ui/index.js, which put
       // every part of it (tables, sliders, charts) in the first download. They do
