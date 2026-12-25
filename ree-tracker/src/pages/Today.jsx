@@ -20,7 +20,6 @@ import SyllabusCoverageLink from '../features/syllabus/SyllabusCoverageLink';
 import NewExamLink from '../features/assigned-exams/NewExamLink';
 import CarryOnLink from '../features/lessons/CarryOnLink';
 import { daysToExam } from '../features/today/todayActions';
-import BoardDateFix from '../features/today/BoardDateFix';
 import { usePlanCalendar } from '../features/study-plan/usePlanCalendar';
 import { inDaysLabel } from '../features/study-plan/keyDateLabels';
 import { nextKeyDate, reviewPhase, todayManila } from '@ree/shared';
@@ -113,19 +112,18 @@ export default function Today() {
         meta={
           <>
             <ExamCountdown examDate={activeStats.examDate} next={nextDateText(nextKeyDate(calendar.items, today || todayManila()))} reviewMode={calendar.prefs.reviewMode} />
-            <SyllabusCoverageLink />
-            <NewExamLink />
-            <CarryOnLink />
+            {/* The two pills first, side by side where a phone has the room; the links wrap after them. */}
             {kpi.streak > 0 && (
               <StatusPill tone="amber" dot={false}>
                 <Flame size={13} strokeWidth={2} aria-hidden="true" /> {kpi.streak}-day streak
               </StatusPill>
             )}
+            <SyllabusCoverageLink />
+            <NewExamLink />
+            <CarryOnLink />
           </>
         }
       />
-
-      {fresh && <BoardDateFix uid={currentUser?.uid} examDate={activeStats.examDate} />}
 
       {/* Keyed on the date so a new day remounts the panel: the forecast,
           due reviews, plan task and readiness trend all refetch. */}

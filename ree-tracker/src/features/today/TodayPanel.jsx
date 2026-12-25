@@ -29,6 +29,7 @@ import { usePlacement } from '../diagnostic/usePlacement';
 import FirstRunCard from '../onboarding/FirstRunCard';
 import { tourSeen } from '../onboarding/tourKey';
 import RematchInvites from '../exams/RematchInvites';
+import BoardDateFix from './BoardDateFix';
 import { isEarlyEstimate } from '../analytics/earlyEstimate';
 import { forecastPlan } from '../exams/startingPlan';
 
@@ -388,13 +389,15 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
       <FirstRunCard uid={uid} show={!stats?.examDate && placement.settled && !placementCard} />
     </Fragment>
   );
+  // Under what to do next: above it, a wrong exam date pushed Start off a small phone's screen.
+  const dateCheck = fresh && <BoardDateFix key="date" uid={uid} examDate={stats?.examDate} />;
   // Back after a gap, nothing stands above the easy start.
   const easyStart = actions.some((a) => a.key === 'easy');
   const order = easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard];
 
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {[nightOn && night, ...order.flatMap((el) => (el === leadCard && !nightOn ? [el, night] : [el]))]}
+      {[nightOn && night, ...order.flatMap((el) => (el === leadCard ? [el, dateCheck, !nightOn && night] : [el]))]}
 
       <RematchInvites />
 

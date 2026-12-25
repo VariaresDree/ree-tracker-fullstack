@@ -623,7 +623,10 @@ export const useReviewSession = (currentUser, isOnline) => {
                 }
                 // The reviews due beside Practice: the ones just done are off it.
                 if (allSaved) loadSrsSummaryOnce().catch(() => {});
-                toast.success(allSaved ? "Session saved." : "Saved on this device. It will sync shortly.", { id: toastId });
+                // Saved is the ordinary case, and the summary opening says it: a toast
+                // for it lay over the summary's title on a phone.
+                if (allSaved) toast.dismiss(toastId);
+                else toast.success("Saved on this device. It will sync shortly.", { id: toastId });
             } else {
                 // Per-attempt telemetry is already queued via recordAttempt; also
                 // defer the aggregate session summary so nothing is lost offline.
