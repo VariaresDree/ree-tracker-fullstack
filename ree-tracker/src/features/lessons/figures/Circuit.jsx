@@ -6,7 +6,11 @@
 //
 //   { type: 'circuit', alt,
 //     parts: [[kind, [col, row], [col, row], label?, { side?: 'below' | 'left', closed? }]],
-//     nodes?: [{ at: [col, row], label, side?: 'ne' | 'nw' | 'se' | 'sw' }] }
+//     nodes?: [{ at: [col, row], label, side?: 'ne' | 'nw' | 'se' | 'sw' }],
+//     flow?: [[[[col, row], …], strength]] }
+//
+// `flow` (a moving drawing's): current as dots running along a path of grid points,
+// faster for a strength nearer 1 (or −1, backwards), none at 0. Behind the symbols.
 //
 // Two-point kinds: wire, R, L, C, V (dc source, + at the second point), Vac,
 //   I (current source, arrow first → second), bat (long plate at the second
@@ -53,6 +57,18 @@ function Body({ kind, closed }) {
     case 'cb': return <rect x={-6} y={-6} width={12} height={12} {...PART} />;
     default: return null;
   }
+}
+
+const DOT_GAP = 16;
+function Flow({ path, strength, still }) {
+  if (!strength) return null;
+  const d = path.map((p, i) => `${i ? 'L' : 'M'}${px(p).join(',')}`).join('');
+  const speed = 6 + 74 * Math.abs(strength); // px a second
+  return (
+    <path d={d} fill="none" stroke={SIGNAL} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={`0 ${DOT_GAP}`} data-flow="">
+      {!still && <animate attributeName="stroke-dashoffset" from={strength > 0 ? DOT_GAP : -DOT_GAP} to="0" dur={`${(DOT_GAP / speed).toFixed(3)}s`} repeatCount="indefinite" />}
+    </path>
+  );
 }
 
 function TwoPoint({ kind, a, b, label, opts = {}, index }) {
@@ -187,7 +203,9 @@ function OpAmp({ a, label, index }) {
 
 const NODE_SIDES = { ne: [6, -10, 'start'], nw: [-6, -10, 'end'], se: [6, 14, 'start'], sw: [-6, 14, 'end'] };
 
-export default function Circuit({ alt, parts = [], nodes = [] }) {
+// `room` keeps the frame at least that many characters wide of a side part, so a circuit
+// whose labels change (MovingFigure) doesn't change size with them.
+export default function Circuit({ alt, parts = [], nodes = [], flow = [], still = false, room = 0 }) {
   checkCircuit(parts);
   let maxC = 0;
   let maxR = 0;
@@ -206,11 +224,17 @@ export default function Circuit({ alt, parts = [], nodes = [] }) {
   let right = PAD_X * 2 + maxC * G;
   let top = 0;
   let bottom = PAD_Y * 2 + maxR * G;
+  for (const n of nodes) {
+    const [dx, , anchor] = NODE_SIDES[n.side || 'ne'];
+    const wide = String(n.label ?? '').replace(/_/g, '').length * 7.4 + 4;
+    if (anchor === 'start') right = Math.max(right, px(n.at)[0] + dx + wide);
+    else left = Math.min(left, px(n.at)[0] + dx - wide);
+  }
   for (const [kind, a, b, label, opts] of parts) {
     if (!TWO_POINT.has(kind) || !label) continue;
     const lines = Array.isArray(label) ? label : [label];
     if (a[0] === b[0]) {
-      const longest = Math.max(...lines.map((t) => String(t).replace(/_/g, '').length));
+      const longest = Math.max(room, ...lines.map((t) => String(t).replace(/_/g, '').length));
       const x = px(a)[0];
       if (opts?.side === 'left') left = Math.min(left, x - 20 - longest * 7 - 6);
       else right = Math.max(right, x + 20 + longest * 7 + 6);
@@ -223,6 +247,7 @@ export default function Circuit({ alt, parts = [], nodes = [] }) {
   }
   return (
     <Svg alt={alt} x={left} y={top} width={right - left} height={bottom - top}>
+      {flow.map(([path, strength], i) => <Flow key={`f${i}`} path={path} strength={strength} still={still} />)}
       {parts.map(([kind, a, b, label, opts], i) => {
         if (kind === 'opamp') return <OpAmp key={i} a={a} label={label ?? b} index={i} />;
         if (ONE.has(kind)) return <OnePoint key={i} kind={kind} a={a} label={label ?? b} index={i} />;

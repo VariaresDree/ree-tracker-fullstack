@@ -90,7 +90,7 @@ describe('lesson content', () => {
         for (const sec of lesson.subtopics || []) {
           for (const f of figuresOf(sec)) {
             const where = `${sec.name}: ${f.type || f.figure}`;
-            const { caption, ...drawing } = f;
+            const { caption, ...drawing } = { ...f, move: undefined }; // moved, it's movingFigures.test.js's
             const svg = renderToStaticMarkup(createElement(LessonFigure, drawing));
             expect(svg, where).toMatch(/^<svg/);
             if (f.type) expect(svg, where).toMatch(/aria-label="[^"]{8,}"/);
