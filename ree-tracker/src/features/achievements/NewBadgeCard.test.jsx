@@ -5,6 +5,9 @@ import { axe } from 'vitest-axe';
 
 const apiRequest = vi.fn(); const updateUserProfile = vi.fn();
 vi.mock('../../services/dbQueries', () => ({ apiRequest: (...a) => apiRequest(...a), updateUserProfile: (...a) => updateUserProfile(...a) }));
+const keepSynced = vi.fn();
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
+vi.mock('../../hooks/useSyncedUserData', () => ({ keepSynced: (...a) => keepSynced(...a) }));
 vi.mock('../people/usePicture', () => ({ said: (_e, what) => `Couldn’t save your ${what}. Try again.` }));
 const toast = Object.assign(vi.fn(), { error: vi.fn() });
 vi.mock('react-hot-toast', () => ({ default: toast }));
@@ -28,6 +31,7 @@ describe('a new badge after a session', () => {
     expect(card.getByText('Unlocks the Chemistry frame.')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('New badge: ESAS');
     expect(seen()).toBe(1);
+    expect(keepSynced.mock.calls.at(-1)[2].badges.some((b) => b.isNew)).toBe(false); // Today won't say it again
     fireEvent.click(card.getByRole('button', { name: 'Use it now' }));
     await waitFor(() => expect(updateUserProfile).toHaveBeenCalledWith({ frame: 'chemistry' }));
     expect(await card.findByRole('link', { name: /On your profile/ })).toHaveAttribute('href', '/profile');
@@ -62,6 +66,7 @@ describe('a new badge after a session', () => {
     show();
     expect(await screen.findByRole('link', { name: 'See them' })).toHaveAttribute('href', '/progress?tab=achievements');
     expect(screen.getByRole('heading', { name: '4 new badges' })).toBeInTheDocument();
+    expect(keepSynced.mock.calls.at(-1)[2].badges.every((b) => b.isNew)).toBe(true);
     expect(seen()).toBe(0);
   });
 

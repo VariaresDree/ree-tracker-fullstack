@@ -46,7 +46,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | # | Improvement | Why | Size |
 |---|---|---|---|
 | 1 | **Set the first battle night** (owner): Battle nights are live (#466), and none is set yet. Exams › Battles › **Set a battle night**, then post its link in the group chat. Compare players and answers over the first four with the figures above | The biggest battle days had about twice the learners of other busy days | S |
-| 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), and EE's share (6%) | Says whether to go further or try something else | S |
+| 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), EE's share (6%), and how many hold a badge (2 of 34) or wear anything (0). On 2026-12-26 it was 5 of 15 who opened in 14 days | Says whether to go further or try something else | S |
 | 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
 | 7 | **Moving drawings, the next batch:** Electric Circuits 2, Electrical Machinery 1, Power System Analysis. Each topic is a file in `features/lessons/moves/` | The pilot (Algebra, Electric Circuits 1) is built. By board weight, once learners have had it for a while | L |
@@ -77,8 +77,9 @@ Six more banners and nine more pictures are live too (#479). Phase 4,
 [one set of titles, buttons and empty screens](superpowers/specs/2026-12-24-one-set-design.md) (B3 and B5 above too), is live (#481).
 The plan is complete. After it, [Leaderboard namecards](superpowers/specs/2026-12-25-leaderboard-namecards-design.md): every row wears its learner's banner. Live (#485).
 **[Richer rewards](superpowers/specs/2026-12-26-richer-rewards-design.md)** (2026-12-26): the road, 14 more badges, every badge redrawn, and 31 frames,
-14 banners, 14 pictures and 56 titles more. Read before it (totals only): 2 of 34 learners held a badge and nobody wore anything. Read both
-again with the next measurement.
+14 banners, 14 pictures and 56 titles more. Live (#501), as are the moving drawings (#500). Read before it (totals only): 2 of 34 learners held a
+badge and nobody wore anything, though 19 more had earned some. So **Today now shows badges never seen, with a look to wear in one tap**.
+Read both figures again with the next measurement.
 
 ## Owner's list
 
@@ -94,8 +95,8 @@ again with the next measurement.
 
 - **Repeated questions:** once the merge tool is live, press **Check the bank** (Admin › Question bank › Fix), then **Merge the exact ones**.
   A copy of the bank from 2026-12-25 held about 1,800 repeats, about 400 of them exact. Compare with what it finds.
-- **Small updates, seen live (#491):** two releases in a row after 2026-12-26 should share all but a handful of the files listed in
-  `/sw.js`. Compare the live one before and after a deploy.
+- **Small updates, seen live (#491):** across the six releases #496 to #501, 81 of 481 files changed; one release used to change about 359.
+  Compare `/sw.js` before and after a single deploy to finish this.
 - **AI failures (#498):** a week after it is live, Admin › App health says which features fail and why. It had 238 with neither.
 - **Grouped saves, seen live:** one real practice session's answered count equals its recorded answers (#445).
 - **The difficulty scale:** measure it again once ESAS and EE have about 1,000 first tries each. Before running

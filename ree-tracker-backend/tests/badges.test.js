@@ -29,6 +29,7 @@ beforeEach(() => {
         return [{ subject: 'EE', n: 30 }, { subject: 'Mathematics', n: 700 }];
     });
     vi.spyOn(prisma.activityLog, 'findMany').mockResolvedValue(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-20'].map((date) => ({ date })));
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({ frame: 'brass', banner: null, title: null });
     vi.spyOn(prisma.userBadge, 'findMany').mockImplementation(async () => kept);
     vi.spyOn(prisma.userBadge, 'createMany').mockImplementation(async ({ data }) => { kept = [...kept, ...data.map((d) => ({ seenAt: null, ...d }))]; return { count: data.length }; });
     vi.spyOn(prisma.userBadge, 'updateMany').mockImplementation(async ({ data }) => { kept = kept.map((k) => ({ ...k, ...data })); return { count: kept.length }; });
@@ -50,6 +51,7 @@ describe('GET /api/user/badges', () => {
         expect(of(body, 'days-in-a-row')).toMatchObject({ count: 3, level: 1 });
         expect(of(body, 'comeback').level).toBe(1);
         expect(body.records).toEqual({ run: 3, day: 42, mock: 72 });
+        expect(body.wearing).toEqual({ frame: 'brass', banner: null, title: null });
     });
 
     it('counts the newer ones, and adds every level up on the road', async () => {

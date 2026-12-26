@@ -35,6 +35,7 @@ import { chance } from '../analytics/chance';
 import { forecastPlan, NEW_LEARNER_MAX } from '../exams/startingPlan';
 
 const FirstRunTour = lazy(() => import('../onboarding/FirstRunTour'));
+const EarnedCard = lazy(() => import('../achievements/EarnedCard'));
 const TodayNight = lazy(() => import('../battle-nights/TodayNight'));
 
 const withSource = (plan, source) => (plan ? { ...plan, source } : null);
@@ -412,13 +413,15 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   );
   // Under what to do next: above it, a wrong exam date pushed Start off a small phone's screen.
   const dateCheck = fresh && <BoardDateFix key="date" uid={uid} examDate={stats?.examDate} ask={!isNew} />;
+  // Badges earned and never seen. After what to do next is known, so it takes nothing from the first paint.
+  const earned = settled && underway && !nightOn && <Suspense key="earned" fallback={null}><EarnedCard /></Suspense>;
   // Back after a gap, nothing stands above the easy start.
   const easyStart = actions.some((a) => a.key === 'easy');
   const order = easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard];
 
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {[nightOn && night, ...order.flatMap((el) => (el === leadCard ? [el, dateCheck, !nightOn && night] : [el]))]}
+      {[nightOn && night, ...order.flatMap((el) => (el === leadCard ? [el, dateCheck, !nightOn && night, earned] : [el]))]}
 
       <RematchInvites />
 

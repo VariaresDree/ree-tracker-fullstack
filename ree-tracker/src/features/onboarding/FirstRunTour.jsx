@@ -159,7 +159,7 @@ function FirstStep({ placed, onStart, onSkip }) {
       <CardWatermark icon={Compass} />
       <p className="text-eyebrow">Start here</p>
       <h2 id="tour-title" className="text-h2 text-textMain">Answer your first five questions</h2>
-      <p className="text-sm text-muted2 max-w-prose">Mixed questions from across the board. Each shows its solution as soon as you answer. About three minutes.</p>
+      <p className="text-sm text-muted2 max-w-prose">Mixed questions from across the board. Each shows its solution as soon as you answer. About three minutes, and your first right answer earns a badge.</p>
       <div className="pt-2">
         <Button size="lg" className="w-full sm:w-auto" onClick={onStart}>Start</Button>
       </div>

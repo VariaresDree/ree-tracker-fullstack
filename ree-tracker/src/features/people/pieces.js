@@ -39,3 +39,11 @@ export function unlocks({ id, level, newLevels = 1 }) {
   }
   return null;
 }
+
+/** The hardest-won frame, banner and title they hold, for the places still empty in `wearing`. */
+export function suggestedLook(badges, wearing) {
+  const rank = ({ needs }) => (needs.badge === 'road' ? needs.level * 0.4 : needs.level); // ten stops to the others' four levels
+  const best = (list) => list.filter((p) => p.needs && isHeld(p, badges)).sort((a, b) => rank(b) - rank(a))[0];
+  return Object.fromEntries([['frame', FRAMES], ['banner', BANNERS], ['title', TITLES]]
+    .filter(([kind]) => !wearing[kind]).map(([kind, list]) => [kind, best(list)?.id]).filter(([, id]) => id));
+}
