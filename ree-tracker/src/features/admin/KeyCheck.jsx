@@ -11,7 +11,8 @@
 //
 // Repeats (2026-12-26): the same question in the bank twice, both wordings
 // shown. "Keep one" merges the copy into the one that stays (server
-// services/repeats.js); one button merges every copy with the same text.
+// services/repeats.js); one button merges every copy with the same words in the
+// same order. The rest name the words that differ, so a page is a quick read.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, EmptyState, SegmentedControl, Skeleton, StatusPill, StickyToolbar } from '../../components/ui';
@@ -153,7 +154,7 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
 
 /** One question the bank has twice: both wordings, and the choices and key they share. */
 function RepeatCard({ item, busy, selected, onSelect, onSettle }) {
-  const { question: q, keep } = item;
+  const { question: q, keep, apart } = item;
   const head = headline(item);
   const copies = [['Stays', keep?.text], ['Merged into it', q.text]];
   return (
@@ -176,6 +177,15 @@ function RepeatCard({ item, busy, selected, onSelect, onSettle }) {
             </div>
           ))}
         </dl>
+        {apart && (
+          <p className="text-xs text-muted2 min-w-0 break-words">
+            {apart.stays.length + apart.goes.length === 0
+              ? 'The same words, in another order or with other signs.'
+              : <>Words apart: {[apart.stays, apart.goes].map((w, i) => (
+                <span key={i}>{i > 0 && ' → '}<span className="text-textMain font-medium">{w.join(', ') || 'none'}</span></span>
+              ))}</>}
+          </p>
+        )}
         <p className="text-xs text-muted2 min-w-0">
           Both have the same choices and the key <span className="text-textMain font-medium math-scroll-mobile"><LatexRenderer inline content={q.answer} /></span>
         </p>
@@ -344,7 +354,7 @@ export default function KeyCheck() {
       {exactRepeats > 0 && (kind === 'all' || kind === REPEAT) && (
         <Card padding="md" className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-textMain min-w-0 flex-1 basis-56">
-            <span className="font-semibold tabular-nums">{plural(exactRepeats, 'repeat')}</span> {exactRepeats === 1 ? 'has' : 'have'} the same text, choices and key as another question. They can be merged without a look.
+            <span className="font-semibold tabular-nums">{plural(exactRepeats, 'repeat')}</span> {exactRepeats === 1 ? 'has' : 'have'} the same words, choices and key as another question. They can be merged without a look.
           </p>
           {confirmExact ? (
             <div className="flex flex-wrap gap-2">

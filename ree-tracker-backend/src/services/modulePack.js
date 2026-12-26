@@ -26,7 +26,8 @@ const questionBankCache = require('./questionBankCache');
 const assignedExams = require('./assignedExams');
 const { placeFigures } = require('../utils/figures');
 const { saveFigures } = require('./figures');
-const { stemKey, TX_OPTS } = require('./questionImport');
+const { stemKey } = require('./questionImport');
+const { TX_OPTS } = require('../utils/txOpts');
 const { sectionForTitle, sectionKey, homeTopic, titlePrefix } = require('./examPlacement');
 
 const WHOLE_SUBJECT = 'whole subject';

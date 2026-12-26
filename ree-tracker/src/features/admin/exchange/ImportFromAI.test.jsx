@@ -117,6 +117,14 @@ describe('ImportFromAI', () => {
     expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/1 sent.*1 still here/), expect.anything());
   });
 
+  it('shows the question a reworded one repeats', async () => {
+    importQuestions.mockResolvedValue({ queued: [], rejected: [{ index: 0, reasons: ['reworded'], repeats: 'What current flows?' }] });
+    open();
+    paste(block('First question about current?'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 to review queue' }));
+    expect(await screen.findByText('It reads: “What current flows?”')).toBeInTheDocument();
+  });
+
   it('keeps everything when a send fails', async () => {
     importQuestions.mockRejectedValue(new Error('Network'));
     open();

@@ -11,15 +11,28 @@
 
 'use strict';
 
+const { createHash } = require('node:crypto');
 const prisma = require('../config/db');
+const { Prisma } = require('@prisma/client');
 const { readStem, sameQuestion, findRepeats } = require('../engine/repeats');
 const questionBankCache = require('./questionBankCache');
-const { TX_OPTS } = require('./questionImport');
+const { TX_OPTS } = require('../utils/txOpts');
 
 const REASON = 'repeats-another';
 // Past this many questions, a set of choices ("True ;; False") says nothing about the question.
 const GROUP_MAX = 100;
 const MERGE_CHUNK = 200;
+
+/**
+ * A choice, its spacing, $ and dots set aside; `form` does the same in JS. A
+ * translate, not a pattern: over 50,000 keys it takes 0.4 s, a regexp 4.5 s.
+ */
+const SET_ASIDE = Prisma.raw(String.raw`E'−–$. \t\n\r\u00a0\u2009\u202f'`);
+const formSql = (col) => Prisma.sql`lower(translate(${col}, ${SET_ASIDE}, '--'))`;
+/** What two copies of a question share: their choices in any order, and the key. */
+const sameSql = Prisma.sql`(SELECT md5(string_agg(o."c", '|' ORDER BY o."c" COLLATE "C"))
+                    FROM (SELECT ${formSql(Prisma.sql`x."c"`)} AS "c" FROM unnest(q."options") AS x("c")) o)
+                   || '>' || ${formSql(Prisma.sql`q."answer"`)}`;
 
 /**
  * The live questions that share subject, choices (in any order) and key with
@@ -31,9 +44,7 @@ function candidates() {
     return prisma.$queryRaw`
         WITH "live" AS (
             SELECT q."id", q."subject", q."text", q."createdAt", q."fixedExplanation" IS NOT NULL AS "explained",
-                   (SELECT md5(string_agg(o."c", '|' ORDER BY o."c" COLLATE "C"))
-                    FROM (SELECT lower(regexp_replace(translate(x."c", '−–', '--'), '[[:space:]$.]', '', 'g')) AS "c" FROM unnest(q."options") AS x("c")) o)
-                   || '>' || lower(regexp_replace(translate(q."answer", '−–', '--'), '[[:space:]$.]', '', 'g')) AS "same"
+                   ${sameSql} AS "same"
             FROM "Question" q WHERE NOT q."isFlagged"
         ), "grouped" AS (
             SELECT *, COUNT(*) OVER (PARTITION BY "subject", "same") AS "n" FROM "live"
@@ -47,6 +58,12 @@ function candidates() {
         ORDER BY "group", COALESCE(t."n", 0) DESC, (u."id" IS NOT NULL) DESC, g."explained" DESC, g."createdAt", g."id"`;
 }
 
+/** `sameSql` in JS. */
+const sameKey = (q) => {
+    const [choices, key] = [q.options.map(form).sort().join('|'), form(q.answer)];
+    return `${createHash('md5').update(choices).digest('hex')}>${key}`;
+};
+
 /** Every spare copy in the live bank: [{ id, keep, kind: 'exact' | 'alike' }]. */
 async function findSpares() {
     const groups = new Map();
@@ -57,10 +74,41 @@ async function findSpares() {
     return [...groups.values()].flatMap(findRepeats);
 }
 
-const choicesForm = (q) => {
-    const form = (s) => String(s).replace(/[−–]/g, '-').replace(/[\s$.]/g, '').toLowerCase();
-    return `${q.options.map(form).sort().join('|')}>${form(q.answer)}`;
-};
+const form = (s) => String(s).replace(/[−–]/g, '-').replace(/[\s$.]/g, '').toLowerCase();
+const choicesForm = (q) => `${q.options.map(form).sort().join('|')}>${form(q.answer)}`;
+
+/**
+ * For each question about to come in ({ subject, text, options, answer }), the
+ * text of the one that already asks it, or null: in the live bank, in the
+ * review queue, or earlier in the same list. Only rows with one of these keys
+ * are compared, and only those with the same choices cross the network.
+ */
+async function alreadyAsked(items) {
+    if (!items.length) return [];
+    const rows = await prisma.$queryRaw`
+        WITH q AS (
+            SELECT "subject", "text", "options", "answer" FROM "Question" WHERE NOT "isFlagged"
+            UNION ALL
+            SELECT "subject", "text", "options", "answer" FROM "QuestionPendingReview" WHERE "status" = 'PENDING'
+        ), "near" AS MATERIALIZED (
+            SELECT * FROM q WHERE ${formSql(Prisma.sql`q."answer"`)} = ANY(${[...new Set(items.map((i) => form(i.answer)))]}::text[])
+        )
+        SELECT q."subject", q."text", q."options", q."answer" FROM "near" q
+        WHERE ${sameSql} = ANY(${[...new Set(items.map(sameKey))]}::text[])`;
+    const known = new Map();
+    const keyOf = (q) => `${q.subject}|${choicesForm(q)}`;
+    const add = (q) => known.set(keyOf(q), [...(known.get(keyOf(q)) || []), { text: q.text, stem: readStem(q.text) }]);
+    rows.forEach(add);
+    return items.map((item) => {
+        // Choices this common ("True ;; False") say nothing about the question.
+        const near = known.get(keyOf(item)) || [];
+        const stem = readStem(item.text);
+        const match = near.length < GROUP_MAX && near.find((k) => sameQuestion(k.stem, stem));
+        if (match) return match.text;
+        add(item);
+        return null;
+    });
+}
 
 /** `ids` as an exam holds them once `keepOf` (spare → kept) has merged: in place, and each question once. */
 const mergedIds = (ids, keepOf) => [...new Set(ids.map((id) => keepOf.get(id) ?? id))];
@@ -134,4 +182,4 @@ async function mergeSpares(pairs) {
     return { merged, stale, exams: examIds.size };
 }
 
-module.exports = { REASON, findSpares, mergeSpares, mergedIds };
+module.exports = { REASON, findSpares, alreadyAsked, mergeSpares, mergedIds };

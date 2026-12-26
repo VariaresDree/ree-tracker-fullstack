@@ -2,19 +2,18 @@
 //
 // Questions another AI wrote (Admin › Import from another AI), on their way to
 // the review queue. Each item is checked on its own, so one bad item doesn't
-// cost the others, and a repeat of a stem already live or pending is refused.
+// cost the others, and a question already live or pending is refused, in the
+// same words or reworded (services/repeats.js).
 const { randomUUID } = require('crypto');
 const { hasUnbalancedMath } = require('@ree/shared');
 const prisma = require('../config/db');
 const { resolveTopic } = require('./topicResolver');
 const { storageOrder, buildVersionSnapshot } = require('./reviewService');
 const { questionCreateSchema } = require('../schemas/questionSchemas');
+const { alreadyAsked } = require('./repeats');
+const { TX_OPTS } = require('../utils/txOpts');
 const { matchOption } = require('../utils/sanitizeOptions');
 const { normalizeSubject, SUBJECT_VARIANTS } = require('../utils/subject');
-
-// Array transactions take the same budget as interactive ones. Prisma's 5 s
-// default is too short at about 180 ms a query from Render to Supabase.
-const TX_OPTS = { maxWait: 5_000, timeout: 30_000 };
 
 /** The same stem however it's spaced, cased or delimited. */
 const stemKey = (text) => String(text ?? '').toLowerCase().replace(/[\s$]/g, '');
@@ -42,7 +41,7 @@ async function itemProblems(data) {
     return reasons;
 }
 
-/** { queued: [ids], rejected: [{ index, reasons }] }, every queued row in one transaction. */
+/** { queued: [ids], rejected: [{ index, reasons, repeats? }] }, every queued row in one transaction. */
 async function importQuestions(items, submittedBy) {
     const rejected = [];
     const candidates = [];
@@ -57,11 +56,18 @@ async function importQuestions(items, submittedBy) {
         }
     }
 
-    const taken = await existingStems(candidates.map((c) => c.key));
+    const [taken, asked] = await Promise.all([
+        existingStems(candidates.map((c) => c.key)),
+        alreadyAsked(candidates.map(({ data }) => ({
+            subject: normalizeSubject(data.subject), text: data.text, options: data.options, answer: matchOption(data.answer, data.options),
+        }))),
+    ]);
     const rows = [];
-    for (const { index, data, key } of candidates) {
+    for (const [i, { index, data, key }] of candidates.entries()) {
         if (taken.has(key)) {
             rejected.push({ index, reasons: ['duplicate'] });
+        } else if (asked[i]) {
+            rejected.push({ index, reasons: ['reworded'], repeats: asked[i] });
         } else {
             taken.add(key);
             rows.push({
@@ -94,4 +100,4 @@ async function importQuestions(items, submittedBy) {
     return { queued: rows.map((r) => r.id), rejected };
 }
 
-module.exports = { importQuestions, stemKey, TX_OPTS };
+module.exports = { importQuestions, stemKey };

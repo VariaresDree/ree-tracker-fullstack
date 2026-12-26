@@ -111,7 +111,7 @@ describe('Questions to check', () => {
     const copy = { id: 'q9', subject: 'EE', subtopic: 'Batteries', text: 'Give the formula for a cell…', options: ['1 V', '2 V'], answer: '2 V' };
     const REPEATS = {
       ...LIST, total: 3, exactRepeats: 412, byReason: { ...LIST.byReason, 'repeats-another': 1 },
-      items: [...LIST.items, { id: 'c9', reason: 'repeats-another', detail: { keep: 'q8', exact: false }, question: copy, keep: { id: 'q8', text: 'What is the formula for a cell…' } }],
+      items: [...LIST.items, { id: 'c9', reason: 'repeats-another', detail: { keep: 'q8', exact: false }, question: copy, keep: { id: 'q8', text: 'What is the formula for a cell…' }, apart: { stays: ['meter'], goes: ['metre'] } }],
     };
     beforeEach(() => {
       apiRequest.mockImplementation(async (url, method, body) => {
@@ -127,6 +127,7 @@ describe('Questions to check', () => {
       render(<KeyCheck />);
       const card = (await screen.findByText('Give the formula for a cell…')).closest('li');
       expect(within(card).getByText('Stays').nextSibling).toHaveTextContent('What is the formula for a cell…');
+      expect(within(card).getByText(/Words apart/)).toHaveTextContent('Words apart: meter → metre');
       // Removing one would leave a gap in its exams.
       expect(within(card).queryByRole('button', { name: /Remove/ })).toBeNull();
       fireEvent.click(within(card).getByRole('button', { name: 'Keep one' }));

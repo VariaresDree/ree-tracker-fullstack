@@ -26,7 +26,7 @@ afterAll(async () => {
     const rows = await prisma.questionPendingReview.findMany({ where: { subtopic: TOPIC }, select: { id: true } });
     await prisma.questionVersion.deleteMany({ where: { reviewId: { in: rows.map((r) => r.id) } } });
     await prisma.questionPendingReview.deleteMany({ where: { subtopic: TOPIC } });
-    await prisma.question.deleteMany({ where: { id: LIVE_ID } });
+    await prisma.question.deleteMany({ where: { id: { startsWith: RUN } } });
     await prisma.topic.deleteMany({ where: { id: `${RUN}-t` } });
     invalidateTopicCache();
 });
@@ -49,6 +49,25 @@ describe('importQuestions', () => {
             { index: 0, reasons: ['duplicate'] },
             { index: 1, reasons: ['duplicate'] },
         ]);
+    });
+
+    it('refuses a question already asked in other words, live, pending or earlier in the list', async () => {
+        const amps = ['5 A', '10 A', '15 A', '20 A'].map((a) => `${a} ${RUN}`);
+        const over = { options: amps, answer: amps[1] };
+        await prisma.question.create({ data: { id: `${RUN}-live2`, subject: 'EE', subtopic: TOPIC, text: `What current flows in the ${RUN} circuit at 12 V?`, options: [...amps].reverse(), answer: amps[1], isFlagged: false } });
+        const res = await importQuestions([
+            item(`Find the current that flows in the ${RUN} circuit at 12 V.`, over),
+            item(`What current flows in the ${RUN} circuit at 24 V?`, over), // another number
+            item(`Find the total current that flows in the ${RUN} circuit at 24 V.`, over),
+            item(`What current flows in the ${RUN} circuit at 12 V, with another key?`, { options: amps, answer: amps[2] }),
+        ], null);
+        expect(res.queued).toHaveLength(2);
+        expect(res.rejected).toEqual([
+            { index: 0, reasons: ['reworded'], repeats: `What current flows in the ${RUN} circuit at 12 V?` },
+            { index: 2, reasons: ['reworded'], repeats: `What current flows in the ${RUN} circuit at 24 V?` },
+        ]);
+        const pending = await importQuestions([item(`Find the current flowing: ${RUN} circuit, 24 V, what current flows?`, over)], null);
+        expect(pending.rejected[0]?.reasons).toEqual(['reworded']);
     });
 
     it('a rejected stem can be imported again', async () => {
