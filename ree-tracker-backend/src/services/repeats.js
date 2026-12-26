@@ -1,0 +1,137 @@
+// src/services/repeats.js
+//
+// Repeated questions (Admin › Question bank › Fix › Questions to check,
+// 2026-12-26): finds the spare copies of a question (engine/repeats.js) and
+// merges them into the one that stays. services/keyCheck.js keeps the findings
+// and settles them.
+//
+// A spare is hidden, never deleted: past sittings, battles and reviews read it
+// by id. `Question.mergedInto` names the copy that took its place, which also
+// keeps it out of the review queue, where every other hidden question waits.
+
+'use strict';
+
+const prisma = require('../config/db');
+const { readStem, sameQuestion, findRepeats } = require('../engine/repeats');
+const questionBankCache = require('./questionBankCache');
+const { TX_OPTS } = require('./questionImport');
+
+const REASON = 'repeats-another';
+// Past this many questions, a set of choices ("True ;; False") says nothing about the question.
+const GROUP_MAX = 100;
+const MERGE_CHUNK = 200;
+
+/**
+ * The live questions that share subject, choices (in any order) and key with
+ * another, the copy to keep first: the most answered, then one in an assigned
+ * exam, then one with an explanation, then the oldest. Grouped in Postgres, so
+ * about one question in seven crosses the network, not the whole bank.
+ */
+function candidates() {
+    return prisma.$queryRaw`
+        WITH "live" AS (
+            SELECT q."id", q."subject", q."text", q."createdAt", q."fixedExplanation" IS NOT NULL AS "explained",
+                   (SELECT md5(string_agg(o."c", '|' ORDER BY o."c" COLLATE "C"))
+                    FROM (SELECT lower(regexp_replace(translate(x."c", '−–', '--'), '[[:space:]$.]', '', 'g')) AS "c" FROM unnest(q."options") AS x("c")) o)
+                   || '>' || lower(regexp_replace(translate(q."answer", '−–', '--'), '[[:space:]$.]', '', 'g')) AS "same"
+            FROM "Question" q WHERE NOT q."isFlagged"
+        ), "grouped" AS (
+            SELECT *, COUNT(*) OVER (PARTITION BY "subject", "same") AS "n" FROM "live"
+        ), "used" AS (SELECT DISTINCT unnest("questionIds") AS "id" FROM "AssignedExam"),
+        "tries" AS (SELECT "questionId", COUNT(*) AS "n" FROM "QuestionAttempt" GROUP BY 1)
+        SELECT g."id", g."text", md5(g."subject" || chr(31) || g."same") AS "group"
+        FROM "grouped" g
+        LEFT JOIN "used" u ON u."id" = g."id"
+        LEFT JOIN "tries" t ON t."questionId" = g."id"
+        WHERE g."n" BETWEEN 2 AND ${GROUP_MAX}
+        ORDER BY "group", COALESCE(t."n", 0) DESC, (u."id" IS NOT NULL) DESC, g."explained" DESC, g."createdAt", g."id"`;
+}
+
+/** Every spare copy in the live bank: [{ id, keep, kind: 'exact' | 'alike' }]. */
+async function findSpares() {
+    const groups = new Map();
+    for (const r of await candidates()) {
+        if (!groups.has(r.group)) groups.set(r.group, []);
+        groups.get(r.group).push(r);
+    }
+    return [...groups.values()].flatMap(findRepeats);
+}
+
+const choicesForm = (q) => {
+    const form = (s) => String(s).replace(/[−–]/g, '-').replace(/[\s$.]/g, '').toLowerCase();
+    return `${q.options.map(form).sort().join('|')}>${form(q.answer)}`;
+};
+
+/** `ids` as an exam holds them once `keepOf` (spare → kept) has merged: in place, and each question once. */
+const mergedIds = (ids, keepOf) => [...new Set(ids.map((id) => keepOf.get(id) ?? id))];
+
+/**
+ * Merges each { id, keep }: the kept copy takes the spare's place in every
+ * assigned exam, learners' bookmarks, review cards and mistake tags move to it
+ * (unless they have one there already), and the spare is hidden. A pair that
+ * changed since it was found is left alone and named in `stale`.
+ * @returns {Promise<{ merged: string[], stale: string[], exams: number }>}
+ */
+async function mergeSpares(pairs) {
+    const merged = [];
+    const stale = [];
+    const examIds = new Set();
+    for (let i = 0; i < pairs.length; i += MERGE_CHUNK) {
+        const chunk = pairs.slice(i, i + MERGE_CHUNK);
+        await prisma.$transaction(async (tx) => {
+            const rows = await tx.question.findMany({
+                where: { id: { in: [...new Set(chunk.flatMap((p) => [p.id, p.keep]))] }, isFlagged: false },
+                select: { id: true, subject: true, text: true, options: true, answer: true },
+            });
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            const spares = new Set(chunk.map((p) => p.id));
+            const ok = chunk.filter(({ id, keep }) => {
+                const [a, b] = [byId.get(id), byId.get(keep)];
+                const same = a && b && id !== keep && !spares.has(keep) && a.subject === b.subject
+                    && choicesForm(a) === choicesForm(b) && sameQuestion(readStem(b.text), readStem(a.text));
+                if (!same) stale.push(id);
+                return same;
+            });
+            if (!ok.length) return;
+            const ids = ok.map((p) => p.id);
+            const keeps = ok.map((p) => p.keep);
+            const keepOf = new Map(ok.map((p) => [p.id, p.keep]));
+
+            const exams = await tx.assignedExam.findMany({ where: { questionIds: { hasSome: ids } }, select: { id: true, questionIds: true } });
+            if (exams.length) {
+                const next = JSON.stringify(Object.fromEntries(exams.map((e) => [e.id, mergedIds(e.questionIds, keepOf)])));
+                await tx.$executeRaw`
+                    UPDATE "AssignedExam" AS e
+                    SET "questionIds" = ARRAY(SELECT x."id" FROM jsonb_array_elements_text(v."value") WITH ORDINALITY AS x("id", "at") ORDER BY x."at"), "updatedAt" = now()
+                    FROM jsonb_each(${next}::jsonb) AS v WHERE e."id" = v."key"`;
+                exams.forEach((e) => examIds.add(e.id));
+            }
+
+            for (const model of [tx.bookmark, tx.sRSCard, tx.mistakeTag]) {
+                const mine = await model.findMany({ where: { questionId: { in: ids } }, select: { id: true, userId: true, questionId: true } });
+                if (!mine.length) continue;
+                const there = await model.findMany({ where: { questionId: { in: keeps }, userId: { in: [...new Set(mine.map((r) => r.userId))] } }, select: { userId: true, questionId: true } });
+                const taken = new Set(there.map((r) => `${r.userId}|${r.questionId}`));
+                for (const r of mine) {
+                    const keep = keepOf.get(r.questionId);
+                    if (taken.has(`${r.userId}|${keep}`)) continue;
+                    taken.add(`${r.userId}|${keep}`);
+                    await model.update({ where: { id: r.id }, data: { questionId: keep } });
+                }
+            }
+
+            await tx.$executeRaw`
+                UPDATE "Question" AS q SET "isFlagged" = true, "mergedInto" = p."keep"
+                FROM unnest(${ids}::text[], ${keeps}::text[]) AS p("id", "keep") WHERE q."id" = p."id"`;
+            // A copy merged into one of these spares earlier follows it to the kept one.
+            await tx.$executeRaw`
+                UPDATE "Question" AS q SET "mergedInto" = p."keep"
+                FROM unnest(${ids}::text[], ${keeps}::text[]) AS p("id", "keep") WHERE q."mergedInto" = p."id"`;
+            merged.push(...ids);
+        }, TX_OPTS);
+    }
+    if (merged.length) questionBankCache.invalidateAll();
+    return { merged, stale, exams: examIds.size };
+}
+
+module.exports = { REASON, findSpares, mergeSpares, mergedIds };

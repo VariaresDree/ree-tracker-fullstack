@@ -124,7 +124,7 @@ describe('the routes that read it', () => {
 // With counts kept for 30 minutes, a new way of changing questions that forgets
 // to clear them would show old numbers for that long.
 describe('every file that changes questions is accounted for', () => {
-    const CLEARS_ITSELF = ['services/modulePack.js', 'services/optionAudit.js', 'services/reviewService.js'];
+    const CLEARS_ITSELF = ['services/modulePack.js', 'services/optionAudit.js', 'services/repeats.js', 'services/reviewService.js'];
     const BEHIND_THE_ROUTER_HOOK = [ // routes/questionRoutes.js clears after any successful write
         'routes/questionRoutes.js', 'services/keyCheck.js', 'services/questionReplace.js', 'services/questionReports.js',
         'services/topicRelabel.js', // called by configRoutes, which clears

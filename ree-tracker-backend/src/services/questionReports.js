@@ -81,11 +81,11 @@ async function openReports({ subject, limit = PAGE, offset = 0 } = {}) {
  */
 async function resolveReports(questionId, resolution, adminId, note = '') {
     if (!RESOLUTIONS.includes(resolution)) throw new Error('Unknown resolution.');
-    const exists = await prisma.question.findUnique({ where: { id: questionId }, select: { id: true } });
+    const exists = await prisma.question.findUnique({ where: { id: questionId }, select: { id: true, mergedInto: true } });
     if (!exists) return null;
     const [closed] = await prisma.$transaction([
         prisma.questionFlag.updateMany({ where: { questionId, ...OPEN }, data: { resolvedAt: new Date(), resolution, resolvedBy: adminId, resolutionNote: note || null, seenAt: null } }),
-        prisma.question.update({ where: { id: questionId }, data: { isFlagged: resolution === 'removed' } }),
+        prisma.question.update({ where: { id: questionId }, data: { isFlagged: resolution === 'removed' || !!exists.mergedInto } }), // a merged copy stays hidden
     ]);
     return { resolved: closed.count };
 }

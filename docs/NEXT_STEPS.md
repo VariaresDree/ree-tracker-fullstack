@@ -89,6 +89,8 @@ The plan is complete. After it, [Leaderboard namecards](superpowers/specs/2026-1
 
 ## Still to check
 
+- **Repeated questions:** once the merge tool is live, press **Check the bank** (Admin › Question bank › Fix), then **Merge the exact ones**.
+  A copy of the bank from 2026-12-25 held about 1,800 repeats, about 400 of them exact. Compare with what it finds.
 - **Small updates, seen live (#491):** two releases in a row after 2026-12-26 should share all but a handful of the files listed in
   `/sw.js`. Compare the live one before and after a deploy.
 - **AI failures (#498):** a week after it is live, Admin › App health says which features fail and why. It had 238 with neither.

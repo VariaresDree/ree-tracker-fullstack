@@ -175,14 +175,14 @@ async function importPack(given, userId) {
     // An item that names its bank question (a pack built from the bank) is that
     // question, whatever older copy shares its text; the text must still match.
     const namedIds = [...new Set([...byRef.values()].map((x) => x.q.id).filter(Boolean))];
-    const namedRows = namedIds.length ? await prisma.question.findMany({ where: { id: { in: namedIds } }, select: { id: true, text: true } }) : [];
+    const namedRows = namedIds.length ? await prisma.question.findMany({ where: { id: { in: namedIds } }, select: { id: true, text: true, mergedInto: true } }) : [];
     const rowById = new Map(namedRows.map((r) => [r.id, r]));
     for (const [ref, x] of byRef) {
         if (!x.q.id) continue;
         const row = rowById.get(x.q.id);
         if (!row) problems.push(`Item ${ref}: no question in the bank has the id "${x.q.id}".`);
         else if (stemKey(row.text) !== x.key) problems.push(`Item ${ref}: the bank question "${x.q.id}" has different text. Copy its text exactly, or leave the id out.`);
-        else x.named = row.id;
+        else x.named = row.mergedInto || row.id; // a copy since merged: the one that took its place
     }
 
     const live = await liveStems([...new Set([...byRef.values()].filter((x) => !x.named).map((x) => x.key))]);
@@ -195,13 +195,14 @@ async function importPack(given, userId) {
     // check below decides.)
     const liveKey = new Map();
     if (live.size) {
-        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set([...live.values()].flat())] } }, select: { id: true, subject: true, options: true, answer: true } });
-        for (const r of rows) liveKey.set(r.id, { same: choicesKey(r.options, r.answer), own: normalizeSubject(r.subject) === subject });
+        const rows = await prisma.question.findMany({ where: { id: { in: [...new Set([...live.values()].flat())] } }, select: { id: true, subject: true, options: true, answer: true, mergedInto: true } });
+        for (const r of rows) liveKey.set(r.id, { same: choicesKey(r.options, r.answer), own: normalizeSubject(r.subject) === subject, mergedInto: r.mergedInto });
     }
     const liveFor = (x) => {
         const ids = live.get(x.key) || [];
         const same = ids.filter((id) => liveKey.get(id)?.same === x.same);
-        return same.find((id) => liveKey.get(id).own) ?? same[0] ?? (pack.updateExplanations ? ids[0] : undefined);
+        const id = same.find((x) => liveKey.get(x).own) ?? same[0] ?? (pack.updateExplanations ? ids[0] : undefined);
+        return liveKey.get(id)?.mergedInto || id;
     };
 
     const firstOf = new Map(); // a new question's text, choices and key → its first item

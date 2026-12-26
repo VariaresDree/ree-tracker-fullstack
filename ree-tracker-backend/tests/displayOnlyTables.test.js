@@ -32,7 +32,8 @@ const DISPLAY_ONLY = {
     userSubtopic: ['routes/userSubtopicRoutes.js', 'services/learnerOverview.js', LIBRARY, BADGES, EXPORT],
     // The notebook's reads live in services/mistakeList.js (shared with the
     // Today loop, which only picks which questions to practise).
-    mistakeTag: ['routes/mistakeRoutes.js', 'services/mistakeList.js', EXPORT],
+    // repeats only moves a tag to the copy of the question that stays.
+    mistakeTag: ['routes/mistakeRoutes.js', 'services/mistakeList.js', 'services/repeats.js', EXPORT],
     userNote: ['routes/noteRoutes.js', LIBRARY, EXPORT],
     focusBlock: ['services/focusTime.js', EXPORT],
     // Printed paper sets and their scanned sheets: scores on the learner's

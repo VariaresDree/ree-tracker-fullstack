@@ -106,6 +106,52 @@ describe('Questions to check', () => {
     expect(apiRequest.mock.calls.filter(([url]) => url === '/api/questions/key-checks')).toHaveLength(2);
   });
 
+  // 2026-12-26: the bank held the same question twice, some reworded.
+  describe('repeats', () => {
+    const copy = { id: 'q9', subject: 'EE', subtopic: 'Batteries', text: 'Give the formula for a cell…', options: ['1 V', '2 V'], answer: '2 V' };
+    const REPEATS = {
+      ...LIST, total: 3, exactRepeats: 412, byReason: { ...LIST.byReason, 'repeats-another': 1 },
+      items: [...LIST.items, { id: 'c9', reason: 'repeats-another', detail: { keep: 'q8', exact: false }, question: copy, keep: { id: 'q8', text: 'What is the formula for a cell…' } }],
+    };
+    beforeEach(() => {
+      apiRequest.mockImplementation(async (url, method, body) => {
+        if (url === '/api/questions/key-checks') return REPEATS;
+        if (url.endsWith('/merge-exact')) return { success: true, settled: 412, exams: 30, failed: [] };
+        if (url.endsWith('/resolve-bulk')) return { success: true, settled: body.ids.length, exams: 0, failed: [] };
+        if (url.endsWith('/resolve')) return { success: true, closed: 1, exams: 2 };
+        throw new Error(url);
+      });
+    });
+
+    it('shows both wordings and which one stays, and merges them', async () => {
+      render(<KeyCheck />);
+      const card = (await screen.findByText('Give the formula for a cell…')).closest('li');
+      expect(within(card).getByText('Stays').nextSibling).toHaveTextContent('What is the formula for a cell…');
+      // Removing one would leave a gap in its exams.
+      expect(within(card).queryByRole('button', { name: /Remove/ })).toBeNull();
+      fireEvent.click(within(card).getByRole('button', { name: 'Keep one' }));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 copy merged. 2 assigned exams updated.'));
+      expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/c9/resolve'))[2]).toEqual({ action: 'merge' });
+      expect(screen.queryByText('Give the formula for a cell…')).toBeNull();
+    });
+
+    it('merges every exact one, once it is confirmed', async () => {
+      render(<KeyCheck />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge the exact ones' }));
+      expect(apiRequest.mock.calls.some(([url]) => url.endsWith('/merge-exact'))).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Merge 412' }));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('412 copies merged. 30 assigned exams updated.'));
+    });
+
+    it('ticked with other findings, only the repeats are merged and only the others are removed', async () => {
+      render(<KeyCheck />);
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Tick all 3/ }));
+      expect(screen.getByRole('button', { name: 'Remove · 2' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep one of each · 1' }));
+      await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/resolve-bulk'))[2]).toEqual({ ids: ['c9'], action: 'merge' }));
+    });
+  });
+
   // 2026-11-16: settling one at a time was the slow part.
   describe('settling many at once', () => {
     const twin = { id: 'q4', subject: 'Mathematics', subtopic: 'Algebra', text: 'Simplify…', options: ['$2\\pi$', '2 \\pi', '3', '4'], answer: '3', fixedExplanation: 'x' };

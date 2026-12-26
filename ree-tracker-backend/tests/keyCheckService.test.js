@@ -13,6 +13,7 @@ firebaseAuth.getAuth = () => ({ verifyIdToken });
 const prisma = require('../src/config/db');
 const { invalidateRole } = require('../src/middlewares/roleMiddleware');
 const questionReplace = require('../src/services/questionReplace');
+const repeats = require('../src/services/repeats');
 const keyCheck = require('../src/services/keyCheck');
 const questionRoutes = require('../src/routes/questionRoutes');
 
@@ -33,6 +34,7 @@ const isPage = (strings) => strings.join('').includes('md5(');
 
 let existing;
 beforeEach(() => {
+    vi.spyOn(repeats, 'findSpares').mockResolvedValue([]);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     vi.spyOn(prisma.user, 'upsert').mockImplementation(async ({ where }) => ({ id: where.id }));
     vi.spyOn(prisma.user, 'findUnique').mockImplementation(async ({ where }) => ({ role: where.id === ADMIN ? 'ADMIN' : 'USER' }));
@@ -78,6 +80,45 @@ describe('scanBank', () => {
         expect(prisma.questionCheck.update.mock.calls.map(([a]) => a.where.id)).toEqual(['c3']);
         expect(prisma.questionCheck.update.mock.calls[0][0].data).toMatchObject({ resolvedAt: null, contentHash: 'h3' });
         expect(prisma.questionCheck.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: { in: ['c9'] } }, data: { resolution: 'gone' } });
+    });
+});
+
+describe('repeated questions', () => {
+    it('are kept with the copy to keep, and stay settled until either copy changes or another is the one to keep', async () => {
+        repeats.findSpares.mockResolvedValue([{ id: 'q4', keep: 'q2', kind: 'exact' }]);
+        await keyCheck.scanBank();
+        const made = prisma.questionCheck.createMany.mock.calls[0][0].data.find((m) => m.reason === 'repeats-another');
+        expect(made).toMatchObject({ questionId: 'q4', detail: { keep: 'q2', exact: true }, contentHash: 'h4:q2:h2' });
+
+        existing = [{ id: 'c4', questionId: 'q4', reason: 'repeats-another', contentHash: 'h4:q2:h2', resolvedAt: new Date() }];
+        await keyCheck.scanBank();
+        expect(prisma.questionCheck.update).not.toHaveBeenCalled();
+        existing[0].contentHash = 'h4:q2:before';
+        expect(await keyCheck.scanBank()).toMatchObject({ reopened: 1 });
+    });
+
+    it('merging closes the finding, and says why when the pair has changed', async () => {
+        const row = { id: 'c4', reason: 'repeats-another', detail: { keep: 'q2', exact: false }, resolvedAt: null, question: { id: 'q4', options: ['A', 'B'], answer: 'A' } };
+        vi.spyOn(prisma.questionCheck, 'findUnique').mockResolvedValue(row);
+        const merge = vi.spyOn(repeats, 'mergeSpares').mockResolvedValue({ merged: ['q4'], stale: [], exams: 2 });
+        expect(await keyCheck.resolveCheck('c4', { action: 'merge' }, ADMIN)).toMatchObject({ status: 200, exams: 2 });
+        expect(merge).toHaveBeenCalledWith([{ id: 'q4', keep: 'q2' }]);
+        expect(prisma.questionCheck.updateMany.mock.calls[0][0]).toMatchObject({ where: { questionId: { in: ['q4'] } }, data: { resolution: 'merged', resolvedBy: ADMIN } });
+        merge.mockResolvedValue({ merged: [], stale: ['q4'], exams: 0 });
+        expect(await keyCheck.resolveCheck('c4', { action: 'merge' }, ADMIN)).toMatchObject({ status: 409, error: expect.stringMatching(/changed/) });
+    });
+
+    it('a sign of a wrong key is not merged', async () => {
+        vi.spyOn(prisma.questionCheck, 'findUnique').mockResolvedValue({ id: 'c1', reason: 'duplicate-options', detail: {}, resolvedAt: null, question: { id: 'q3', options: ['1'], answer: '1' } });
+        const merge = vi.spyOn(repeats, 'mergeSpares');
+        expect(await keyCheck.resolveCheck('c1', { action: 'merge' }, ADMIN)).toMatchObject({ status: 409 });
+        expect(merge).not.toHaveBeenCalled();
+    });
+
+    it("an exam keeps its order, with the kept copy in the spare's place, once", () => {
+        const keepOf = new Map([['b', 'k'], ['d', 'k']]);
+        expect(repeats.mergedIds(['a', 'b', 'c', 'd'], keepOf)).toEqual(['a', 'k', 'c']);
+        expect(repeats.mergedIds(['k', 'a', 'b'], keepOf)).toEqual(['k', 'a']);
     });
 });
 
@@ -157,7 +198,7 @@ describe('resolveMany', () => {
 
 describe('routes', () => {
     it('are for admins only', async () => {
-        for (const [method, path] of [['get', '/api/questions/key-checks'], ['post', '/api/questions/key-checks/scan'], ['post', '/api/questions/key-checks/c1/resolve'], ['post', '/api/questions/key-checks/resolve-bulk']]) {
+        for (const [method, path] of [['get', '/api/questions/key-checks'], ['post', '/api/questions/key-checks/scan'], ['post', '/api/questions/key-checks/c1/resolve'], ['post', '/api/questions/key-checks/resolve-bulk'], ['post', '/api/questions/key-checks/merge-exact']]) {
             const body = path.endsWith('bulk') ? { ids: ['c1'], action: 'keep' } : { action: 'keep' };
             const res = await request(app())[method](path).set(as(USER)).send(body);
             expect(res.status, path).toBe(403);

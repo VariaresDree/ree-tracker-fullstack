@@ -33,14 +33,14 @@ describe('adminNeeds', () => {
         await prisma.questionFlag.createMany({ data: [{ userId: id('busy'), questionId: id('q1') }, { userId: id('stopped'), questionId: id('q1') }, { userId: id('gone'), questionId: id('q2'), resolvedAt: new Date() }] });
         await prisma.profileReport.create({ data: { userId: id('busy'), aboutId: id('stopped'), about: 'name' } });
         await prisma.questionPendingReview.create({ data: { subject: 'EE', subtopic: RUN, text: 't', options: ['A', 'B'], answer: 'A' } });
-        // Two signs on one question, as its screen counts them, and one on a question already out of the bank.
-        await prisma.questionCheck.createMany({ data: [{ questionId: id('q1'), reason: 'duplicate-options', contentHash: 'x' }, { questionId: id('q1'), reason: 'learners-chose-other', contentHash: 'x' }, { questionId: id('hidden'), reason: 'duplicate-options', contentHash: 'x' }] });
+        // A repeat isn't a sign of a wrong key. Two signs on one question, as its screen counts them, and one on a question already out of the bank.
+        await prisma.questionCheck.createMany({ data: [{ questionId: id('q1'), reason: 'duplicate-options', contentHash: 'x' }, { questionId: id('q1'), reason: 'learners-chose-other', contentHash: 'x' }, { questionId: id('hidden'), reason: 'duplicate-options', contentHash: 'x' }, { questionId: id('q2'), reason: 'repeats-another', contentHash: 'x' }] });
         await prisma.appError.createMany({ data: [{ fingerprint: id('new'), source: 'client', message: 'm' }, { fingerprint: id('old'), source: 'client', message: 'm', lastSeenAt: ago(10) }] });
         await prisma.battleNight.createMany({ data: [{ id: id('past'), startsAt: ago(3), weekly: false }, { id: id('next'), startsAt: ago(-3), weekly: false }].map((n) => ({ ...n, createdById: id('boss'), config: {}, timeLimitSecs: 1800 })) });
 
         questionBankCache.invalidateAll(); // written straight to the database here
         const { counts: after } = await adminNeeds();
         const more = Object.fromEntries(Object.keys(after).map((k) => [k, after[k] - before[k]]));
-        expect(more).toEqual({ reports: 1, profiles: 1, questions: 1, cards: 0, explanations: 1, keyChecks: 2, errors: 1, nights: 1, active: 1, quiet: 2, newlyQuiet: 1 });
+        expect(more).toEqual({ reports: 1, profiles: 1, questions: 1, cards: 0, explanations: 1, keyChecks: 2, repeats: 1, errors: 1, nights: 1, active: 1, quiet: 2, newlyQuiet: 1 });
     });
 });
