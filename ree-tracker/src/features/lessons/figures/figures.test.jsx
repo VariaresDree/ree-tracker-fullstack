@@ -12,8 +12,8 @@ const draw = (spec) => renderToStaticMarkup(createElement(LessonFigure, spec));
 const noLiteralColours = (svg) => expect(svg).not.toMatch(/(fill|stroke)="#|(fill|stroke)="(rgb|hsl|black|white|red|blue)/);
 
 describe('LessonFigure', () => {
-  it('offers the four kinds, and a Shapes drawing by its id', () => {
-    expect(FIGURE_TYPES).toEqual(['plot', 'phasor', 'circuit', 'blocks']);
+  it('offers its kinds, and a Shapes drawing by its id', () => {
+    expect(FIGURE_TYPES).toEqual(['plot', 'phasor', 'circuit', 'blocks', 'clock', 'venn', 'bars', 'pascal', 'tanks', 'lever']);
     expect(draw({ figure: 'triangle' })).toMatch(/^<svg/);
   });
 

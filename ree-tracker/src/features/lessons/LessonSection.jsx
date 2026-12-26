@@ -41,7 +41,7 @@ function Figures({ list }) {
 function Figure({ spec, number }) {
   const { caption, ...drawing } = spec;
   return (
-    <figure className="flex flex-col items-center gap-2 w-full rounded-[var(--radius-default)] border border-border bg-surface2/40 p-3 sm:p-4 text-textMain">
+    <figure className="group/figure flex flex-col items-center gap-2 w-full rounded-[var(--radius-default)] border border-border bg-surface2/40 p-3 sm:p-4 text-textMain">
       {/* A drawing that can't be drawn costs the figure, never the lesson. */}
       <ErrorBoundary name="This figure">
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>
@@ -49,7 +49,8 @@ function Figure({ spec, number }) {
         </Suspense>
       </ErrorBoundary>
       <figcaption className="text-xs text-muted2 text-center">
-        <span className="font-semibold text-textMain">Figure {number}</span>{caption && <> · {caption}</>}
+        <span className="font-semibold text-textMain">Figure {number}</span>{/* Written for the lesson's own numbers, so it steps aside once a moving drawing is moved. */}
+        {caption && <span className="group-has-[[data-moved]]/figure:hidden"> · {caption}</span>}
       </figcaption>
     </figure>
   );

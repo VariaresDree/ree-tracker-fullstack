@@ -6,10 +6,10 @@
 // curve is a plain function: no expression parser.
 //
 //   { type: 'plot', alt, x: [0, 5], y?: [0, 13], xLabel, yLabel, logX?,
-//     series: [{ f: (t) => 12 * (1 - Math.exp(-t)), label?, dashed?, area?, colour? } | { points: [[x, y], …], … }],
-//     marks?: [{ x?, y?, at?: [x, y], label }], equal? }
+//     series: [{ f: (t) => 12 * (1 - Math.exp(-t)), label?, dashed?, area?, colour? } | { points: [[x, y], …], dots?, … }],
+//     marks?: [{ x?, y?, at?: [x, y], label }], legend?: false | 'right', equal? }
 //
-// `equal` (with a y range) keeps one unit the same length on both axes, so a
+// `dots` draws a point list as separate points, not a line. `equal` (with a y range) keeps one unit the same length on both axes, so a
 // circle draws round and a right angle looks square: the shorter range widens.
 import { useId } from 'react';
 import { GUIDE, MUTED, SIGNAL, SIGNAL_TEXT, colourOf, equalRanges, formatTick, niceStep, samplesOf } from './figureMath';
@@ -69,6 +69,10 @@ export default function Plot({ alt, x: xGiven, y: yGiven, series = [], marks = [
   const zeroY = y0 < 0 && y1 > 0 ? sy(0) : null;
   const labelled = curves.filter((c) => c.label);
   const showLegend = legend ?? labelled.length > 1;
+  // The legend stands top left, or top right when the curves start high.
+  const legendX = legend === 'right' ? W - M.right - 27 - Math.max(...labelled.map((c) => c.label.length)) * 5.6 : M.left + 10;
+  // A point's label sits right of it, or left when it would run off the frame.
+  const beside = (px, label) => (px + 6 + label.length * 6.2 > W ? { x: px - 6, anchor: 'end' } : { x: px + 6, anchor: 'start' });
 
   return (
     <Svg alt={alt} width={W} height={H}>
@@ -93,9 +97,11 @@ export default function Plot({ alt, x: xGiven, y: yGiven, series = [], marks = [
           const last = [...c.pts].reverse().find((p) => Number.isFinite(p[1]));
           return first && <path key={`a${i}`} d={`${d}L${sx(last[0])},${base}L${sx(first[0])},${base}Z`} fill={c.colour} fillOpacity="0.12" stroke="none" />;
         })}
-        {curves.map((c, i) => (
+        {curves.map((c, i) => (c.dots ? (
+          <g key={i}>{c.pts.map(([px, py]) => <circle key={`${px},${py}`} cx={sx(px)} cy={sy(py)} r="4" fill={c.colour} />)}</g>
+        ) : (
           <path key={i} d={pathOf(c.pts)} fill="none" stroke={c.colour} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={c.dashed ? '6 4' : undefined} />
-        ))}
+        )))}
       </g>
 
       {marks.map((m, i) => {
@@ -106,7 +112,7 @@ export default function Plot({ alt, x: xGiven, y: yGiven, series = [], marks = [
               <line x1={px} x2={px} y1={py} y2={H - M.bottom} stroke={SIGNAL} strokeWidth="1.25" strokeDasharray="4 3" />
               <line x1={M.left} x2={px} y1={py} y2={py} stroke={SIGNAL} strokeWidth="1.25" strokeDasharray="4 3" />
               <circle cx={px} cy={py} r="3.5" fill={SIGNAL} />
-              {m.label && <Text x={px + 6} y={py - 9} anchor="start" size={11} colour={SIGNAL_TEXT} weight={600}>{m.label}</Text>}
+              {m.label && <Text {...beside(px, m.label)} y={py - 9} size={11} colour={SIGNAL_TEXT} weight={600}>{m.label}</Text>}
             </g>
           );
         }
@@ -129,7 +135,7 @@ export default function Plot({ alt, x: xGiven, y: yGiven, series = [], marks = [
       })}
 
       {showLegend && labelled.map((c, i) => (
-        <g key={`l${i}`} transform={`translate(${M.left + 10}, ${M.top + 10 + i * 15})`}>
+        <g key={`l${i}`} transform={`translate(${legendX}, ${M.top + 10 + i * 15})`}>
           <line x1="0" x2="16" y1="0" y2="0" stroke={c.colour} strokeWidth="2.5" strokeDasharray={c.dashed ? '5 3' : undefined} />
           <Text x={21} y={0.5} anchor="start" size={10.5}>{c.label}</Text>
         </g>

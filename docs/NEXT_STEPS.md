@@ -21,7 +21,7 @@ When a round ends, update this page in place and move what is finished to the ar
   | 3. Lessons you work through | Merged (#453) |
   | 4. Profiles and pictures | Merged (#457, #459) |
   | 5. Units and tools | Merged (#461, #467) |
-  | 6. Moving drawings | After 5: two pilot topics, then batches |
+  | 6. Moving drawings | The pilot is built: Algebra and Electric Circuits 1 ([design](superpowers/specs/2026-12-26-moving-drawings-design.md)). Then batches |
   | Moved up | Battle nights: merged and live (#466) ([design](superpowers/specs/2026-12-23-battle-nights-design.md)) |
 
 - **How it is used** (totals only, read 2026-12-23):
@@ -49,12 +49,12 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), and EE's share (6%) | Says whether to go further or try something else | S |
 | 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
-| 7 | **Phase 6, moving drawings:** pilot on Algebra and Electric Circuits 1 | Approved. The largest item, so it follows the ones that bring learners in | L |
+| 7 | **Moving drawings, the next batch:** Electric Circuits 2, Electrical Machinery 1, Power System Analysis. Each topic is a file in `features/lessons/moves/` | The pilot (Algebra, Electric Circuits 1) is built. By board weight, once learners have had it for a while | L |
 | 8 | **Add the 2028 board dates** to `features/account/boardDates.js` once PRC publishes them, about October 2027. The 2027 dates are in: learners pick one, and Today offers to correct a date that isn't a board day | Without them the buttons disappear after September 3, 2027 | S |
 | 9 | **Classes** | Needed once a second review group joins. Changes the database | L |
 
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
-measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete, but for the moving drawings (item 7).
+measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete; the moving drawings have their pilot (item 7).
  Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Phase 3,

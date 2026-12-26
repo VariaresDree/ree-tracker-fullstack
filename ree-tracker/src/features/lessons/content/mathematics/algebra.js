@@ -6,6 +6,7 @@
 // own): written for the Philippine REE board, subtopic by subtopic in the
 // syllabus's order. Formula cards for each subtopic show under it.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/algebra';
 
 const r = String.raw;
 
@@ -54,6 +55,7 @@ A **logarithm** is an exponent: $\log_b x = y$ means $b^y = x$. So $y = \log_b x
           type: 'plot',
           alt: 'The curves y equals 2 to the x and y equals log base 2 of x, from x equals minus 3 to 4, are mirror images in the dashed line y equals x. The exponential passes through 0 comma 1; the logarithm through 1 comma 0.',
           caption: 'y = 2ˣ and y = log₂ x mirror each other in y = x: a logarithm is the exponent that undoes a power.',
+          move: moves.logAndPower,
           x: [-3, 4],
           y: [-3, 4],
           xLabel: 'x',
@@ -118,6 +120,7 @@ The board's favourite function is the **quadratic**, $y = ax^2 + bx + c$. Its gr
           type: 'plot',
           alt: 'The parabola y equals 2 x squared minus 7 x plus 3 opens upward, crosses the x axis at 0.5 and at 3, and has its lowest point at x equals 1.75, y equals minus 3.125.',
           caption: 'y = 2x² − 7x + 3: roots 0.5 and 3 (sum 3.5 = 7/2, product 1.5 = 3/2), vertex at x = 7/4.',
+          move: moves.quadratic,
           x: [-0.5, 4],
           y: [-4, 8],
           xLabel: 'x',
@@ -183,6 +186,7 @@ An equation in **quadratic form**, $ax^{2n} + bx^n + c = 0$, is a quadratic in $
           type: 'plot',
           alt: 'The lines 2 x plus 3 y equals 8 and x minus y equals minus 1 cross at the point 1 comma 2, the solution of the system.',
           caption: 'The system 2x + 3y = 8 and x − y = −1: the lines cross at (1, 2).',
+          move: moves.twoLines,
           x: [-2, 5],
           y: [-2, 5],
           xLabel: 'x',
@@ -260,6 +264,14 @@ An equation in **quadratic form**, $ax^{2n} + bx^n + c = 0$, is a quadratic in $
 For larger $n$, the **binomial theorem** gives any term directly: $(a + b)^n = \sum_{r=0}^{n}\binom{n}{r}a^{n-r}b^r$, with $n + 1$ terms. The $(r + 1)$th term is $T_{r+1} = \binom{n}{r}a^{n-r}b^r$; equivalently the $k$th term is $\binom{n}{k-1}a^{n-k+1}b^{k-1}$. The exponents always add up to $n$.
 
 The **sum of the coefficients** is the expansion with every variable set to 1. Some items count only the coefficients of the variable terms; then subtract the constant term, $f(1) - f(0)$.`,
+        {
+          type: 'pascal',
+          n: 5,
+          r: 2,
+          alt: 'Pascal’s triangle down to row 8. Row 5 is marked: 1, 5, 10, 10, 5, 1. Its third number, 10, is picked, with the 4 and the 6 above that add up to it.',
+          caption: 'Row 5 of Pascal’s triangle: the 10 is the 4 and the 6 above it, and 5 choose 2.',
+          move: moves.pascalRow,
+        },
       ],
       keyIdeas: [
         r`$(a+b)^n = \sum_{r=0}^{n} \binom{n}{r} a^{n-r} b^{r}$, with $n + 1$ terms.`,
@@ -320,6 +332,18 @@ The **sum of the coefficients** is the expansion with every variable set to 1. S
 | consecutive even or odd integers | $n,\ n + 2,\ n + 4$ |
 
 Each digit must come out a whole number from 0 to 9, and a leading digit can't be 0: that is the check on every answer.`,
+        {
+          type: 'bars',
+          max: 100,
+          bars: [
+            { label: ['Number', '10t + u'], parts: [[50, '50'], [2, '2']], top: '52' },
+            { label: ['Reversed', '10u + t'], parts: [[20, '20'], [5, '5']], top: '25' },
+            { label: ['Difference', '9(t − u)'], value: 27, top: '27', colour: 2 },
+          ],
+          alt: 'Three bars. The number 52 is five tens and two units; reversed, 25 is two tens and five units; their difference is 27.',
+          caption: '52 and its reverse, 25: moving a digit from tens to units changes it by nine times its value, so they differ by 9(5 − 2) = 27.',
+          move: moves.twoDigits,
+        },
       ],
       keyIdeas: [
         r`A two-digit number with tens digit $t$ and units digit $u$ is $10t + u$, never $tu$.`,
@@ -378,6 +402,7 @@ A proportion stays true under alternation ($a : c = b : d$), inversion ($b : a =
           type: 'plot',
           alt: 'Three curves with k equals 2, from x equals 0.5 to 4: y equals 2 x is a rising straight line; y equals 2 over x falls; y equals 2 over x squared falls fastest, from 8 at x equals 0.5.',
           caption: 'With k = 2: direct (y = 2x) rises in a straight line, inverse (y = 2/x) falls, and inverse-square (y = 2/x²) falls fastest.',
+          move: moves.variation,
           x: [0.5, 4],
           y: [0, 8],
           xLabel: 'x',
@@ -444,6 +469,14 @@ A proportion stays true under alternation ($a : c = b : d$), inversion ($b : a =
 Two facts do most of the work. The **difference** between two people's ages never changes. And the **sum** of a group's ages grows by the number of people times the years: $n$ people, $t$ years on, add $nt$.
 
 Statements like "A was twice as old as B when A was as old as B is now" go back by exactly the age difference: name that gap $d$ and write both ages $d$ years ago.`,
+        {
+          type: 'bars',
+          max: 70,
+          bars: [{ label: ['Son', 'now'], value: 12, top: '12', colour: 0 }, { label: ['Father', 'now'], value: 36, top: '36', colour: 1 }],
+          alt: 'Bars of a son aged 12 and his father aged 36 now, and the same two ages at the time chosen.',
+          caption: 'A son of 12 and a father of 36. Move through the years: both bars grow together, so the gap between them never changes, and only the ratio does.',
+          move: moves.ages,
+        },
       ],
       keyIdeas: [
         r`Pick one unknown, usually the present age of the younger person.`,
@@ -507,6 +540,15 @@ The mix always lands between the two strengths, and the more of the strong one y
           ],
           legend: false,
         },
+        {
+          type: 'tanks',
+          full: 90,
+          signs: ['+', '='],
+          tanks: [{ label: 'In the tank', amount: 30, strength: 20, says: '30 L of 20%' }, { label: 'Added', amount: 5, strength: 50, says: '5 L of 50%' }, { label: 'Mixture', amount: 35, strength: 24.3, says: '35 L of 24.3%' }],
+          alt: 'Three tanks: 30 litres of 20 percent acid, plus 5 litres of 50 percent acid, equals 35 litres of 24.3 percent acid.',
+          caption: 'The litres add, and so does the pure acid: 6 L and 2.5 L make 8.5 L in 35 L. The strengths never add.',
+          move: moves.mixture,
+        },
         r`**Alligation** gives the mixing ratio at a glance: $\frac{V_1}{V_2} = \frac{C_2 - C}{C - C_1}$, each amount set against the distance of the *other* strength from the target.`,
       ],
       keyIdeas: [
@@ -563,6 +605,14 @@ The mix always lands between the two strengths, and the more of the strong one y
 
 **Clock problems** are catching-up problems. The minute hand moves $6^\circ$ a minute and the hour hand $0.5^\circ$, so the minute hand gains $5.5^\circ$ a minute (equivalently, the hour hand covers $\frac{1}{12}$ of the minute hand's distance). At $H{:}M$ the angle between them is $|30H - 5.5M|$, taken as $360^\circ$ minus that when it passes $180^\circ$. After 3:00 the gap closes, then opens again:`,
         {
+          type: 'clock',
+          hour: 3,
+          minute: 0,
+          alt: 'A clock at 3:00. The hour hand is on 3 and the minute hand on 12, 90 degrees apart.',
+          caption: 'At 3:00 the hands are 90° apart. Move the time on and watch the minute hand chase the hour hand.',
+          move: moves.clockHands,
+        },
+        {
           type: 'plot',
           alt: 'The angle between a clock’s hands from 3:00 to 4:00. It falls from 90 degrees to 0 at about 16.4 minutes past 3, rises to 90 again at about 32.7 minutes, reaches 180 at about 49.1 minutes, and is back to 120 at 4:00.',
           caption: 'The angle between the hands after 3:00: together at 3:16.36, at right angles again at 3:32.73, in a straight line at 3:49.09.',
@@ -576,6 +626,22 @@ The mix always lands between the two strengths, and the more of the strong one y
             { y: 90, label: '90°' },
           ],
           legend: false,
+        },
+        r`The same picture settles any **chase**. The first mover builds a head start, $v_1 \times$ the delay; the second closes it at the difference of the speeds, $v_2 - v_1$:`,
+        {
+          type: 'plot',
+          alt: 'Distance against time for two cars. The first leaves at time 0 at 40 kilometres an hour. The second leaves an hour later at 60 and catches it 3 hours after the first left, 120 kilometres out.',
+          caption: 'A car at 40 km/h with an hour’s start, and one at 60 km/h behind it: 40 km ÷ 20 km/h is a 2 h chase, ending 120 km out.',
+          x: [0, 8],
+          y: [0, 400],
+          xLabel: 'hours after the first car left',
+          yLabel: 'distance, km',
+          series: [
+            { f: (t) => 40 * t, label: 'first car', colour: colourOf(0) },
+            { points: [[0, 0], [1, 0], [8, 420]], label: 'second car', colour: colourOf(1) },
+          ],
+          marks: [{ at: [3, 120] }],
+          move: moves.chase,
         },
       ],
       keyIdeas: [
@@ -626,10 +692,12 @@ The mix always lands between the two strengths, and the more of the strong one y
           type: 'plot',
           alt: 'Fraction of a job done against hours. A, alone at one sixth of the job an hour, has done one third after 2 hours; B then joins and together they finish at 3 and one third hours. A alone, dashed, would finish at 6 hours.',
           caption: 'A (6 h alone) works 2 h, then B (3 h alone) joins: the job is done at 3⅓ h. Alone, A would take 6 h (dashed).',
-          x: [0, 6],
-          y: [0, 1.2],
+          move: moves.work,
+          x: [0, 12],
+          y: [0, 1.4],
           xLabel: 'hours',
           yLabel: 'job done',
+          legend: 'right',
           series: [
             { points: [[0, 0], [2, 1 / 3], [10 / 3, 1]], label: 'A, then A and B', colour: colourOf(0) },
             { points: [[0, 0], [6, 1]], label: 'A alone', dashed: true, colour: colourOf(1) },
@@ -692,6 +760,7 @@ Simple interest grows in a straight line; compound interest earns interest on it
           type: 'plot',
           alt: 'Value of 10 thousand pesos over 10 years at 10 percent a year. Simple interest, dashed, rises in a straight line to 20 thousand. Compound interest curves upward to about 25,937.',
           caption: '₱10,000 at 10% a year: simple interest reaches ₱20,000 in 10 years; compounded yearly, ₱25,937.',
+          move: moves.interest,
           x: [0, 10],
           y: [0, 30000],
           xLabel: 'years',
@@ -758,6 +827,14 @@ To insert $k$ **arithmetic means** between $a$ and $b$, there are $k + 1$ steps:
 | $1^2 + 2^2 + \cdots + n^2$ | $\frac{n(n+1)(2n+1)}{6}$ |
 | $1^3 + 2^3 + \cdots + n^3$ | $\left[\frac{n(n+1)}{2}\right]^2$ |
 | $1 + 3 + 5 + \cdots$ ($n$ odd numbers) | $n^2$ |`,
+        {
+          type: 'bars',
+          max: 20.52,
+          bars: [4, 7, 10, 13, 16, 19].map((v, i) => ({ label: String(i + 1), value: v, top: String(v), colour: i === 0 || i === 5 ? 1 : 0 })),
+          alt: 'Six bars rising in equal steps: 4, 7, 10, 13, 16, 19. The first and the last are marked.',
+          caption: 'Six terms from 4, up by 3 each time. The first and last add to 23, as do the second and fifth, and the third and fourth: three pairs, 69.',
+          move: moves.progression,
+        },
       ],
       keyIdeas: [
         r`$a_n = a_1 + (n - 1)d$ and $n = \frac{a_n - a_1}{d} + 1$.`,
@@ -808,6 +885,7 @@ A ball rebounding to $\frac34$ of its height adds less each bounce, and its tota
           type: 'plot',
           alt: 'Total distance travelled by a ball dropped from 10 metres that rebounds to three quarters of its height, against the number of bounces from 0 to 10. It starts at 10 metres and climbs toward a dashed limit at 70 metres.',
           caption: 'A ball dropped from 10 m, rebounding to ¾ of its height: the total distance climbs toward 70 m, the infinite sum.',
+          move: moves.bounce,
           x: [0, 10],
           y: [0, 80],
           xLabel: 'bounces',
@@ -873,6 +951,20 @@ always in the order $AM \ge GM \ge HM$, with $GM^2 = AM \cdot HM$. For $n$ numbe
 **Find them all.** From one solution $(x_0, y_0)$: $x = x_0 + \frac{b}{g}t$, $y = y_0 - \frac{a}{g}t$ for any integer $t$ (or the signs swapped).
 
 **Count.** Keep the $t$ that make both $x$ and $y$ meet the item's condition: positive, or "at least one", or "any number" (zero allowed).`,
+        {
+          type: 'plot',
+          alt: 'The line 6 x plus 9 y equals 90, with its four positive whole-number points marked: 3 and 8, 6 and 6, 9 and 4, 12 and 2.',
+          caption: 'The whole-number answers of 6x + 9y = 90 are points on its line, 3 across and 2 down from one to the next (9/3 and 6/3).',
+          x: [0, 16],
+          y: [0, 12],
+          xLabel: 'x',
+          yLabel: 'y',
+          series: [
+            { points: [[0, 10], [15, 0]], label: '6x + 9y = 90', colour: colourOf(0) },
+            { points: [[3, 8], [6, 6], [9, 4], [12, 2]], dots: true, label: 'whole numbers', colour: colourOf(1) },
+          ],
+          move: moves.lattice,
+        },
       ],
       keyIdeas: [
         r`$ax + by = c$ has integer solutions only when $\gcd(a, b)$ divides $c$.`,
@@ -929,6 +1021,14 @@ To fill a diagram, start at the **centre** and work out:
 | none | total $- n(A \cup B \cup C)$ |
 
 A set of $n$ elements has $2^n$ subsets, including the empty set and itself.`,
+        {
+          type: 'venn',
+          sets: ['Physics, 30', 'Chemistry, 25'],
+          counts: { a: 16, b: 11, ab: 14, none: 9 },
+          alt: 'Two overlapping circles in a box of 50 students: 16 in Physics only, 14 in both, 11 in Chemistry only, and 9 in neither.',
+          caption: '50 students, 30 in Physics and 25 in Chemistry. The more who take both, the fewer the two groups cover between them.',
+          move: moves.overlap,
+        },
       ],
       keyIdeas: [
         r`$n(A \cup B) = n(A) + n(B) - n(A \cap B)$.`,
@@ -976,6 +1076,17 @@ A set of $n$ elements has $2^n$ subsets, including the empty set and itself.`,
 Two tools turn up often. The **lowest common multiple** (LCM) of whole numbers is the smallest number all of them divide: the product of every prime factor that appears, each to its **highest** power. It answers "when do they coincide again" (bells, gears, schedules). The **highest common factor** (HCF, or GCD) is the largest number dividing all of them: the common prime factors, each to its **lowest** power. It answers "the largest equal pieces". For two numbers, $\text{LCM} \times \text{HCF} = $ their product.
 
 Constants worth knowing: $\pi \approx 3.14159$, $e \approx 2.71828$, the golden ratio $\varphi = \frac{1 + \sqrt5}{2} \approx 1.61803$.`,
+        r`A **lever** balances when the two moments about its fulcrum match, each a force times its distance: $F_1d_1 = F_2d_2$.`,
+        {
+          type: 'lever',
+          length: 2,
+          pivot: 0.5,
+          left: 300,
+          right: 40,
+          alt: 'A 2 metre lever on a fulcrum 0.5 metres from its left end. A force of 300 newtons at the left end outweighs 40 newtons at the right, and the lever leans left.',
+          caption: 'A 2 m lever with 300 N on its short arm. 40 N on the long arm isn’t enough: 60 N·m against 150.',
+          move: moves.seesaw,
+        },
       ],
       keyIdeas: [
         r`Translate one sentence at a time, naming every unknown before writing an equation.`,

@@ -7,6 +7,8 @@
 // worked example checked by solving the circuit. AC power, resonance and
 // three-phase are in Electric Circuits 2; transients in depth in Electrical
 // Transient Analysis.
+import * as moves from '../../moves/electric-circuits-1';
+
 const r = String.raw;
 
 export default {
@@ -29,6 +31,7 @@ export default {
           type: 'circuit',
           alt: 'A battery drawn as an ideal 12 V source behind a 0.1 ohm internal resistance, feeding a load resistor; the terminal voltage is measured across the load.',
           caption: 'A real source: an ideal EMF behind its internal resistance.',
+          move: moves.battery,
           parts: [
             ['V', [0, 2], [0, 0], 'E'],
             ['R', [0, 0], [2, 0], 'r'],
@@ -50,8 +53,9 @@ export default {
           type: 'plot',
           alt: 'A straight line of copper resistance against temperature, 1 ohm at 20 degrees C, falling to zero at minus 234.5 degrees C.',
           caption: 'Copper’s resistance against temperature: the line meets zero at the inferred absolute zero.',
+          move: moves.wireHeat,
           x: [-250, 100],
-          y: [0, 1.4],
+          y: [0, 1.6],
           xLabel: 't (°C)',
           yLabel: 'R (Ω)',
           series: [{ f: (t) => (234.5 + t) / 254.5, label: 'R' }],
@@ -117,6 +121,7 @@ export default {
           type: 'circuit',
           alt: 'A 12 V source in a single loop with a 2 kilohm and a 4 kilohm resistor in series; the current I flows clockwise.',
           caption: 'One loop, one current: KVL gives 12 = I(2 k) + I(4 k).',
+          move: moves.divider,
           parts: [
             ['V', [0, 2], [0, 0], '12 V'],
             ['R', [0, 0], [3, 0], '2 kΩ'],
@@ -135,6 +140,7 @@ export default {
           type: 'circuit',
           alt: 'A 6 A current source feeding a 3 ohm and a 6 ohm resistor in parallel; I1 flows down the 3 ohm and I2 down the 6 ohm.',
           caption: 'The 6 A splits between the two branches, inversely to their resistance.',
+          move: moves.splitter,
           parts: [
             ['I', [0, 2], [0, 0], '6 A'],
             ['wire', [0, 0], [2, 0]],
@@ -209,6 +215,7 @@ export default {
           type: 'circuit',
           alt: 'A 12 V source with a 2 ohm resistor feeds node A. Node A has 4 ohms to the reference and 3 ohms to node B. Node B has 6 ohms to the reference and a 1 A source feeding it.',
           caption: 'Two unknown nodes, A and B; the bottom wire is the reference.',
+          move: moves.nodes,
           parts: [
             ['V', [0, 2], [0, 0], '12 V'],
             ['R', [0, 0], [2, 0], '2 Ω'],
@@ -275,6 +282,7 @@ export default {
           type: 'circuit',
           alt: 'Two meshes: on the left a 10 V source and a 2 ohm resistor; a 4 ohm resistor shared in the middle; on the right a 3 ohm resistor and a 5 V source opposing the clockwise mesh current.',
           caption: 'Two meshes sharing the 4 Ω; the mesh currents run clockwise.',
+          move: moves.meshes,
           parts: [
             ['V', [0, 2], [0, 0], '10 V'],
             ['R', [0, 0], [2, 0], '2 Ω'],
@@ -292,6 +300,7 @@ export default {
           type: 'circuit',
           alt: 'A 20 V source and a 4 ohm resistor in the left mesh, a 2 A current source pointing up in the shared middle branch, and a 6 ohm and a 2 ohm resistor in the right mesh.',
           caption: 'A current source in the shared branch: the two meshes join into a supermesh.',
+          move: moves.shared,
           parts: [
             ['V', [0, 2], [0, 0], '20 V'],
             ['R', [0, 0], [2, 0], '4 Ω'],
@@ -358,6 +367,7 @@ export default {
           type: 'circuit',
           alt: 'The two-node circuit with only the 12 V source on: the 1 A current source has been removed, leaving an open circuit.',
           caption: 'The 12 V source alone: the 1 A source becomes an open circuit.',
+          move: moves.voltageAlone,
           parts: [
             ['V', [0, 2], [0, 0], '12 V'],
             ['R', [0, 0], [2, 0], '2 Ω'],
@@ -372,6 +382,7 @@ export default {
           type: 'circuit',
           alt: 'The same circuit with only the 1 A source on: the 12 V source has been replaced by a plain wire.',
           caption: 'The 1 A source alone: the 12 V source becomes a short circuit.',
+          move: moves.currentAlone,
           parts: [
             ['wire', [0, 2], [0, 0]],
             ['R', [0, 0], [2, 0], '2 Ω'],
@@ -433,11 +444,12 @@ export default {
           type: 'circuit',
           alt: 'Left: a 12 V source in series with 2 ohms between terminals a and b. Right: a 6 A current source in parallel with 2 ohms between terminals a and b.',
           caption: 'Equivalent at a and b: 12 V behind 2 Ω, or 6 A beside 2 Ω.',
+          move: moves.sameSource,
           parts: [
             ['V', [0, 2], [0, 0], '12 V'],
             ['R', [0, 0], [2, 0], '2 Ω'],
             ['wire', [0, 2], [2, 2]],
-            ['I', [4, 2], [4, 0], '6 A'],
+            ['I', [4, 2], [4, 0], '6 A', { side: 'left' }],
             ['wire', [4, 0], [6, 0]],
             ['R', [5, 0], [5, 2], '2 Ω'],
             ['wire', [4, 2], [6, 2]],
@@ -495,6 +507,7 @@ export default {
           type: 'circuit',
           alt: 'A Thévenin equivalent: one voltage source in series with one resistance, connected at terminals a and b to a load resistor.',
           caption: 'The whole circuit, seen from a and b, as one source and one resistance.',
+          move: moves.thevenin,
           parts: [
             ['V', [0, 2], [0, 0], 'V_{th}'],
             ['R', [0, 0], [2, 0], 'R_{th}'],
@@ -555,6 +568,7 @@ export default {
           type: 'plot',
           alt: 'Load power against load resistance for a 10 V source with 4 ohms: the curve rises to a peak of 6.25 W at 4 ohms, then falls slowly.',
           caption: 'Load power against load resistance for a 10 V, 4 Ω source: the peak is where the load matches the source’s 4 Ω.',
+          move: moves.matching,
           x: [0, 24],
           y: [0, 7.5],
           xLabel: 'R_L (Ω)',
@@ -621,6 +635,7 @@ export default {
           type: 'circuit',
           alt: 'Left: a delta drawn as a pi network, one resistor across the top between a and b and one from each of a and b down to terminal c. Right: the equivalent wye drawn as a T, three resistors meeting at a centre node, from a, from b and down to c.',
           caption: 'A delta drawn as a Π (left) and the equivalent wye drawn as a T (right).',
+          move: moves.deltaWye,
           parts: [
             ['R', [0, 0], [3, 0], 'R_{ab}'],
             ['R', [0, 0], [0, 2], 'R_{ca}', { side: 'left' }],
@@ -642,6 +657,7 @@ export default {
           type: 'circuit',
           alt: 'A bridge: a source feeds node a on the left and node b on the right; R1 and R2 form the top path through node c, R3 and R4 the bottom path through node d, and R5 joins c and d.',
           caption: 'A bridge: R1 and R2 on top, R3 and R4 below, R5 across the middle.',
+          move: moves.bridge,
           parts: [
             ['wire', [1, 0], [1, 2]],
             ['R', [1, 0], [3, 0], 'R_1'],
@@ -709,6 +725,7 @@ export default {
           type: 'circuit',
           alt: 'An inverting amplifier: the input voltage drives R1 into the minus input of an op amp, a feedback resistor Rf runs from the minus input to the output, and the plus input is grounded.',
           caption: 'An inverting amplifier: the gain is set by the two resistors alone.',
+          move: moves.inverter,
           parts: [
             ['R', [0.5, 1.5], [2.5, 1.5], 'R_1'],
             ['wire', [2.5, 1.5], [3, 1.5]],
@@ -794,6 +811,7 @@ export default {
           type: 'circuit',
           alt: 'A 12 V source across a 2 microfarad and a 6 microfarad capacitor in series; the 2 microfarad takes 9 V and the 6 microfarad 3 V.',
           caption: 'In series the two share one charge, so the smaller capacitor takes the larger voltage.',
+          move: moves.seriesCaps,
           parts: [
             ['V', [0, 2], [0, 0], '12 V'],
             ['C', [0, 0], [2, 0], ['2 µF', '9 V']],
@@ -861,6 +879,7 @@ export default {
           type: 'circuit',
           alt: 'A 10 V source, a switch that closes at t = 0, a 1 kilohm resistor and a 1 microfarad capacitor in one loop.',
           caption: 'The switch closes at t = 0 with the capacitor already at 2 V.',
+          move: moves.switchClosed,
           parts: [
             ['V', [0, 2], [0, 0], '10 V'],
             ['sw', [0, 0], [1.5, 0], 't = 0'],
@@ -875,6 +894,7 @@ export default {
           type: 'plot',
           alt: 'The capacitor voltage rising from 2 V towards 10 V over 5 milliseconds, reaching 7.06 V at one time constant, 1 millisecond.',
           caption: 'After one time constant the voltage has gone 63.2% of the way from 2 V to 10 V.',
+          move: moves.charging,
           x: [0, 5],
           y: [0, 11],
           xLabel: 't (ms)',
@@ -951,16 +971,17 @@ export default {
 | Underdamped | $\alpha < \omega_0$, $R < 2\sqrt{L/C}$ | $\frac{E}{\omega_dL}e^{-\alpha t}\sin\omega_dt$, $\omega_d = \sqrt{\omega_0^2 - \alpha^2}$ |`,
         {
           type: 'plot',
-          alt: 'Three current curves for a series RLC switched onto dc: the underdamped one rises, swings below zero and rings down; the critically damped one rises and falls back without crossing zero; the overdamped one rises lower and decays slowly.',
-          caption: 'The current in a series RLC (L = 1 H, C = 1 F, 1 V) for three resistances: 0.4 Ω, 2 Ω and 5 Ω.',
+          alt: 'Two current curves for a series RLC switched onto dc. With 0.4 Ω it rises, swings below zero and rings down; with 2 Ω, dashed, it rises less and falls back without crossing zero.',
+          caption: 'A series RLC (L = 1 H, C = 1 F) switched onto 1 V: with little resistance it rings; at 2 Ω it just stops; past that it only gets slower.',
+          move: moves.damping,
           x: [0, 12],
-          y: [-0.5, 0.9],
+          y: [-1.05, 1.05],
           xLabel: 't (s)',
           yLabel: 'i (A)',
+          legend: 'right',
           series: [
-            { f: (t) => (Math.exp(-0.2 * t) * Math.sin(Math.sqrt(0.96) * t)) / Math.sqrt(0.96), label: 'underdamped' },
-            { f: (t) => t * Math.exp(-t), label: 'critically damped' },
-            { f: (t) => (Math.exp(-2.5 * t) * Math.sinh(Math.sqrt(5.25) * t)) / Math.sqrt(5.25), label: 'overdamped', dashed: true },
+            { f: moves.ring(0.4), label: 'R = 0.4 Ω', area: true },
+            { f: moves.ring(2), label: 'critical, 2 Ω', dashed: true },
           ],
         },
         r`Critical damping is the fastest return to rest without overshoot, which is why meters and relays are designed close to it. In a **parallel** RLC the damping is $\alpha = \frac{1}{2RC}$, so there a larger resistance means less damping. With no resistance at all, an LC circuit rings forever at $\omega_0$.`,
@@ -1040,6 +1061,7 @@ export default {
           type: 'phasor',
           alt: 'Phasor diagram: the resistor voltage, 46.9 V, along the reference; the inductor voltage, 88.3 V, at 90 degrees from its tip; and their sum, the 100 V source, at 62.1 degrees.',
           caption: 'The resistor’s voltage is in phase with the current and the inductor’s leads it by 90°; together they make the 100 V source, so the current lags by 62.1°.',
+          move: moves.lagging,
           vectors: [
             { name: 'VR', mag: 46.86, angle: 0, label: 'V_R' },
             { mag: 88.33, angle: 90, from: 'VR', label: 'V_L' },
@@ -1096,6 +1118,7 @@ export default {
           type: 'circuit',
           alt: 'A 120 V, 60 Hz source feeding an 8 ohm resistor in series with an inductor of j12 ohms and a capacitor of minus j6 ohms in parallel.',
           caption: 'A series resistor feeding an inductor and a capacitor in parallel.',
+          move: moves.tank,
           parts: [
             ['Vac', [0, 2], [0, 0], ['120 V', '60 Hz']],
             ['R', [0, 0], [2, 0], '8 Ω'],

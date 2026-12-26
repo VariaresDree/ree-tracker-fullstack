@@ -23,7 +23,7 @@ const wrap = (list, i) => list[((i % list.length) + list.length) % list.length];
 export const colourOf = (i) => wrap(SERIES, i);
 export const textColourOf = (i) => wrap(SERIES_TEXT, i);
 
-export const FIGURE_TYPES = ['plot', 'phasor', 'circuit', 'blocks'];
+export const FIGURE_TYPES = ['plot', 'phasor', 'circuit', 'blocks', 'clock', 'venn', 'bars', 'pascal', 'tanks', 'lever'];
 
 /** The points of an arrowhead whose tip is (x2, y2), pointing away from (x1, y1). */
 export function headPoints(x1, y1, x2, y2, size = 7) {
