@@ -110,7 +110,7 @@ const finalizeSchema = z.object({
     targetSubject: z.string().max(32).optional(),
     // Items the learner marked for review during the sitting, kept for the
     // review's "Marked" filter. A full board sends the union of its sections.
-    markedQuestionIds: z.array(z.string().min(1).max(200)).max(300).optional(),
+    markedQuestionIds: z.array(z.string().min(1).max(200)).max(1000).optional(),
     optionOrder: optionOrderField,
 }).strip();
 

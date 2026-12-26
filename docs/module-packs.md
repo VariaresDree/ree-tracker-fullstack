@@ -55,9 +55,9 @@ This page is the recipe a session (usually a cloud session the owner starts from
 - `order`: optional, the set's place among the sets of its section and topic (0 first). Left out, 0; sets with the same place go by series and title. The owner can rearrange them later in Admin › Assigned exams (a card's More › Arrange).
 - `replace`: optional. `true` means a set with this `title` already exists and its items, time, kind and (when given) description become the pack's. It keeps its id, title, status and learners' sittings. Without it, a title that exists refuses the pack; with it, a title that doesn't exist does.
 - `timeLimitMins`: 1 to 1440.
-- `items`: refs, 1 to 300 per set, in the order learners get them.
+- `items`: refs, 1 to 1,000 per set, in the order learners get them.
 
-A pack holds up to 600 questions and 12 sets.
+A pack holds up to 1,000 questions and 12 sets.
 
 **What the server does:**
 - **Reuses questions:** an item with an `id` is that question. Otherwise a question whose text is already live, compared ignoring spaces, case and `$`, is reused rather than copied when its choices and key match the pack's too (ignoring spaces, case, `$` and `\(`/`\)`, and the order of the choices), so importing a pack twice adds nothing twice. Every bank copy of that text is looked at, not only the oldest (2026-12-17). A copy in the pack's subject is taken before another subject's, and the set goes under the subject most of its questions have. With no match the pack's version is added as a new question and the preview says so. Explanation packs (`updateExplanations`) fall back to the oldest copy, and are refused where its key differs.

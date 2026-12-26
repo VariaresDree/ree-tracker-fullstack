@@ -95,9 +95,9 @@ export function resetAssignedExamsCache() {
 /** Test seam. */
 export const __resetAssignedExamList = resetAssignedExamsCache;
 
-/** An exam's questions in the shape the simulator runs (features/exams/review/retake.js). */
-export const getAssignedExamRun = async (id) => {
-  const run = await apiRequest(`${LEARNER}/${encodeURIComponent(id)}/questions`, 'GET', null, { timeoutMs: SLOW });
+/** An exam's questions, or some of them ({ from, to }, or { left }: that many not answered yet), in the shape the simulator runs (features/exams/review/retake.js). */
+export const getAssignedExamRun = async (id, part = null) => {
+  const run = await apiRequest(`${LEARNER}/${encodeURIComponent(id)}/questions${part ? `?${new URLSearchParams(part)}` : ''}`, 'GET', null, { timeoutMs: SLOW });
   return {
     ...run,
     questions: run.questions.map((q) => ({
@@ -109,5 +109,19 @@ export const getAssignedExamRun = async (id) => {
 export const getAdminExamResults = (id) => apiRequest(`${one(id)}/results`, 'GET', null, { timeoutMs: SLOW });
 /** Proofread: every item in the set's order, its problems, and first-try numbers. */
 export const getAdminExamProof = (id) => apiRequest(`${one(id)}/proof`, 'GET', null, { timeoutMs: SLOW });
-/** A module's sets published or taken back together; learners hear once. Returns the saved sets. */
-export const setAdminExamsStatus = async (ids, status) => (await apiRequest(ADMIN, 'PATCH', { ids, status }, { timeoutMs: SLOW })).items;
+// The server saves them one by one and takes 50 a request; 25 finish well inside the timeout.
+const STATUS_BATCH = 25;
+/**
+ * Sets published or taken back together. Returns the saved sets. Learners hear
+ * once, with the last batch. A failure partway leaves the batches before it saved, and
+ * asking again for all of them is safe.
+ */
+export const setAdminExamsStatus = async (ids, status, onSaved = undefined) => {
+  const saved = [];
+  for (let i = 0; i < ids.length; i += STATUS_BATCH) {
+    const quiet = i + STATUS_BATCH < ids.length;
+    saved.push(...(await apiRequest(ADMIN, 'PATCH', { ids: ids.slice(i, i + STATUS_BATCH), status, ...(quiet ? { quiet } : {}) }, { timeoutMs: SLOW })).items);
+    onSaved?.(saved.length);
+  }
+  return saved;
+};

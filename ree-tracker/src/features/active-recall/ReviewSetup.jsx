@@ -24,6 +24,8 @@ import { pickedTopics } from '../syllabus/topicPick';
 // A due session is capped so a backlog after a break doesn't become a
 // 200-question wall; the rest stays in the queue for the next session.
 const DUE_SESSION_MAX = 30;
+// Drawn from the bank, so its subtopic tags apply.
+const FROM_BANK = new Set(['library', 'unseen']);
 
 const relativeDay = (iso) => {
   if (!iso) return null;
@@ -141,7 +143,7 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
   const [built, setBuilt] = useState(() => readRememberedBuilder() || customView(config));
   const scoped = liveScope(built, safeTOS);
   // Subtopics draw from the bank's tags, so only for the question bank.
-  const subtopicChoices = useSubtopicChoices(scoped.subject, scoped.studyMode === 'subtopic' && scoped.source === 'library' ? scoped.subtopic : 'All');
+  const subtopicChoices = useSubtopicChoices(scoped.subject, scoped.studyMode === 'subtopic' && FROM_BANK.has(scoped.source) ? scoped.subtopic : 'All');
   // A remembered subtopic that no longer has enough questions falls back to its topic.
   const view = scoped.subtopicId && subtopicChoices.length > 0 && !subtopicChoices.some((c) => c.id === scoped.subtopicId)
     ? chooseSubtopic(scoped, null)
@@ -156,7 +158,7 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
     startSession(preset.overrides);
   };
 
-  const customDisabled = session.loading || (!isOnline && view.source === 'ai');
+  const customDisabled = session.loading || (!isOnline && ['ai', 'unseen'].includes(view.source));
   const { summary: srs, loading: srsLoading } = useSrsSummary({ enabled: isOnline });
   const dueCount = srs?.due || 0;
   // The hero is the due reviews when any are due; otherwise Quick 20, which
@@ -379,6 +381,7 @@ export default function ReviewSetup({ config, session, safeTOS, isOnline, startS
                 onChange={(source) => build({ ...view, source })}
                 options={[
                   { value: 'library', label: 'Bank' },
+                  { value: 'unseen', label: 'New', hint: isOnline ? undefined : 'needs a connection', disabled: !isOnline },
                   { value: 'bookmarks', label: 'Saved' },
                   { value: 'ai', label: 'AI', hint: isOnline ? undefined : 'needs a connection', disabled: !isOnline },
                 ]}

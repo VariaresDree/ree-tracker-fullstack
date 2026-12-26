@@ -7,6 +7,7 @@ const { mockHistory } = require('../services/examHistory');
 const { buildSittingReview, SittingReviewError } = require('../services/sittingReview');
 const { loadFocusTime } = require('../services/focusTime');
 const { loadWeakSignals } = require('../services/topicSignals');
+const { loadBankCoverage } = require('../services/bankCoverage');
 const { aggregateDailyStudy, foldWeeklyAccuracy } = require('../services/deepAnalyticsHelpers');
 const { normalizeSubject } = require('../utils/subject');
 // Manila calendar date of an instant — same helper telemetryService keys
@@ -14,6 +15,7 @@ const { normalizeSubject } = require('../utils/subject');
 const { manilaDateOf, manilaHourSql } = require('../utils/manilaDate');
 const { summarizeTimeOfDay, BAND_WINDOW_DAYS } = require('../services/timeOfDay');
 const { Prisma } = require('@prisma/client');
+const logger = require('../utils/logger');
 
 // GET /api/analytics/deep/time-analysis — time-per-question by topic. Only app
 // versions from before 2026-12-23 ask for it; it can go once none are left.
@@ -101,6 +103,17 @@ router.get('/weekly-accuracy', authMiddleware, async (req, res) => {
         res.status(200).json({ items: foldWeeklyAccuracy(rows, normalizeSubject) });
     } catch (error) {
         res.status(500).json({ error: 'Failed to load accuracy by week.' });
+    }
+});
+
+// GET /api/analytics/deep/bank-coverage — how much of the question bank the
+// learner has answered, by topic, and new against repeated answers by week.
+router.get('/bank-coverage', authMiddleware, async (req, res) => {
+    try {
+        res.status(200).json(await loadBankCoverage(req.user.id));
+    } catch (error) {
+        logger.error('Bank coverage failed', { error: error.message });
+        res.status(500).json({ error: 'Failed to load your question bank coverage.' });
     }
 });
 

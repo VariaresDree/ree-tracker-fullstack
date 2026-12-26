@@ -4,9 +4,9 @@ import { APP_URL } from '../../utils/shareText';
 import { labelText, setLabel } from './setLabel';
 
 // The server's limits (backend schemas/assignedExamSchemas.js): any size up to
-// a full PRC board's worth, any time up to a day.
+// an objective reviewer of 1,000, any time up to a day.
 export const MIN_ITEMS = 1;
-export const MAX_ITEMS = 300;
+export const MAX_ITEMS = 1000;
 export const MAX_MINUTES = 24 * 60;
 
 /** The board's pace for these questions, in whole minutes (at least one). */

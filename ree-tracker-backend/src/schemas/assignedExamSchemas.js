@@ -2,10 +2,10 @@ const { z } = require('zod');
 
 // Admin › Assigned exams. The subject isn't sent: the server takes the one
 // most of its questions have (@ree/shared mainSubject).
-// Any size the admin likes, up to a full PRC board's worth (3 × 100), and any
-// time up to a day: a 300-item EE paper at the board's pace is 18 hours.
+// Any size the admin likes, up to an objective reviewer of 1,000 (taken in parts
+// of about 50), and any time up to a day.
 const MIN_ITEMS = 1;
-const MAX_ITEMS = 300;
+const MAX_ITEMS = 1000;
 const MAX_SECS = 24 * 3600;
 // What kind of set it is, for sorting the admin's and the learners' lists.
 const EXAM_KINDS = ['exam', 'quiz', 'problem-set', 'practice-set'];
@@ -49,6 +49,8 @@ const assignedExamStatusSchema = z.object({
 const assignedExamBulkStatusSchema = z.object({
     ids: z.array(z.string().min(1).max(100)).min(1).max(50),
     status: z.enum(['draft', 'published']),
+    // More batches follow: learners hear once, with the last.
+    quiet: z.boolean().optional(),
 });
 
 // Sets arranged (the list's Arrange): in this order, optionally moved to a

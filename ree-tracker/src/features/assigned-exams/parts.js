@@ -4,6 +4,8 @@
 // count toward what you've practised of the set. Pure.
 const PART_FROM = 60;
 const PART_SIZE = 50;
+/** Untimed practice on what's left of a set takes this many at a time. */
+export const LEFT_AT_ONCE = 100;
 
 /** [{ from, to, timeLimitSecs }] (item numbers, from 1), or [] for a set short enough to sit whole. */
 export function examParts({ itemCount = 0, timeLimitSecs = 0 } = {}) {

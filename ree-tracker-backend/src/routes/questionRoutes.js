@@ -151,6 +151,8 @@ router.get('/', authMiddleware, async (req, res) => {
             subject, subtopic: typeof subtopic === 'string' ? subtopic : null, topics, limit,
             focus: typeof focus === 'string' ? focus : null,
             subtopicId: typeof subtopicId === 'string' ? subtopicId.slice(0, 100) : null,
+            // ?fresh=1: only what this learner has never answered.
+            freshFor: req.query.fresh === '1' ? req.user.id : null,
         });
         return res.status(200).json({ success: true, items: await withoutOpenBattles(req.user.id, questions) });
     } catch (error) {

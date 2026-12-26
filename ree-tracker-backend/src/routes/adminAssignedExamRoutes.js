@@ -54,7 +54,7 @@ router.post('/import-pack', validate(modulePackSchema), handle('import', async (
 
 // Several sets at once: learners hear once of the ones published for the first time.
 router.patch('/', validate(assignedExamBulkStatusSchema), handle('update', async (req, res) => (
-    res.status(200).json({ items: await assignedExams.setStatusMany(req.body.ids, req.body.status) })
+    res.status(200).json({ items: await assignedExams.setStatusMany(req.body.ids, req.body.status, { quiet: !!req.body.quiet }) })
 )));
 
 // Sets re-ordered, or moved to another section or topic (the list's Arrange).

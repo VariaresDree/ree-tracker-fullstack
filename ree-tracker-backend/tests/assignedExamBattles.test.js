@@ -40,7 +40,7 @@ describe('battleCreateSchema', () => {
         expect(settings.success).toBe(true);
         expect(settings.data.config).toMatchObject({ mode: 'assigned', assignedExamId: 'x1' });
     });
-    it('an assigned exam may be any size up to 300, and run up to a day', () => {
+    it('an assigned exam may be any size up to 1,000, and run up to a day', () => {
         expect(parse({ mode: 'assigned', assignedExamId: 'x1', count: 250 }).success).toBe(true);
         expect(battleCreateSchema.safeParse({ battleId: 'ABC123', timeLimitSecs: 18 * 3600, config: { mode: 'assigned', assignedExamId: 'x1' } }).success).toBe(true);
     });

@@ -34,7 +34,7 @@ import { getAssignedExamRun, listAssignedBoard } from './assignedExamsApi';
 import { savedSitting } from '../exams/savedRuns';
 import { examLength, isDone, isNewFor, learnerSection, leftToPractise, PASS, RESUME } from './examMath';
 import { labelText, setLabel } from './setLabel';
-import { examParts, partLabel } from './parts';
+import { examParts, LEFT_AT_ONCE, partLabel } from './parts';
 import { FOLD_ABOVE, nextSet, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
@@ -149,11 +149,12 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
         navigate(`/battle/${id}`);
         return;
       }
-      const run = await getAssignedExamRun(exam.id);
-      const questions = part ? run.questions.slice(part.from - 1, part.to) : run.questions;
+      const run = await getAssignedExamRun(exam.id, part ? { from: part.from, to: part.to } : pick === 'left' ? { left: LEFT_AT_ONCE } : null);
+      // An API from before parts were asked for sends the whole set.
+      const questions = part && run.questions.length > part.to - part.from + 1 ? run.questions.slice(part.from - 1, part.to) : run.questions;
       if (mode === 'practice') {
         const answered = new Set(pick === 'left' ? run.answeredIds : []);
-        const rest = questions.filter((q) => !answered.has(q.id));
+        const rest = questions.filter((q) => !answered.has(q.id)).slice(0, pick === 'left' ? LEFT_AT_ONCE : undefined);
         launchPractice(navigate, itemsPreset(rest.length ? rest : questions, { keepOrder: true }));
         return;
       }
@@ -210,7 +211,7 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
         {(parts.length > 0 || left > 0) && mode !== 'battle' && (
           <FormField label="How much of it?">
             <Select value={pick} onChange={(e) => setPick(e.target.value)}>
-              {left > 0 && <option value="left">What’s left · {left} {left === 1 ? 'item' : 'items'}</option>}
+              {left > 0 && <option value="left">{left > LEFT_AT_ONCE ? `What’s left · the next ${LEFT_AT_ONCE} of ${left} items` : `What’s left · ${left} ${left === 1 ? 'item' : 'items'}`}</option>}
               <option value="all">All {exam.itemCount} items · {examLength(exam.timeLimitSecs)}</option>
               {parts.map((p, i) => <option key={p.from} value={i}>{partLabel(p)} · {examLength(p.timeLimitSecs)}</option>)}
             </Select>

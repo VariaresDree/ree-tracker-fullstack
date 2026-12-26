@@ -7,7 +7,7 @@ const { MAX_FIGURE_BYTES } = require('../utils/figures');
 const { EXAM_KINDS, MAX_ITEMS } = require('./assignedExamSchemas');
 
 const PACK_FORMAT = 'ree-module-pack/1';
-const MAX_PACK_QUESTIONS = 600;
+const MAX_PACK_QUESTIONS = MAX_ITEMS; // a set's questions all travel in its pack
 
 const ref = z.union([z.number().int().positive(), z.string().trim().min(1).max(40)]);
 

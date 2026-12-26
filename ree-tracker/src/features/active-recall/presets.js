@@ -59,6 +59,19 @@ export const subtopicDrillPreset = ({ subject, topic, subtopicId, subtopicName, 
 });
 
 /**
+ * Questions the learner has never answered (Progress › Topics › Question bank):
+ * from one topic, a whole subject, or the board.
+ */
+export const unseenPreset = ({ subject = 'All', topic = null, count = 20 } = {}) => ({
+  ...BASE,
+  studyMode: topic ? 'subtopic' : subject === 'All' ? 'interleaved' : 'subject',
+  subject,
+  subtopic: topic || 'All',
+  count,
+  source: 'unseen',
+});
+
+/**
  * The adaptive set: questions picked one at a time to match the learner's
  * level (POST /api/exams/next-item), and on the device when offline
  * (adaptiveFallback.js). `subject` scopes it; 'All' spans the board.

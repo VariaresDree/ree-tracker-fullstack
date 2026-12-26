@@ -48,12 +48,12 @@ describe('topicsOf', () => {
 
 describe('assignedExamSchema', () => {
     const parse = (over) => assignedExamSchema.safeParse(body(over));
-    it('takes 1 to 300 different questions', () => {
+    it('takes 1 to 1,000 different questions', () => {
         expect(parse({ questionIds: [] }).success).toBe(false);
         expect(parse({ questionIds: ids(1) }).success).toBe(true);
         expect(parse({ questionIds: ids(150) }).success).toBe(true);
-        expect(parse({ questionIds: ids(300) }).success).toBe(true);
-        expect(parse({ questionIds: ids(301) }).success).toBe(false);
+        expect(parse({ questionIds: ids(1000) }).success).toBe(true);
+        expect(parse({ questionIds: ids(1001) }).success).toBe(false);
         expect(parse({ questionIds: ['q1', 'q2', 'q3', 'q4', 'q1'] }).success).toBe(false);
     });
     it('keeps the time between a minute and a day, and drafts by default', () => {

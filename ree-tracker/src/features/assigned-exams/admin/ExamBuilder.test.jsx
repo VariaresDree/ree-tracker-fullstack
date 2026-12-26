@@ -80,7 +80,7 @@ describe('ExamBuilder', () => {
   it('lists the bank and puts ticked questions in the exam', async () => {
     render(<ExamBuilder onDone={vi.fn()} />);
     await screen.findByText('Question b1');
-    expect(within(toolbar()).getByText(/0 picked · up to 300/)).toBeInTheDocument();
+    expect(within(toolbar()).getByText(/0 picked · up to 1000/)).toBeInTheDocument();
 
     pick('b1');
     pick('b2');

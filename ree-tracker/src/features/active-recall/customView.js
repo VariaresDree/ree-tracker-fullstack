@@ -12,10 +12,10 @@ import { pickedTopics, topicFields, topicsLabel } from '../syllabus/topicPick';
 
 const STORAGE_KEY = 'ree:practice-builder';
 const STUDY_MODES = ['interleaved', 'subject', 'subtopic'];
-const CUSTOM_SOURCES = ['library', 'bookmarks', 'ai'];
+const CUSTOM_SOURCES = ['library', 'unseen', 'bookmarks', 'ai'];
 const SUBJECT_LABEL = { Mathematics: 'Math', ESAS: 'ESAS', EE: 'EE' };
 const FOCUS_LABEL = { mixed: 'mixed', conceptual: 'theory', calculation: 'calculation' };
-const SOURCE_LABEL = { bookmarks: 'saved', ai: 'AI' };
+const SOURCE_LABEL = { unseen: 'new to you', bookmarks: 'saved', ai: 'AI' };
 
 export const BUILDER_COUNTS = [10, 20, 50, 100];
 
