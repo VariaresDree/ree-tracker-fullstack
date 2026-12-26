@@ -24,9 +24,10 @@ export function __resetDeepAnalyticsCache() {
 
 /**
  * @param {string} type  e.g. 'weak-signals', 'time-analysis', 'study-time'
+ * @param {{ staleMs?: number }} [options] how old the last result may be before it is asked for again
  * @returns {{ data: object|null, status: 'loading'|'loaded'|'error', retry: () => void }}
  */
-export function useDeepAnalytics(type) {
+export function useDeepAnalytics(type, { staleMs = STALE_MS } = {}) {
   const { currentUser } = useAuth();
   const uid = currentUser?.uid;
   const key = `${uid || ''}:${type}`;
@@ -38,7 +39,7 @@ export function useDeepAnalytics(type) {
   useEffect(() => {
     if (!uid) return undefined;
     const hit = cache.get(key);
-    if (attempt === 0 && hit && Date.now() - hit.at < STALE_MS) return undefined;
+    if (attempt === 0 && hit && Date.now() - hit.at < staleMs) return undefined;
     let live = true;
     fetchAnalyticsDeep(type)
       .then((data) => {
@@ -50,7 +51,7 @@ export function useDeepAnalytics(type) {
       })
       .catch(() => { if (live) setResult({ key, attempt, error: true }); });
     return () => { live = false; };
-  }, [uid, key, type, attempt]);
+  }, [uid, key, type, attempt, staleMs]);
 
   const settled = result?.key === key && result.attempt === attempt ? result : null;
   const data = settled?.data ?? cache.get(key)?.data ?? null;
