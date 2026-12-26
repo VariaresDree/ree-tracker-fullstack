@@ -316,6 +316,21 @@ describe('submitting', () => {
         expect(db.state.battles.get('SOCK12').status).toBe('COMPLETED');
     });
 
+    it('gives the submitter their score once their answers are saved, before the statistics are', async () => {
+        running('SOCK18', 30_000, { host: {}, a: {} });
+        const a = connect('a');
+        await a.handlers['join-battle']({ battleId: 'SOCK18' });
+        let release;
+        recordAttempts.mockImplementationOnce(({ attempts }) => new Promise((resolve) => { release = () => resolve({ graded: attempts.map((x) => ({ isCorrect: x.isCorrect })) }); }));
+        const submit = a.handlers['battle-submit']({ battleId: 'SOCK18', attempts: [{ questionId: 'q1', userAnswer: 'A' }] });
+        await vi.waitFor(() => expect(got(a, 'battle-graded')[0]).toMatchObject({ score: 1, total: 3 }));
+        expect(db.state.participants.get('SOCK18:a').answers.q1.userAnswer).toBe('A');
+        await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+        release();
+        await submit;
+        expect(got(a, 'battle-graded')).toHaveLength(1); // the same score isn't sent twice
+    });
+
     it('settles first, then answers, when the submit arrives after the deadline', async () => {
         running('SOCK13', PAST_DEADLINE, { host: { answers: saved({ q1: 'A' }) }, a: { answers: saved({ q1: 'A', q2: 'B' }) } });
         const a = connect('a');

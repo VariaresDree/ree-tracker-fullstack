@@ -407,20 +407,23 @@ function setupBattleSocket(io) {
                 // A second submit (a resend after a reconnect) gets the same
                 // ack and is not announced again.
                 const wasDone = participant.finished || !!participant.finishPromise;
+                // The submitter's authoritative result, sent as soon as their answers are
+                // saved. No answer key yet — opponents may still be mid-battle.
+                let told = null;
+                const tell = ({ score, total, timeTakenSecs, finalAttempts }) => {
+                    if (told === score) return;
+                    told = score;
+                    socket.emit('battle-graded', {
+                        score, total, timeTakenSecs,
+                        perQuestion: finalAttempts.map((a) => ({ questionId: a.questionId, isCorrect: a.isCorrect })),
+                    });
+                };
                 const done = participant.finished
                     ? lifecycle.resultOf(lobby, participant)
-                    : await lifecycle.finishParticipant(battleId, lobby, socket.userId, clientAttempts);
+                    : await lifecycle.finishParticipant(battleId, lobby, socket.userId, clientAttempts, { onScored: tell });
                 if (!done) return socket.emit('error', { message: 'Battle not found' });
-                const { score, total, timeTakenSecs, finalAttempts } = done;
-
-                // Ack the submitter with their authoritative result. No answer
-                // key yet — opponents may still be mid-battle.
-                socket.emit('battle-graded', {
-                    score,
-                    total,
-                    timeTakenSecs,
-                    perQuestion: finalAttempts.map((a) => ({ questionId: a.questionId, isCorrect: a.isCorrect })),
-                });
+                const { score, total, timeTakenSecs } = done;
+                tell(done); // a resend, or a key corrected since the battle was made
 
                 if (!wasDone) {
                     battleNs.to(battleId).emit('participant-finished', {

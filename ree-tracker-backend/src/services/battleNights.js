@@ -100,13 +100,24 @@ async function signUp({ nightId, userId, going }, now = api.now()) {
     return getNight(nightId, userId, now);
 }
 
+// A lobby being made: nightId and date -> its promise. The class arrives together, and each
+// arrival drew its own questions only to find the lobby was made (2026-12-27).
+const opening = new Map();
+
 /** The id of tonight's battle, made here by whoever arrives first. */
 async function enterNight(nightId, now = api.now()) {
     const { night, start, phase, battle } = await dated(nightId, now);
     if (phase === 'over') throw new NightError(409, 'This battle night is over.');
     if (phase === 'upcoming') throw new NightError(409, 'The lobby opens 10 minutes before the start.');
     if (battle) return battle.id;
+    const key = `${nightId}:${start}`;
+    if (!opening.has(key)) opening.set(key, openLobby(night, start).finally(() => opening.delete(key)));
+    return opening.get(key);
+}
 
+/** Make a date's battle, or find the one made in the meantime. */
+async function openLobby(night, start) {
+    const nightId = night.id;
     const scheduledFor = new Date(start);
     const last = await prisma.battle.findFirst({
         where: { nightId, status: 'COMPLETED' }, orderBy: { scheduledFor: 'desc' }, select: { questions: true },

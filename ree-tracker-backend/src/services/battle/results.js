@@ -16,6 +16,21 @@ const { battleLobbies, joinedLate, serializeParticipants } = require('./lobby');
 
 const LOBBY_RETAIN_AFTER_COMPLETE_MS = 5 * 60 * 1000;
 
+/**
+ * Everyone's rating change in one write. The rows are locked in id order first, so two
+ * battles completing at once with the same players can't deadlock, and the change is added
+ * to the rating as it is then, so neither battle's is lost.
+ */
+function applyRatings(tx, deltas) {
+    if (deltas.length === 0) return 0;
+    const [ids, changes, tiers] = [deltas.map((d) => d.userId), deltas.map((d) => d.delta), deltas.map((d) => d.tierAfter)];
+    return tx.$executeRaw`
+        WITH held AS (SELECT "id" FROM "User" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR UPDATE)
+        UPDATE "User" AS u SET "eloRating" = u."eloRating" + d."change", "tier" = d."tier"
+        FROM held JOIN unnest(${ids}::text[], ${changes}::int[], ${tiers}::text[]) AS d("id", "change", "tier") ON d."id" = held."id"
+        WHERE u."id" = held."id"`;
+}
+
 const tierOf = (d) => ({ before: d.tierBefore, after: d.tierAfter, promoted: d.tierBefore !== d.tierAfter });
 
 /**
@@ -62,12 +77,14 @@ async function completeBattle(ns, battleId, lobby) {
         const deltas = [...rate(kept.filter((r) => !r.late)), ...kept.filter((r) => r.late).flatMap((r) => rate([r]))];
         const deltaByUser = Object.fromEntries(deltas.map((d) => [d.userId, d]));
 
-        for (const [i, r] of kept.entries()) {
-            const d = deltaByUser[r.id];
-            await tx.battleOutcome.upsert({
-                where: { battleId_userId: { battleId, userId: r.id } },
-                update: {},
-                create: {
+        // Two writes however many played. One or more per player took 0.55 s each at the
+        // database's distance, so about 22 players ran past the time limit below, and a
+        // battle that rolls back every time never shows its results (2026-12-27).
+        await tx.battleOutcome.createMany({
+            skipDuplicates: true,
+            data: kept.map((r, i) => {
+                const d = deltaByUser[r.id];
+                return {
                     battleId,
                     userId: r.id,
                     score: r.score,
@@ -83,19 +100,10 @@ async function completeBattle(ns, battleId, lobby) {
                     // Prisma.DbNull, not null, and a throw here would roll the
                     // whole completion back on every retry.
                     perQuestion: lobby.participants.get(r.id)?.attempts ?? [],
-                },
-            });
-        }
-        // Users updated in id order, so two battles completing at once with
-        // the same players lock their rows in the same order. The delta is an
-        // atomic increment, so neither battle's change is lost.
-        for (const r of [...kept].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-            const d = deltaByUser[r.id];
-            await tx.user.update({
-                where: { id: r.id },
-                data: { eloRating: { increment: d.delta }, tier: d.tierAfter },
-            });
-        }
+                };
+            }),
+        });
+        await applyRatings(tx, kept.map((r) => deltaByUser[r.id]));
         return { kept, deltaByUser };
     }, { maxWait: 5000, timeout: 20000 });
 

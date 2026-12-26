@@ -166,11 +166,16 @@ function installFakeBattleDb(vi, prisma) {
     });
 
     // --- BattleOutcome
-    vi.spyOn(prisma.battleOutcome, 'upsert').mockImplementation(async ({ where, create }) => {
-        const { battleId, userId } = where.battleId_userId;
-        const k = key(battleId, userId);
-        if (!state.outcomes.has(k)) state.outcomes.set(k, { id: `bo-${++seq}`, ...clone(create), createdAt: new Date() });
-        return clone(state.outcomes.get(k));
+    vi.spyOn(prisma.battleOutcome, 'createMany').mockImplementation(async ({ data }) => {
+        const fresh = data.filter((d) => !state.outcomes.has(key(d.battleId, d.userId)));
+        for (const d of fresh) state.outcomes.set(key(d.battleId, d.userId), { id: `bo-${++seq}`, ...clone(d), createdAt: new Date() });
+        return { count: fresh.length };
+    });
+    // The one raw write a battle makes: every player's rating change (results.js applyRatings).
+    vi.spyOn(prisma, '$executeRaw').mockImplementation(async (sql, _held, ids, changes, tiers) => {
+        if (!sql.join('').includes('"eloRating"')) throw new Error('An unexpected raw write');
+        ids.forEach((id, i) => { const u = state.users.get(id); if (u) { u.eloRating += changes[i]; u.tier = tiers[i]; } });
+        return ids.length;
     });
     // Filters on battleId, userId and createdAt < lt; newest first when asked,
     // else by placement. Each row comes with its user and its battle (with the
