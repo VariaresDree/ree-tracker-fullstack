@@ -1,0 +1,21 @@
+/* A title on its plate (public/rewards/plates, drawn by scripts/rewards/plates.mjs). The
+   ends keep their shape and the middle stretches to the words. The plate is dark in every
+   theme, so its words are light in every theme. Its own file, like prefixSlider.css: the
+   first download is at its budget. */
+.title-plate {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 9.5rem;
+  padding: 0.4375rem 2.25rem;
+  border: 0 solid transparent;
+  border-image-slice: 0 58 fill;
+  border-image-width: 0 2.25rem;
+  border-image-repeat: stretch;
+  background: #2a2142 content-box; /* under the plate: the words stay readable without its picture */
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  text-wrap: balance;
+}

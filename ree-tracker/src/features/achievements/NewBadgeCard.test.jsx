@@ -51,9 +51,9 @@ describe('a new badge after a session', () => {
   });
 
   it('one that brings nothing says what it is for', async () => {
-    answer([badge('good-eye', 'Good eye', 1, { single: true })]);
+    answer([badge('newer', 'Newer than this app', 1, { single: true })]);
     show();
-    expect(await screen.findByText('About Good eye.')).toBeInTheDocument();
+    expect(await screen.findByText('About Newer than this app.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -79,8 +79,8 @@ it('a level brings its own piece, a frame first', () => {
   expect(unlocks({ id: 'days-studied', level: 1 })).toEqual({ change: { banner: 'terraces' }, text: 'the banner Morning on the terraces' });
   expect(unlocks({ id: 'put-right', level: 1 })).toEqual({ change: { avatar: 'art:fluid-mechanics' }, text: 'the picture Navigator' });
   expect(unlocks({ id: 'given-champion', level: 1 })).toEqual({ change: { title: 'night-champion' }, text: 'the title Night champion' });
-  expect(unlocks({ id: 'battles', level: 4 })).toBeNull();
-  // Copper to Gold in one go: Gold brings nothing, Silver's title is still new.
-  expect(unlocks({ id: 'days-studied', level: 3 })).toBeNull();
-  expect(unlocks({ id: 'days-studied', level: 3, newLevels: 2 })).toEqual({ change: { title: 'regular' }, text: 'the title One of the regulars' });
+  expect(unlocks({ id: 'road', level: 4 })).toEqual({ change: { banner: 'jeepney' }, text: 'the banner Last trip home' });
+  expect(unlocks({ id: 'days-studied', level: 5 })).toBeNull();
+  // Two levels in one go, the higher bringing nothing: the lower is still new.
+  expect(unlocks({ id: 'days-studied', level: 5, newLevels: 2 })).toEqual({ change: { title: 'hundred-mornings' }, text: 'the title A hundred mornings' });
 });

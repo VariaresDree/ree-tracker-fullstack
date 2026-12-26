@@ -146,15 +146,15 @@ describe('OverallTab', () => {
   });
 
   it('shows pictures and what they wear on the podium, in the rows, and in the card a tap opens', async () => {
-    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl', banner: 'waves' }), item(4, 'd', { avatar: 'pic:cat', frame: 'laurel-2', banner: 'terraces', title: 'mender', badges: [{ id: 'ee', level: 2 }, { id: 'esas', level: 1 }] }), item(5, 'old', { badge: { id: 'ee', level: 1 } })] }));
+    api.fetchOverall.mockResolvedValue(overallReply({ items: [item(1, 'a', { avatar: 'pic:owl', banner: 'waves' }), item(4, 'd', { avatar: 'pic:cat', frame: 'laurel-2', banner: 'terraces', title: 'mender', badges: [{ id: 'ee', level: 2 }, { id: 'esas', level: 1 }, { id: 'placed', level: 1 }, { id: 'road', level: 2 }] }), item(5, 'old', { badge: { id: 'ee', level: 1 } })] }));
     ui(<OverallTab />);
     await screen.findByText('Name a');
     const drawn = (name) => [...li(name).querySelectorAll('img')].map((i) => i.getAttribute('src'));
     expect(drawn('Name a')).toEqual(['/rewards/banners/waves.svg', '/avatars/owl.svg']);
-    expect(drawn('Name d')).toEqual(['/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/banners/terraces.svg', '/rewards/badges/ee-2.svg', '/rewards/badges/esas-1.svg']);
+    expect(drawn('Name d')).toEqual(['/avatars/cat.svg', '/rewards/frames/laurel-2.svg', '/rewards/banners/terraces.svg', '/rewards/medals/ee-2.svg', '/rewards/medals/esas-1.svg', '/rewards/medals/placed-1.svg']); // three at most in a row
     expect(li('Name d')).toHaveTextContent('Mender of mistakes');
     // A server from before 2026-12-25 sends one badge; someone who never picked a banner has a starting one.
-    expect(drawn('Name old')).toEqual([`/rewards/banners/${startingBanner('old')}.svg`, '/rewards/badges/ee-1.svg']);
+    expect(drawn('Name old')).toEqual([`/rewards/banners/${startingBanner('old')}.svg`, '/rewards/medals/ee-1.svg']);
     apiRequest.mockResolvedValue({ avatar: 'pic:cat', bio: 'Hi all', school: null, examMonth: null, rank: 4 });
     await userEvent.click(within(li('Name d')).getByRole('button'));
     const card = within(screen.getByRole('dialog', { name: 'Name d' }));

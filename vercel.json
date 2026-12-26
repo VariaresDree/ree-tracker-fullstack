@@ -14,6 +14,10 @@
       "destination": "https://ree-tracker-backend.onrender.com/api/photos/:file"
     },
     {
+      "source": "/rewards/badges/:file",
+      "destination": "/rewards/medals/:file"
+    },
+    {
       "source": "/((?!assets/|rewards/).*)",
       "destination": "/index.html"
     }

@@ -3,12 +3,14 @@
 // under the pictures, as in PicturePicker, so keys and a screen reader work as in any list.
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ART, BANNERS, FRAMES, LEVELS, SHOWN_MAX, TITLES } from '@ree/shared/rewards';
+import { ART, BANNERS, FRAMES, LEVELS, levelName, SHOWN_MAX, TITLES } from '@ree/shared/rewards';
 import Avatar from '../../components/Avatar';
 import { Button, SegmentedControl, cn } from '../../components/ui';
 import { Award, Images, Lock, ShieldCheck, Tag, User } from '../../components/ui/icons';
 import BadgeArt from '../achievements/BadgeArt';
 import FramedAvatar from './FramedAvatar';
+import { BannerThumb } from './PieceThumb';
+import TitlePlate from './TitlePlate';
 import { isHeld, nameOf, needText } from './pieces';
 
 const KINDS = [
@@ -20,32 +22,32 @@ const PICKED = 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] border-[co
 const PLAIN = 'border-transparent hover:bg-surface2';
 const INPUT = 'absolute inset-0 size-full opacity-0 cursor-pointer';
 
-/** One set of radios. `draw(piece, held)` is its picture; `cols` how the choices are laid out. */
+/** One set of radios, yours first. `draw(piece)` is its picture; `cols` how the choices are laid out. */
 function Pieces({ legend, pieces, badges, value, onPick, draw, cols }) {
   const group = useId();
+  // One that needs a badge only a reviewer gives isn't listed until it's given.
+  const offered = pieces.filter((p) => !p.needs || badges.some((b) => b.id === p.needs.badge));
+  const [yours, rest] = [offered.filter((p) => isHeld(p, badges)), offered.filter((p) => !isHeld(p, badges))];
+  const choice = (p) => {
+    const need = !isHeld(p, badges) && needText(p.needs, badges);
+    return (
+      <label key={p.id} className={cn(CHOICE, value === p.value ? PICKED : PLAIN)}>
+        <input type="radio" name={group} aria-label={need ? `${nameOf(p)}. Needs ${need}` : nameOf(p)} checked={value === p.value} onChange={() => onPick(p.value)} className={INPUT} />
+        <span className="relative w-full grid place-items-center">
+          <span className={cn('w-full grid place-items-center', need && 'opacity-60')}>{draw(p)}</span>
+          {need && <span className="absolute top-0 right-0 p-1 rounded-full bg-surface border border-border2 text-muted2"><Lock size={12} strokeWidth={2} aria-hidden="true" /></span>}
+        </span>
+        {legend !== 'Title' && <span className="text-xs font-medium text-textMain">{p.label}</span>}
+        {(need || p.level) && <span className="text-xs text-muted2 text-balance first-letter:uppercase">{need || LEVELS[p.level - 1]}</span>}
+      </label>
+    );
+  };
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0 flex flex-col gap-3">
       <legend className="sr-only">{legend}</legend>
-      <div className={cn('grid gap-2', cols)}>
-        {/* One that needs a badge only a reviewer gives isn't listed until it's given. */}
-        {pieces.filter((p) => !p.needs || badges.some((b) => b.id === p.needs.badge)).map((p) => {
-          const held = isHeld(p, badges);
-          const need = !held && needText(p.needs, badges);
-          return (
-            <label key={p.id} className={cn(CHOICE, value === p.value ? PICKED : PLAIN)}>
-              <input type="radio" name={group} aria-label={need ? `${nameOf(p)}. Needs ${need}` : nameOf(p)} checked={value === p.value} onChange={() => onPick(p.value)} className={INPUT} />
-              {draw && (
-                <span className="relative w-full grid place-items-center">
-                  <span className={cn('w-full grid place-items-center', !held && 'opacity-60')}>{draw(p)}</span>
-                  {need && <span className="absolute top-0 right-0 p-1 rounded-full bg-surface border border-border2 text-muted2"><Lock size={12} strokeWidth={2} aria-hidden="true" /></span>}
-                </span>
-              )}
-              <span className="text-xs font-medium text-textMain">{p.label}</span>
-              {(need || p.level) && <span className="text-xs text-muted2 text-balance">{need && !draw && <Lock size={12} strokeWidth={2} aria-hidden="true" className="inline align-[-1px] mr-1" />}{need || LEVELS[p.level - 1]}</span>}
-            </label>
-          );
-        })}
-      </div>
+      <p className="text-sm text-muted2">{yours.length} of {offered.length} are yours.{rest.length > 0 && ' The rest can be tried on, and say what earns them.'}</p>
+      <div className={cn('grid gap-2', cols)}>{yours.map(choice)}</div>
+      {rest.length > 0 && <><p className="text-sm font-semibold text-muted2">Still to earn</p><div className={cn('grid gap-2', cols)}>{rest.map(choice)}</div></>}
     </fieldset>
   );
 }
@@ -55,6 +57,7 @@ const FRAME_CHOICES = [{ id: 'none', label: 'No frame', value: null }, ...byId(F
 const PICTURES = ART.map((p) => ({ ...p, value: `art:${p.id}` }));
 const SMALL = 'grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))]';
 const WIDE = 'grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))]';
+const PLATES = 'grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]';
 
 export default function Customize({ name, picks, badges, onPick, onMorePictures }) {
   const [kind, setKind] = useState('frame');
@@ -64,14 +67,14 @@ export default function Customize({ name, picks, badges, onPick, onMorePictures 
     <div className="flex flex-col gap-4 min-w-0">
       <SegmentedControl label="What to change" options={KINDS} value={kind} onChange={setKind} stackIcons fullWidth />
       {kind === 'frame' && <Pieces legend="Frame" pieces={FRAME_CHOICES} badges={badges} value={picks.frame} onPick={(frame) => onPick({ frame })} cols={SMALL} draw={(p) => <FramedAvatar name={name} avatar={picks.avatar} frame={p.value} className="size-24" />} />}
-      {kind === 'banner' && <Pieces legend="Banner" pieces={byId(BANNERS)} badges={badges} value={picks.banner} onPick={(banner) => onPick({ banner })} cols={WIDE} draw={(p) => <img src={`/rewards/banners/${p.id}.svg`} alt="" width="640" height="200" loading="lazy" draggable="false" className="w-full aspect-[16/5] object-cover rounded-[var(--radius-sm)]" />} />}
+      {kind === 'banner' && <Pieces legend="Banner" pieces={byId(BANNERS)} badges={badges} value={picks.banner} onPick={(banner) => onPick({ banner })} cols={WIDE} draw={(p) => <BannerThumb id={p.id} />} />}
       {kind === 'picture' && (
         <>
           <Pieces legend="Picture" pieces={PICTURES} badges={badges} value={picks.avatar} onPick={(avatar) => onPick({ avatar })} cols={SMALL} draw={(p) => <Avatar name={name} avatar={p.value} className="!w-20 !h-20" />} />
           <Button variant="secondary" className="self-start" onClick={onMorePictures}>More pictures, your initial or your own photo</Button>
         </>
       )}
-      {kind === 'title' && <Pieces legend="Title" pieces={byId(TITLES)} badges={badges} value={picks.title} onPick={(title) => onPick({ title })} cols={WIDE} />}
+      {kind === 'title' && <Pieces legend="Title" pieces={byId(TITLES)} badges={badges} value={picks.title} onPick={(title) => onPick({ title })} cols={PLATES} draw={(p) => <span className="min-h-9 grid place-items-center"><TitlePlate title={p} /></span>} />}
       {kind === 'badges' && (
         <fieldset className="min-w-0 flex flex-col gap-3">
           <legend className="sr-only">Badges on display</legend>
@@ -79,7 +82,7 @@ export default function Customize({ name, picks, badges, onPick, onMorePictures 
           <div className={cn('grid gap-2', SMALL)}>
             {held.map((b) => {
               const on = shown.includes(b.id);
-              const level = b.single ? null : LEVELS[b.level - 1];
+              const level = b.single ? null : levelName(b.id, b.level);
               return (
                 <label key={b.id} className={cn(CHOICE, on ? PICKED : PLAIN, !on && shown.length >= SHOWN_MAX && 'opacity-50 cursor-not-allowed')}>
                   <input type="checkbox" aria-label={level ? `${b.name}, ${level}` : b.name} checked={on} disabled={!on && shown.length >= SHOWN_MAX} onChange={() => onPick({ shownBadges: on ? shown.filter((id) => id !== b.id) : [...shown, b.id] })} className={INPUT} />

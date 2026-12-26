@@ -25,6 +25,9 @@ describe('nextUp', () => {
   it('starts a new learner on the first ones in the list', () => {
     expect(nextUp([family('ee', 0), family('esas', 0), single('placed'), family('z', 0)]).map((b) => b.id)).toEqual(['ee', 'esas', 'placed']);
   });
+  it('puts what one sitting can earn ahead of the list, and leaves the road out', () => {
+    expect(nextUp([{ ...family('road', 4, 1) }, family('ee', 0), family('esas', 3), single('first-lesson'), single('first-spark')]).map((b) => b.id)).toEqual(['esas', 'first-spark', 'first-lesson']);
+  });
   it('a count that slipped after a level was kept stays between 0 and the next', () => {
     const b = family('topics', 3, 2, { levels: [1, 5, 15, 30] });
     expect(nextOf(b)).toBe(15);

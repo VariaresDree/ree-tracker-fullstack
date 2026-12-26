@@ -1,18 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
 
 const family = (id, group, name, count, level, over = {}) => ({ id, group, name, about: `About ${name}`, one: 'day', levels: [3, 10, 30, 100], to: '/practice', count, level, earnedAt: level ? '2026-12-20T04:00:00.000Z' : null, isNew: false, ...over });
 const DATA = () => ({
   levels: ['Copper', 'Silver', 'Gold', 'Superconductor'], records: { run: 5, day: 42, mock: null },
-  badges: [family('ee', 'skill', 'EE', 0, 0), family('days-studied', 'habit', 'Days studied', 9, 1, { isNew: true }), { ...family('placed', 'exams', 'Placed', 1, 1), levels: [1], single: true }, family('battles', 'together', 'Battles', 200, 4)],
+  badges: [{ ...family('road', 'road', 'The road', 6, 3), levels: [1, 3, 6, 10, 15, 22, 30, 40, 52, 66], one: 'badge level' }, family('ee', 'skill', 'EE', 0, 0), family('days-studied', 'habit', 'Days studied', 9, 1, { isNew: true }), { ...family('placed', 'exams', 'Placed', 1, 1), levels: [1], single: true }, family('battles', 'together', 'Battles', 200, 4)],
 });
 let value; let status;
 const reload = vi.fn();
 const setServer = vi.fn();
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1', displayName: 'Rey' } }) }));
+vi.mock('../../store/useStore', () => ({ useStore: (pick) => pick({ stats: { avatar: 'pic:owl' } }) }));
 vi.mock('../../hooks/useSyncedUserData', () => ({ useSyncedUserData: () => ({ value, status, reload, setServer }) }));
 const apiRequest = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../../services/dbQueries', () => ({ apiRequest }));
@@ -26,7 +27,7 @@ describe('Progress › Achievements', () => {
   it('leads with what is closest, then every badge with where it stands', async () => {
     const { container } = show();
     const next = within(screen.getByRole('region', { name: 'Next up' }));
-    expect(next.getAllByRole('link').map((a) => a.textContent)).toEqual(['Days studied, Silver1 more day', 'EE, Copper3 more days']);
+    expect(next.getAllByRole('link').map((a) => a.textContent)).toEqual(['Days studied, Silver1 more dayBrings the title One of the regulars', 'EE, Copper3 more daysBrings the Electricity frame']);
     const all = within(screen.getByRole('region', { name: 'Your badges' }));
     expect(all.getByText(/^3 of 4 earned/)).toBeInTheDocument();
     expect(all.getByText('9 of 10 for Silver')).toBeInTheDocument();
@@ -57,6 +58,41 @@ describe('Progress › Achievements', () => {
     expect(apiRequest).not.toHaveBeenCalled();
   });
 
+  it('the road shows where you are, and a stop says what it asks and brings', async () => {
+    show();
+    const road = within(screen.getByRole('region', { name: 'The road' }));
+    expect(road.getByText(/You’ve taken 6\./)).toHaveTextContent('4 more to The market.');
+    const stops = road.getAllByRole('button', { name: /^Stop/ });
+    expect(stops).toHaveLength(10);
+    expect(stops[3]).toHaveAttribute('aria-pressed', 'true'); // the next one, open
+    expect(road.getByText('At 10 badge levels: 4 more.')).toBeInTheDocument();
+    expect(road.getByText('Banner Last trip home')).toBeInTheDocument();
+    fireEvent.click(road.getByRole('button', { name: 'Stop 2, The rice fields. Reached' }));
+    expect(road.getByText('Picture Maya')).toBeInTheDocument();
+    expect(road.getByRole('link', { name: 'Wear it' })).toHaveAttribute('href', '/profile');
+  });
+
+  it('a badge opens to its levels, what each brings, and the way there', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /Days studied/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Days studied' }));
+    expect(sheet.getAllByRole('listitem').filter((li) => li.closest('ol')).map((li) => li.querySelector('p')?.textContent).filter(Boolean)).toEqual(['Copper', 'Silver', 'Gold', 'Superconductor']);
+    expect(sheet.getByText('9 of 10. 1 more day for Silver.')).toBeInTheDocument();
+    expect(sheet.getByText('Dec 20, 2026')).toBeInTheDocument();
+    expect(sheet.getByText('Banner Morning on the terraces')).toBeInTheDocument();
+    expect(sheet.getByRole('link', { name: 'Go and do it' })).toHaveAttribute('href', '/practice');
+    expect((await axe(document.body)).violations.filter((v) => v.id !== 'region')).toEqual([]);
+    fireEvent.click(sheet.getByRole('button', { name: /Close/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a server from before the road leaves it out', () => {
+    value.badges = value.badges.filter((b) => b.id !== 'road');
+    show();
+    expect(screen.queryByRole('region', { name: 'The road' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Your badges' })).toBeInTheDocument();
+  });
+
   it('says so when it can’t load, and that nothing is lost', () => {
     value = null; status = 'error';
     show();
@@ -68,7 +104,7 @@ describe('Progress › Achievements', () => {
 describe('the pictures', () => {
   it('every badge the server knows has one for each level', async () => {
     const { BADGES } = await import('../../../../ree-tracker-backend/src/services/badges.js');
-    const missing = BADGES.flatMap((b) => b.levels.map((_, i) => `public/rewards/badges/${b.id}-${i + 1}.svg`)).filter((f) => !existsSync(f));
+    const missing = BADGES.flatMap((b) => b.levels.map((_, i) => `public/rewards/medals/${b.id}-${i + 1}.svg`)).filter((f) => !existsSync(f));
     expect(missing).toEqual([]);
   });
 
@@ -76,7 +112,7 @@ describe('the pictures', () => {
   it('a missing one is a 404, not the app’s page', () => {
     const { rewrites } = JSON.parse(readFileSync('../vercel.json', 'utf8'));
     const toApp = new RegExp(`^${rewrites.find((r) => r.destination === '/index.html').source}$`);
-    expect(toApp.test('/rewards/badges/none-1.svg')).toBe(false);
+    expect(toApp.test('/rewards/medals/none-1.svg')).toBe(false);
     expect(toApp.test('/progress')).toBe(true);
   });
 });

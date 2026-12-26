@@ -47,12 +47,40 @@ beforeAll(async () => {
     await prisma.topic.createMany({ data: topics.map((id) => ({ id, subject: 'EE', name: id, normKey: id })) });
     await prisma.syllabusSubtopic.createMany({ data: topics.flatMap((topicId) => ['a', 'b'].map((x) => ({ id: `${topicId}${x}`, topicId, name: x, normKey: x }))) });
     await prisma.userSubtopic.createMany({ data: topics.flatMap((topicId) => ['a', 'b'].map((x) => ({ userId: U, id: `${topicId}${x}`, topicId, subtopicId: `${topicId}${x}`, done: true, hidden: topicId === topics[1] && x === 'b' }))) });
+    // Three questions are in a live topic and one of them hard; another is in a topic switched off.
+    const { count } = await prisma.question.updateMany({ where: { id: { in: [0, 1, 2].map((i) => `${RUN}-EE-${i}`) } }, data: { topicId: topics[0] } });
+    if (count !== 3) throw new Error('questions not filed');
+    await prisma.topic.create({ data: { id: `${RUN}-t3`, subject: 'EE', name: `${RUN}-t3`, normKey: `${RUN}-t3`, active: false } });
+    await prisma.question.update({ where: { id: `${RUN}-ESAS-0` }, data: { topicId: `${RUN}-t3` } });
+    await prisma.question.updateMany({ where: { id: { in: [`${RUN}-EE-1`, `${RUN}-ESAS-1`] } }, data: { difficultyTier: 3 } });
+    // Won: once against someone, once against a player who answered nothing.
+    await prisma.user.create({ data: { id: `${RUN}-v`, email: `${RUN}-v@example.test` } });
+    await prisma.battleParticipant.createMany({ data: [1, 2].map((k) => ({ battleId: `${RUN}-b${k}`, userId: `${RUN}-v`, displayName: 'V', finishedAt: at(18), answers: k === 2 ? {} : { q: { userAnswer: 'b' } } })) });
+    const outcome = (k, userId, placement) => ({ battleId: `${RUN}-b${k}`, userId, score: 1, total: 1, timeTakenSecs: 1, placement, eloBefore: 1200, eloAfter: 1200, eloDelta: 0, tierBefore: 'x', tierAfter: 'x' });
+    await prisma.battleOutcome.createMany({ data: [outcome(1, U, 1), outcome(1, `${RUN}-v`, 2), outcome(2, U, 1)] });
+    // Two sessions of ten, one all right and one with a miss left blank; and mocks that climb 72, 74, 80 over 100 questions.
+    await prisma.examSession.createMany({ data: [
+        { ...sat(9, 'ACTIVE_REVIEW', 10, 'IN_PROGRESS', null) }, { ...sat(10, 'ACTIVE_REVIEW', 10, 'IN_PROGRESS', null) },
+        { ...sat(11, 'BOARD_SIM', 20, 'PASSED', { ...done, kind: 'subject', generalAverage: 74 }), createdAt: at(26) }, { ...sat(12, 'BOARD_SIM', 100, 'PASSED', { ...done, kind: 'full', generalAverage: 80 }), createdAt: at(27) },
+    ] });
+    await prisma.examSession.update({ where: { id: `${RUN}-s1` }, data: { createdAt: at(16) } });
+    // Three mornings before seven in Manila (22:00 UTC is six), and one at seven exactly.
+    const dawn = (day) => new Date(`2026-12-${day}T22:00:00Z`);
+    await prisma.questionAttempt.createMany({ data: [
+        ...Array.from({ length: 10 }, (_, i) => answer('Mathematics', i, true, dawn(23 + (i % 3)), { sessionId: `${RUN}-s9` })),
+        ...Array.from({ length: 10 }, (_, i) => answer('Mathematics', i, i > 0, new Date('2026-12-28T23:00:00Z'), { sessionId: `${RUN}-s10`, selectedAnswer: i > 0 ? 'a' : '' })),
+    ] });
+    await prisma.focusBlock.createMany({ data: [50, 45, 40].map((minutes, i) => ({ userId: U, clientId: `${RUN}${i}`, subject: 'EE', minutes, startedAt: at(16), endedAt: at(16) })) });
+    const card = await prisma.referenceCard.create({ data: { id: `${RUN}-card`, kind: 'concept', name: RUN, description: 'x', subject: 'EE' } });
+    await prisma.cardReview.create({ data: { userId: U, cardId: card.id, nextReviewDate: at(20), lastReviewed: at(16) } });
+    await prisma.user.update({ where: { id: U }, data: { examDate: '2027-04-11' } });
     // Two names an old record used for one topic.
     await prisma.userTopicPerformance.createMany({ data: ['x', 'y'].map((topic) => ({ userId: U, subject: 'EE', topic, topicId: topics[0], pMastery: 0.95 })) });
 });
 
 afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: U } });
+    await prisma.user.deleteMany({ where: { id: { in: [U, `${RUN}-v`] } } });
+    await prisma.referenceCard.deleteMany({ where: { id: `${RUN}-card` } });
     await prisma.battle.deleteMany({ where: { hostId: U } });
     await prisma.topic.deleteMany({ where: { id: { startsWith: RUN } } });
     await prisma.question.deleteMany({ where: { subtopic: RUN } });
@@ -64,10 +92,13 @@ describe('badges', () => {
         const { counts, records } = await countsFor(U);
         expect(counts).toMatchObject({
             ee: 11, esas: 11, mathematics: 11, 'topics-mastered': 1, 'put-right': 2, 'days-studied': 4, 'days-in-a-row': 3, 'balanced-weeks': 1,
-            'mock-boards': 1, 'pass-mark': 1, 'assigned-sets': 1, placed: 1, battles: 2, 'battle-nights': 1, comeback: 1, 'good-eye': 1, 'first-lesson': 3, 'whole-topic': 1,
+            'mock-boards': 3, 'pass-mark': 2, 'assigned-sets': 1, placed: 1, battles: 2, 'battle-nights': 1, comeback: 1, 'good-eye': 1, 'first-lesson': 3, 'whole-topic': 1,
+            // 30, then 7 more, then 20 of the week with ESAS left blank, then 19 of the last twenty.
+            answers: 76, 'hard-ones': 2, explorer: 1, lessons: 3, cards: 1, focus: 2, 'battles-won': 1,
+            'first-spark': 1, 'triple-point': 1, 'full-marks': 1, 'full-length': 1, 'new-heights': 1, 'early-bird': 1, 'date-set': 1,
         });
         // The 15 before midnight UTC and none after are one Manila day of their own.
-        expect(records).toEqual({ run: 3, day: 15, mock: 72 });
+        expect(records).toEqual({ run: 3, day: 15, mock: 80 });
     });
 
     it('the admin sees how many reached each level, admins left out', async () => {
@@ -87,7 +118,10 @@ describe('badges', () => {
     it('writes each level once, even when two ask together, and clears New', async () => {
         await Promise.all([badgesFor(U), badgesFor(U)]);
         const rows = await prisma.userBadge.findMany({ where: { userId: U } });
-        expect(rows.map((r) => r.badge).sort()).toEqual(['assigned-sets', 'balanced-weeks', 'battle-nights', 'battles', 'comeback', 'days-in-a-row', 'days-studied', 'first-lesson', 'good-eye', 'mock-boards', 'pass-mark', 'placed', 'topics-mastered', 'whole-topic']);
+        const held = [...new Set(rows.map((r) => r.badge))].sort();
+        expect(held).toEqual(['answers', 'assigned-sets', 'balanced-weeks', 'battle-nights', 'battles', 'battles-won', 'comeback', 'date-set', 'days-in-a-row', 'days-studied', 'early-bird', 'first-lesson', 'first-spark', 'focus', 'full-length', 'full-marks', 'good-eye', 'mock-boards', 'new-heights', 'pass-mark', 'placed', 'road', 'topics-mastered', 'triple-point', 'whole-topic']);
+        // The road: 24 steps, so six stops, each written once.
+        expect(rows.filter((r) => r.badge === 'road').map((r) => r.level).sort()).toEqual([1, 2, 3, 4, 5, 6]);
         await markSeen(U);
         expect((await badgesFor(U)).badges.some((b) => b.isNew)).toBe(false);
     });

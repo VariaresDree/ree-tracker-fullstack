@@ -10,7 +10,7 @@ firebaseAuth.getAuth = () => ({ verifyIdToken: async (t) => ({ uid: t, email: `$
 const prisma = require('../src/config/db');
 const looks = require('../src/services/looks');
 const { BADGES } = require('../src/services/badges');
-const { FRAMES, BANNERS, startingBanner, ART, TITLES, badgesNeeded, isArt, isPick } = require('@ree/shared/rewards');
+const { FRAMES, BANNERS, startingBanner, ART, TITLES, ONCE, badgesNeeded, isArt, isPick, levelName, plateOf } = require('@ree/shared/rewards');
 
 let app;
 let held; // [badge, level]
@@ -43,13 +43,25 @@ describe('the list', () => {
             for (const x of list.filter((y) => y.needs)) expect(BADGES.find((b) => b.id === x.needs.badge)?.levels.length, x.id).toBeGreaterThanOrEqual(x.needs.level);
         }
     });
-    it('starts everyone with something of each kind but a frame', () => {
-        expect([BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([8, 9, 1]);
+    it('starts everyone with something of each kind', () => {
+        expect([FRAMES, BANNERS, ART, TITLES].map((l) => l.filter((x) => !x.needs).length)).toEqual([3, 9, 10, 4]);
+    });
+    it('every level of every badge brings something to wear', () => {
+        const brings = (badge, level) => Object.values(all).flat().some((x) => x.needs?.badge === badge && x.needs.level === level);
+        expect(BADGES.flatMap((b) => b.levels.map((_, i) => [b.id, i + 1])).filter(([id, level]) => !brings(id, level))).toEqual([]);
+    });
+    it('says the same as the badges about which have no levels, and what a level is called', () => {
+        expect([...ONCE].sort()).toEqual(BADGES.filter((b) => b.single && !b.given).map((b) => b.id).sort());
+        expect([levelName('ee', 4), levelName('road', 7)]).toEqual(['Superconductor', 'Stop 7']);
+        const plates = new Set(TITLES.map(plateOf));
+        expect([...plates].map(String).sort()).toEqual(['copper', 'gold', 'jade', 'null', 'road', 'rose', 'silver', 'superconductor']);
     });
     it('gives everyone a banner to start with: free, always the same one, and not all one picture', () => {
         const free = BANNERS.filter((x) => !x.needs).map((x) => x.id);
+        const starters = ['grid', 'waves', 'circuit', 'stars', 'windmills', 'bridge', 'chalkboard', 'field-lines']; // a free one added later isn't dealt out
         const given = Array.from({ length: 200 }, (_, i) => startingBanner(`learner-${i}`));
-        expect([...new Set(given)].sort()).toEqual([...free].sort());
+        expect([...new Set(given)].sort()).toEqual([...starters].sort());
+        expect(free).toEqual(expect.arrayContaining(starters));
         expect(startingBanner('learner-7')).toBe(given[7]);
         // Moving a starter would change what people already show.
         expect(['a', 'b', 'c'].map(startingBanner)).toEqual(['circuit', 'stars', 'windmills']);
@@ -76,7 +88,7 @@ describe('PUT /api/user/profile, what they wear', () => {
         expect(res.body.error).toMatch(/earned/);
         expect(prisma.user.update).not.toHaveBeenCalled();
     });
-    it.each([[{ frame: 'gold' }], [{ banner: '../x' }], [{ title: 'Admin' }], [{ avatar: 'art:nobody' }], [{ shownBadges: ['a', 'b', 'c', 'd'] }], [{ shownBadges: ['ee', 'ee'] }]])('refuses %j, not offered', async (body) => {
+    it.each([[{ frame: 'gold' }], [{ banner: '../x' }], [{ title: 'Admin' }], [{ avatar: 'art:nobody' }], [{ shownBadges: ['a', 'b', 'c', 'd', 'e', 'f'] }], [{ shownBadges: ['ee', 'ee'] }]])('refuses %j, not offered', async (body) => {
         expect((await put(body)).status).toBe(400);
     });
     it('takes a frame off, and asks nothing of the badges for a change of words', async () => {
@@ -105,7 +117,7 @@ describe('a badge given by hand', () => {
         expect((await request(app).get('/api/people/ana/badges').set({ Authorization: 'Bearer ben' })).status).toBe(403);
         held.push(['given-champion', 1]);
         const { body } = await request(app).get('/api/people/ana/badges').set(boss);
-        expect(body.items.map((b) => [b.id, b.held])).toEqual([['given-champion', true], ['given-top', false], ['given-helper', false], ['given-passer', false]]);
+        expect(body.items.map((b) => [b.id, b.held])).toEqual([['given-champion', true], ['given-top', false], ['given-helper', false], ['given-passer', false], ['given-improved', false], ['given-attendance', false]]);
     });
 
     it('taken back, takes its title with it and leaves the rest', async () => {
