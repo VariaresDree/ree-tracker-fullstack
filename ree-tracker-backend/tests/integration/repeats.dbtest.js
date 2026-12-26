@@ -1,0 +1,90 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+
+// Repeated questions against a real Postgres (2026-12-26): the grouping query,
+// the copy it keeps, and a merge that leaves nothing pointing at a hidden copy.
+
+const prisma = require('../../src/config/db');
+const { findSpares, mergeSpares } = require('../../src/services/repeats');
+const { scanBank, openChecks, resolveMany, mergeExact } = require('../../src/services/keyCheck');
+
+const RUN = `rp${Date.now().toString(36)}`;
+const Q = (n) => `${RUN}-q${n}`;
+const USERS = [`${RUN}-u1`, `${RUN}-u2`];
+const EXAM = `${RUN}-exam`;
+const base = { subject: 'EE', subtopic: 'Electric Circuits 1', difficulty: 2 };
+const amps = [`2 ${RUN}`, `4 ${RUN}`, `6 ${RUN}`, `−8 ${RUN}`];
+const day = (n) => new Date(Date.UTC(2020, 0, n));
+const mine = (rows) => rows.filter((r) => r.id.startsWith(RUN));
+
+beforeAll(async () => {
+    await prisma.user.createMany({ data: USERS.map((id) => ({ id, email: `${id}@example.test` })) });
+    await prisma.question.createMany({
+        data: [
+            { ...base, id: Q(1), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[3], createdAt: day(1) },
+            // The same text typed another way, its choices in another order.
+            { ...base, id: Q(2), text: `What current flows in ${RUN} at $12$ V`, options: [`$-8$ ${RUN}`, `6 ${RUN}.`, `4 ${RUN}`, `2 ${RUN}`], answer: `$-8$ ${RUN}`, createdAt: day(2) },
+            // Reworded.
+            { ...base, id: Q(3), text: `Find the current that flows in ${RUN} at 12 V.`, options: amps, answer: amps[3], createdAt: day(3) },
+            // Another number, another key, another subject: not repeats.
+            { ...base, id: Q(4), text: `What current flows in ${RUN} at 24 V?`, options: amps, answer: amps[3], createdAt: day(4) },
+            { ...base, id: Q(5), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[0], createdAt: day(5) },
+            { ...base, subject: 'ESAS', id: Q(6), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[3], createdAt: day(6) },
+        ],
+    });
+    // The answered copy is the one to keep, though it isn't the oldest.
+    await prisma.questionAttempt.create({ data: { userId: USERS[0], questionId: Q(2), subject: 'EE', subtopic: 'Electric Circuits 1', selectedAnswer: 'x', isCorrect: false, mode: 'DRILL' } });
+    await prisma.assignedExam.create({ data: { id: EXAM, title: EXAM, subject: 'EE', questionIds: [Q(4), Q(1), Q(5), Q(3)], timeLimitSecs: 60 } });
+    await prisma.bookmark.createMany({ data: [{ userId: USERS[0], questionId: Q(1) }, { userId: USERS[0], questionId: Q(3) }, { userId: USERS[1], questionId: Q(1) }, { userId: USERS[1], questionId: Q(2) }] });
+    await prisma.sRSCard.create({ data: { userId: USERS[1], questionId: Q(3), nextReviewDate: day(9) } });
+});
+
+afterAll(async () => {
+    await prisma.assignedExam.deleteMany({ where: { id: EXAM } });
+    await prisma.question.deleteMany({ where: { id: { startsWith: RUN } } });
+    await prisma.userTopicPerformance.deleteMany({ where: { userId: { in: USERS } } });
+    await prisma.user.deleteMany({ where: { id: { in: USERS } } });
+    await prisma.$disconnect();
+});
+
+describe('repeated questions', () => {
+    it('finds the copies, however they are typed, and keeps the one learners have answered', async () => {
+        expect(mine(await findSpares()).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+            { id: Q(1), keep: Q(2), kind: 'exact' },
+            { id: Q(3), keep: Q(2), kind: 'alike' },
+        ]);
+    });
+
+    it('leaves a pair alone that is not the same question any more', async () => {
+        expect(await mergeSpares([{ id: Q(4), keep: Q(1) }])).toEqual({ merged: [], stale: [Q(4)], exams: 0 });
+        expect((await prisma.question.findUnique({ where: { id: Q(4) } })).isFlagged).toBe(false);
+    });
+
+    it('merges the exact ones, then a reworded one, and nothing is left pointing at a hidden copy', async () => {
+        await scanBank();
+        const list = await openChecks();
+        expect(list.byReason['repeats-another']).toBeGreaterThanOrEqual(2);
+        const found = list.items.find((i) => i.question.id === Q(3));
+        expect(found.keep.id).toBe(Q(2));
+
+        expect((await mergeExact(USERS[0])).settled).toBeGreaterThanOrEqual(1);
+        expect(await prisma.question.findUnique({ where: { id: Q(1) } })).toMatchObject({ isFlagged: true, mergedInto: Q(2) });
+        expect((await prisma.question.findUnique({ where: { id: Q(3) } })).isFlagged).toBe(false);
+
+        expect(await resolveMany([found.id], 'merge', USERS[0])).toMatchObject({ settled: 1, exams: 1, failed: [] });
+        // In the first one's place, and once.
+        expect((await prisma.assignedExam.findUnique({ where: { id: EXAM } })).questionIds).toEqual([Q(4), Q(2), Q(5)]);
+        expect(await prisma.bookmark.count({ where: { userId: USERS[0], questionId: Q(2) } })).toBe(1);
+        expect(await prisma.bookmark.count({ where: { userId: USERS[1], questionId: Q(2) } })).toBe(1);
+        expect((await prisma.sRSCard.findMany({ where: { userId: USERS[1] } })).map((c) => c.questionId)).toEqual([Q(2)]);
+        expect(await prisma.questionCheck.count({ where: { question: { id: { startsWith: RUN } }, reason: 'repeats-another', resolvedAt: null } })).toBe(0);
+        // Nothing comes back on the next check.
+        expect(mine(await findSpares())).toEqual([]);
+    });
+
+    it('a copy merged earlier follows its kept question when that one is merged too', async () => {
+        await prisma.question.create({ data: { ...base, id: Q(7), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[3] } });
+        expect((await mergeSpares([{ id: Q(2), keep: Q(7) }])).merged).toEqual([Q(2)]);
+        const rows = await prisma.question.findMany({ where: { id: { in: [Q(1), Q(2), Q(3)] } }, select: { mergedInto: true } });
+        expect(rows.map((r) => r.mergedInto)).toEqual([Q(7), Q(7), Q(7)]);
+    });
+});

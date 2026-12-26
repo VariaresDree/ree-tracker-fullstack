@@ -8,10 +8,14 @@
 // and one bar to keep them as they are, use each explanation's answer, or take
 // them out of the bank (POST /key-checks/resolve-bulk). Duplicates show which
 // two options read the same, and can be marked "They differ".
+//
+// Repeats (2026-12-26): the same question in the bank twice, both wordings
+// shown. "Keep one" merges the copy into the one that stays (server
+// services/repeats.js); one button merges every copy with the same text.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, EmptyState, SegmentedControl, Skeleton, StatusPill, StickyToolbar } from '../../components/ui';
-import { Check, Pencil, RefreshCw, ShieldAlert, Trash2 } from '../../components/ui/icons';
+import { Check, Layers, Pencil, RefreshCw, ShieldAlert, Trash2 } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
 import ExplanationBody from '../quiz/ExplanationBody';
 import QuestionEditModal from '../library/QuestionEditModal';
@@ -29,17 +33,28 @@ const settleMany = (ids, action) => apiRequest('/api/questions/key-checks/resolv
   idempotencyKey: crypto?.randomUUID?.() ?? `bulk-${Date.now()}`,
 });
 
+const mergeExact = () => apiRequest('/api/questions/key-checks/merge-exact', 'POST', {}, {
+  timeoutMs: 120_000,
+  idempotencyKey: crypto?.randomUUID?.() ?? `exact-${Date.now()}`,
+});
+
+const REPEAT = 'repeats-another';
+const isRepeat = (item) => item.reason === REPEAT;
 const KEY_REASONS = ['explanation-names-other', 'learners-chose-other'];
 const KINDS = [
   { value: 'explanation-names-other', label: 'Explanation disagrees' },
   { value: 'explanation-doubts', label: 'Explanation in doubt' },
   { value: 'learners-chose-other', label: 'Learners disagree' },
   { value: 'duplicate-options', label: 'Same options' },
+  { value: REPEAT, label: 'Repeats' },
 ];
 const n = (x) => Number(x || 0).toLocaleString();
-const plural = (k, noun) => `${n(k)} ${noun}${k === 1 ? '' : 's'}`;
+const plural = (k, one, many = `${one}s`) => `${n(k)} ${k === 1 ? one : many}`;
 const letter = (i) => String.fromCharCode(65 + i);
 const when = (at) => new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** What a merge did, in a sentence. */
+const mergedLine = (res) => `${plural(res.settled ?? res.closed ?? 1, 'copy', 'copies')} merged.${res.exams ? ` ${plural(res.exams, 'assigned exam')} updated.` : ''}`;
 
 /** What the finding says, in a line. */
 function headline(item) {
@@ -47,6 +62,7 @@ function headline(item) {
   if (item.reason === 'explanation-names-other') return { tone: 'danger', text: 'Its explanation works out another option' };
   if (item.reason === 'explanation-doubts') return { tone: 'danger', text: 'Its explanation says the numbers or choices don’t fit' };
   if (item.reason === 'learners-chose-other') return { tone: 'amber', text: `${n(d.chose)} of ${n(d.learners)} learners chose another option` };
+  if (isRepeat(item)) return { tone: 'neutral', text: d.exact ? 'The same question twice' : 'The same question, reworded' };
   const [a, b] = Array.isArray(d.options) ? d.options : [];
   return { tone: 'neutral', text: a != null ? `Options ${letter(a)} and ${letter(b)} are the same answer` : 'Two options are the same answer' };
 }
@@ -135,6 +151,43 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
   );
 }
 
+/** One question the bank has twice: both wordings, and the choices and key they share. */
+function RepeatCard({ item, busy, selected, onSelect, onSettle }) {
+  const { question: q, keep } = item;
+  const head = headline(item);
+  const copies = [['Stays', keep?.text], ['Merged into it', q.text]];
+  return (
+    <li>
+      <Card padding="md" className="flex flex-col gap-3 min-w-0">
+        <div className="flex items-start gap-1">
+          <label className="shrink-0 inline-flex items-center justify-center w-7 h-7 -ml-1.5 pointer-coarse:w-11 pointer-coarse:h-11 pointer-coarse:-my-2 cursor-pointer">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--accent)] cursor-pointer" checked={selected} onChange={(e) => onSelect(item.id, e.target.checked)} aria-label={`Tick: ${q.text.slice(0, 60)}`} />
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 pt-0.5">
+            <StatusPill tone={head.tone}>{head.text}</StatusPill>
+            <Badge tone="neutral">{q.subject} · {q.subtopic}</Badge>
+          </div>
+        </div>
+        <dl className="flex flex-col gap-2 min-w-0">
+          {copies.map(([label, text]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-eyebrow text-muted2 mb-0.5">{label}</dt>
+              <dd className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0">{text ? <LatexRenderer content={text} /> : 'That copy is no longer in the bank. Check the bank again.'}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-muted2 min-w-0">
+          Both have the same choices and the key <span className="text-textMain font-medium math-scroll-mobile"><LatexRenderer inline content={q.answer} /></span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => onSettle(item, { action: 'merge' }, null)} disabled={busy || !keep} loading={busy}>Keep one</Button>
+          <Button size="sm" variant="secondary" onClick={() => onSettle(item, { action: 'keep' }, 'Kept both. They won’t come back unless one changes.')} disabled={busy}>They differ</Button>
+        </div>
+      </Card>
+    </li>
+  );
+}
+
 export default function KeyCheck() {
   const [state, setState] = useState({ status: 'loading', items: [], total: 0, lastScan: null });
   const [scanning, setScanning] = useState(false);
@@ -145,6 +198,8 @@ export default function KeyCheck() {
   const [selected, setSelected] = useState(() => new Set());
   const [bulk, setBulk] = useState(null); // the bulk action running
   const [confirmBulkRemove, setConfirmBulkRemove] = useState(false);
+
+  const [confirmExact, setConfirmExact] = useState(false);
 
   const load = useCallback(() => fetchChecks()
     .then((res) => setState({ status: 'done', ...res }))
@@ -176,7 +231,8 @@ export default function KeyCheck() {
     try {
       const res = await settle(item.id, body);
       drop(item, body.action === 'keep' && KEY_REASONS.includes(item.reason));
-      toast.success(res.regraded ? `${message} ${plural(res.regraded, 'past answer')} regraded.` : message);
+      if (body.action === 'merge') toast.success(mergedLine(res));
+      else toast.success(res.regraded ? `${message} ${plural(res.regraded, 'past answer')} regraded.` : message);
     } catch (err) {
       toast.error(err.message || 'Nothing was changed. Try again.');
     } finally { setBusyId(null); }
@@ -194,12 +250,27 @@ export default function KeyCheck() {
     setConfirmBulkRemove(false);
     try {
       const res = await settleMany(list.map((x) => x.id), action);
-      if (res.settled) toast.success(`${plural(res.settled, 'question')} ${BULK_DONE[action]}.${res.regraded ? ` ${plural(res.regraded, 'past answer')} regraded.` : ''}`);
+      if (res.settled && action === 'merge') toast.success(mergedLine(res));
+      else if (res.settled) toast.success(`${plural(res.settled, 'question')} ${BULK_DONE[action]}.${res.regraded ? ` ${plural(res.regraded, 'past answer')} regraded.` : ''}`);
       if (res.failed?.length) toast.error(`${plural(res.failed.length, 'question')} couldn’t be settled: ${res.failed[0].error}`);
       setSelected(new Set());
       await load();
     } catch (err) {
       toast.error(err.message || 'Nothing was changed. Try again.');
+    } finally { setBulk(null); }
+  };
+
+  const onMergeExact = async () => {
+    setBulk('exact');
+    setConfirmExact(false);
+    try {
+      const res = await mergeExact();
+      if (res.settled) toast.success(mergedLine(res));
+      if (res.failed?.length) toast.error(`${plural(res.failed.length, 'copy', 'copies')} couldn’t be merged: ${res.failed[0].error}`);
+      setSelected(new Set());
+      await load();
+    } catch (err) {
+      toast.error(err.message || 'It stopped partway. Reload the list to see what was merged.');
     } finally { setBulk(null); }
   };
 
@@ -225,11 +296,14 @@ export default function KeyCheck() {
     }
   };
 
-  const { status, items, total, lastScan, byReason = {} } = state;
+  const { status, items, total, lastScan, byReason = {}, exactRepeats = 0 } = state;
   const kinds = KINDS.filter((k) => byReason[k.value] > 0);
   const shown = useMemo(() => (kind === 'all' ? items : items.filter((x) => x.reason === kind)), [items, kind]);
   const picked = shown.filter((x) => selected.has(x.id));
   const explained = picked.filter(usesExplanation);
+  const copies = picked.filter(isRepeat);
+  // A repeat is merged, not removed: removing it would leave a gap in its exams.
+  const removable = picked.filter((x) => !isRepeat(x));
   const allPicked = shown.length > 0 && picked.length === shown.length;
   return (
     <section aria-labelledby="key-check-title" className="flex flex-col gap-4">
@@ -238,7 +312,7 @@ export default function KeyCheck() {
           <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--accent-danger)' }} /> Questions to check
         </h3>
         <p className="text-xs text-muted2">
-          Signs that a key is wrong: the question’s own explanation works out another option, or admits that the numbers or choices don’t fit, or most of the learners who answered it chose another; and options that read the same. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right”, “It’s fine” and “They differ” hold until the question changes.
+          Signs that a key is wrong: the question’s own explanation works out another option, or admits that the numbers or choices don’t fit, or most of the learners who answered it chose another; and options that read the same. It also finds the same question in the bank twice: keep one, and it takes the other’s place in assigned exams, bookmarks and reviews. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right”, “It’s fine” and “They differ” hold until the question changes.
         </p>
       </header>
 
@@ -256,7 +330,7 @@ export default function KeyCheck() {
       {status === 'loading' && <Skeleton className="h-40" />}
       {status === 'error' && <p role="alert" className="text-sm" style={{ color: 'var(--accent-danger)' }}>Couldn’t load the questions to check. Check the connection and open this again.</p>}
       {status === 'done' && items.length === 0 && lastScan && (
-        <EmptyState compact title="Nothing to look at" description="No question shows a sign of a wrong key. Check again after adding or fixing questions." />
+        <EmptyState compact title="Nothing to look at" description="No question shows a sign of a wrong key, and none is in the bank twice. Check again after adding or fixing questions." />
       )}
       {kinds.length > 1 && (
         <SegmentedControl
@@ -266,6 +340,23 @@ export default function KeyCheck() {
           onChange={(v) => { setKind(v); setConfirmBulkRemove(false); }}
           options={[{ value: 'all', label: `All · ${n(total)}` }, ...kinds.map((k) => ({ value: k.value, label: `${k.label} · ${n(byReason[k.value])}` }))]}
         />
+      )}
+      {exactRepeats > 0 && (kind === 'all' || kind === REPEAT) && (
+        <Card padding="md" className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-textMain min-w-0 flex-1 basis-56">
+            <span className="font-semibold tabular-nums">{plural(exactRepeats, 'repeat')}</span> {exactRepeats === 1 ? 'has' : 'have'} the same text, choices and key as another question. They can be merged without a look.
+          </p>
+          {confirmExact ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={onMergeExact} disabled={!!bulk}>Merge {n(exactRepeats)}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmExact(false)} disabled={!!bulk}>Not now</Button>
+            </div>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={() => setConfirmExact(true)} loading={bulk === 'exact'} disabled={!!bulk}>
+              <Layers size={14} strokeWidth={1.75} aria-hidden="true" /> {bulk === 'exact' ? 'Merging…' : 'Merge the exact ones'}
+            </Button>
+          )}
+        </Card>
       )}
       {shown.length > 1 && (
         <StickyToolbar role="region" aria-label="Settle the ticked ones">
@@ -281,28 +372,34 @@ export default function KeyCheck() {
                   Use the explanation’s answer · {n(explained.length)}
                 </Button>
               )}
+              {copies.length > 0 && (
+                <Button size="sm" onClick={() => onBulk('merge', copies)} loading={bulk === 'merge'} disabled={!!bulk}>
+                  Keep one of each · {n(copies.length)}
+                </Button>
+              )}
               <Button size="sm" variant="secondary" onClick={() => onBulk('keep', picked)} loading={bulk === 'keep'} disabled={!!bulk}>
                 <Check size={14} strokeWidth={2} aria-hidden="true" /> Keep as is · {n(picked.length)}
               </Button>
-              {confirmBulkRemove ? (
+              {removable.length > 0 && (confirmBulkRemove ? (
                 <>
-                  <Button size="sm" variant="ghost" tone="danger" onClick={() => onBulk('remove', picked)} loading={bulk === 'remove'} disabled={!!bulk}>Take {n(picked.length)} out of the bank</Button>
+                  <Button size="sm" variant="ghost" tone="danger" onClick={() => onBulk('remove', removable)} loading={bulk === 'remove'} disabled={!!bulk}>Take {n(removable.length)} out of the bank</Button>
                   <Button size="sm" variant="ghost" onClick={() => setConfirmBulkRemove(false)} disabled={!!bulk}>Keep them</Button>
                 </>
               ) : (
                 <Button size="sm" variant="ghost" tone="danger" onClick={() => setConfirmBulkRemove(true)} disabled={!!bulk}>
-                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Remove · {n(picked.length)}
+                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Remove · {n(removable.length)}
                 </Button>
-              )}
+              ))}
             </div>
           )}
         </StickyToolbar>
       )}
       {shown.length > 0 && (
         <ol className="flex flex-col gap-3">
-          {shown.map((item) => (
-            <CheckCard key={item.id} item={item} busy={busyId === item.id || !!bulk} selected={selected.has(item.id)} onSelect={select} onSettle={onSettle} onEdit={onEdit} />
-          ))}
+          {shown.map((item) => {
+            const props = { item, busy: busyId === item.id || !!bulk, selected: selected.has(item.id), onSelect: select, onSettle };
+            return isRepeat(item) ? <RepeatCard key={item.id} {...props} /> : <CheckCard key={item.id} {...props} onEdit={onEdit} />;
+          })}
         </ol>
       )}
       {items.length > 0 && total > items.length && (

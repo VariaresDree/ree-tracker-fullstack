@@ -40,7 +40,10 @@ async function adminNeeds(now = new Date()) {
                     + (SELECT COUNT(*) FROM "ReferenceCardRevision" WHERE "status" = 'PENDING'))::int AS "cards",
                 (SELECT COUNT(*) FROM "QuestionCheck" c
                     JOIN "Question" q ON q."id" = c."questionId" AND q."isFlagged" = false
-                    WHERE c."resolvedAt" IS NULL)::int AS "keyChecks",
+                    WHERE c."resolvedAt" IS NULL AND c."reason" <> 'repeats-another')::int AS "keyChecks",
+                (SELECT COUNT(*) FROM "QuestionCheck" c
+                    JOIN "Question" q ON q."id" = c."questionId" AND q."isFlagged" = false
+                    WHERE c."resolvedAt" IS NULL AND c."reason" = 'repeats-another')::int AS "repeats",
                 (SELECT COUNT(*) FROM "AppError" WHERE "lastSeenAt" >= ${quiet})::int AS "errors",
                 (SELECT COUNT(*) FROM last WHERE "at" >= ${quiet})::int AS "active",
                 (SELECT COUNT(*) FROM last WHERE "at" < ${quiet})::int AS "quiet",

@@ -9,6 +9,9 @@
 // A scan reads only what the checks need (the key, the options, the
 // explanation's answer line and an md5 of the question, made in Postgres),
 // about 5 MB for the whole bank: egress is the free tier's binding limit.
+//
+// Since 2026-12-26 it also finds repeated questions (services/repeats.js). They
+// are kept apart in the list: a repeat isn't a sign of a wrong key.
 
 'use strict';
 
@@ -17,6 +20,7 @@ const logger = require('../utils/logger');
 const { questionContentHash } = require('@ree/shared');
 const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, DOUBT_RE } = require('../engine/keyCheck');
 const { withJobRun } = require('./jobRuns');
+const repeats = require('./repeats');
 const questionReplace = require('./questionReplace');
 
 const JOB = 'key-check';
@@ -110,6 +114,14 @@ async function scanBank() {
                 }
             }
 
+            for (const s of await repeats.findSpares()) {
+                // Two that differ stay settled until either changes, or another copy is the one to keep.
+                found.set(`${s.id}|${repeats.REASON}`, {
+                    questionId: s.id, reason: repeats.REASON, detail: { keep: s.keep, exact: s.kind === 'exact' },
+                    hash: `${hashOf.get(s.id)}:${s.keep}:${hashOf.get(s.keep)}`,
+                });
+            }
+
             const existing = await prisma.questionCheck.findMany({
                 select: { id: true, questionId: true, reason: true, contentHash: true, resolvedAt: true },
             });
@@ -123,7 +135,7 @@ async function scanBank() {
                 if (ex.resolvedAt && ex.contentHash === f.hash) continue;
                 // Open and unchanged: nothing to write. Learners' counts move, so those are; and a
                 // duplicate found before 2026-11-16 gets which two options it is.
-                if (!ex.resolvedAt && ex.contentHash === f.hash && f.reason.startsWith('explanation-')) continue;
+                if (!ex.resolvedAt && ex.contentHash === f.hash && (f.reason.startsWith('explanation-') || f.reason === repeats.REASON)) continue;
                 if (ex.resolvedAt) reopened += 1;
                 await prisma.questionCheck.update({
                     where: { id: ex.id },
@@ -148,17 +160,36 @@ async function scanBank() {
     }
 }
 
-/** The open findings, strongest first, each with its question and learners' picks. */
+const OPEN = { resolvedAt: null, question: { isFlagged: false } };
+const CHECK_SELECT = {
+    id: true, reason: true, detail: true, createdAt: true,
+    question: { select: { id: true, subject: true, subtopic: true, text: true, options: true, answer: true, fixedExplanation: true } },
+};
+
+/** The first open repeats, each with the copy to keep, and how many there are: up to two thousand, so not all are read. */
+async function openRepeats() {
+    const where = { ...OPEN, reason: repeats.REASON };
+    const [total, exact, rows] = await Promise.all([
+        prisma.questionCheck.count({ where }),
+        prisma.questionCheck.count({ where: { ...where, detail: { path: ['exact'], equals: true } } }),
+        prisma.questionCheck.findMany({ where, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: LIST_MAX, select: CHECK_SELECT }),
+    ]);
+    const kept = rows.length ? await prisma.question.findMany({
+        where: { id: { in: [...new Set(rows.map((r) => r.detail?.keep).filter(Boolean))] } }, select: { id: true, text: true, subtopic: true },
+    }) : [];
+    const byId = new Map(kept.map((q) => [q.id, q]));
+    return { total, exact, items: rows.map((r) => ({ ...r, keep: byId.get(r.detail?.keep) || null })) };
+}
+
+/** The open findings, strongest first, each with its question and learners' picks; the repeats come last. */
 async function openChecks() {
-    const [rows, lastScan] = await Promise.all([
+    const [rows, copies, lastScan] = await Promise.all([
         prisma.questionCheck.findMany({
-            where: { resolvedAt: null, question: { isFlagged: false } },
+            where: { ...OPEN, reason: { not: repeats.REASON } },
             orderBy: { createdAt: 'asc' },
-            select: {
-                id: true, reason: true, detail: true, createdAt: true,
-                question: { select: { id: true, subject: true, subtopic: true, text: true, options: true, answer: true, fixedExplanation: true } },
-            },
+            select: CHECK_SELECT,
         }),
+        openRepeats(),
         prisma.jobRun.findFirst({ where: { job: JOB }, orderBy: { startedAt: 'desc' }, select: { startedAt: true, ok: true, summary: true } }),
     ]);
     const byReason = Object.fromEntries(ORDER.map((r) => [r, rows.filter((x) => x.reason === r).length]));
@@ -167,13 +198,17 @@ async function openChecks() {
         .slice(0, LIST_MAX);
     const picks = shown.length ? groupBy(await learnerPicks([...new Set(shown.map((s) => s.question.id))]), 'questionId') : new Map();
     return {
-        total: rows.length,
-        byReason,
+        total: rows.length + copies.total,
+        byReason: { ...byReason, [repeats.REASON]: copies.total },
+        exactRepeats: copies.exact,
         lastScan,
-        items: shown.map((s) => ({
-            ...s,
-            picks: (picks.get(s.question.id) || []).map(({ option, learners, isKey }) => ({ option, learners, isKey: !!isKey })),
-        })),
+        items: [
+            ...shown.map((s) => ({
+                ...s,
+                picks: (picks.get(s.question.id) || []).map(({ option, learners, isKey }) => ({ option, learners, isKey: !!isKey })),
+            })),
+            ...copies.items,
+        ],
     };
 }
 
@@ -187,8 +222,9 @@ const REFUSED = {
 /**
  * Settles one finding: `keep` (the key is right), `use-option` (make the option
  * the explanation names the key, regrading past answers), `edited` (fixed in the
- * editor; the next scan judges the new version), or `remove` (take the question
- * out of the bank). Closes the question's other open key findings too.
+ * editor; the next scan judges the new version), `remove` (take the question
+ * out of the bank) or `merge` (a repeat: keep the other copy). Closes the
+ * question's other open key findings too.
  * { status, error? , ...result }.
  */
 async function resolveCheck(checkId, { action, answer }, adminId) {
@@ -204,6 +240,11 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
         data: { resolvedAt: new Date(), resolution, resolvedBy: adminId },
     });
 
+    if (action === 'merge') {
+        const out = await mergeChecks([check], adminId);
+        if (!out.settled) return { status: 409, error: out.failed[0].error };
+        return { status: 200, closed: out.settled, exams: out.exams };
+    }
     if (action === 'keep') {
         const reasons = KEY_REASONS.includes(check.reason) ? KEY_REASONS : [check.reason];
         const { count } = await close('kept', reasons);
@@ -235,7 +276,40 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
     return { status: 200, closed: count, regraded: applied.regraded ?? 0, unrecorded: applied.unrecorded ?? 0 };
 }
 
-const BULK_ACTIONS = ['keep', 'remove', 'use-option'];
+/**
+ * Merges the spare copies these findings name into the copy that stays, and
+ * closes every open finding about them. { settled, exams, failed: [{ id, error }] }.
+ */
+async function mergeChecks(checks, adminId) {
+    const failed = [];
+    const pairs = new Map();
+    for (const c of checks) {
+        if (c.reason === repeats.REASON && c.detail?.keep) pairs.set(c.question.id, { id: c.question.id, keep: c.detail.keep, check: c.id });
+        else failed.push({ id: c.id, error: 'It doesn’t repeat another question.' });
+    }
+    if (!pairs.size) return { settled: 0, exams: 0, failed };
+    const out = await repeats.mergeSpares([...pairs.values()].map(({ id, keep }) => ({ id, keep })));
+    if (out.merged.length) {
+        await prisma.questionCheck.updateMany({
+            where: { questionId: { in: out.merged }, resolvedAt: null },
+            data: { resolvedAt: new Date(), resolution: 'merged', resolvedBy: adminId },
+        });
+        logger.info('Repeated questions merged', { merged: out.merged.length, exams: out.exams, by: adminId });
+    }
+    for (const id of out.stale) failed.push({ id: pairs.get(id).check, error: REFUSED.stale });
+    return { settled: out.merged.length, exams: out.exams, failed };
+}
+
+/** Merges every open repeat whose text is the same but for typing. */
+async function mergeExact(adminId) {
+    const checks = await prisma.questionCheck.findMany({
+        where: { ...OPEN, reason: repeats.REASON, detail: { path: ['exact'], equals: true } },
+        select: { id: true, reason: true, detail: true, question: { select: { id: true } } },
+    });
+    return mergeChecks(checks, adminId);
+}
+
+const BULK_ACTIONS = ['keep', 'remove', 'use-option', 'merge'];
 
 /**
  * Settles many findings with one action, one after another (2026-11-16): the
@@ -247,6 +321,12 @@ const BULK_ACTIONS = ['keep', 'remove', 'use-option'];
  */
 async function resolveMany(ids, action, adminId) {
     if (!BULK_ACTIONS.includes(action)) return { status: 400, error: 'Pick what to do with them.' };
+    if (action === 'merge') {
+        const checks = await prisma.questionCheck.findMany({
+            where: { id: { in: ids }, resolvedAt: null }, select: { id: true, reason: true, detail: true, question: { select: { id: true } } },
+        });
+        return { status: 200, regraded: 0, ...await mergeChecks(checks, adminId) };
+    }
     const out = { settled: 0, regraded: 0, failed: [] };
     for (const id of [...new Set(ids)]) {
         const res = await resolveCheck(id, { action }, adminId);
@@ -257,4 +337,4 @@ async function resolveMany(ids, action, adminId) {
     return { status: 200, ...out };
 }
 
-module.exports = { JOB, LIST_MAX, scanBank, openChecks, resolveCheck, resolveMany, __test: { scanPage, learnerPicks } };
+module.exports = { JOB, LIST_MAX, scanBank, openChecks, resolveCheck, resolveMany, mergeExact, __test: { scanPage, learnerPicks } };

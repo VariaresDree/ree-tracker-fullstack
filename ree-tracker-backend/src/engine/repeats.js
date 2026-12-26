@@ -1,0 +1,81 @@
+// src/engine/repeats.js
+//
+// Whether two questions are the same question (Admin › Question bank › Fix ›
+// Questions to check, 2026-12-26). The import reuses a question only when it is
+// word for word the same, so papers from different years left the bank with the
+// same question in other words, and a learner could meet it twice.
+//
+// The caller has already matched subject, choices and key (services/repeats.js);
+// this compares the stems. Pure and stateless.
+
+'use strict';
+
+const DIGITS = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6, '⁷': 7, '⁸': 8, '⁹': 9, '₀': 0, '₁': 1, '₂': 2, '₃': 3, '₄': 4, '₅': 5, '₆': 6, '₇': 7, '₈': 8, '₉': 9 };
+// Same words but for typing: super- and subscripts, dashes, LaTeX spacing and text wrappers.
+const plain = (text) => String(text ?? '')
+    .replace(/[⁰¹²³⁴-⁹₀-₉]/g, (c) => `^${DIGITS[c]}`)
+    .replace(/[−–—]/g, '-')
+    .replace(/\\(?:text|mathrm|mathbf|mathit|displaystyle|left|right|quad|qquad)(?![a-zA-Z])|\\[,;:! ]/g, ' ')
+    .replace(/\\[dt]frac/g, '\\frac')
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .toLowerCase();
+
+/** The stem with only spacing, $, quotes and its closing punctuation set aside. */
+const stemForm = (text) => plain(text).replace(/[\s$"'“”‘’]/g, '').replace(/[.?!:_]+$/, '');
+
+const FILLER = new Set('a an the of is are was be been in to and at by on for from with as it its that this these what which who how find determine calculate compute evaluate give given following'.split(' '));
+// Words that turn a question around: a stem that has one and another that doesn't ask different things.
+const TURNS = new Set('not except incorrect false wrong true correct least most maximum minimum largest smallest greatest highest lowest increase decrease increasing decreasing before after without never always positive negative zero primary secondary series parallel leading lagging sin cos tan cot sec csc inside outside above below first second third last horizontal vertical major minor input output stator rotor real imaginary'.split(' '));
+
+/** Its words (plurals as singulars, fillers left out), each once. */
+function wordsOf(text) {
+    const words = plain(text).replace(/[^a-z0-9.]+/g, ' ').split(' ').map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean);
+    return new Set(words.filter((w) => !FILLER.has(w)).map((w) => (/[a-z]{3,}s$/.test(w) && !w.endsWith('ss') ? w.slice(0, -1) : w)));
+}
+/** Its numbers in order of size, then how many plus and minus signs it has: 3x + 4y = 5 is not 3x + 4y = -5. */
+function numbersOf(text) {
+    const t = plain(text);
+    const numbers = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number).sort((a, b) => a - b).join(' ');
+    // A minus stands before a number, a bracket, a command or a variable; the hyphen of "120-V" or "two-pole" doesn't count.
+    const minus = t.match(/-\s*[\d({\\]|[a-z)}]\s*-\s*[a-z](?![a-z])/g) || [];
+    return `${numbers}|${(t.match(/\+/g) || []).length}|${minus.length}`;
+}
+
+// Stems this close are the same question reworded (checked on the bank, 2026-12-26).
+const ALIKE = 0.7;
+
+/** What `sameQuestion` reads of a stem, worked out once per question. */
+const readStem = (text) => ({ form: stemForm(text), numbers: numbersOf(text), words: wordsOf(text) });
+
+/** 'exact' (the same text), 'alike' (the same question reworded) or null. */
+function sameQuestion(a, b) {
+    if (a.form === b.form) return 'exact';
+    if (a.numbers !== b.numbers) return null;
+    let shared = 0;
+    for (const w of a.words) if (b.words.has(w)) shared += 1; else if (TURNS.has(w)) return null;
+    for (const w of b.words) if (!a.words.has(w) && TURNS.has(w)) return null;
+    return shared / (a.words.size + b.words.size - shared) >= ALIKE ? 'alike' : null;
+}
+
+/**
+ * The spare copies among `rows` ({ id, text }, the one to keep first), each with
+ * the copy it repeats: [{ id, keep, kind }]. Every spare is compared with the
+ * kept copy itself, so a chain of small rewordings can't join two questions.
+ */
+function findRepeats(rows) {
+    const kept = [];
+    const out = [];
+    for (const row of rows) {
+        const stem = readStem(row.text);
+        let match = null;
+        for (const k of kept) {
+            const kind = sameQuestion(k.stem, stem);
+            if (kind && (!match || kind === 'exact')) match = { id: row.id, keep: k.id, kind };
+            if (kind === 'exact') break;
+        }
+        if (match) out.push(match); else kept.push({ id: row.id, stem });
+    }
+    return out;
+}
+
+module.exports = { readStem, sameQuestion, findRepeats };

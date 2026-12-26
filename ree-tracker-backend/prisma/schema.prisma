@@ -218,6 +218,9 @@ model Question {
   source           String?  @default("legacy")
   type             String?  @default("conceptual")
   isFlagged        Boolean  @default(false)
+  // Hidden because it repeats this question, which took its place
+  // (services/repeats.js). No relation: the row only has to say why it's hidden.
+  mergedInto       String?
   createdAt        DateTime @default(now())
 
   // Phase 3: Bloom's taxonomy + difficulty tiers
@@ -1570,12 +1573,12 @@ model QuestionCheck {
   id          String    @id @default(uuid())
   questionId  String
   question    Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  reason      String    // explanation-names-other | explanation-doubts | learners-chose-other | duplicate-options
+  reason      String    // explanation-names-other | explanation-doubts | learners-chose-other | duplicate-options | repeats-another
   detail      Json?
   contentHash String
   createdAt   DateTime  @default(now())
   resolvedAt  DateTime?
-  resolution  String?   // kept | key-changed | edited | removed | gone (fixed some other way)
+  resolution  String?   // kept | key-changed | edited | removed | merged | gone (fixed some other way)
   resolvedBy  String?
 
   @@unique([questionId, reason])

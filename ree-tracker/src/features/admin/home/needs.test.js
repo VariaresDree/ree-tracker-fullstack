@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { needsOf, waitingIn } from './needs';
 
-const CLEAR = { reports: 0, profiles: 0, questions: 0, cards: 0, explanations: 0, keyChecks: 0, errors: 0, nights: 1, active: 12, quiet: 3, newlyQuiet: 0 };
+const CLEAR = { reports: 0, profiles: 0, questions: 0, cards: 0, explanations: 0, keyChecks: 0, repeats: 0, errors: 0, nights: 1, active: 12, quiet: 3, newlyQuiet: 0 };
 const titles = (counts, jobs = []) => needsOf({ counts: { ...CLEAR, ...counts }, jobs }).map((n) => n.title);
 
 describe('needsOf', () => {
@@ -10,6 +10,7 @@ describe('needsOf', () => {
   });
   it('says one and many properly', () => {
     expect(titles({ reports: 1, keyChecks: 5, newlyQuiet: 1, errors: 2 })).toEqual(['1 question reported by learners', '1 learner went quiet this week', '5 signs of a wrong key', '2 kinds of error in the last 7 days']);
+    expect(titles({ repeats: 1 })).toEqual(['1 question in the bank twice']);
     expect(titles({ questions: 1240 })).toEqual(['1,240 new questions to review']);
   });
   it('puts what learners wait for, and what has stopped, first', () => {

@@ -3,7 +3,7 @@
 // The server's counts (GET /api/admin/needs-you) as lines to act on, the most pressing
 // first: what a learner is waiting for, what has stopped working, then what can wait.
 // Only what's waiting is a line. Pure.
-import { BookOpen, ClipboardList, Clock, Flag, Library, ShieldAlert, Swords, TriangleAlert, UserMinus, Users } from '../../../components/ui/icons';
+import { BookOpen, ClipboardList, Clock, Flag, Layers, Library, ShieldAlert, Swords, TriangleAlert, UserMinus, Users } from '../../../components/ui/icons';
 
 const JOBS = { reminders: 'Daily reminders', 'subtopic-tags': 'Subtopic tagging' };
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -24,6 +24,7 @@ export function needsOf({ counts: c, jobs }) {
     c.explanations > 0 && { id: 'explanations', icon: ClipboardList, title: `${plural(c.explanations, 'explanation')} to review`, detail: 'Written by the AI or imported, not checked yet.', to: '/admin?tab=explanations' },
     c.cards > 0 && { id: 'cards', icon: BookOpen, title: `${plural(c.cards, 'formula card')} to review`, detail: 'New cards and rewrites.', to: '/admin?tab=references' },
     c.keyChecks > 0 && { id: 'keys', icon: TriangleAlert, title: `${plural(c.keyChecks, 'sign')} of a wrong key`, detail: 'Questions the last check wants you to look at.', to: '/admin?tab=questions&view=fix' },
+    c.repeats > 0 && { id: 'repeats', icon: Layers, title: `${plural(c.repeats, 'question')} in the bank twice`, detail: 'Keep one copy of each, so learners don’t meet it again.', to: '/admin?tab=questions&view=fix' },
     c.errors > 0 && { id: 'errors', icon: ShieldAlert, title: `${plural(c.errors, 'kind')} of error in the last 7 days`, detail: 'What the app or the server ran into.', to: '/admin?tab=health' },
   ].filter(Boolean);
 }

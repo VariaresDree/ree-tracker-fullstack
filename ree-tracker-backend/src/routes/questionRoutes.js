@@ -166,7 +166,7 @@ router.get('/quarantine', authMiddleware, requireAdmin, async (req, res) => {
         // Capped: grows with every flagged item and had no limit at all.
         const flagged = await prisma.question.findMany({
             take: 500,
-            where: { isFlagged: true },
+            where: { isFlagged: true, mergedInto: null },
             orderBy: { createdAt: 'desc' }
         });
         res.status(200).json(flagged);
@@ -207,7 +207,7 @@ router.put('/quarantine/:id/approve', authMiddleware, requireAdmin, async (req, 
 router.get('/flagged', authMiddleware, requireAdmin, async (req, res) => {
     try {
         const { subject, subtopic } = req.query;
-        let whereClause = { isFlagged: true };
+        let whereClause = { isFlagged: true, mergedInto: null };
         
         const subjFilter = getSubjectFilter(subject);
         if (subjFilter) whereClause.subject = subjFilter;
@@ -422,6 +422,16 @@ router.post('/key-checks/resolve-bulk', authMiddleware, requireAdmin, validate(k
     } catch (error) {
         logger.error('Key check bulk resolve error', { error: error.message });
         return res.status(500).json({ error: 'It stopped partway. Reload the list to see what was settled.' });
+    }
+});
+
+// Every repeat whose text is the same but for typing, merged at once (services/repeats.js).
+router.post('/key-checks/merge-exact', authMiddleware, requireAdmin, idempotency(), async (req, res) => {
+    try {
+        return res.status(200).json({ success: true, ...await keyCheck.mergeExact(req.user.id) });
+    } catch (error) {
+        logger.error('Repeats merge error', { error: error.message });
+        return res.status(500).json({ error: 'It stopped partway. Reload the list to see what was merged.' });
     }
 });
 

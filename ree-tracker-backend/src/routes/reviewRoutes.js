@@ -37,7 +37,8 @@ router.get('/queue', async (req, res) => {
             }),
             prisma.question.findMany({
                 take: QUEUE_CAP,
-                where: { isFlagged: true },
+                // A repeat merged into another copy has been dealt with.
+                where: { isFlagged: true, mergedInto: null },
                 orderBy: { createdAt: 'desc' },
             }),
         ]);

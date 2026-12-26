@@ -54,4 +54,16 @@ describe('importPack with questions that share a text', () => {
         const after = await prisma.assignedExam.findFirst({ where: { title: TITLE }, select: { id: true, questionIds: true } });
         expect(after).toEqual(before);
     });
+
+    // Repeats merged since the pack was made (services/repeats.js): by its text or by its id, an item is the kept question.
+    it('takes the question a merged copy was merged into', async () => {
+        const exam = await prisma.assignedExam.findFirst({ where: { title: TITLE }, select: { questionIds: true } });
+        const [spare, keep] = exam.questionIds;
+        await prisma.question.update({ where: { id: spare }, data: { isFlagged: true, mergedInto: keep } });
+        const named = pack({ replace: true });
+        named.questions[2].id = spare;
+        const out = await importPack(named, UID);
+        expect(out).toMatchObject({ ok: true, created: 0 });
+        expect((await prisma.assignedExam.findFirst({ where: { title: TITLE }, select: { questionIds: true } })).questionIds).toEqual([keep]);
+    });
 });

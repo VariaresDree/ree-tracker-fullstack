@@ -112,14 +112,14 @@ const tagResolveSchema = tagBulkSchema;
 // Closing a question's reports (services/questionReports).
 // Questions to check (services/keyCheck.resolveCheck).
 const keyCheckResolveSchema = z.object({
-    action: z.enum(['keep', 'use-option', 'remove', 'edited']),
+    action: z.enum(['keep', 'use-option', 'remove', 'edited', 'merge']),
     answer: z.string().min(1).max(2000).optional(),
 });
 
-// Many at once (Questions to check, 2026-11-16); as many as the list shows.
+// Many at once (Questions to check, 2026-11-16); as many as the list shows: 50 findings and 50 repeats.
 const keyCheckBulkSchema = z.object({
-    ids: z.array(z.string().min(1).max(64)).min(1).max(50),
-    action: z.enum(['keep', 'use-option', 'remove']),
+    ids: z.array(z.string().min(1).max(64)).min(1).max(100),
+    action: z.enum(['keep', 'use-option', 'remove', 'merge']),
 });
 
 const reportResolveSchema = z.object({
