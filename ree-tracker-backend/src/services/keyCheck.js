@@ -21,6 +21,7 @@ const { questionContentHash } = require('@ree/shared');
 const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, DOUBT_RE } = require('../engine/keyCheck');
 const { withJobRun } = require('./jobRuns');
 const repeats = require('./repeats');
+const { wordsApart } = require('../engine/repeats');
 const questionReplace = require('./questionReplace');
 
 const JOB = 'key-check';
@@ -123,16 +124,21 @@ async function scanBank() {
             }
 
             const existing = await prisma.questionCheck.findMany({
-                select: { id: true, questionId: true, reason: true, contentHash: true, resolvedAt: true },
+                select: { id: true, questionId: true, reason: true, detail: true, contentHash: true, resolvedAt: true },
             });
             const byKey = new Map(existing.map((e) => [`${e.questionId}|${e.reason}`, e]));
             const fresh = [];
+            const nowExact = []; // open repeats judged reworded before, and the same words now
             let reopened = 0;
             for (const [key, f] of found) {
                 const ex = byKey.get(key);
                 if (!ex) { fresh.push(f); continue; }
                 // Settled, and the question is as it was then: leave it settled.
                 if (ex.resolvedAt && ex.contentHash === f.hash) continue;
+                if (!ex.resolvedAt && ex.contentHash === f.hash && f.reason === repeats.REASON && f.detail.exact && !ex.detail?.exact) {
+                    nowExact.push(ex.id);
+                    continue;
+                }
                 // Open and unchanged: nothing to write. Learners' counts move, so those are; and a
                 // duplicate found before 2026-11-16 gets which two options it is.
                 if (!ex.resolvedAt && ex.contentHash === f.hash && (f.reason.startsWith('explanation-') || f.reason === repeats.REASON)) continue;
@@ -147,6 +153,10 @@ async function scanBank() {
                     data: fresh.map((f) => ({ questionId: f.questionId, reason: f.reason, detail: f.detail ?? undefined, contentHash: f.hash })),
                     skipDuplicates: true,
                 });
+            }
+            if (nowExact.length) {
+                await prisma.$executeRaw`
+                    UPDATE "QuestionCheck" SET "detail" = jsonb_set("detail", '{exact}', 'true') WHERE "id" = ANY(${nowExact}::text[])`;
             }
             const goneIds = existing.filter((e) => !e.resolvedAt && !found.has(`${e.questionId}|${e.reason}`)).map((e) => e.id);
             if (goneIds.length) {
@@ -178,7 +188,14 @@ async function openRepeats() {
         where: { id: { in: [...new Set(rows.map((r) => r.detail?.keep).filter(Boolean))] } }, select: { id: true, text: true, subtopic: true },
     }) : [];
     const byId = new Map(kept.map((q) => [q.id, q]));
-    return { total, exact, items: rows.map((r) => ({ ...r, keep: byId.get(r.detail?.keep) || null })) };
+    return {
+        total,
+        exact,
+        items: rows.map((r) => {
+            const keep = byId.get(r.detail?.keep) || null;
+            return { ...r, keep, apart: keep && !r.detail.exact ? wordsApart(keep.text, r.question.text) : null };
+        }),
+    };
 }
 
 /** The open findings, strongest first, each with its question and learners' picks; the repeats come last. */
@@ -300,7 +317,7 @@ async function mergeChecks(checks, adminId) {
     return { settled: out.merged.length, exams: out.exams, failed };
 }
 
-/** Merges every open repeat whose text is the same but for typing. */
+/** Merges every open repeat that says the same words in the same order. */
 async function mergeExact(adminId) {
     const checks = await prisma.questionCheck.findMany({
         where: { ...OPEN, reason: repeats.REASON, detail: { path: ['exact'], equals: true } },

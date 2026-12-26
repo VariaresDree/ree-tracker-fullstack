@@ -24,7 +24,7 @@ beforeAll(async () => {
             // The same text typed another way, its choices in another order.
             { ...base, id: Q(2), text: `What current flows in ${RUN} at $12$ V`, options: [`$-8$ ${RUN}`, `6 ${RUN}.`, `4 ${RUN}`, `2 ${RUN}`], answer: `$-8$ ${RUN}`, createdAt: day(2) },
             // Reworded.
-            { ...base, id: Q(3), text: `Find the current that flows in ${RUN} at 12 V.`, options: amps, answer: amps[3], createdAt: day(3) },
+            { ...base, id: Q(3), text: `Find the electric current that flows in ${RUN} at 12 V.`, options: amps, answer: amps[3], createdAt: day(3) },
             // Another number, another key, another subject: not repeats.
             { ...base, id: Q(4), text: `What current flows in ${RUN} at 24 V?`, options: amps, answer: amps[3], createdAt: day(4) },
             { ...base, id: Q(5), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[0], createdAt: day(5) },
@@ -65,6 +65,13 @@ describe('repeated questions', () => {
         expect(list.byReason['repeats-another']).toBeGreaterThanOrEqual(2);
         const found = list.items.find((i) => i.question.id === Q(3));
         expect(found.keep.id).toBe(Q(2));
+        expect(found.apart).toEqual({ stays: [], goes: ['electric'] });
+
+        // Found when only typing counted as exact: the next check moves it, and leaves it open.
+        const q1 = { questionId: Q(1), reason: 'repeats-another' };
+        await prisma.questionCheck.updateMany({ where: q1, data: { detail: { keep: Q(2), exact: false } } });
+        await scanBank();
+        expect(await prisma.questionCheck.findFirst({ where: q1 })).toMatchObject({ detail: { keep: Q(2), exact: true }, resolvedAt: null });
 
         expect((await mergeExact(USERS[0])).settled).toBeGreaterThanOrEqual(1);
         expect(await prisma.question.findUnique({ where: { id: Q(1) } })).toMatchObject({ isFlagged: true, mergedInto: Q(2) });

@@ -29,6 +29,7 @@ const APPS = [
 ];
 const REASON_WORDS = {
   duplicate: 'This question is already live or in the review queue.',
+  reworded: 'The bank or the review queue already asks this in other words.',
   'key-not-an-option': 'The answer key matches none of the options.',
   'missing-explanation': 'It has no explanation.',
   'unbalanced-math': 'Unbalanced $ in the math.',
@@ -108,8 +109,8 @@ export default function ImportFromAI({ onSaved }) {
       try {
         const res = await importQuestions(chunk.map(forServer));
         queued += res.queued.length;
-        for (const { index, reasons } of res.rejected) {
-          rest.push({ ...chunk[index], selected: false, issues: reasons.map(reasonWords) });
+        for (const { index, reasons, repeats } of res.rejected) {
+          rest.push({ ...chunk[index], selected: false, issues: [...reasons.map(reasonWords), ...(repeats ? [`It reads: “${repeats}”`] : [])] });
         }
       } catch (err) {
         failed = true;

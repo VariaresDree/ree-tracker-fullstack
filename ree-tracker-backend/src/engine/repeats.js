@@ -27,11 +27,13 @@ const FILLER = new Set('a an the of is are was be been in to and at by on for fr
 // Words that turn a question around: a stem that has one and another that doesn't ask different things.
 const TURNS = new Set('not except incorrect false wrong true correct least most maximum minimum largest smallest greatest highest lowest increase decrease increasing decreasing before after without never always positive negative zero primary secondary series parallel leading lagging sin cos tan cot sec csc inside outside above below first second third last horizontal vertical major minor input output stator rotor real imaginary'.split(' '));
 
-/** Its words (plurals as singulars, fillers left out), each once. */
+/** Its words in order, plurals as singulars, fillers left out. */
 function wordsOf(text) {
     const words = plain(text).replace(/[^a-z0-9.]+/g, ' ').split(' ').map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean);
-    return new Set(words.filter((w) => !FILLER.has(w)).map((w) => (/[a-z]{3,}s$/.test(w) && !w.endsWith('ss') ? w.slice(0, -1) : w)));
+    return words.filter((w) => !FILLER.has(w)).map((w) => (/[a-z]{3,}s$/.test(w) && !w.endsWith('ss') ? w.slice(0, -1) : w));
 }
+/** The signs `wordsOf` drops that can turn a question around, in order: < is not >, and sin α is not sin β. */
+const signsOf = (text) => (plain(text).normalize('NFKC').match(/[<>≤≥=√∫α-ω]/g) || []).join('');
 /** Its numbers in order of size, then how many plus and minus signs it has: 3x + 4y = 5 is not 3x + 4y = -5. */
 function numbersOf(text) {
     const t = plain(text);
@@ -45,16 +47,30 @@ function numbersOf(text) {
 const ALIKE = 0.7;
 
 /** What `sameQuestion` reads of a stem, worked out once per question. */
-const readStem = (text) => ({ form: stemForm(text), numbers: numbersOf(text), words: wordsOf(text) });
+function readStem(text) {
+    const words = wordsOf(text);
+    return { form: stemForm(text), numbers: numbersOf(text), words: new Set(words), said: `${words.join(' ')}|${signsOf(text)}` };
+}
 
-/** 'exact' (the same text), 'alike' (the same question reworded) or null. */
+/**
+ * 'exact' (the same words in the same order, typing and fillers aside), 'alike'
+ * (the same question reworded) or null. The order counts: the integral of |x|
+ * from -3 to 1 and from -1 to 3 share every word, number and answer.
+ */
 function sameQuestion(a, b) {
     if (a.form === b.form) return 'exact';
     if (a.numbers !== b.numbers) return null;
+    if (a.said === b.said) return 'exact';
     let shared = 0;
     for (const w of a.words) if (b.words.has(w)) shared += 1; else if (TURNS.has(w)) return null;
     for (const w of b.words) if (!a.words.has(w) && TURNS.has(w)) return null;
     return shared / (a.words.size + b.words.size - shared) >= ALIKE ? 'alike' : null;
+}
+
+/** The words only one of two stems has: { stays, goes }, for a quick look before merging. */
+function wordsApart(stays, goes) {
+    const [a, b] = [new Set(wordsOf(stays)), new Set(wordsOf(goes))];
+    return { stays: [...a].filter((w) => !b.has(w)), goes: [...b].filter((w) => !a.has(w)) };
 }
 
 /**
@@ -78,4 +94,4 @@ function findRepeats(rows) {
     return out;
 }
 
-module.exports = { readStem, sameQuestion, findRepeats };
+module.exports = { readStem, sameQuestion, wordsApart, findRepeats };
