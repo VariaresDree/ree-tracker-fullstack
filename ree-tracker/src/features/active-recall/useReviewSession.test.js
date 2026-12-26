@@ -56,7 +56,7 @@ const { getOfflineQuestions } = await import('../../services/offlinePack');
 const { apiRequest, fetchSmartDrillQuestions, fetchSrsDue, fetchTodayLoop, fetchNextItem, fetchVaultQuestions } = await import('../../services/dbQueries');
 const { generateMasterExplanation } = await import('../../services/geminiApi');
 const { useReviewSession } = await import('./useReviewSession');
-const { adaptivePreset, bookmarksPreset, drillPreset, itemsPreset, todayLoopPreset } = await import('./presets');
+const { adaptivePreset, bookmarksPreset, drillPreset, itemsPreset, todayLoopPreset, unseenPreset } = await import('./presets');
 
 const q = (id, subject, subtopic) => ({ id, subject, subtopic, text: `Q ${id}`, options: ['A', 'B', 'C', 'D'], answer: 'A' });
 const saved = [q('b1', 'EE', 'Protection'), q('b2', 'Mathematics', 'Calculus'), q('b3', 'EE', 'Machines'), q('b4', 'Math', 'Algebra')];
@@ -67,6 +67,27 @@ beforeEach(() => {
   vi.clearAllMocks();
   syncQueue = [];
   fetchBookmarks.mockResolvedValue(saved);
+});
+
+describe('questions never answered', () => {
+  it('asks the server for them, with no due reviews among them', async () => {
+    fetchVaultQuestions.mockResolvedValue([q('n1', 'EE', 'Machines'), q('n2', 'EE', 'Machines')]);
+    const { result } = setup();
+    await act(() => result.current.startSession(unseenPreset({ subject: 'EE', topic: 'Machines' })));
+    expect(fetchVaultQuestions).toHaveBeenCalledWith('EE', 'Machines', expect.any(Number), 'random', expect.objectContaining({ fresh: true }));
+    expect(fetchSrsDue).not.toHaveBeenCalled();
+    expect(result.current.session.questions).toHaveLength(2);
+  });
+
+  it('none left, or offline, says so and stays on setup', async () => {
+    fetchVaultQuestions.mockResolvedValue([]);
+    const { result } = setup();
+    await act(() => result.current.startSession(unseenPreset({ subject: 'EE' })));
+    expect(result.current.session.emptyMessage).toMatch(/answered every question here/);
+    const offline = setup(false);
+    await act(() => offline.result.current.startSession(unseenPreset()));
+    expect(offline.result.current.session.emptyMessage).toMatch(/needs a connection/);
+  });
 });
 
 describe('bookmarks source', () => {

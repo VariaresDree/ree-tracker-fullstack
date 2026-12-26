@@ -50,3 +50,14 @@ describe('the sidebar\u2019s count', () => {
     expect(setNavCount).toHaveBeenLastCalledWith('exams', 0);
   });
 });
+
+describe('publishing many sets', () => {
+  it('goes in batches the server takes, and only the last one tells learners', async () => {
+    apiRequest.mockReset().mockImplementation(async (_url, _method, { ids }) => ({ items: ids.map((id) => ({ id })) }));
+    const ids = Array.from({ length: 64 }, (_, i) => `e${i}`);
+    const seen = [];
+    expect((await api.setAdminExamsStatus(ids, 'published', (n) => seen.push(n))).map((e) => e.id)).toEqual(ids);
+    expect(apiRequest.mock.calls.map(([, , body]) => [body.ids.length, !!body.quiet])).toEqual([[25, true], [25, true], [14, false]]);
+    expect(seen).toEqual([25, 50, 64]);
+  });
+});

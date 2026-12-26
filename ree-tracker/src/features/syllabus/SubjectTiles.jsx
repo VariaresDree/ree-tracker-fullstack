@@ -8,8 +8,8 @@ import { MASTERY_BANDS } from '@ree/shared';
 import { Ring, cn } from '../../components/ui';
 import { bandFill } from '../analytics/passBar';
 
-/** @param {{ tiles: Array<{ subject, label, percent, covered, total }> }} props */
-export function SubjectRings({ tiles, active, onPick }) {
+/** @param {{ tiles: Array<{ subject, label, percent, covered, total }>, noun?: string }} props */
+export function SubjectRings({ tiles, active, onPick, noun = 'topics covered' }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       {tiles.map((t) => (
@@ -17,7 +17,7 @@ export function SubjectRings({ tiles, active, onPick }) {
           key={t.subject}
           type="button"
           aria-pressed={t.subject === active}
-          aria-label={`${t.subject}: ${t.covered} of ${t.total} topics covered`}
+          aria-label={`${t.subject}: ${t.covered} of ${t.total} ${noun}`}
           onClick={() => onPick(t.subject)}
           className={cn(
             'flex flex-col items-center gap-1 min-w-0 p-2 rounded-[var(--radius-default)] border cursor-pointer transition-colors',
@@ -26,7 +26,7 @@ export function SubjectRings({ tiles, active, onPick }) {
               : 'border-transparent hover:bg-surface2',
           )}
         >
-          <Ring percent={t.percent} label={`${t.subject}: ${t.covered} of ${t.total} topics covered`} />
+          <Ring percent={t.percent} label={`${t.subject}: ${t.covered} of ${t.total} ${noun}`} />
           <span className="text-sm font-semibold text-textMain">{t.label}</span>
           <span className="text-xs text-muted2 tabular-nums">{t.covered}/{t.total}</span>
         </button>

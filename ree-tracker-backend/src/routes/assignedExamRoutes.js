@@ -32,8 +32,10 @@ router.post('/seen', handle('mark the exams seen', async (req, res) => (
     res.status(200).json(await assignedExams.markSeen(req.user.id))
 )));
 
+// ?from=1&to=50: one part of a long set. ?left=100: the next hundred not answered yet.
+const itemNo = (v) => (/^[1-9]\d{0,3}$/.test(v) ? Number(v) : null);
 router.get('/:id/questions', handle('open that exam', async (req, res) => (
-    res.status(200).json(await assignedExams.questionsForLearner(req.params.id, req.user.id))
+    res.status(200).json(await assignedExams.questionsForLearner(req.params.id, req.user.id, { from: itemNo(req.query.from), to: itemNo(req.query.to), left: itemNo(req.query.left) }))
 )));
 
 module.exports = router;

@@ -384,7 +384,7 @@ async function update(id, input, { quiet = false } = {}) {
  * each saved quietly, then learners hear once of the ones published for the
  * first time, as after a module pack.
  */
-async function setStatusMany(ids, status) {
+async function setStatusMany(ids, status, { quiet = false } = {}) {
     const saved = [];
     const firsts = [];
     try {
@@ -399,7 +399,7 @@ async function setStatusMany(ids, status) {
         // Refused partway, the sets before it are saved, and the router's hook skips a refusal.
         questionBankCache.invalidateAll();
     }
-    announceMany(firsts);
+    if (!quiet) announceMany(firsts);
     return saved;
 }
 
@@ -552,8 +552,10 @@ async function listForLearner(userId) {
  * A published exam's questions, ready to run, with their keys: the device
  * grades for its own results screen, as Practice does, and the server grades
  * again. Refused while the learner is in a battle that holds any of them.
+ * A 1,000-item set is over a megabyte, so a part sends only its own: `from`,
+ * `to` (items numbered from 1), or `left`, that many they haven't answered yet.
  */
-async function questionsForLearner(id, userId) {
+async function questionsForLearner(id, userId, { from = null, to = null, left = null } = {}) {
     const exam = await prisma.assignedExam.findFirst({
         where: { id, status: 'published' },
         select: { id: true, title: true, questionIds: true, timeLimitSecs: true, opensAt: true, closesAt: true, locked: true },
@@ -563,7 +565,10 @@ async function questionsForLearner(id, userId) {
     if ((await lockedQuestionIds(userId, exam.questionIds)).size > 0) {
         throw new AssignedExamError(409, 'You’re in a battle with some of these questions. Finish it first.');
     }
-    const [rows, latest] = await Promise.all([questionPool.byIds(exam.questionIds, RUN_SELECT), latestAnswers(userId, [exam])]);
+    const latest = await latestAnswers(userId, [exam]);
+    const unanswered = left ? exam.questionIds.filter((q) => !latest.has(q)).slice(0, left) : [];
+    const wanted = from && to ? exam.questionIds.slice(from - 1, to) : unanswered.length ? unanswered : exam.questionIds;
+    const rows = await questionPool.byIds(wanted, RUN_SELECT);
     const questions = rows.map(({ syllabusSubtopic, ...q }) => ({ ...q, subtopicName: syllabusSubtopic?.name || null }));
     // The ones they've answered before, in any mode, so practice can carry on with the rest.
     return { id: exam.id, title: exam.title, timeLimitSecs: exam.timeLimitSecs, questions, answeredIds: exam.questionIds.filter((q) => latest.has(q)) };

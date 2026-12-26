@@ -85,6 +85,15 @@ describe('GET /api/questions', () => {
         expect(params[5]).toEqual(['Algebra', 'Trigonometry']);
     });
 
+    it('?fresh=1 leaves out what this learner has answered', async () => {
+        await request(app()).get('/api/questions?subject=EE&subtopic=Machines&limit=20&fresh=1').set(as('uid-1'));
+        await request(app()).get('/api/questions?subject=EE&subtopic=Machines&limit=20').set(as('uid-1'));
+        const [asked, plain] = raw.mock.calls;
+        expect(asked[0]).toMatch(/NOT \("id" IN \(SELECT a\."questionId" FROM "QuestionAttempt"/);
+        expect(asked.at(-1)).toBe('uid-1');
+        expect(plain.at(-1)).toBeNull();
+    });
+
     it('the admin grid filters by them too', async () => {
         const res = await request(app()).get('/api/questions?sort=recent&subject=Mathematics&topics=Algebra&topics=Trigonometry').set(as('uid-1'));
         expect(res.status).toBe(200);

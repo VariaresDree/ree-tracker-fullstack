@@ -140,10 +140,10 @@ describe('PATCH /arrange', () => {
         expect(exam.update).not.toHaveBeenCalled();
     });
 
-    it('takes each set once, at most 300', () => {
+    it('takes each set once, at most 1,000', () => {
         expect(assignedExamArrangeSchema.safeParse({ ids: [] }).success).toBe(false);
         expect(assignedExamArrangeSchema.safeParse({ ids: ['a', 'a'] }).success).toBe(false);
-        expect(assignedExamArrangeSchema.safeParse({ ids: ids(301) }).success).toBe(false);
+        expect(assignedExamArrangeSchema.safeParse({ ids: ids(1001) }).success).toBe(false);
         expect(assignedExamArrangeSchema.safeParse({ ids: ['a'], kind: 'quiz' }).success).toBe(false);
     });
 });

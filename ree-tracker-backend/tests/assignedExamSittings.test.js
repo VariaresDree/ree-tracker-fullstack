@@ -157,6 +157,21 @@ describe('GET /api/assigned-exams/:id/questions (learner)', () => {
         expect(prisma.questionAttempt.findMany.mock.calls[0][0].where).toEqual({ userId: 'ana', questionId: { in: ['q2', 'q1'] } });
     });
 
+    it('a part of a long set, or what’s left of it, sends only those items', async () => {
+        const questionIds = ['q1', 'q2', 'q3', 'q4', 'q5'];
+        vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue({ id: 'x1', title: 'Objective', questionIds, timeLimitSecs: 600 });
+        vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.question, 'findMany').mockImplementation(async ({ where }) => where.id.in.map((id) => ({ id })));
+        vi.mocked(prisma.questionAttempt.findMany).mockResolvedValue([{ questionId: 'q1', isCorrect: true }]);
+        const sent = async (query) => (await request(makeApp()).get(`/api/assigned-exams/x1/questions${query}`).set(as('ana'))).body.questions.map((q) => q.id);
+        expect(await sent('?from=2&to=3')).toEqual(['q2', 'q3']);
+        expect(await sent('?left=2')).toEqual(['q2', 'q3']);
+        for (const query of ['', '?from=2', '?from=-1&to=x', '?left=abc']) expect(await sent(query)).toEqual(questionIds);
+        // Everything answered since the list was read: the whole set, not an empty one.
+        vi.mocked(prisma.questionAttempt.findMany).mockResolvedValue(questionIds.map((questionId) => ({ questionId, isCorrect: true })));
+        expect(await sent('?left=2')).toEqual(questionIds);
+    });
+
     it('a draft or deleted exam is a plain 404', async () => {
         vi.spyOn(prisma.assignedExam, 'findFirst').mockResolvedValue(null);
         expect((await request(makeApp()).get('/api/assigned-exams/x1/questions').set(as('ana'))).status).toBe(404);
@@ -327,7 +342,7 @@ describe('PATCH /api/admin/assigned-exams (a module’s sets together)', () => {
         const res = await request(makeApp()).patch('/api/admin/assigned-exams').set(as('admin')).send({ ids: ['a', 'b'], status: 'published' });
         expect(res.status).toBe(200);
         expect(res.body.items).toHaveLength(2);
-        expect(spy).toHaveBeenCalledWith(['a', 'b'], 'published');
+        expect(spy).toHaveBeenCalledWith(['a', 'b'], 'published', { quiet: false });
         expect((await request(makeApp()).patch('/api/admin/assigned-exams').set(as('ana')).send({ ids: ['a'], status: 'draft' })).status).toBe(403);
         expect((await request(makeApp()).patch('/api/admin/assigned-exams').set(as('admin')).send({ ids: [], status: 'draft' })).status).toBe(400);
     });

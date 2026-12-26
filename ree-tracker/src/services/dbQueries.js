@@ -356,17 +356,19 @@ export const fetchPaginatedQuestions = async (cursor = null, filterSubject = 'Al
 // `focus`: 'calculation' or 'conceptual' draws only those (the server filters).
 // `subtopicId`: only questions tagged with that subtopic of the topic.
 // `topics`: two or more topics to draw from, evenly (2026-11-16); one topic goes in `subtopic`.
-export const fetchVaultQuestions = async (subject, subtopic, limit = 50, sort = 'random', { focus, subtopicId, topics } = {}) => {
+export const fetchVaultQuestions = async (subject, subtopic, limit = 50, sort = 'random', { focus, subtopicId, topics, fresh = false } = {}) => {
     const many = Array.isArray(topics) && topics.length > 1 ? topics : null;
     const queryParams = new URLSearchParams({ subject, subtopic: many ? 'All' : subtopic, limit, sort });
     for (const t of many || []) queryParams.append('topics', t);
     if (focus === 'calculation' || focus === 'conceptual') queryParams.set('focus', focus);
     if (subtopicId && !many) queryParams.set('subtopicId', subtopicId);
+    if (fresh) queryParams.set('fresh', '1');
     try {
         const data = await apiRequest(`/api/questions?${queryParams.toString()}`);
         return normalizeQuestions(data);
     } catch (err) {
-        if (err.message === '[OFFLINE]') {
+        // Which questions are new to the learner, only the server knows.
+        if (err.message === '[OFFLINE]' && !fresh) {
             // The pack keeps its order, so its first `limit` would be the same
             // questions every session. Sampled from the whole slice instead,
             // spread across topics as the server's answer is.

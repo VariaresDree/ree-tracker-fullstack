@@ -70,6 +70,7 @@ export default function PackBatch({ entries, onDone, onReset, onProof }) {
   const [phase, setPhase] = useState('checking'); // checking | ready | importing | publishing | done
   // New sets imported but not published yet, and why when that failed.
   const [unpublished, setUnpublished] = useState({ ids: [], error: '' });
+  const [published, setPublished] = useState({ n: 0, of: 0 });
   const live = useRef(true);
   const patch = (i, change) => { if (live.current) setRows((all) => all.map((r, n) => (n === i ? { ...r, ...change } : r))); };
 
@@ -100,8 +101,9 @@ export default function PackBatch({ entries, onDone, onReset, onProof }) {
 
   const publishSets = async (ids) => {
     setPhase('publishing');
+    setPublished({ n: 0, of: ids.length });
     try {
-      await setAdminExamsStatus(ids, 'published');
+      await setAdminExamsStatus(ids, 'published', (n) => setPublished({ n, of: ids.length }));
       setUnpublished({ ids: [], error: '' });
       toast.success('Imported and published.');
     } catch (err) {
@@ -144,7 +146,7 @@ export default function PackBatch({ entries, onDone, onReset, onProof }) {
     checking: `Checking ${Math.min(settled + 1, rows.length)} of ${rows.length}…`,
     ready: [ready.length && `${plural(ready.length, 'pack')} ready`, problems.length && `${problems.length} with problems`, unchecked.length && `${unchecked.length} not checked`].filter(Boolean).join(', '),
     importing: `Importing ${Math.min(done.length + 1, toImport)} of ${toImport}. Keep this page open.`,
-    publishing: 'Publishing the sets. Keep this page open.',
+    publishing: `Publishing the sets: ${published.n} of ${published.of}. Keep this page open.`,
     done: `Imported ${plural(done.length, 'pack')}: ${plural(sum(done, (r) => r.res.created), 'new question')}, ${plural(sum(done, (r) => r.res.sets.length), 'set')}.${left ? ` ${left} left out.` : ''}`,
   }[phase];
 

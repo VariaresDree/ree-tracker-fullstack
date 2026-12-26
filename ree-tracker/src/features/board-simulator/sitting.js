@@ -77,7 +77,7 @@ export function examMetaOf({ config, sessionId, sittingId, isFullBoard, sectionM
       kind: isFullBoard ? 'full-board' : isRetake ? (['mistakes', 'assigned'].includes(config.retake?.kind) ? config.retake.kind : config.retake?.kind === 'part' ? 'custom' : 'retake') : config.mode === 'blended' ? 'blended' : (config.isPrcStandard ? 'subject' : 'custom'),
       isPrcStandard: !!config.isPrcStandard,
       targetSubject: isFullBoard ? 'Full board' : String(config.subject || '').slice(0, 32),
-      ...(markedIds.length > 0 ? { markedQuestionIds: markedIds.slice(0, 300) } : {}),
+      ...(markedIds.length > 0 ? { markedQuestionIds: markedIds.slice(0, 1000) } : {}),
       // The server tags the sitting with the exam once its answers prove it.
       ...(isRetake && config.retake?.assignedExamId ? { assignedExamId: config.retake.assignedExamId } : {}),
       // The choices were shown in the order keyed on this id, so the

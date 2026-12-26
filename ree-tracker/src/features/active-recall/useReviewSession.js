@@ -310,18 +310,22 @@ export const useReviewSession = (currentUser, isOnline) => {
                 const subtopicId = cfg.studyMode === 'subtopic' && cfg.subtopicId ? cfg.subtopicId : undefined;
                 // Two or more topics (2026-11-16), drawn evenly across them.
                 const topicSet = isMultiTopic(cfg) ? cfg.topics : undefined;
+                // Only what they've never answered: no due reviews among them.
+                const fresh = cfg.source === 'unseen' || undefined;
+                if (fresh && !isOnline) throw nothing('Finding questions you’ve never answered needs a connection.');
                 dueScope = { subtopic: subTarget, subtopicId, topics: topicSet };
                 // Flashcards are self-graded, so they don't stand in for a review.
                 [freshData, dueReviews] = await Promise.all([
-                    fetchVaultQuestions(cfg.subject, subTarget, limit, 'random', { focus: focused ? cfg.cognitiveFocus : undefined, subtopicId, topics: topicSet }),
-                    isOnline && cfg.sessionMode !== 'flashcard' ? dueFor(dueShare(want), cfg.subject, dueScope) : [],
+                    fetchVaultQuestions(cfg.subject, subTarget, limit, 'random', { focus: focused ? cfg.cognitiveFocus : undefined, subtopicId, topics: topicSet, fresh }),
+                    isOnline && !fresh && cfg.sessionMode !== 'flashcard' ? dueFor(dueShare(want), cfg.subject, dueScope) : [],
                 ]);
                 // The server draws the focus now. An older one ignores it, so a
                 // pool with other kinds in it, and too few of this one, is
                 // drawn again larger, as before. (The bank simply having fewer
                 // than asked isn't helped by 1,000 rows, about 1.2 MB.)
                 const mixed = (freshData || []).length > inFocus(freshData || []).length;
-                if (limit < 1000 && mixed && inFocus(freshData || []).length < want) freshData = await fetchVaultQuestions(cfg.subject, subTarget, 1000, 'random', { subtopicId, topics: topicSet });
+                if (limit < 1000 && mixed && inFocus(freshData || []).length < want) freshData = await fetchVaultQuestions(cfg.subject, subTarget, 1000, 'random', { subtopicId, topics: topicSet, fresh });
+                if (fresh && !freshData?.length) throw nothing('You’ve answered every question here. Practise it from the bank, or pick another topic.');
             }
 
             if (!freshData || freshData.length === 0) throw nothing("No questions match these settings yet.");

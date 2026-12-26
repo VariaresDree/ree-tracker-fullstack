@@ -2,7 +2,7 @@
 //
 // How you're doing, in one place, one question per tab:
 //   Overview    — am I on track? The forecast, the totals, the trend, the journey
-//   Topics      — which topics? Results, the syllabus checklist
+//   Topics      — which topics? Results, the syllabus checklist, how much of the question bank
 //   Weak spots  — what to fix first, and whether confidence matches accuracy
 //   Habits      — how regularly, how long and how fast you study
 //   Study plan  — the planner
@@ -43,7 +43,7 @@ const TABS = [
 const VIEWS = {
   topics: {
     label: 'Topics view',
-    options: [{ value: 'results', label: 'Results' }, { value: 'syllabus', label: 'Syllabus' }],
+    options: [{ value: 'results', label: 'Results' }, { value: 'syllabus', label: 'Syllabus' }, { value: 'bank', label: 'Question bank' }],
     waits: ['results'],
   },
   'weak-spots': {
@@ -109,7 +109,7 @@ export default function Progress() {
       <TabPanel id="progress" active={tab}>
       {currentUser && (
         <div className="flex flex-col gap-4">
-          {views && <SegmentedControl label={views.label} options={views.options} value={view} onChange={setView} className="sm:self-start" />}
+          {views && <SegmentedControl label={views.label} options={views.options} value={view} onChange={setView} tight className="sm:self-start" />}
           <ErrorBoundary name={`Progress: ${label}`} key={`${tab}:${view}`}>
             {loading && waits ? (
               <TabSkeleton />
