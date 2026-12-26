@@ -39,6 +39,13 @@ export function resetSyncedMemory(name) {
   else memory.clear();
 }
 
+/** A newer copy of a list, fetched by a screen that doesn't use the hook. */
+export function keepSynced(uid, name, value) {
+  if (!uid) return;
+  memory.set(name, { uid, value, at: Date.now() });
+  writeUserCache(uid, name, value);
+}
+
 /**
  * Every option must keep its identity between renders (module-level
  * constants and functions): they are dependencies of the load, and a new

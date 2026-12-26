@@ -202,7 +202,10 @@ async function countsFor(userId) {
 
 /** What the learner holds, after writing down any level reached since the last look. */
 async function badgesFor(userId, now = new Date()) {
-    const [{ counts, records }, kept] = await Promise.all([countsFor(userId), prisma.userBadge.findMany({ where: { userId } })]);
+    const [{ counts, records }, kept, wearing] = await Promise.all([
+        countsFor(userId), prisma.userBadge.findMany({ where: { userId } }),
+        prisma.user.findUnique({ where: { id: userId }, select: { frame: true, banner: true, title: true } }),
+    ]);
     const has = new Set(kept.map((k) => `${k.badge}:${k.level}`));
     const reached = (b, count) => b.levels.map((_, i) => ({ userId, badge: b.id, level: i + 1, earnedAt: now })).slice(0, levelAt(b.levels, count)).filter((x) => !has.has(`${x.badge}:${x.level}`));
     const fresh = BADGES.filter((b) => b !== ROAD).flatMap((b) => reached(b, counts[b.id] ?? 0));
@@ -219,6 +222,7 @@ async function badgesFor(userId, now = new Date()) {
     return {
         levels: LEVELS,
         records,
+        wearing, // so an offered look fills empty places only
         badges: BADGES.map(({ levels, ...b }) => {
             const mine = held.filter((h) => h.badge === b.id).sort((x, y) => x.level - y.level);
             const level = mine.at(-1)?.level ?? 0;

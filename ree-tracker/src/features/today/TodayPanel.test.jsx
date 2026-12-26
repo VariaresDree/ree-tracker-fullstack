@@ -22,6 +22,7 @@ vi.mock('../battle-nights/TodayNight', async () => {
   const { useEffect } = await import('react');
   return { default: function Night({ onUrgent }) { useEffect(() => { onUrgent(!!nightOn); }, [onUrgent]); return nightOn == null ? null : <p>battle-night</p>; } };
 });
+vi.mock('../achievements/EarnedCard', () => ({ default: () => <p>earned-card</p> }));
 vi.mock('../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => true }));
 vi.mock('../diagnostic/PlacementPrompt', () => ({ default: () => <div>placement-prompt</div> }));
 let placement;
@@ -568,5 +569,17 @@ describe('a battle night on Today', () => {
     renderPanel({ readiness: null, stats: { dailyTarget: 50 } });
     const lead2 = await screen.findByText('Up next');
     await waitFor(() => expect(after(screen.getByText('battle-night'), lead2)).toBe(true));
+  });
+});
+
+describe('badges earned and not seen', () => {
+  it('come after what to do next, and never before a first answer', async () => {
+    renderPanel();
+    const card = await screen.findByText('earned-card');
+    expect(screen.getByText('Up next').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    renderPanel({ answered: 0 });
+    await screen.findByText('Up next');
+    expect(screen.queryByText('earned-card')).toBeNull();
   });
 });

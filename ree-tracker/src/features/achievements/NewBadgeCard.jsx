@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { levelName } from '@ree/shared/rewards';
+import { useAuth } from '../../contexts/AuthContext';
+import { keepSynced } from '../../hooks/useSyncedUserData';
 import { apiRequest, updateUserProfile } from '../../services/dbQueries';
 import { Button, Card } from '../../components/ui';
 import { unlocks } from '../people/pieces';
@@ -46,17 +48,22 @@ function NewBadge({ badge }) {
 }
 
 export default function NewBadgeCard() {
+  const uid = useAuth().currentUser?.uid;
   const [fresh, setFresh] = useState([]);
   useEffect(() => {
     let live = true;
     apiRequest('/api/user/badges').then((r) => {
       const news = (r?.badges ?? []).filter((b) => b.isNew);
-      if (!live || news.length === 0) return;
+      if (!live || !r?.badges) return;
+      // Today's card reads the kept copy: it mustn't announce these a second time.
+      const told = news.length <= MOST;
+      keepSynced(uid, 'badges', told ? { ...r, badges: r.badges.map((b) => ({ ...b, isNew: false })) } : r);
+      if (news.length === 0) return;
       setFresh(news);
-      if (news.length <= MOST) apiRequest('/api/user/badges/seen', 'POST').catch(() => { /* marked again next time */ });
+      if (told) apiRequest('/api/user/badges/seen', 'POST').catch(() => { /* marked again next time */ });
     }).catch(() => { /* offline: Achievements has them later */ });
     return () => { live = false; };
-  }, []);
+  }, [uid]);
 
   const title = fresh.length === 1 ? 'New badge' : `${fresh.length} new badges`;
   return (
