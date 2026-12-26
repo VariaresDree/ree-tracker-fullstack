@@ -7,10 +7,10 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
-const { BADGES, balancedWeeks, cameBack, levelAt } = require('../src/services/badges');
+const { BADGES, balancedWeeks, cameBack, levelAt, mondayOf, tripled } = require('../src/services/badges');
 const badgeRoutes = require('../src/routes/badgeRoutes');
 
-const FACTS = { mocks: 1, passed: 0, bestMock: 71.6, sets: 0, placed: 1, battles: 4, nights: 0, fixed: 0, mastered: 0, putRight: 6, read: 1, whole: 0, bestDay: 42 };
+const FACTS = { mocks: 1, passed: 0, bestMock: 71.6, sets: 0, placed: 1, battles: 4, nights: 0, fixed: 0, mastered: 0, putRight: 6, read: 1, whole: 0, bestDay: 42, won: 1, hard: 7, topics: 6, allRight: 0, cards: 0, minutes: 119, dated: 1, fullLength: 0, higher: 0 };
 let app;
 let kept;
 const get = async () => (await request(app).get('/api/user/badges').set({ Authorization: 'Bearer ana' })).body;
@@ -25,7 +25,7 @@ beforeEach(() => {
     vi.spyOn(prisma, '$queryRaw').mockImplementation(async (strings) => {
         const sql = strings.join('?');
         if (sql.includes('WITH sat')) return [FACTS];
-        if (sql.includes("'week'")) return [];
+        if (sql.includes('"early"')) return ['2026-12-01', '2026-12-02', '2026-12-03'].map((day) => ({ day, subject: 'EE', n: 20, right: 10, early: day !== '2026-12-03' }));
         return [{ subject: 'EE', n: 30 }, { subject: 'Mathematics', n: 700 }];
     });
     vi.spyOn(prisma.activityLog, 'findMany').mockResolvedValue(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-20'].map((date) => ({ date })));
@@ -50,6 +50,17 @@ describe('GET /api/user/badges', () => {
         expect(of(body, 'days-in-a-row')).toMatchObject({ count: 3, level: 1 });
         expect(of(body, 'comeback').level).toBe(1);
         expect(body.records).toEqual({ run: 3, day: 42, mock: 72 });
+    });
+
+    it('counts the newer ones, and adds every level up on the road', async () => {
+        const body = await get();
+        expect(['answers', 'hard-ones', 'explorer', 'focus', 'battles-won', 'first-spark', 'date-set', 'early-bird'].map((id) => [id, of(body, id).count, of(body, id).level])).toEqual([['answers', 60, 1], ['hard-ones', 7, 1], ['explorer', 6, 1], ['focus', 1, 1], ['battles-won', 1, 1], ['first-spark', 1, 1], ['date-set', 1, 1], ['early-bird', 0, 0]]);
+        const steps = kept.filter((k) => k.badge !== 'road').length;
+        expect(of(body, 'road')).toMatchObject({ count: steps, level: of(body, 'road').levels.filter((n) => steps >= n).length });
+        expect(kept.filter((k) => k.badge === 'road').map((k) => k.level)).toEqual(Array.from({ length: of(body, 'road').level }, (_, i) => i + 1));
+        expect(of(body, 'mathematics').dates).toHaveLength(3);
+        // The road's own stops aren't steps on it.
+        expect(of(await get(), 'road').count).toBe(steps);
     });
 
     it('writes a level down once, and never takes one back', async () => {
@@ -143,5 +154,17 @@ describe('the rules', () => {
         expect(cameBack(['2026-12-01', '2026-12-08'])).toBe(false);
         expect(cameBack(['2026-12-01'])).toBe(false);
         expect(cameBack([])).toBe(false);
+    });
+});
+
+describe('the arithmetic of days', () => {
+    it('a week starts on its Monday', () => {
+        expect(['2026-12-20', '2026-12-21', '2026-12-27', '2027-01-01'].map(mondayOf)).toEqual(['2026-12-14', '2026-12-21', '2026-12-21', '2026-12-28']);
+    });
+    it('a triple point needs five right in each subject, on one day', () => {
+        const day = (d, ...n) => ['EE', 'ESAS', 'Mathematics'].map((subject, i) => ({ day: d, subject, right: n[i] }));
+        expect(tripled(day('2026-12-01', 5, 5, 5))).toBe(true);
+        expect(tripled([...day('2026-12-01', 9, 4, 9), ...day('2026-12-02', 0, 5, 0)])).toBe(false);
+        expect(tripled([])).toBe(false);
     });
 });

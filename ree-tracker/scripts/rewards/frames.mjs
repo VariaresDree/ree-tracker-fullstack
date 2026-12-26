@@ -3,20 +3,20 @@
 // wisps that leave the ring, so no two outlines are the same.
 import { at, band, brush, curve, dice, dot, f, flower, gem, glow, group, leaf, lick, mix, move, oval, path, poly, range, shard, sheet, spark, star4 } from './kit.mjs';
 
-const C = 120; const HOLE = 78;
-const GOLD = ['#8a4b1c', '#e8a53a', '#ffe7a6'];
-const p = (r, a) => at(C, C, r, a);
+export const C = 120; export const HOLE = 78;
+export const GOLD = ['#8a4b1c', '#e8a53a', '#ffe7a6'];
+export const p = (r, a) => at(C, C, r, a);
 
 /** The plain ring under everything: outline, body, a line of light and a line of shade. */
-const ring = (s, { line, body, light, shade, r = HOLE + 7, w = 12 }) => [
+export const ring = (s, { line, body, light, shade, r = HOLE + 7, w = 12 }) => [
   dot(C, C, r, 'none', line, w + 4.5), dot(C, C, r, 'none', s.span(body, 30, 210, 210, 30), w),
   dot(C, C, r - w / 2 + 1.8, 'none', shade, 2.6, ' opacity=".55"'), dot(C, C, r + w / 2 - 2, 'none', light, 1.5, ' opacity=".75"'),
 ];
 /** Graduations, like a protractor's. */
-const scale = (r1, r2, a, b, n, color, w = 1.2) => path(range(n + 1).map((i) => { const d = mix(a, b, i / n); const [x1, y1] = p(i % 5 ? r1 + (r2 - r1) * 0.45 : r1, d); const [x2, y2] = p(r2, d); return `M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`; }).join(''), null, color, w);
+export const scale = (r1, r2, a, b, n, color, w = 1.2) => path(range(n + 1).map((i) => { const d = mix(a, b, i / n); const [x1, y1] = p(i % 5 ? r1 + (r2 - r1) * 0.45 : r1, d); const [x2, y2] = p(r2, d); return `M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`; }).join(''), null, color, w);
 /** A plate of armour on the ring's outside. */
-const plate = (a, b, r1, r2, fill, line, notch = 3) => { const m = (a + b) / 2; const pts = [p(r1, a), p(r2 - 3, a + 1.5), p(r2, a + 5), ...[0.3, 0.5, 0.7].map((t) => p(r2, mix(a, b, t))), p(r2, b - 5), p(r2 - notch, b - 1.5), p(r1, b), ...[0.75, 0.5, 0.25].map((t) => p(r1, mix(a, b, t)))]; return path(poly(pts), fill, line, 2) + path(curve([0.15, 0.35, 0.6].map((t) => p(r2 - 2.4, mix(a, b, t)))), null, '#fff', 1.3, ' opacity=".8"') + (m ? '' : ''); };
-const dust = (list, color = '#fff') => list.map(([r, a, z]) => (z > 3 ? spark(...p(r, a), z, color) : dot(...p(r, a), z, color)));
+export const plate = (a, b, r1, r2, fill, line, notch = 3) => { const m = (a + b) / 2; const pts = [p(r1, a), p(r2 - 3, a + 1.5), p(r2, a + 5), ...[0.3, 0.5, 0.7].map((t) => p(r2, mix(a, b, t))), p(r2, b - 5), p(r2 - notch, b - 1.5), p(r1, b), ...[0.75, 0.5, 0.25].map((t) => p(r1, mix(a, b, t)))]; return path(poly(pts), fill, line, 2) + path(curve([0.15, 0.35, 0.6].map((t) => p(r2 - 2.4, mix(a, b, t)))), null, '#fff', 1.3, ' opacity=".8"') + (m ? '' : ''); };
+export const dust = (list, color = '#fff') => list.map(([r, a, z]) => (z > 3 ? spark(...p(r, a), z, color) : dot(...p(r, a), z, color)));
 
 // ---------- Mathematics ----------
 /** A golden spiral in a shell of light, a drafting star, and an integral drawn as a ribbon. Grows with its level. */

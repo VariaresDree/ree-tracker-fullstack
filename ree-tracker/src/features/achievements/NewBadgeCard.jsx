@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LEVELS } from '@ree/shared/rewards';
+import { levelName } from '@ree/shared/rewards';
 import { apiRequest, updateUserProfile } from '../../services/dbQueries';
 import { Button, Card } from '../../components/ui';
 import { unlocks } from '../people/pieces';
@@ -34,7 +34,7 @@ function NewBadge({ badge }) {
       <BadgeArt badge={badge} className="size-20" />
       <div className="flex-1 min-w-0 flex flex-col items-start sm:flex-row sm:items-center gap-2">
         <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-textMain">{badge.name}{!badge.single && `, ${LEVELS[badge.level - 1]}`}</p>
+        <p className="text-sm font-semibold text-textMain">{badge.name}{!badge.single && `, ${levelName(badge.id, badge.level)}`}</p>
         <p className="text-sm text-muted2">{brings ? `Unlocks ${brings.text}.` : `${badge.about}.`}</p>
         </div>
       {brings && (byHand || state === 'worn'

@@ -18,7 +18,7 @@ const SRC = resolve(__dirname, '..', 'src');
 const EXPORT = 'routes/dataExportRoutes.js';
 // The Library's front page counts a learner's own rows for them: figures on a screen.
 const LIBRARY = 'services/librarySummary.js';
-// Badges count what a learner has read; a badge is looks only (pinned below).
+// Badges count what a learner has read and their focus hours; a badge is looks only (pinned below).
 const BADGES = 'services/badges.js';
 
 // model accessor / SQL table name -> the only files allowed to use it
@@ -35,7 +35,7 @@ const DISPLAY_ONLY = {
     // repeats only moves a tag to the copy of the question that stays.
     mistakeTag: ['routes/mistakeRoutes.js', 'services/mistakeList.js', 'services/repeats.js', EXPORT],
     userNote: ['routes/noteRoutes.js', LIBRARY, EXPORT],
-    focusBlock: ['services/focusTime.js', EXPORT],
+    focusBlock: ['services/focusTime.js', BADGES, EXPORT],
     // Printed paper sets and their scanned sheets: scores on the learner's
     // own printouts, marked from photos, never θ, readiness or the rankings.
     // Key dates and rest days shape the study plan's days, and nothing else.

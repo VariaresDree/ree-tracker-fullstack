@@ -76,6 +76,9 @@ Six more banners and nine more pictures are live too (#479). Phase 4,
 [backgrounds, card styles and themes](superpowers/specs/2026-12-24-app-look-design.md), is live (#480). Phase 5,
 [one set of titles, buttons and empty screens](superpowers/specs/2026-12-24-one-set-design.md) (B3 and B5 above too), is live (#481).
 The plan is complete. After it, [Leaderboard namecards](superpowers/specs/2026-12-25-leaderboard-namecards-design.md): every row wears its learner's banner. Live (#485).
+**[Richer rewards](superpowers/specs/2026-12-26-richer-rewards-design.md)** (2026-12-26): the road, 14 more badges, every badge redrawn, and 31 frames,
+14 banners, 14 pictures and 56 titles more. Read before it (totals only): 2 of 34 learners held a badge and nobody wore anything. Read both
+again with the next measurement.
 
 ## Owner's list
 

@@ -39,7 +39,7 @@ const kind = (name) => fireEvent.click(screen.getByRole('radio', { name }));
 
 beforeEach(() => {
   lists.myProfile = { value: CARD, status: 'ready' };
-  lists.badges = { value: { levels: [], records: { run: 6, day: 40, mock: null }, badges: [badge('mathematics', 'Mathematics', 90, 1), badge('ee', 'EE', 18, 0), badge('esas', 'ESAS', 0, 0), badge('days-studied', 'Days studied', 12, 2), badge('days-in-a-row', 'Days in a row', 2, 0, { best: true, one: 'day', levels: [3, 7, 14, 30] }), badge('comeback', 'Comeback', 1, 1, { single: true, levels: [1] }), ...['mock-boards', 'battle-nights', 'topics-mastered', 'put-right', 'balanced-weeks', 'battles'].map((id) => badge(id, id, 0, 0))] }, status: 'ready' };
+  lists.badges = { value: { levels: [], records: { run: 6, day: 40, mock: null }, badges: [badge('mathematics', 'Mathematics', 90, 1), badge('ee', 'EE', 18, 0), badge('esas', 'ESAS', 0, 0), badge('days-studied', 'Days studied', 12, 2), badge('days-in-a-row', 'Days in a row', 2, 0, { best: true, one: 'day', levels: [3, 7, 14, 30] }), badge('comeback', 'Comeback', 1, 1, { single: true, levels: [1] }), ...['mock-boards', 'battle-nights', 'topics-mastered', 'put-right', 'balanced-weeks', 'battles', 'answers', 'hard-ones', 'explorer', 'lessons', 'focus', 'battles-won', 'cards', 'triple-point', 'early-bird', 'road'].map((id) => badge(id, id, 0, 0))] }, status: 'ready' };
   setServer.mockReset(); updateUserProfile.mockReset(); toast.error.mockReset(); reload.mockReset();
   useStore.setState({ stats: { avatar: 'pic:owl' } });
 });
@@ -56,6 +56,9 @@ describe('your profile page', () => {
     const frames = screen.getByRole('group', { name: 'Frame' });
     expect(within(frames).getAllByRole('radio')).toHaveLength(FRAMES.length + 1);
     expect(within(frames).getByRole('radio', { name: 'No frame' })).toBeChecked();
+    // Yours first, then what is still to earn.
+    expect(within(frames).getByText('5 of 56 are yours. The rest can be tried on, and say what earns them.')).toBeInTheDocument();
+    expect(within(frames).getAllByRole('radio').slice(0, 6).map((r) => r.getAttribute('aria-label'))).toEqual(['No frame', 'Sampaguita', 'Brass', 'Chalk line', 'Mathematics, Copper', 'Mathematics, Silver. Needs Silver in Mathematics']);
     expect((await axe(container)).violations).toEqual([]);
   });
 
@@ -131,16 +134,23 @@ describe('your profile page', () => {
     expect(screen.getByText('Needs Silver in Mathematics. 60 more right answers.')).toBeInTheDocument();
   });
 
-  it('three badges at most on display', () => {
-    lists.badges.value.badges.push(badge('placed', 'Placed', 1, 1, { single: true, levels: [1] }));
+  it('five badges at most on display', () => {
+    lists.badges.value.badges.push(...['Placed', 'Pass mark', 'Good eye'].map((name) => badge(name.toLowerCase().replace(' ', '-'), name, 1, 1, { single: true, levels: [1] })));
     show();
     kind('Badges');
     const boxes = screen.getAllByRole('checkbox');
-    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Mathematics, Copper', 'Days studied, Silver', 'Comeback', 'Placed']);
-    boxes.slice(0, 3).forEach((b) => fireEvent.click(b));
-    expect(boxes.map((b) => b.disabled)).toEqual([false, false, false, true]);
+    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Mathematics, Copper', 'Days studied, Silver', 'Comeback', 'Placed', 'Pass mark', 'Good eye']);
+    boxes.slice(0, 5).forEach((b) => fireEvent.click(b));
+    expect(boxes.map((b) => b.disabled)).toEqual([false, false, false, false, false, true]);
     fireEvent.click(boxes[0]);
-    expect(boxes[3].disabled).toBe(false);
+    expect(boxes[5].disabled).toBe(false);
+  });
+
+  it('a title sits on the plate its badge earns, and a free one on none', () => {
+    show();
+    kind('Title');
+    const plate = (name) => screen.getByRole('radio', { name }).closest('label').querySelector('[data-plate]')?.dataset.plate;
+    expect(['Reviewee', 'One of the regulars', 'Absolute zero. Needs Superconductor in ESAS', 'Back again', 'Summiteer. Needs stop 10 on the road'].map(plate)).toEqual([undefined, 'silver', 'superconductor', 'jade', 'road']);
   });
 
   it('a failed save keeps the picks', async () => {

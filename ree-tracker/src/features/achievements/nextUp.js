@@ -1,5 +1,7 @@
 // Words and order for badges (server: services/badges.js, which holds the list). Pure.
-const plural = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
+export const plural = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
+
+export const day = (iso) => new Date(iso).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
 
 /** The number the next level needs; null when there is none left. */
 export const nextOf = (b) => b.levels[b.level] ?? null;
@@ -15,11 +17,15 @@ export function leftLine(b) {
   return `${plural(Math.max(1, next - b.count), b.one).replace(/^([\d,]+) /, '$1 more ')}`;
 }
 
-/** The three closest to their next level, each already begun; topped up in the list's order. */
+// Within reach of someone who has done nothing yet, in one sitting or less.
+const FIRST = ['first-spark', 'date-set', 'first-lesson'];
+
+/** The three closest to their next level, each already begun; then the easiest firsts, then the list's order. The road has its own place. */
 export function nextUp(badges, most = 3) {
-  const open = badges.filter((b) => nextOf(b) !== null);
+  const open = badges.filter((b) => nextOf(b) !== null && b.id !== 'road');
   const begun = open.filter((b) => !b.single && b.count > 0).sort((a, b) => shareOf(b) - shareOf(a));
-  return [...begun, ...open.filter((b) => !begun.includes(b))].slice(0, most);
+  const firsts = FIRST.map((id) => open.find((b) => b.id === id)).filter(Boolean);
+  return [...new Set([...begun, ...firsts, ...open])].slice(0, most);
 }
 
 export const GROUPS = [{ id: 'skill', label: 'Skill' }, { id: 'habit', label: 'Habit' }, { id: 'exams', label: 'Exams' }, { id: 'together', label: 'Together' }, { id: 'given', label: 'From your reviewer' }];

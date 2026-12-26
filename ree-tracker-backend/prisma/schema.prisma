@@ -38,7 +38,7 @@ model User {
   frame            String?
   banner           String?
   title            String?
-  shownBadges      String[] @default([]) // on display, at most three
+  shownBadges      String[] @default([]) // on display, at most SHOWN_MAX (@ree/shared/rewards)
   reportsMade      ProfileReport[] @relation("reporter")
   reportsAbout     ProfileReport[] @relation("reported")
   role             Role     @default(USER)

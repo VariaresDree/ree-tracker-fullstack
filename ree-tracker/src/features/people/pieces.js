@@ -1,5 +1,5 @@
 // What a piece needs, in words. Pure. (The list: @ree/shared/rewards.)
-import { ART, BANNERS, FRAMES, LEVELS, TITLES } from '@ree/shared/rewards';
+import { ART, BANNERS, FRAMES, LEVELS, levelName, TITLES } from '@ree/shared/rewards';
 import { leftLine } from '../achievements/nextUp';
 
 const holderOf = (needs, badges) => badges.find((b) => b.id === needs.badge);
@@ -9,7 +9,8 @@ export const isHeld = (piece, badges) => !piece?.needs || (holderOf(piece.needs,
 export function needText(needs, badges) {
   const b = holderOf(needs, badges);
   if (!b) return 'a badge your reviewer gives';
-  return b.single ? b.name : `${LEVELS[needs.level - 1]} in ${b.name}`;
+  if (b.id === 'road') return `stop ${needs.level} on the road`;
+  return b.single ? b.name : `${levelName(b.id, needs.level)} in ${b.name}`;
 }
 /** "7 more right answers", to the level asked for. */
 export function leftText(needs, badges) {
@@ -20,21 +21,21 @@ export const nameOf = (piece) => (piece.level ? `${piece.label}, ${LEVELS[piece.
 /** '2027-04' as "April 2027". */
 export const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
-// What a level of a badge brings: the change to make to a profile, and its name in a sentence.
-// Pictures last: they are the one piece not worn in a tap (NewBadgeCard).
+// What a level of a badge brings: its kind, the change to make to a profile, its name in a
+// sentence and on its own. Pictures last: they are the one piece not worn in a tap (NewBadgeCard).
 const BRINGS = [
-  [FRAMES, (p) => ({ frame: p.id }), (p) => `the ${p.label} frame`],
-  [BANNERS, (p) => ({ banner: p.id }), (p) => `the banner ${p.label}`],
-  [TITLES, (p) => ({ title: p.id }), (p) => `the title ${p.label}`],
-  [ART, (p) => ({ avatar: `art:${p.id}` }), (p) => `the picture ${p.label}`],
+  ['frame', FRAMES, (p) => ({ frame: p.id }), (p) => `the ${p.label} frame`, (p) => `Frame ${p.label}`],
+  ['banner', BANNERS, (p) => ({ banner: p.id }), (p) => `the banner ${p.label}`, (p) => `Banner ${p.label}`],
+  ['title', TITLES, (p) => ({ title: p.id }), (p) => `the title ${p.label}`, () => 'Title'],
+  ['picture', ART, (p) => ({ avatar: `art:${p.id}` }), (p) => `the picture ${p.label}`, (p) => `Picture ${p.label}`],
 ];
-/** What a badge's new levels unlock, the highest first and a frame before the rest: { change, text }, or null. */
+/** Every piece one level of a badge brings: [{ kind, piece, change, text, says }]. */
+export const broughtBy = (badge, level) => BRINGS.flatMap(([kind, list, change, text, says]) => list.filter((p) => p.needs?.badge === badge && p.needs.level === level).map((piece) => ({ kind, piece, change: change(piece), text: text(piece), says: says(piece) })));
+/** What a badge's new levels unlock, the highest first and a frame before the rest: the first piece, or null. */
 export function unlocks({ id, level, newLevels = 1 }) {
   for (let at = level; at > level - newLevels; at -= 1) {
-    for (const [list, change, text] of BRINGS) {
-      const piece = list.find((p) => p.needs?.badge === id && p.needs.level === at);
-      if (piece) return { change: change(piece), text: text(piece) };
-    }
+    const [first] = broughtBy(id, at);
+    if (first) return { change: first.change, text: first.text };
   }
   return null;
 }

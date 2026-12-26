@@ -2,11 +2,11 @@
 // each field, and three small companions. All drawn for this app.
 import { at, brush, curve, dice, dot, f, flower, gem, glow, group, leaf, move, oval, path, poly, range, sheet, spark, star4 } from './kit.mjs';
 
-const GOLD = ['#8a4b1c', '#e8a53a', '#ffe7a6'];
-const SKIN = { fair: ['#fff0e2', '#ffd9c2', '#f0a790', '#8a4636'], warm: ['#ffe0c0', '#f8c096', '#d98a66', '#7a3a2a'], brown: ['#eeb58a', '#d79266', '#ac6544', '#5a2a20'] };
+export const GOLD = ['#8a4b1c', '#e8a53a', '#ffe7a6'];
+export const SKIN = { fair: ['#fff0e2', '#ffd9c2', '#f0a790', '#8a4636'], warm: ['#ffe0c0', '#f8c096', '#d98a66', '#7a3a2a'], brown: ['#eeb58a', '#d79266', '#ac6544', '#5a2a20'] };
 
 /** A large eye: lash, iris lit from below, two lights. `side` is -1 for the left one. */
-function eye(s, x, y, [dark, mid, light], line, side, { w = 27, h = 31, tilt = 0 } = {}) {
+export function eye(s, x, y, [dark, mid, light], line, side, { w = 27, h = 31, tilt = 0 } = {}) {
   const shape = `M${f(x - w / 2)} ${f(y - h * 0.12)}Q${f(x - w * 0.42)} ${f(y - h * 0.52)} ${x} ${f(y - h * 0.52)}Q${f(x + w * 0.42)} ${f(y - h * 0.52)} ${f(x + w / 2)} ${f(y - h * 0.12)}Q${f(x + w * 0.44)} ${f(y + h * 0.46)} ${x} ${f(y + h * 0.48)}Q${f(x - w * 0.44)} ${f(y + h * 0.46)} ${f(x - w / 2)} ${f(y - h * 0.12)}Z`;
   const ix = x - side * 0.8;
   return group([
@@ -21,7 +21,7 @@ function eye(s, x, y, [dark, mid, light], line, side, { w = 27, h = 31, tilt = 0
 }
 
 /** Hair over the brow: from one temple round the crown to the other, then the locks, each [tip, next root]. */
-const fringe = (left, right, top, locks) => {
+export const fringe = (left, right, top, locks) => {
   let d = `M${left[0]} ${left[1]}C${f(left[0] - 8)} ${f(top + 34)} ${f(120 - 44)} ${top} 120 ${top}C${f(120 + 44)} ${top} ${f(right[0] + 8)} ${f(top + 34)} ${right[0]} ${right[1]}`; let from = right;
   for (const [tip, root] of locks) { d += `Q${f(from[0] * 0.45 + tip[0] * 0.55 + (from[0] > tip[0] ? 5 : -5))} ${f(from[1] * 0.35 + tip[1] * 0.65)} ${tip[0]} ${tip[1]}Q${f(tip[0] * 0.55 + root[0] * 0.45 - 1)} ${f(tip[1] * 0.35 + root[1] * 0.65)} ${root[0]} ${root[1]}`; from = root; }
   return `${d}Z`;
@@ -33,23 +33,24 @@ const shine = (s, hair, y, color, line) => s.clip(`<path d="${hair}"/>`)([
   ...[[-50, 9, 20], [-38, 11, 27], [-25, 10, 21], [-12, 12, 28], [2, 11, 22], [15, 12, 27], [28, 9, 20], [40, 10, 24], [51, 7, 16]].map(([x, w, h]) => { const top = y - 6 + (x / 50) ** 2 * 17; const cx = 120 + x * 1.06; return path(`M${f(cx - w / 2)} ${f(top + 5)}Q${f(cx)} ${f(top - 3)} ${f(cx + w / 2)} ${f(top + 5)}Q${f(cx + w * 0.42 + x * 0.03)} ${f(top + h * 0.6)} ${f(cx + x * 0.09)} ${f(top + h)}Q${f(cx - w * 0.42 + x * 0.03)} ${f(top + h * 0.6)} ${f(cx - w / 2)} ${f(top + 5)}Z`, color, null, 0, ' opacity=".36"'); }),
 ]);
 
-function person(s, { skin, line, hair, back, front, eyes, brow = 0, mouth, clothes, under = '', over = '', shineAt = 72, shineInk, lash, blush = '#ff8f8f', eyeSize }) {
+export function person(s, { skin, line, hair, back, front, eyes, brow = 0, mouth, clothes, under = '', over = '', shineAt = 72, shineInk, lash, blush = '#ff8f8f', eyeSize, lean = 0 }) {
+  const leans = (body) => (lean ? [group(body, `transform="rotate(${lean} 120 190)"`)] : body);
   const [light, mid, dark, edge] = SKIN[skin]; const face = s.span([light, light, mid], 100, 80, 140, 182); const locks = s.span(hair, 120, 30, 120, 168);
   const ear = (x, k) => [oval(x, 136, 9, 12, mid, edge, 2), path(`M${x + k * 3} 130q${-k * 5} 5 ${-k * 1} 11`, null, dark, 1.6)];
   return [
-    back(s), path('M106 168V196Q120 206 134 196V168Z', dark, edge, 2), clothes(s), path('M107 172Q120 192 133 172L134 188Q120 200 106 188Z', dark), ear(70, -1), ear(170, 1), path(FACE, face, edge, 2.4),
+    leans(back(s)), path('M106 168V196Q120 206 134 196V168Z', dark, edge, 2), clothes(s), path('M107 172Q120 192 133 172L134 188Q120 200 106 188Z', dark), leans([ear(70, -1), ear(170, 1), path(FACE, face, edge, 2.4),
     s.clip(`<path d="${FACE}"/>`)([group(path(front, dark, null, 0, ' opacity=".5"'), 'transform="translate(2 8)"'), oval(86, 156, 13, 6.5, blush, null, 0, 0, ' opacity=".38"'), oval(154, 156, 13, 6.5, blush, null, 0, 0, ' opacity=".38"')]),
     path('M81 153l-3 5M87 154l-3 5M153 154l-3 5M159 153l-3 5', null, blush, 1.5, ' opacity=".8"'),
     eye(s, 95, 137, eyes, lash || line, -1, eyeSize), eye(s, 145, 137, eyes, lash || line, 1, eyeSize), path('M119 154.6q1.6 1.6 3 0.2', null, dark, 1.8), mouth(edge),
-    under, path(front, locks, line, 2.6), shine(s, front, shineAt, shineInk || hair[0], line), path(brush([[84, 112 - brow, 1], [94, 107 - brow * 0.4, 3.4], [105, 110 + brow, 1.6]]), line, null, 0, ' opacity=".8"'), path(brush([[156, 112 - brow, 1], [146, 107 - brow * 0.4, 3.4], [135, 110 + brow, 1.6]]), line, null, 0, ' opacity=".8"'), over,
+    under, path(front, locks, line, 2.6), shine(s, front, shineAt, shineInk || hair[0], line), path(brush([[84, 112 - brow, 1], [94, 107 - brow * 0.4, 3.4], [105, 110 + brow, 1.6]]), line, null, 0, ' opacity=".8"'), path(brush([[156, 112 - brow, 1], [146, 107 - brow * 0.4, 3.4], [135, 110 + brow, 1.6]]), line, null, 0, ' opacity=".8"'), over]),
   ];
 }
-const SMILE = (edge) => path('M112 165Q120 172 128 165', null, edge, 2.2);
-const OPEN = (edge) => [path('M111 163Q120 165 129 163Q128 175 120 175.4Q112 175 111 163Z', '#a8324a', edge, 2), path('M115 171.6Q120 168.6 125 171.6Q123 175 120 175Q117 175 115 171.6Z', '#ff9aa0')];
-const GRIN = (edge) => [path('M109 163.6Q122 168 131 161.4Q129 172.6 120 173Q112 172.6 109 163.6Z', '#fff', edge, 2), path('M129.6 160l3.4-1.6', null, edge, 2)];
-const CAT = (edge) => path('M110 164Q115 169.6 120 164.6Q125 169.6 130 164', null, edge, 2.2);
-const tuft = (pts, fill, line, w = 2.4) => path(brush(pts), fill, line, w);
-const backdrop = (s, stops, body) => [path('M0 0H240V240H0Z', s.lin(stops)), body];
+export const SMILE = (edge) => path('M112 165Q120 172 128 165', null, edge, 2.2);
+export const OPEN = (edge) => [path('M111 163Q120 165 129 163Q128 175 120 175.4Q112 175 111 163Z', '#a8324a', edge, 2), path('M115 171.6Q120 168.6 125 171.6Q123 175 120 175Q117 175 115 171.6Z', '#ff9aa0')];
+export const GRIN = (edge) => [path('M109 163.6Q122 168 131 161.4Q129 172.6 120 173Q112 172.6 109 163.6Z', '#fff', edge, 2), path('M129.6 160l3.4-1.6', null, edge, 2)];
+export const CAT = (edge) => path('M110 164Q115 169.6 120 164.6Q125 169.6 130 164', null, edge, 2.2);
+export const tuft = (pts, fill, line, w = 2.4) => path(brush(pts), fill, line, w);
+export const backdrop = (s, stops, body) => [path('M0 0H240V240H0Z', s.lin(stops)), body];
 
 /** Mathematics: long lilac hair, a drafting star for a hairpin. */
 function mathematician() {
