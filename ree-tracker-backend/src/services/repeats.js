@@ -79,33 +79,36 @@ const choicesForm = (q) => `${q.options.map(form).sort().join('|')}>${form(q.ans
 
 /**
  * For each question about to come in ({ subject, text, options, answer }), the
- * text of the one that already asks it, or null: in the live bank, in the
- * review queue, or earlier in the same list. Only rows with one of these keys
- * are compared, and only those with the same choices cross the network.
+ * one that already asks it, or null: { text } with its `id` in the live bank,
+ * its `index` earlier in the same list, or neither in the review queue. Only
+ * rows with one of these keys are compared, and only those with the same
+ * choices cross the network.
  */
 async function alreadyAsked(items) {
     if (!items.length) return [];
     const rows = await prisma.$queryRaw`
         WITH q AS (
-            SELECT "subject", "text", "options", "answer" FROM "Question" WHERE NOT "isFlagged"
+            SELECT "id", "subject", "text", "options", "answer" FROM "Question" WHERE NOT "isFlagged"
             UNION ALL
-            SELECT "subject", "text", "options", "answer" FROM "QuestionPendingReview" WHERE "status" = 'PENDING'
+            SELECT NULL, "subject", "text", "options", "answer" FROM "QuestionPendingReview" WHERE "status" = 'PENDING'
         ), "near" AS MATERIALIZED (
             SELECT * FROM q WHERE ${formSql(Prisma.sql`q."answer"`)} = ANY(${[...new Set(items.map((i) => form(i.answer)))]}::text[])
         )
-        SELECT q."subject", q."text", q."options", q."answer" FROM "near" q
-        WHERE ${sameSql} = ANY(${[...new Set(items.map(sameKey))]}::text[])`;
+        SELECT q."id", q."subject", q."text", q."options", q."answer" FROM "near" q
+        WHERE ${sameSql} = ANY(${[...new Set(items.map(sameKey))]}::text[])
+        ORDER BY q."id" NULLS LAST`;
     const known = new Map();
     const keyOf = (q) => `${q.subject}|${choicesForm(q)}`;
-    const add = (q) => known.set(keyOf(q), [...(known.get(keyOf(q)) || []), { text: q.text, stem: readStem(q.text) }]);
+    const add = (q) => known.set(keyOf(q), [...(known.get(keyOf(q)) || []), { id: q.id, index: q.index, text: q.text, stem: readStem(q.text) }]);
     rows.forEach(add);
-    return items.map((item) => {
+    return items.map((item, index) => {
         // Choices this common ("True ;; False") say nothing about the question.
         const near = known.get(keyOf(item)) || [];
         const stem = readStem(item.text);
-        const match = near.length < GROUP_MAX && near.find((k) => sameQuestion(k.stem, stem));
-        if (match) return match.text;
-        add(item);
+        const alike = near.length < GROUP_MAX ? near.filter((k) => sameQuestion(k.stem, stem)) : [];
+        const match = alike.find((k) => sameQuestion(k.stem, stem) === 'exact') ?? alike[0];
+        if (match) return { id: match.id ?? undefined, index: match.index, text: match.text };
+        add({ ...item, id: undefined, index });
         return null;
     });
 }
