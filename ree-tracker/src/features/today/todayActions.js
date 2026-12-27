@@ -134,7 +134,7 @@ const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === Str
 
 /**
  * @param {object} input
- * @param {{items:Array, counts:{due:number, mistakes:number}, more?:number, cardsDue?:number}} [input.loop]
+ * @param {{items:Array, counts:{due:number, mistakes:number, new?:number}, more?:number, cardsDue?:number}} [input.loop]
  *   today's loop (GET /api/user/today-loop)
  * @param {{due:number, overdue?:number}} [input.srs]
  * @param {{due:number}} [input.cards]   formula cards due for spaced review
@@ -187,11 +187,14 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
 
   const inLoop = loop?.items?.length || 0;
   if (inLoop > 0) {
-    const { due = 0, mistakes = 0, cards: loopCards = 0 } = loop.counts || {};
+    const { due = 0, mistakes = 0, cards: loopCards = 0, new: fresh = 0 } = loop.counts || {};
+    // Named, so a Math reviewer sees why EE is in their set: every loop holds some of each subject.
+    const freshIn = ['EE', 'ESAS', 'Mathematics'].filter((s) => loop.items.some((q) => q.loop?.reason === 'new' && q.subject === s)).map(toDisplaySubject);
     const parts = [
       due > 0 && `${due} due review${due === 1 ? '' : 's'}`,
       mistakes > 0 && `${mistakes} open mistake${mistakes === 1 ? '' : 's'}`,
       loopCards > 0 && `${loopCards} formula card${loopCards === 1 ? '' : 's'}`,
+      fresh > 0 && `${fresh} new question${fresh === 1 ? '' : 's'}${freshIn.length > 0 ? ` in ${freshIn.join(' and ')}` : ''}`,
     ].filter(Boolean);
     const joined = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
     actions.push({

@@ -32,7 +32,7 @@ const todaysLoop = (page) => page.getByRole('region', { name: "Start today's loo
 
 test("Today leads with today's loop and runs it, heaviest subject first", async ({ page }) => {
   const loop = todaysLoop(page);
-  await expect(loop).toContainText('1 due review and 1 open mistake, mixed by board weight');
+  await expect(loop).toContainText(/1 due review(,| and) 1 open mistake.*mixed by board weight/);
   await loop.getByRole('button', { name: 'Start' }).click();
   // EE (the due review) leads; the Math mistake follows.
   await expect(page.getByText('E2E question 1: pick A')).toBeVisible({ timeout: 20_000 });

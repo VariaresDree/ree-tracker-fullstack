@@ -1,15 +1,15 @@
 # REE Tracker: where things stand, and what's next
 
-The short list for the next session. Rewritten 2026-12-23. [`FEATURES.md`](../FEATURES.md) is the full record of what the
+The short list for the next session. The list was rewritten 2026-12-28. [`FEATURES.md`](../FEATURES.md) is the full record of what the
 app does. Earlier handoffs (sections 0a to 0n in older notes) are in
 [`archive/handoffs-2026-10-to-12.md`](archive/handoffs-2026-10-to-12.md): history, not instructions.
 
 When a round ends, update this page in place and move what is finished to the archive. Don't stack a new handoff on top.
 
-## Where things stand (2026-12-23)
+## Where things stand (2026-12-28)
 
 - **Live and healthy:** the server, database, sign-in and all three AI providers answer; every migration is applied; the
-  three scheduled jobs are on. No question report is open, and nothing waits for review.
+  three scheduled jobs are on. On 2026-12-23 no question report was open and nothing waited for review.
 - **The current round** is the six phases the owner approved on 2026-12-22
   ([list and reasons](superpowers/specs/2026-12-22-improvement-list-and-phases.md)). Each phase gets a short design, then
   its own pull request.
@@ -24,37 +24,73 @@ When a round ends, update this page in place and move what is finished to the ar
   | 6. Moving drawings | The pilot is built: Algebra and Electric Circuits 1 ([design](superpowers/specs/2026-12-26-moving-drawings-design.md)). Then batches |
   | Moved up | Battle nights: merged and live (#466) ([design](superpowers/specs/2026-12-23-battle-nights-design.md)) |
 
-- **How it is used** (totals only, read 2026-12-23):
+- **How it is used** (totals only, read 2026-12-28; 23 December in brackets):
 
   | Measure | Figure |
   |---|---|
-  | Answers a week | 3,216 (week of 30 Nov, 15 learners), 527 (7 Dec, 6), 217 (14 Dec, 5) |
-  | Opened the app in 14 days | 13 of 36 learners |
-  | ...and answered something | 5. Seven of the others had studied before |
-  | Learners on battle days | 12 to 15 on the three biggest (22 and 23 Nov, 3 Dec); 4 to 8 on busy days without one |
-  | Devices that can get an alert | 0 |
-  | Exam date set | 5 learners, 4 of them on a day that isn't a board day |
-  | Answers by subject, 14 days | Math 91%, EE 6%, ESAS 3%. The board weighs EE 45%, ESAS 30%, Math 25% |
-  | Content | 38,610 questions, 237 assigned sets, 50 lessons; 1 assigned set taken in 14 days |
+  | Answers a week | 564 from 8 learners (week of 21 Dec). Before it: 195 from 5, 550 from 7, 3,193 from 15 |
+  | Learners who have never answered | 11 of 36 (13) |
+  | Answers by subject, 14 days | **Math 91%, ESAS 7%, EE 2%.** The board weighs EE 45%, ESAS 30%, Math 25% |
+  | Of 21 learners with 30 answers or more | **17 have under 10 in EE, ever, and 17 under 10 in ESAS** |
+  | Mock boards ever taken | 37. One had 100 items or more; 20 had under 30 |
+  | Assigned sets taken in 30 days | 4, of 539 published |
+  | Devices that can get an alert | 0 (0) |
+  | Exam date set | 7 (5) |
+  | Notes written | 0 |
+  | Database | 269 MB of 500 (237) |
 
-  The content is well ahead of the use. What brings learners back is worth more now than more content or tools.
+  The content is well ahead of the use, and the use is nearly all Math.
 
 ## What to do next, in order
 
 Ranked by what the figures above say. Size: S is under a day, M is one pull request, L is several.
 
+**A. Passing the board**
+
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 1 | **Battle nights and Today's five, over January.** The first night (27 Dec, Mathematics, 20 questions): 2 signed up and 3 played. No one was there at 9:00; the first came at 9:04 and it began at 9:05. All three finished and had their results together. Compare the next three, and how many finish [Today's five](../FEATURES.md) each day (first answers that day to the ids in `DailySet`). A **Mixed set** would bring EE and ESAS into the nights too | A set to share reached 12 to 15 learners in November; one fixed hour now reaches 3 | S |
-| 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), EE's share (6%), and how many hold a badge (2 of 34) or wear anything (0). On 2026-12-26 it was 5 of 15 who opened in 14 days | Says whether to go further or try something else | S |
-| 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
-| 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
-| 7 | **Moving drawings, the next batch:** Electric Circuits 2, Electrical Machinery 1, Power System Analysis. Each topic is a file in `features/lessons/moves/` | The pilot (Algebra, Electric Circuits 1) is built. By board weight, once learners have had it for a while | L |
-| 8 | **Add the 2028 board dates** to `features/account/boardDates.js` once PRC publishes them, about October 2027. The 2027 dates are in: learners pick one, and Today offers to correct a date that isn't a board day | Without them the buttons disappear after September 3, 2027 | S |
-| 9 | **Classes** | Needed once a second review group joins. Changes the database | L |
+| 1 | **Every loop holds some of each subject.** Built 2026-12-28: at least 3 EE, 2 ESAS and 1 Math a loop, new ones where there is nothing to review. Read the subject shares again about 10 January | The loop was made only of questions met before, so a Math learner got Math for ever | Done |
+| 2 | **A short mock on the board's weights:** about 30 items across the three subjects, in under two hours, leading Exams beside the full board | Exams leads with 300 items; 36 of 37 sittings were under 100, most of them one subject | M |
+| 3 | **Open Problem sets and Topics on the subject most behind,** and list EE first. They open on Math | The first tab decides what gets practised. Ask the owner first: the class may be doing Math first on purpose | S |
+| 4 | **A Mixed set for the Sunday battle.** The owner's setting: Exams › Battles › Change | 2,040 of the month's answers came from battles, all Math | S |
+
+**B. Bringing people back**
+
+| # | Improvement | Why | Size |
+|---|---|---|---|
+| 5 | **A weekly class note to post,** in Admin › Learners: who joined in (numbers, not names), answers, the week's five, the next battle, one tap to share | The group chat is the only way to reach the class, and it is written by hand | S |
+| 6 | **Measure battle nights and Today's five over January.** First night: 2 signed up, 3 played, the first at 9:04. First five: 2 learners took it. Compare the next three nights, and finishers a day | Says which of the two to build on | S |
+| 7 | **The 11 who never answered:** the reviewer can send each a link to Today's five | A first answer is the step they never took | S |
+| 8 | **A push when a scheduled set opens,** and other alerts | Only once someone can be reached: still no device | S |
+
+**C. Screens** (measured on a phone; what each needs is structure, not decoration)
+
+| # | Improvement | Why | Size |
+|---|---|---|---|
+| 9 | **Assigned sets: one row of filters.** Subject stays; By topic or section, search, centre, topic and status go into one Filter button | Five rows of controls stand before the first set | M |
+| 10 | **Progress › Overview: each figure once.** Accuracy, readiness and the chance of passing each show two or three times | 2,577 px, most of it repeats | S |
+| 11 | **Progress › Habits: lead with the week, then one card per question it answers.** The month's calendar is here and again in Study plan | 3,730 px, the longest learner screen | M |
+| 12 | **Study plan: set it up in three steps** (date, subjects, days), then show the plan | 5 learners have one; everything is asked for on one long page | M |
+| 13 | **Fewer tabs in Library** (nine) and a way to see the rest on a phone, which shows four | Bookmarks, Notebook and Units sit off screen | M |
+| 14 | **Your profile: what you own first,** the rest behind Still to earn for each kind | 4,406 px of frames to scroll | S |
+
+**D. Speed, room and accuracy**
+
+| # | Improvement | Why | Size |
+|---|---|---|---|
+| 15 | **Room in the database.** Edit history was 111 MB; `history:archive` clears it (a yes or no in the owner's list) | It grew 32 MB in five days of imports, and 500 MB is the limit | S |
+| 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
+| 17 | **AI writing and checking that wait and try again** when every free provider is busy | 13 failed runs in three days, all from rate limits or timeouts | S |
+| 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
+
+**Later:** moving drawings for Electric Circuits 2, Machinery 1 and Power System Analysis, once usage shows the first two topics' are used;
+the 2028 board dates in `features/account/boardDates.js`, about October 2027 (without them the buttons disappear after 3 September 2027);
+Classes, when a second review group joins.
+
+**Not worth building on now:** notes (none written), more rewards, more content. They are well ahead of the use.
 
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
-measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete; the moving drawings have their pilot (item 7).
+measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete; the moving drawings have their pilot (under Later).
  Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Phase 3,

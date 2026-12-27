@@ -11,7 +11,7 @@ const firebaseAuth = require('firebase-admin/auth');
 firebaseAuth.getAuth = () => ({ verifyIdToken });
 
 const prisma = require('../src/config/db');
-const { buildTodayLoop, interleave } = require('../src/services/todayLoop');
+const { buildTodayLoop, interleave, shortOf } = require('../src/services/todayLoop');
 const todayLoopRoutes = require('../src/routes/todayLoopRoutes');
 
 const W = { Mathematics: 0.25, ESAS: 0.3, EE: 0.45 };
@@ -37,7 +37,7 @@ describe('buildTodayLoop', () => {
             weights: W,
         });
         expect(items.filter((i) => i.subject === 'EE').map((i) => [i.id, i.loop.reason])).toEqual([['d1', 'due'], ['x1', 'mistake']]);
-        expect(counts).toEqual({ due: 1, mistakes: 2, cards: 0 });
+        expect(counts).toEqual({ due: 1, mistakes: 2, cards: 0, new: 0 });
     });
 
     it('caps the session and says how many are left', () => {
@@ -64,12 +64,34 @@ describe('formula cards in the loop', () => {
 
     it('adds up to eight due cards, counted, each marked as a card', () => {
         const loop = buildTodayLoop({ due: many('e', 'EE', 4), cards: Array.from({ length: 10 }, (_, i) => card(`c${i}`)), weights: W });
-        expect(loop.counts).toEqual({ due: 4, mistakes: 0, cards: 8 });
+        expect(loop.counts).toEqual({ due: 4, mistakes: 0, cards: 8, new: 0 });
         const cards = loop.items.filter((i) => i.kind === 'card');
         expect(cards).toHaveLength(8);
         expect(cards[0]).toMatchObject({ id: 'card:c0', kind: 'card', subject: 'EE', card: { id: 'c0', formulaLatex: 'V=IR' }, loop: { reason: 'card' } });
         // The question cap is about questions: cards don't take their places.
         expect(loop.items.filter((i) => i.kind !== 'card')).toHaveLength(4);
+    });
+});
+
+// The two raw reads: today's review counts, and the new questions of a subject.
+const stubRaw = (counts, fresh = () => []) => vi.spyOn(prisma, '$queryRaw').mockImplementation(async (sql, ...values) => (sql.join('').includes('"SRSCard"') ? counts : fresh(values[0], values[1])));
+
+describe('some of every subject', () => {
+    it('says how many each subject is short of its floor: 3 EE, 2 ESAS, 1 Mathematics', () => {
+        expect(shortOf(many('m', 'Mathematics', 20), W)).toEqual([{ subject: 'ESAS', n: 2 }, { subject: 'EE', n: 3 }]);
+        expect(shortOf([...many('m', 'Math', 1), ...many('s', 'ESAS', 1), ...many('e', 'EE', 9)], W)).toEqual([{ subject: 'ESAS', n: 1 }]);
+        expect(shortOf([...many('m', 'Mathematics', 1), ...many('s', 'ESAS', 2), ...many('e', 'EE', 3)], W)).toEqual([]);
+    });
+
+    it('makes room for the new ones, spread through the set, and says how many wait', () => {
+        const fresh = [...many('ne', 'EE', 3), ...many('ns', 'ESAS', 2)];
+        const { items, counts, more } = buildTodayLoop({ due: many('m', 'Mathematics', 40), fresh, weights: W });
+        expect(items).toHaveLength(25);
+        expect(counts).toMatchObject({ due: 20, new: 5 });
+        expect(more).toBe(20);
+        const at = items.flatMap((q, i) => (q.loop.reason === 'new' ? [i] : []));
+        expect(at[0]).toBeGreaterThan(0); // a review opens the set
+        at.slice(1).forEach((n, i) => expect(n - at[i]).toBeGreaterThan(1));
     });
 });
 
@@ -95,7 +117,7 @@ describe('GET /api/user/today-loop', () => {
         vi.spyOn(prisma.mistakeTag, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.syllabusWeight, 'findMany').mockResolvedValue([]);
         const cards = vi.spyOn(prisma.cardReview, 'count').mockResolvedValue(3);
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ due: 2, done: 0 }]);
+        stubRaw([{ due: 2, done: 0 }]);
         vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([
             { battle: { id: 'LIVE01', questions: [{ id: 'in-battle' }], startedAt: new Date(), timeLimitSecs: 600, createdAt: new Date() } },
         ]);
@@ -125,7 +147,7 @@ describe('GET /api/user/today-loop', () => {
         vi.spyOn(prisma.mistakeTag, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.syllabusWeight, 'findMany').mockResolvedValue([]);
         vi.spyOn(prisma.cardReview, 'count').mockResolvedValue(1);
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ due: 1, done: 0 }]);
+        stubRaw([{ due: 1, done: 0 }]);
         vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
         const rows = vi.spyOn(prisma.cardReview, 'findMany').mockResolvedValue([{ card: { id: 'c1', subject: 'EE', name: 'Ohm', status: 'LIVE' } }]);
 
@@ -149,10 +171,42 @@ describe('GET /api/user/today-loop', () => {
         vi.spyOn(prisma.cardReview, 'count').mockResolvedValue(0);
         vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([]);
         // 169 due, 22 already done today: 8 left today.
-        vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ due: 169, done: 22 }]);
+        stubRaw([{ due: 169, done: 22 }]);
         const res = await request(makeApp()).get('/api/user/today-loop').set({ Authorization: 'Bearer uid-loop' });
         expect(res.body.counts.due).toBe(8);
         expect(res.body.more).toBe(0);
         expect(res.body.reviewsLater).toBe(161);
+    });
+
+    it('a Math-only learner gets new EE and ESAS questions, whole, and never a live battle’s', async () => {
+        vi.spyOn(prisma.sRSCard, 'findMany').mockResolvedValue([{ question: q('due-math', 'Mathematics') }, { question: q('EE-4', 'EE') }]);
+        vi.spyOn(prisma.question, 'findMany').mockImplementation(async ({ where }) => where.id.in.map((id) => q(id, id.split('-')[0])));
+        vi.spyOn(prisma.questionAttempt, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.mistakeTag, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.syllabusWeight, 'findMany').mockResolvedValue([]);
+        vi.spyOn(prisma.cardReview, 'count').mockResolvedValue(0);
+        vi.spyOn(prisma.battleParticipant, 'findMany').mockResolvedValue([{ battle: { id: 'LIVE', questions: [{ id: 'EE-1' }], startedAt: new Date(), timeLimitSecs: 600, createdAt: new Date() } }]);
+        const raw = stubRaw([{ due: 2, done: 0 }], ([subject]) => Array.from({ length: 8 }, (_, i) => ({ id: `${subject}-${i}`, subject, subtopic: i < 4 ? 'same' : `t${i}`, type: null })));
+        const get = () => request(makeApp()).get('/api/user/today-loop').set({ Authorization: 'Bearer uid-loop' });
+
+        const res = await get();
+        expect(res.body.counts).toEqual({ due: 2, mistakes: 0, cards: 0, new: 4 });
+        const fresh = res.body.items.filter((i) => i.loop.reason === 'new').map((i) => i.id).sort();
+        // Different topics first; EE-1 is in a battle they are still in, and EE-4 (left blank
+        // once, so unanswered) is due already.
+        expect(fresh).toEqual(['EE-0', 'EE-5', 'ESAS-0', 'ESAS-4']);
+        expect(res.body.items.find((i) => i.id === 'EE-0')).toMatchObject({ text: 'EE-0', answer: 'A' });
+        // The same place to read from all day, so opening Today again shows the same ones.
+        const starts = () => raw.mock.calls.filter(([sql]) => sql.join('').includes('NOT EXISTS')).map((call) => call[2]);
+        const first = starts();
+        await get();
+        expect(starts().slice(first.length)).toEqual(first);
+    });
+
+    it('with nothing to review there is still no loop', async () => {
+        for (const [model, method, value] of [['sRSCard', 'findMany', []], ['questionAttempt', 'findMany', []], ['mistakeTag', 'findMany', []], ['syllabusWeight', 'findMany', []], ['cardReview', 'count', 0], ['battleParticipant', 'findMany', []], ['question', 'findMany', []]]) vi.spyOn(prisma[model], method).mockResolvedValue(value);
+        stubRaw([{ due: 0, done: 0 }], () => [{ id: 'n1', subject: 'EE', subtopic: 't' }]);
+        const res = await request(makeApp()).get('/api/user/today-loop').set({ Authorization: 'Bearer uid-loop' });
+        expect(res.body.items).toEqual([]);
     });
 });

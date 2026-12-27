@@ -84,6 +84,17 @@ describe('buildTodayActions', () => {
   });
 });
 
+describe('new questions in the loop', () => {
+  const fresh = (subject) => ({ id: subject, subject, loop: { reason: 'new' } });
+  it('says how many and in which subjects, so a Math reviewer sees why EE is there', () => {
+    const items = [{ id: 'a', subject: 'Mathematics', loop: { reason: 'due' } }, fresh('EE'), fresh('ESAS')];
+    const [first] = buildTodayActions({ loop: { items, counts: { due: 7, mistakes: 12, cards: 0, new: 5 }, more: 0 } });
+    expect(first.detail).toBe('7 due reviews, 12 open mistakes and 5 new questions in EE and ESAS, mixed by board weight.');
+    const [one] = buildTodayActions({ loop: { items: [items[0], fresh('ESAS')], counts: { due: 7, new: 1 }, more: 0 } });
+    expect(one.detail).toBe('7 due reviews and 1 new question in ESAS, mixed by board weight.');
+  });
+});
+
 describe("formula cards and today's loop", () => {
   it("the loop names its cards, and the cards action covers only the ones it doesn't hold", () => {
     const loop = { items: [{ id: 'q1' }, { id: 'card:c1', kind: 'card' }], counts: { due: 1, mistakes: 0, cards: 1 } };
