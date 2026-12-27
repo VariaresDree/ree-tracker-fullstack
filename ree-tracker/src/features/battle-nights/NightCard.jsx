@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { Button, Card, CardTitle } from '../../components/ui';
 import { Share2, Swords } from '../../components/ui/icons';
 import ImIn from './ImIn';
+import LastNight from './LastNight';
 import NightReminder from './NightReminder';
 import { enterNight } from './nightsApi';
 import { goingNames, nightWhen, nowText, phaseAt, untilText } from './nightTime';
@@ -60,6 +61,7 @@ export default function NightCard({ night, now, onChange, onStale, title = 'Batt
         {children}
       </div>
       {phase === 'upcoming' && night.mine && <NightReminder night={night} now={now} />}
+      {!joinable && night.last && !night.last.played && night.last.answered < night.last.count && <LastNight night={night} />}
     </Card>
   );
 }

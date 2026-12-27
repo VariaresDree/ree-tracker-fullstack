@@ -11,6 +11,8 @@
 const prisma = require('../config/db');
 // Called through the module object (not destructured) so tests can patch it.
 const battleCreate = require('./battleCreate');
+const questionPool = require('./questionPool');
+const { lockedQuestionIds } = require('./answerGate');
 const { battleTiming } = require('../utils/battleLogic');
 const { fallbackDisplayName } = require('@ree/shared');
 const { LOBBY_OPENS_MS, NIGHT_WAIT_MS, nightStart, followingStart } = require('@ree/shared/battleNights');
@@ -52,8 +54,66 @@ async function withDates(rows, now) {
     return dated;
 }
 
+// How long a date's results and questions are offered: until the next weekly one.
+const LAST_FOR_MS = 7 * 24 * 3600 * 1000;
+const lastWhere = (ids, now) => ({ nightId: { in: ids }, status: 'COMPLETED', scheduledFor: { gt: new Date(now - LAST_FOR_MS) } });
+
+/** The questions of a battle this learner has answered, in any mode, since it started. */
+async function answeredSince(battle, userId) {
+    const rows = await prisma.$queryRaw`
+        SELECT DISTINCT a."questionId" AS "id" FROM "QuestionAttempt" a
+        WHERE a."userId" = ${userId} AND a."createdAt" >= ${battle.startedAt} AND a."selectedAnswer" <> ''
+          AND a."questionId" IN (SELECT q->>'id' FROM "Battle" b, jsonb_array_elements(b."questions") q WHERE b."id" = ${battle.id})`;
+    return rows.map((r) => r.id);
+}
+
+/** How each night's last date went, by night id: who came first, the average, and this learner's part. */
+async function lastDates(ids, userId, now) {
+    const battles = ids.length === 0 ? [] : await prisma.battle.findMany({
+        where: lastWhere(ids, now), orderBy: { scheduledFor: 'asc' }, select: { id: true, nightId: true, scheduledFor: true, startedAt: true },
+    });
+    const latest = new Map(battles.map((b) => [b.nightId, b])); // the newest of each stays
+    return new Map((await Promise.all([...latest.values()].map(async (b) => {
+        const [outcomes, answered] = await Promise.all([
+            prisma.battleOutcome.findMany({
+                where: { battleId: b.id }, orderBy: { placement: 'asc' }, select: { userId: true, score: true, total: true, user: { select: { displayName: true } } },
+            }),
+            answeredSince(b, userId),
+        ]);
+        if (outcomes.length === 0) return null;
+        return [b.nightId, {
+            at: b.scheduledFor.toISOString(),
+            count: outcomes[0].total,
+            players: outcomes.length,
+            average: Math.round(outcomes.reduce((sum, o) => sum + o.score, 0) / outcomes.length),
+            // The first three only: a low score stays between its player and the room.
+            top: outcomes.slice(0, 3).map((o) => ({ displayName: o.user?.displayName || fallbackDisplayName(o.userId), score: o.score })),
+            played: outcomes.some((o) => o.userId === userId),
+            answered: answered.length,
+        }];
+    }))).filter(Boolean));
+}
+
+/** The last date's questions, those not answered since (all of them once all are). */
+async function lastQuestions(nightId, userId, now = api.now()) {
+    const battle = await prisma.battle.findFirst({
+        where: lastWhere([nightId], now), orderBy: { scheduledFor: 'desc' }, select: { id: true, startedAt: true, questions: true },
+    });
+    if (!battle) throw new NightError(404, 'Those questions aren’t offered any more.');
+    const ids = (Array.isArray(battle.questions) ? battle.questions : []).map((q) => q?.id).filter(Boolean);
+    if ((await lockedQuestionIds(userId, ids)).size > 0) throw new NightError(409, 'You’re in a battle with some of these questions. Finish it first.');
+    const [rows, answered] = await Promise.all([
+        questionPool.byIds(ids, { id: true, subject: true, subtopic: true, text: true, options: true, answer: true, fixedExplanation: true, type: true, difficulty: true }),
+        answeredSince(battle, userId),
+    ]);
+    // A question can leave the bank in between (a repeat merged): the rest still go.
+    if (rows.length === 0) throw new NightError(404, 'Those questions aren’t offered any more.');
+    const left = rows.filter((q) => !answered.includes(q.id));
+    return left.length > 0 ? left : rows;
+}
+
 /** A dated night as a learner sees it. */
-function viewOf({ night, start, battle, phase, signups }, userId) {
+function viewOf({ night, start, battle, phase, signups }, userId, last = null) {
     const live = phase === 'live' ? battleTiming(battle) : null;
     return {
         id: night.id,
@@ -67,6 +127,7 @@ function viewOf({ night, start, battle, phase, signups }, userId) {
         goingCount: signups.length,
         going: signups.map((s) => ({ id: s.userId, displayName: s.user?.displayName || fallbackDisplayName(s.userId), avatar: s.user?.avatar ?? null })),
         mine: signups.some((s) => s.userId === userId),
+        last,
     };
 }
 
@@ -82,13 +143,17 @@ const DAY_MS = 24 * 3600 * 1000;
 /** The nights still to come (or on now), soonest first. */
 async function listNights(userId, now = api.now()) {
     const rows = await prisma.battleNight.findMany({ where: { OR: [{ weekly: true }, { startsAt: { gt: new Date(now - DAY_MS) } }] } });
-    return (await withDates(rows, now))
+    const [dates, lasts] = await Promise.all([withDates(rows, now), lastDates(rows.map((r) => r.id), userId, now)]);
+    return dates
         .filter((d) => d.phase !== 'over')
         .sort((a, b) => a.start - b.start)
-        .map((d) => viewOf(d, userId));
+        .map((d) => viewOf(d, userId, lasts.get(d.night.id)));
 }
 
-const getNight = async (id, userId, now = api.now()) => viewOf(await dated(id, now), userId);
+async function getNight(id, userId, now = api.now()) {
+    const [night, lasts] = await Promise.all([dated(id, now), lastDates([id], userId, now)]);
+    return viewOf(night, userId, lasts.get(id));
+}
 
 /** "I'm in" for the night's date now, or taking it back. */
 async function signUp({ nightId, userId, going }, now = api.now()) {
@@ -119,9 +184,14 @@ async function enterNight(nightId, now = api.now()) {
 async function openLobby(night, start) {
     const nightId = night.id;
     const scheduledFor = new Date(start);
-    const last = await prisma.battle.findFirst({
-        where: { nightId, status: 'COMPLETED' }, orderBy: { scheduledFor: 'desc' }, select: { questions: true },
-    });
+    const [made, last] = await Promise.all([
+        // Made and cleared from `opening` since this arrival looked: that one, with no second draw.
+        prisma.battle.findUnique({ where: { nightId_scheduledFor: { nightId, scheduledFor } }, select: { id: true } }),
+        prisma.battle.findFirst({
+            where: { nightId, status: 'COMPLETED' }, orderBy: { scheduledFor: 'desc' }, select: { questions: true },
+        }),
+    ]);
+    if (made) return made.id;
     for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
             const created = await battleCreate.createBattle({
@@ -171,5 +241,5 @@ async function removeNight(id, now = api.now()) {
 }
 
 // `now` is on the module so a test can set the clock.
-const api = { NightError, now: () => Date.now(), listNights, getNight, signUp, enterNight, saveNight, removeNight };
+const api = { NightError, now: () => Date.now(), listNights, getNight, lastQuestions, signUp, enterNight, saveNight, removeNight };
 module.exports = api;

@@ -14,6 +14,8 @@ export const getNight = (id) => call(one(id));
 export const signUp = (id, going) => call(`${one(id)}/signup`, 'POST', { going });
 /** Tonight's battle, opened by whoever asks first: { battleId }. */
 export const enterNight = (id) => call(`${one(id)}/enter`, 'POST');
+/** The last date's questions, those this learner hasn't answered since: { questions }. */
+export const lastQuestions = (id) => call(`${one(id)}/last`);
 /** `night`: { config, timeLimitSecs, startsAt, weekly }. A new one when `id` is null. */
 export const saveNight = (id, night) => call(id ? one(id) : BASE, id ? 'PUT' : 'POST', night);
 export const removeNight = (id) => call(one(id), 'DELETE');

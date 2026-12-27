@@ -45,7 +45,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 1 | **See how the first battle night went:** Sunday 27 December, 9 PM, weekly, Mathematics, 20 questions. Compare players and answers over the first four with the figures above. A **Mixed set** would bring EE and ESAS in too | The biggest battle days had about twice the learners of other busy days | S |
+| 1 | **See how the first battle night went:** Sunday 27 December, 9 PM, weekly, Mathematics, 20 questions. Compare players and answers over the first four with the figures above. A **Mixed set** would bring EE and ESAS in too. Check too whether anyone shares the results or answers a night's questions after missing it | The biggest battle days had about twice the learners of other busy days | S |
 | 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), EE's share (6%), and how many hold a badge (2 of 34) or wear anything (0). On 2026-12-26 it was 5 of 15 who opened in 14 days | Says whether to go further or try something else | S |
 | 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
