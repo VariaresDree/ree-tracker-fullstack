@@ -184,9 +184,14 @@ async function enterNight(nightId, now = api.now()) {
 async function openLobby(night, start) {
     const nightId = night.id;
     const scheduledFor = new Date(start);
-    const last = await prisma.battle.findFirst({
-        where: { nightId, status: 'COMPLETED' }, orderBy: { scheduledFor: 'desc' }, select: { questions: true },
-    });
+    const [made, last] = await Promise.all([
+        // Made and cleared from `opening` since this arrival looked: that one, with no second draw.
+        prisma.battle.findUnique({ where: { nightId_scheduledFor: { nightId, scheduledFor } }, select: { id: true } }),
+        prisma.battle.findFirst({
+            where: { nightId, status: 'COMPLETED' }, orderBy: { scheduledFor: 'desc' }, select: { questions: true },
+        }),
+    ]);
+    if (made) return made.id;
     for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
             const created = await battleCreate.createBattle({

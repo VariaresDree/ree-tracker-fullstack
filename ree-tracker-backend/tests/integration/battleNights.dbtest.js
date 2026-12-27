@@ -119,6 +119,11 @@ describe('opening the lobby', () => {
         expect(draws).toHaveBeenCalledTimes(1); // the second waits for the first's lobby
         expect([a.status, b.status]).toEqual([200, 200]);
         expect(a.body.battleId).toBe(b.body.battleId);
+        // Someone whose look for a lobby came just before it was made: still that one, no new draw.
+        const early = vi.spyOn(prisma.battle, 'findMany').mockResolvedValueOnce([]);
+        expect((await call('post', `/${n.id}/enter`, B)).body.battleId).toBe(a.body.battleId);
+        early.mockRestore();
+        expect(draws).toHaveBeenCalledTimes(1);
         const row = await prisma.battle.findUnique({ where: { id: a.body.battleId } });
         expect(row).toMatchObject({ hostId: ADMIN, nightId: n.id, status: 'WAITING', timeLimitSecs: 1800 });
         expect(row.scheduledFor.getTime()).toBe(START);
