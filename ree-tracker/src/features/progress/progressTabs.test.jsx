@@ -97,7 +97,7 @@ describe('Progress tabs', () => {
 
   it('Confidence: the matrix and accuracy per confidence level', async () => {
     const { container } = renderTab(<ConfidenceTab stats={stats} />);
-    expect(await screen.findByText('High confidence')).toBeInTheDocument();
+    expect(await screen.findByText('High')).toBeInTheDocument();
     expect(screen.getByText('31 of 50 correct')).toBeInTheDocument();
     expectNoSkippedLevels(container);
   });

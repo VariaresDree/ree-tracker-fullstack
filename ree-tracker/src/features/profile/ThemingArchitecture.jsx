@@ -60,7 +60,7 @@ function Choice({ selected, onPick, label, title, children }) {
   );
 }
 
-const TILES = 'grid grid-cols-3 @md:grid-cols-4 gap-2';
+const TILES = 'grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] @md:grid-cols-4 gap-2';
 const Head = ({ title, children }) => <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="text-h3 text-textMain">{title}</h3></div>{children}</div>;
 
 export default function ThemingArchitecture({ theme: picked, setTheme, look, setLook }) {

@@ -71,9 +71,9 @@ export default function OverviewTab({ stats, kpi, today }) {
         title="Ability trend"
         bodyClassName="flex flex-col min-h-[260px] @xl:min-h-[300px] [&>*]:flex-1"
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* The same percent Today shows; on phones too (it was hidden below sm). */}
-            <Badge tone="velocity" className="tabular-nums">Ability {abilityPercent(theta)}%</Badge>
+            <Badge tone="velocity" className="tabular-nums whitespace-nowrap">Ability {abilityPercent(theta)}%</Badge>
             <SegmentedControl size="sm" label="Time range" value={range} onChange={setRange} options={RANGES} />
           </div>
         }

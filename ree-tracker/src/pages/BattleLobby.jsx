@@ -404,7 +404,7 @@ function BattleRoom({ battleId }) {
                     <CardBody>
                         <div className="flex flex-col gap-3">
                             {results.map((r, idx) => (
-                                <div key={r.id} className={`flex items-center justify-between gap-3 p-4 rounded-[var(--radius-default)] border ${
+                                <div key={r.id} className={`flex items-center justify-between gap-2 sm:gap-3 p-3 sm:p-4 rounded-[var(--radius-default)] border ${
                                     idx === 0 ? '' : 'bg-surface2 border-border2'
                                 }`}
                                     style={idx === 0 ? {
@@ -412,7 +412,7 @@ function BattleRoom({ battleId }) {
                                         borderColor: 'color-mix(in srgb, var(--color-reeAmber) 30%, transparent)',
                                     } : undefined}
                                 >
-                                    <div className="flex items-center gap-3 min-w-0">
+                                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                                         <span
                                             className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border tabular-nums shrink-0"
                                             style={idx === 0 ? {
@@ -426,7 +426,7 @@ function BattleRoom({ battleId }) {
                                             {(r.id === currentUser?.uid || r.late) && (
                                                 <span className="max-sm:pl-12 flex flex-wrap gap-1.5">
                                                     {r.id === currentUser?.uid && <Badge tone="velocity" className="uppercase">You</Badge>}
-                                                    {r.late && <Badge tone="neutral" className="whitespace-nowrap shrink-0">Joined late</Badge>}
+                                                    {r.late && <Badge tone="neutral">Joined late</Badge>}
                                                 </span>
                                             )}
                                         </div>

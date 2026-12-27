@@ -9,7 +9,7 @@ import { drillPreset } from '../../active-recall/presets';
 import { overConfident } from './nextSteps';
 import { CONFIDENCE_MAP, levelCalibration } from '../calibration';
 
-const LEVEL = { LOW: 'Low confidence', MED: 'Medium confidence', HIGH: 'High confidence' };
+const LEVEL = { LOW: 'Low', MED: 'Medium', HIGH: 'High' };
 
 // Each level against the probability it stands for (calibration.js).
 const VERDICT = {

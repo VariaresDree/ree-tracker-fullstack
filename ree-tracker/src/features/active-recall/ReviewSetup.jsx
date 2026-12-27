@@ -36,12 +36,13 @@ const relativeDay = (iso) => {
 
 // A start tile's icon, name and line. On a phone the line runs under both:
 // beside the icon, half a phone's width broke "Problem / sets" in two.
+// On a very small phone, or with large text, the icon goes above: "Flashcards" ran out of its tile.
 function TileBody({ icon, name, detail }) {
   return (
-    <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 @lg:gap-x-3 @lg:gap-y-0">
+    <span className="grid grid-cols-[auto_minmax(0,1fr)] @max-xs:grid-cols-1 items-center gap-x-2.5 gap-y-1.5 @lg:gap-x-3 @lg:gap-y-0">
       <IconChip icon={icon} size="sm" className="@lg:row-span-2" />
       <span className="text-sm font-semibold text-textMain @lg:self-end">{name}</span>
-      <span className="text-xs text-muted2 @max-lg:col-span-2 @lg:self-start">{detail}</span>
+      <span className="text-xs text-muted2 @max-lg:col-span-full @lg:self-start">{detail}</span>
     </span>
   );
 }
