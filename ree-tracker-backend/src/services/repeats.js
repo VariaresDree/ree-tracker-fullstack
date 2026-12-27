@@ -14,7 +14,7 @@
 const { createHash } = require('node:crypto');
 const prisma = require('../config/db');
 const { Prisma } = require('@prisma/client');
-const { readStem, sameQuestion, findRepeats } = require('../engine/repeats');
+const { form, stemForm, readStem, sameQuestion, sameAsked, findRepeats } = require('../engine/repeats');
 const questionBankCache = require('./questionBankCache');
 const { TX_OPTS } = require('../utils/txOpts');
 
@@ -34,28 +34,35 @@ const sameSql = Prisma.sql`(SELECT md5(string_agg(o."c", '|' ORDER BY o."c" COLL
                     FROM (SELECT ${formSql(Prisma.sql`x."c"`)} AS "c" FROM unnest(q."options") AS x("c")) o)
                    || '>' || ${formSql(Prisma.sql`q."answer"`)}`;
 
+/** A stem, set aside the same way: close enough to find the pairs `sameAsked` then judges. */
+const stemSql = (col) => Prisma.sql`rtrim(${formSql(col)}, '?!:_')`;
+
 /**
- * The live questions that share subject, choices (in any order) and key with
- * another, the copy to keep first: the most answered, then one in an assigned
- * exam, then one with an explanation, then the oldest. Grouped in Postgres, so
- * about one question in seven crosses the network, not the whole bank.
+ * The live questions that share subject and key with another, and either the
+ * choices in any order (`group`) or the text (`asks`), the copy to keep first:
+ * the most answered, then one in an assigned exam, then one with an
+ * explanation, then the oldest. Grouped in Postgres, so about one question in
+ * seven crosses the network, not the whole bank.
  */
 function candidates() {
     return prisma.$queryRaw`
         WITH "live" AS (
-            SELECT q."id", q."subject", q."text", q."createdAt", q."fixedExplanation" IS NOT NULL AS "explained",
-                   ${sameSql} AS "same"
+            SELECT q."id", q."subject", q."text", q."answer", q."createdAt", q."fixedExplanation" IS NOT NULL AS "explained",
+                   ${sameSql} AS "same", md5(${stemSql(Prisma.sql`q."text"`)} || '>' || ${formSql(Prisma.sql`q."answer"`)}) AS "said"
             FROM "Question" q WHERE NOT q."isFlagged"
         ), "grouped" AS (
-            SELECT *, COUNT(*) OVER (PARTITION BY "subject", "same") AS "n" FROM "live"
+            SELECT *, COUNT(*) OVER (PARTITION BY "subject", "same") BETWEEN 2 AND ${GROUP_MAX} AS "shares",
+                   COUNT(*) OVER (PARTITION BY "subject", "said") BETWEEN 2 AND ${GROUP_MAX} AS "echoes" FROM "live"
         ), "used" AS (SELECT DISTINCT unnest("questionIds") AS "id" FROM "AssignedExam"),
         "tries" AS (SELECT "questionId", COUNT(*) AS "n" FROM "QuestionAttempt" GROUP BY 1)
-        SELECT g."id", g."text", md5(g."subject" || chr(31) || g."same") AS "group"
+        SELECT g."id", g."text", g."answer",
+               CASE WHEN g."shares" THEN md5(g."subject" || chr(31) || g."same") END AS "group",
+               CASE WHEN g."echoes" THEN g."subject" || g."said" END AS "asks"
         FROM "grouped" g
         LEFT JOIN "used" u ON u."id" = g."id"
         LEFT JOIN "tries" t ON t."questionId" = g."id"
-        WHERE g."n" BETWEEN 2 AND ${GROUP_MAX}
-        ORDER BY "group", COALESCE(t."n", 0) DESC, (u."id" IS NOT NULL) DESC, g."explained" DESC, g."createdAt", g."id"`;
+        WHERE g."shares" OR g."echoes"
+        ORDER BY COALESCE(t."n", 0) DESC, (u."id" IS NOT NULL) DESC, g."explained" DESC, g."createdAt", g."id"`;
 }
 
 /** `sameSql` in JS. */
@@ -64,25 +71,36 @@ const sameKey = (q) => {
     return `${createHash('md5').update(choices).digest('hex')}>${key}`;
 };
 
-/** Every spare copy in the live bank: [{ id, keep, kind: 'exact' | 'alike' }]. */
-async function findSpares() {
+const groupsOf = (rows, key) => {
     const groups = new Map();
-    for (const r of await candidates()) {
-        if (!groups.has(r.group)) groups.set(r.group, []);
-        groups.get(r.group).push(r);
+    for (const r of rows) if (r[key]) groups.set(r[key], [...(groups.get(r[key]) || []), r]);
+    return [...groups.values()];
+};
+
+/** Every spare copy in the live bank: [{ id, keep, kind: 'exact' | 'alike', otherChoices? }]. */
+async function findSpares() {
+    const rows = await candidates();
+    const spares = groupsOf(rows, 'group').flatMap(findRepeats);
+    // The same text and key with other wrong choices. A copy another already
+    // merges into stays put this time, so no pair names a spare as its keeper.
+    const gone = new Set(spares.map((s) => s.id));
+    const keeps = new Set(spares.map((s) => s.keep));
+    for (const group of groupsOf(rows, 'asks')) {
+        const [keep, ...rest] = group.filter((r) => !gone.has(r.id)).sort((a, b) => keeps.has(b.id) - keeps.has(a.id));
+        for (const r of rest) if (!keeps.has(r.id) && sameAsked(keep, r)) spares.push({ id: r.id, keep: keep.id, kind: 'exact', otherChoices: true });
     }
-    return [...groups.values()].flatMap(findRepeats);
+    return spares;
 }
 
-const form = (s) => String(s).replace(/[−–]/g, '-').replace(/[\s$.]/g, '').toLowerCase();
 const choicesForm = (q) => `${q.options.map(form).sort().join('|')}>${form(q.answer)}`;
 
 /**
  * For each question about to come in ({ subject, text, options, answer }), the
  * one that already asks it, or null: { text } with its `id` in the live bank,
- * its `index` earlier in the same list, or neither in the review queue. Only
- * rows with one of these keys are compared, and only those with the same
- * choices cross the network.
+ * its `index` earlier in the same list, or neither in the review queue, and
+ * `otherChoices` when only the text and the key match. Only rows with one of
+ * these keys are compared, and only those with the same choices or text cross
+ * the network.
  */
 async function alreadyAsked(items) {
     if (!items.length) return [];
@@ -96,10 +114,17 @@ async function alreadyAsked(items) {
         )
         SELECT q."id", q."subject", q."text", q."options", q."answer" FROM "near" q
         WHERE ${sameSql} = ANY(${[...new Set(items.map(sameKey))]}::text[])
+           OR ${stemSql(Prisma.sql`q."text"`)} = ANY(${[...new Set(items.map((i) => form(i.text).replace(/[?!:_]+$/, '')))]}::text[])
         ORDER BY q."id" NULLS LAST`;
     const known = new Map();
     const keyOf = (q) => `${q.subject}|${choicesForm(q)}`;
-    const add = (q) => known.set(keyOf(q), [...(known.get(keyOf(q)) || []), { id: q.id, index: q.index, text: q.text, stem: readStem(q.text) }]);
+    const saidOf = (q) => `${q.subject}>${stemForm(q.text)}>${form(q.answer)}`;
+    const put = (key, q) => known.set(key, [...(known.get(key) || []), q]);
+    const add = (q) => {
+        const seen = { id: q.id, index: q.index, text: q.text, answer: q.answer, stem: readStem(q.text) };
+        put(keyOf(q), seen);
+        put(saidOf(q), seen);
+    };
     rows.forEach(add);
     return items.map((item, index) => {
         // Choices this common ("True ;; False") say nothing about the question.
@@ -108,6 +133,8 @@ async function alreadyAsked(items) {
         const alike = near.length < GROUP_MAX ? near.filter((k) => sameQuestion(k.stem, stem)) : [];
         const match = alike.find((k) => sameQuestion(k.stem, stem) === 'exact') ?? alike[0];
         if (match) return { id: match.id ?? undefined, index: match.index, text: match.text };
+        const said = (known.get(saidOf(item)) || []).find((k) => sameAsked(k, item));
+        if (said) return { id: said.id ?? undefined, index: said.index, text: said.text, otherChoices: true };
         add({ ...item, id: undefined, index });
         return null;
     });
@@ -139,7 +166,7 @@ async function mergeSpares(pairs) {
             const ok = chunk.filter(({ id, keep }) => {
                 const [a, b] = [byId.get(id), byId.get(keep)];
                 const same = a && b && id !== keep && !spares.has(keep) && a.subject === b.subject
-                    && choicesForm(a) === choicesForm(b) && sameQuestion(readStem(b.text), readStem(a.text));
+                    && (sameAsked(a, b) || (choicesForm(a) === choicesForm(b) && sameQuestion(readStem(b.text), readStem(a.text))));
                 if (!same) stale.push(id);
                 return same;
             });

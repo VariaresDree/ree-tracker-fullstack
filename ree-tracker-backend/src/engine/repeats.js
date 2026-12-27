@@ -6,7 +6,8 @@
 // same question in other words, and a learner could meet it twice.
 //
 // The caller has already matched subject, choices and key (services/repeats.js);
-// this compares the stems. Pure and stateless.
+// `sameQuestion` compares the stems. With only the key matched, `sameAsked` tells.
+// Pure and stateless.
 
 'use strict';
 
@@ -67,6 +68,22 @@ function sameQuestion(a, b) {
     return shared / (a.words.size + b.words.size - shared) >= ALIKE ? 'alike' : null;
 }
 
+const form = (s) => String(s).replace(/[−–]/g, '-').replace(/[\s$.]/g, '').toLowerCase();
+// A key that points at the other choices: "All of these", "Both A and B", "B".
+const POINTS = /\b(?:all|any|none|both|neither|either)\b.*\b(?:above|below|these|those|choices|options|statements|[a-e])\b|^\W*[a-e]\W*$/i;
+// A stem of nothing but these ("Which of the following statements is false?") only asks something with its choices.
+const BARE = new Set('statement true false correct incorrect right wrong not one option choice answer best describe about'.split(' '));
+
+/**
+ * Whether two questions ({ text, answer }) are the same one whatever their wrong
+ * choices are: the same text, typing aside, and the same key (2026-12-27).
+ * Papers from different years give one question other wrong choices.
+ */
+function sameAsked(a, b) {
+    return form(a.answer) === form(b.answer) && stemForm(a.text) === stemForm(b.text)
+        && !POINTS.test(a.answer) && wordsOf(a.text).some((w) => !BARE.has(w));
+}
+
 /** The words only one of two stems has: { stays, goes }, for a quick look before merging. */
 function wordsApart(stays, goes) {
     const [a, b] = [new Set(wordsOf(stays)), new Set(wordsOf(goes))];
@@ -94,4 +111,4 @@ function findRepeats(rows) {
     return out;
 }
 
-module.exports = { readStem, sameQuestion, wordsApart, findRepeats };
+module.exports = { form, stemForm, readStem, sameQuestion, sameAsked, wordsApart, findRepeats };

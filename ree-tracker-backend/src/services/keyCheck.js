@@ -118,7 +118,7 @@ async function scanBank() {
             for (const s of await repeats.findSpares()) {
                 // Two that differ stay settled until either changes, or another copy is the one to keep.
                 found.set(`${s.id}|${repeats.REASON}`, {
-                    questionId: s.id, reason: repeats.REASON, detail: { keep: s.keep, exact: s.kind === 'exact' },
+                    questionId: s.id, reason: repeats.REASON, detail: { keep: s.keep, exact: s.kind === 'exact', ...(s.otherChoices && { otherChoices: true }) },
                     hash: `${hashOf.get(s.id)}:${s.keep}:${hashOf.get(s.keep)}`,
                 });
             }

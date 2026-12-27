@@ -136,6 +136,14 @@ describe('Questions to check', () => {
       expect(screen.queryByText('Give the formula for a cell…')).toBeNull();
     });
 
+    it('says when only the wrong choices differ', async () => {
+      const other = { ...REPEATS.items.at(-1), detail: { keep: 'q8', exact: true, otherChoices: true }, apart: null };
+      apiRequest.mockResolvedValue({ ...REPEATS, items: [other] });
+      render(<KeyCheck />);
+      const card = (await screen.findByText('Give the formula for a cell…')).closest('li');
+      expect(within(card).getByText(/Their wrong choices differ\. Both have the key/)).toBeInTheDocument();
+    });
+
     it('merges every exact one, once it is confirmed', async () => {
       render(<KeyCheck />);
       fireEvent.click(await screen.findByRole('button', { name: 'Merge the exact ones' }));

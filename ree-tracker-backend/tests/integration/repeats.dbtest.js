@@ -29,6 +29,11 @@ beforeAll(async () => {
             { ...base, id: Q(4), text: `What current flows in ${RUN} at 24 V?`, options: amps, answer: amps[3], createdAt: day(4) },
             { ...base, id: Q(5), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[0], createdAt: day(5) },
             { ...base, subject: 'ESAS', id: Q(6), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[3], createdAt: day(6) },
+            // Its own text and key, with other wrong choices. "All of these" says nothing without them.
+            { ...base, id: Q(11), text: `Name the unit of ${RUN}.`, options: ['volt', 'ohm', 'watt', 'farad'], answer: 'ohm', createdAt: day(1) },
+            { ...base, id: Q(12), text: `Name the unit of ${RUN}`, options: ['henry', 'tesla', 'Ohm', 'weber'], answer: 'Ohm', createdAt: day(2) },
+            { ...base, id: Q(13), text: `What raises ${RUN}?`, options: ['heat', 'light', 'rain', 'all of these'], answer: 'all of these', createdAt: day(1) },
+            { ...base, id: Q(14), text: `What raises ${RUN}?`, options: ['wind', 'snow', 'ice', 'all of these'], answer: 'all of these', createdAt: day(2) },
         ],
     });
     // The answered copy is the one to keep, though it isn't the oldest.
@@ -50,6 +55,7 @@ describe('repeated questions', () => {
     it('finds the copies, however they are typed, and keeps the one learners have answered', async () => {
         expect(mine(await findSpares()).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
             { id: Q(1), keep: Q(2), kind: 'exact' },
+            { id: Q(12), keep: Q(11), kind: 'exact', otherChoices: true },
             { id: Q(3), keep: Q(2), kind: 'alike' },
         ]);
     });
@@ -76,6 +82,7 @@ describe('repeated questions', () => {
         expect((await mergeExact(USERS[0])).settled).toBeGreaterThanOrEqual(1);
         expect(await prisma.question.findUnique({ where: { id: Q(1) } })).toMatchObject({ isFlagged: true, mergedInto: Q(2) });
         expect((await prisma.question.findUnique({ where: { id: Q(3) } })).isFlagged).toBe(false);
+        expect(await prisma.question.findUnique({ where: { id: Q(12) } })).toMatchObject({ isFlagged: true, mergedInto: Q(11) });
 
         expect(await resolveMany([found.id], 'merge', USERS[0])).toMatchObject({ settled: 1, exams: 1, failed: [] });
         // In the first one's place, and once.

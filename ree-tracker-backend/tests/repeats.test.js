@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 // Repeated questions (2026-12-26): whether two stems with the same choices and key are the same question.
-const { readStem, sameQuestion, wordsApart, findRepeats } = require('../src/engine/repeats');
+const { readStem, sameQuestion, sameAsked, wordsApart, findRepeats } = require('../src/engine/repeats');
 const kind = (a, b) => sameQuestion(readStem(a), readStem(b));
 
 describe('sameQuestion', () => {
@@ -22,6 +22,23 @@ describe('sameQuestion', () => {
         expect(kind('Find the distance of the line 3x + 4y = 5 from the origin.', 'Find the distance of the line 3x + 4y = 6 from the origin.')).toBeNull();
         expect(kind('Find the distance of the line 3x + 4y = 5 from the origin.', 'Find the distance of the line 3x + 4y = -5 from the origin.')).toBeNull();
         expect(kind('Which of these is a property of an ideal gas?', 'Which of these is not a property of an ideal gas?')).toBeNull();
+    });
+});
+
+// 2026-12-27: papers give one question other wrong choices, and the import took it as new.
+describe('sameAsked', () => {
+    const same = (text, answer, text2 = text, answer2 = answer) => sameAsked({ text, answer }, { text: text2, answer: answer2 });
+    it('takes the same text and key, typing aside', () => {
+        expect(same('If y = √(3 − 2x), what is y′?', '−1/√(3 − 2x)')).toBe(true);
+        expect(same('The candela is the unit of', 'luminous intensity', 'The candela is the unit of:', 'Luminous intensity')).toBe(true);
+    });
+    it('keeps apart another key or another number', () => {
+        expect(same('What is the value of 3²?', '9', 'What is the value of 3²?', '6')).toBe(false);
+        expect(same('What is the value of 3²?', '9', 'What is the value of 3³?', '9')).toBe(false);
+    });
+    it('needs the choices when the key points at them or the text asks nothing without them', () => {
+        for (const key of ['All of the above', 'any of these', 'Both A and B', 'None of the choices', 'B']) expect(same('To raise the power sent over a line,', key)).toBe(false);
+        expect(same('Which of the following statements is FALSE?', 'Tin is soluble in copper')).toBe(false);
     });
 });
 

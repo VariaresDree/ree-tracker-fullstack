@@ -187,7 +187,7 @@ function RepeatCard({ item, busy, selected, onSelect, onSettle }) {
           </p>
         )}
         <p className="text-xs text-muted2 min-w-0">
-          Both have the same choices and the key <span className="text-textMain font-medium math-scroll-mobile"><LatexRenderer inline content={q.answer} /></span>
+          {item.detail?.otherChoices ? 'Their wrong choices differ. Both have the key' : 'Both have the same choices and the key'} <span className="text-textMain font-medium math-scroll-mobile"><LatexRenderer inline content={q.answer} /></span>
         </p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => onSettle(item, { action: 'merge' }, null)} disabled={busy || !keep} loading={busy}>Keep one</Button>
