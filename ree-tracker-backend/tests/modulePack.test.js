@@ -189,14 +189,17 @@ describe('POST /import-pack', () => {
             expect(res.body).toMatchObject({ ok: true, warnings: [], preview: { questions: { new: 0, reused: 1 } } });
         });
 
-        it("is not reused: the pack's version is added, with a warning", async () => {
+        it('is reused when the key is the same, with a note that its wrong choices differ', async () => {
             live.set(stemKey(q(1).text), 'old-copy');
-            liveRow({ options: ['1', '2', '3', '5'], answer: '3' });
+            const row = { options: ['1', '2', '3', '5'], answer: '3' };
+            liveRow(row);
+            vi.mocked(prisma.$queryRaw).mockImplementation(async (strings, keys) => (strings.join('').includes('"near"')
+                ? [{ id: 'old-copy', subject: 'Mathematics', text: q(1).text, ...row }]
+                : [].concat(keys ?? []).flatMap((k) => (live.has(k) ? [{ id: live.get(k), k }] : []))));
             const res = await send(pack({ questions: [q(1), q(2)], sets: [{ title: 'S', timeLimitMins: 5, items: [1, 2] }] }));
-            expect(res.body).toMatchObject({ ok: true, created: 2, preview: { questions: { new: 2, reused: 0 } } });
-            expect(res.body.warnings).toEqual(["Item 1: an older bank question has this text with different choices, so the pack's version is added as a new question."]);
-            expect(created.map((r) => r.text)).toEqual([q(1).text, q(2).text]);
-            expect(examCreate.mock.calls[0][0].data.questionIds).toEqual([created[0].id, created[1].id]);
+            expect(res.body).toMatchObject({ ok: true, created: 1, preview: { questions: { new: 1, reused: 1 } } });
+            expect(res.body.warnings).toEqual([`Item 1: the bank asks this with other wrong choices, so that question is used: "${q(1).text}"`]);
+            expect(examCreate.mock.calls[0][0].data.questionIds).toEqual(['old-copy', created[0].id]);
         });
 
         it('is found among several copies of the same text', async () => {
@@ -214,7 +217,7 @@ describe('POST /import-pack', () => {
             liveRow({ options: ['1', '2', '3', '4'], answer: '4' });
             const res = await send(pack({ questions: [q(1)], sets: [], dryRun: true }));
             expect(res.body.preview.questions).toMatchObject({ new: 1, reused: 0 });
-            expect(res.body.warnings).toHaveLength(1);
+            expect(res.body.warnings).toEqual(["Item 1: an older bank question has this text with different choices, so the pack's version is added as a new question."]);
         });
     });
 

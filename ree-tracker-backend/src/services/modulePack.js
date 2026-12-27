@@ -210,7 +210,7 @@ async function importPack(given, userId) {
     };
 
     // What is left may still be in the bank, or earlier in the pack, in other
-    // words. An explanation pack is about the wording it names, so it skips this.
+    // words or with other wrong choices. An explanation pack is about the wording it names, so it skips this.
     const unmatched = pack.updateExplanations || problems.length ? [] : [...byRef].filter(([, x]) => !x.named && x.answer && !liveFor(x));
     const asked = await alreadyAsked(unmatched.map(([, x]) => ({ subject, text: x.q.text, options: x.q.options, answer: x.answer })));
     const askedBy = new Map(unmatched.map(([ref], i) => [ref, asked[i]]));
@@ -229,7 +229,7 @@ async function importPack(given, userId) {
         const earlier = other?.index === undefined ? null : unmatched[other.index][0];
         if (other?.id || earlier) {
             const words = other.text.replace(/\s+/g, ' ');
-            warnings.push(`Item ${ref}: ${earlier ? `item ${earlier} asks` : 'the bank asks'} this in other words, so that question is used: "${words.length > 160 ? `${words.slice(0, 160)}…` : words}"`);
+            warnings.push(`Item ${ref}: ${earlier ? `item ${earlier} asks` : 'the bank asks'} this ${other.otherChoices ? 'with other wrong choices' : 'in other words'}, so that question is used: "${words.length > 160 ? `${words.slice(0, 160)}…` : words}"`);
             if (earlier) { x.id = byRef.get(earlier).id; x.repeatOf = earlier; repeats += 1; } else { x.id = other.id; reused += 1; }
             continue;
         }

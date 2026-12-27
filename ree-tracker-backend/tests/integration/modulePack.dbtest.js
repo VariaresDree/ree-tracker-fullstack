@@ -90,6 +90,20 @@ describe('importPack with questions that share a text', () => {
         } finally { await prisma.question.delete({ where: { id: live.id } }); }
     });
 
+    // 2026-12-27: the import took a question as new because another paper gave it other wrong choices.
+    it('uses the bank question with the same text and key, whatever its wrong choices', async () => {
+        const item = (ref, answer) => ({ ...q(ref, answer), text: `Name the unit of resistance. ${RUN}`, options: ['henry', 'tesla', 'ohm', 'weber'] });
+        const live = await prisma.question.create({ data: { subject: topic.subject, subtopic: topic.name, text: `Name the unit of resistance. ${RUN}`, options: ['volt', 'Ohm', 'watt', 'farad'], answer: 'Ohm', difficulty: 2 } });
+        try {
+            const ask = (answer) => importPack({ ...pack(), dryRun: true, questions: [item(1, answer)], sets: [] }, UID);
+            const out = await ask('ohm');
+            expect(out).toMatchObject({ ok: true, preview: { questions: { total: 1, new: 0, reused: 1 } } });
+            expect(out.warnings).toEqual([`Item 1: the bank asks this with other wrong choices, so that question is used: "${live.text}"`]);
+            // Another key is another question, or a wrong key: it stays apart.
+            expect(await ask('weber')).toMatchObject({ ok: true, preview: { questions: { new: 1, reused: 0 } } });
+        } finally { await prisma.question.delete({ where: { id: live.id } }); }
+    });
+
     // Repeats merged since the pack was made (services/repeats.js): by its text or by its id, an item is the kept question.
     it('takes the question a merged copy was merged into', async () => {
         const exam = await prisma.assignedExam.findFirst({ where: { title: TITLE }, select: { questionIds: true } });
