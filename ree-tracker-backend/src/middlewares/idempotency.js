@@ -36,6 +36,7 @@
 
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
+const { startWork } = require('../utils/openWork');
 
 // How long a completed response stays replayable. Far longer than the old 10
 // minutes now that it is durable — an offline client can retry hours later, and
@@ -133,6 +134,10 @@ function idempotency({ store = prismaStore } = {}) {
             return res.status(409).json({ error: 'Duplicate request already in progress.' });
         }
 
+        // Counted from here until the row is DONE or gone, whether or not the
+        // phone is still listening: a restart waits for it (utils/openWork.js).
+        const endWork = startWork();
+
         // Opportunistic expiry, after the hot path has already been decided.
         if (Date.now() - lastSweepAt > SWEEP_INTERVAL_MS) {
             lastSweepAt = Date.now();
@@ -154,7 +159,7 @@ function idempotency({ store = prismaStore } = {}) {
                 ? store.complete(recordKey, status, body)
                 // Release, so a corrected retry can run.
                 : store.release(recordKey);
-            persist.catch((err) => logger.warn('idempotency persist failed', { error: err.message }));
+            persist.catch((err) => logger.warn('idempotency persist failed', { error: err.message })).finally(endWork);
             return origJson(body);
         };
 
@@ -164,7 +169,7 @@ function idempotency({ store = prismaStore } = {}) {
         if (typeof res.on === 'function') {
             res.on('finish', () => {
                 if (!settled) {
-                    store.release(recordKey).catch(() => {});
+                    store.release(recordKey).catch(() => {}).finally(endWork);
                 }
             });
         }

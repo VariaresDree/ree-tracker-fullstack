@@ -259,6 +259,18 @@ describe('concurrent flushes', () => {
     expect(useStore.getState().syncQueue).toEqual([]);
   });
 
+  // Live, 2026-12-27: the server restarted while saving, and answered 409 to
+  // every retry until its hold on the batch ran out. The answers were safe.
+  it('a batch the server says it is already saving waits, and is not an error', async () => {
+    seed(attempts(2));
+    apiRequestMock.mockRejectedValueOnce(Object.assign(new Error('Duplicate request already in progress.'), { status: 409 }));
+    await useStore.getState().flushQueueToCloud();
+    expect(useStore.getState().syncStatus).toBe('offline_queued');
+    expect(useStore.getState().syncQueue).toHaveLength(2);
+    expect(useStore.getState().canAttemptSync()).toBe(false);
+    useStore.getState().resetSyncBackoff();
+  });
+
   it('after a failed flush, waiters leave the batch queued for the backoff instead of retrying it', async () => {
     seed(attempts(2));
     let reject;
