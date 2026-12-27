@@ -105,6 +105,7 @@ async function bootstrap() {
     const battleLifecycle = require('./src/services/battleLifecycle');
     const logger = require('./src/utils/logger');
     const { tooLargeMessage } = require('./src/utils/tooLarge');
+    const { countRequest, whenIdle } = require('./src/utils/openWork');
     const ServerErrorCapture = require('./src/services/serverErrorCapture');
     logger.add(new ServerErrorCapture());
 
@@ -133,6 +134,7 @@ async function bootstrap() {
     }
 
     const app = express();
+    app.use(countRequest);
     const httpServer = createServer(app);
 
     app.set('trust proxy', 1);
@@ -456,8 +458,11 @@ async function bootstrap() {
     const shutdown = async (signal) => {
         console.log(`[SHUTDOWN] received ${signal}, draining...`);
         httpServer.close(() => {});
-        // Answers still being saved land before the connection closes.
         battleLifecycle.stopBattleSweeper();
+        // Requests in progress finish first. 20 s, plus 3 s for the battles
+        // below, is inside the 30 s Render allows before it kills the process.
+        if (!await whenIdle(20_000)) console.warn('[SHUTDOWN] some requests did not finish in time');
+        // Answers still being saved land before the connection closes.
         try { await battleLifecycle.flushBattleWrites(null, { timeoutMs: 3000 }); } catch {}
         try { await prisma.$disconnect(); } catch {}
         process.exit(0);

@@ -19,18 +19,21 @@ import { Cloud } from '../../components/ui/icons';
 const STATUS = {
   synced: { tone: 'success', label: 'Backed up', detail: 'All progress is backed up.' },
   syncing: { tone: 'signal', label: 'Syncing…', detail: 'Sending your latest answers…' },
-  offline_queued: { tone: 'amber', label: 'Waiting to sync', detail: 'Will sync when you reconnect.' },
+  offline_queued: { tone: 'amber', label: 'Waiting to sync', detail: 'Your answers are safe on this device and will sync by themselves.' },
 };
+const NOT_SAVED = { tone: 'amber', label: 'Not backed up yet', detail: 'Your answers are safe on this device. The app is trying again by itself.' };
+const REFUSED = { tone: 'danger', label: 'Not backed up', detail: 'The server didn’t accept some of it. It is still on this device, listed above.' };
 
 export default function OfflineSyncSettings() {
   const { currentUser } = useAuth();
   const syncStatus = useStore((s) => s.syncStatus);
+  const refused = useStore((s) => !!s.deadLetters?.length);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const { meta, isRefreshing, auto, setAuto, choosePackSize } = useOfflinePack();
   const [packSize, setPackSize] = useState(getPackSizeName);
   const notThatSizeYet = meta?.exists && !isRefreshing && meta.perSubject !== getPackSize();
   const choosePack = (name) => { setPackSize(name); choosePackSize(name); };
-  const status = STATUS[syncStatus] || { tone: 'danger', label: 'Sync error', detail: 'Retrying automatically.' };
+  const status = STATUS[syncStatus] || (refused ? REFUSED : NOT_SAVED);
 
   const restore = async () => {
     setConfirmRestore(false);

@@ -401,9 +401,12 @@ export const createSyncSlice = (set, getStore) => ({
           }));
         } else {
           // Unknown/5xx — treat as transient, keep the batch and back off.
-          console.error("[SYNC FATAL ERROR] Processing batch data failed:", error);
+          // A 409 is this same batch already being saved (syncPolicy), which
+          // is waiting, not failing.
+          const saving = status === 409;
+          if (!saving) console.error("[SYNC FATAL ERROR] Processing batch data failed:", error);
           syncBackoff.recordFailure();
-          set({ syncStatus: 'error' });
+          set({ syncStatus: saving ? 'offline_queued' : 'error' });
         }
         // The send on page hide got the same answers through meanwhile, so
         // nothing is waiting after all (dropSent).
