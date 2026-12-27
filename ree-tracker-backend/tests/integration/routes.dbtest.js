@@ -103,7 +103,9 @@ describe("today's loop", () => {
         // Past Manila midnight since that grade, q2's own review card is due too
         // (a run at 00:00:00 Manila, 2026-11-15, read it as due).
         const q2 = manilaDateOf(new Date()) === gradedOn ? 'mistake' : 'due';
-        expect(res.body.items.map((i) => [i.id, i.loop.reason])).toEqual([[Q(3), 'due'], [Q(2), q2]]);
+        // Besides the new ones that fill in the other subjects (their own test below).
+        expect(res.body.items.filter((i) => i.loop.reason !== 'new').map((i) => [i.id, i.loop.reason])).toEqual([[Q(3), 'due'], [Q(2), q2]]);
+        expect(res.body.items.map((i) => i.id)).not.toContain(Q(1));
         expect(res.body.cardsDue).toBe(0);
     });
 });
