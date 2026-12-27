@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 // Battle nights on screen: the card by phase, "I'm in", opening the lobby, the
 // share link's page, and an admin's changes.
 
-const api = { listNights: vi.fn(), getNight: vi.fn(), signUp: vi.fn(), enterNight: vi.fn(), saveNight: vi.fn(), removeNight: vi.fn() };
-vi.mock('./nightsApi', () => Object.fromEntries(['listNights', 'getNight', 'signUp', 'enterNight', 'saveNight', 'removeNight'].map((k) => [k, (...a) => api[k](...a)])));
+const api = { listNights: vi.fn(), getNight: vi.fn(), signUp: vi.fn(), enterNight: vi.fn(), lastQuestions: vi.fn(), saveNight: vi.fn(), removeNight: vi.fn() };
+vi.mock('./nightsApi', () => Object.fromEntries(['listNights', 'getNight', 'signUp', 'enterNight', 'lastQuestions', 'saveNight', 'removeNight'].map((k) => [k, (...a) => api[k](...a)])));
 let online = true;
 vi.mock('../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => online }));
 vi.mock('../../hooks/useConnection', () => ({ useReconnectKey: () => 0 }));
@@ -36,6 +36,8 @@ const answers = (n) => {
   api.listNights.mockImplementation(async () => ({ items: n ? [n] : [], serverNow: Date.now() }));
   api.getNight.mockImplementation(async () => ({ night: n, serverNow: Date.now() }));
 };
+let practiceState;
+function PracticeProbe() { practiceState = useLocation().state; return null; }
 const show = (ui, path = '/') => render(
   <MemoryRouter initialEntries={[path]}>
     <Routes>
@@ -43,6 +45,7 @@ const show = (ui, path = '/') => render(
       <Route path="/battle-night/:nightId" element={<BattleNight />} />
       <Route path="/battle/:id" element={<p>battle room</p>} />
       <Route path="/exams" element={<p>exams page</p>} />
+      <Route path="/practice" element={<PracticeProbe />} />
     </Routes>
   </MemoryRouter>,
 );
@@ -166,6 +169,42 @@ describe('after a battle night', () => {
     const { container } = show(<NextNight nightId="NIGHT1" />);
     await act(async () => {});
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('after one', () => {
+  const last = { at: new Date(T - 7 * 24 * 60 * MIN).toISOString(), count: 20, players: 12, average: 13, top: [{ displayName: 'Ana', score: 18 }, { displayName: 'Ben', score: 17 }, { displayName: 'Cy', score: 15 }], played: false, answered: 0 };
+
+  it('whoever missed it sees how it went and answers the same questions', async () => {
+    answers(night({ last }));
+    const questions = [{ id: 'q1', text: 'One', options: ['A', 'B'], answer: 'A', subject: 'EE', subtopic: 'Machines' }];
+    api.lastQuestions.mockResolvedValue({ questions });
+    show(<TodayNight onUrgent={vi.fn()} />);
+    expect(await screen.findByText('Missed Sunday’s battle?')).toBeInTheDocument();
+    expect(screen.getByText('12 played, and the average was 13 of 20. Ana came first with 18.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer the same 20' }));
+    await waitFor(() => expect(practiceState?.preset).toMatchObject({ items: expect.any(Array) }));
+    expect(api.lastQuestions).toHaveBeenCalledWith('NIGHT1');
+  });
+
+  it.each([['played', { played: true }, null], ['answered them all since', { answered: 20 }, null], ['begun', { answered: 12 }, 'Sunday’s questions: 8 left']])('someone who has %s isn’t told they missed it', async (_what, over, says) => {
+    answers(night({ last: { ...last, ...over } }));
+    show(<TodayNight onUrgent={vi.fn()} />);
+    await screen.findByText('Sunday, 27 December, 9:00 PM');
+    expect(screen.queryByText(/Missed/)).toBeNull();
+    if (says) expect(screen.getByText(says)).toBeInTheDocument();
+    else expect(screen.queryByRole('button', { name: /Answer the same|Carry on/ })).toBeNull();
+  });
+
+  it('a player can post the results: the first three, the link and the next date', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    answers(night({ last: { ...last, played: true } }));
+    show(<NextNight nightId="NIGHT1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Share the results' }));
+    await act(async () => {});
+    expect(toast.success).toHaveBeenCalledWith('Results copied. Paste it in your group chat.');
+    expect(writeText.mock.calls[0][0]).toBe('Battle night results: 12 played\n1. Ana, 18 of 20\n2. Ben, 17 of 20\n3. Cy, 15 of 20\nMissed it? Answer the same 20 questions:\nhttps://ree-tracker.vercel.app/battle-night/NIGHT1\nNext one: Sunday, 27 December, 9:00 PM');
   });
 });
 

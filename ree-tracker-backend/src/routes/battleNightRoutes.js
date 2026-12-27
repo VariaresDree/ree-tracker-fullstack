@@ -28,6 +28,11 @@ router.get('/', authMiddleware, handle('load', async (req, res) => (
 
 router.get('/:id', authMiddleware, handle('load', async (req, res) => send(res, await nights.getNight(req.params.id, req.user.id))));
 
+// The last date's questions, with their keys: it is over. For whoever missed it.
+router.get('/:id/last', authMiddleware, handle('open', async (req, res) => (
+    res.status(200).json({ questions: await nights.lastQuestions(req.params.id, req.user.id) })
+)));
+
 router.post('/:id/signup', authMiddleware, validate(signupSchema), handle('update', async (req, res) => (
     send(res, await nights.signUp({ nightId: req.params.id, userId: req.user.id, going: req.body.going }))
 )));

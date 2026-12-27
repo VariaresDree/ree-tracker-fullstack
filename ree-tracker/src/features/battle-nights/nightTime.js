@@ -18,6 +18,12 @@ export function nightWhen(t) {
   return `${part({ weekday: 'long' })}, ${part({ day: 'numeric' })} ${part({ month: 'long' })}, ${nightClock(t)}`;
 }
 
+/** "Sunday" */
+export const nightDay = (t) => new Date(ms(t)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'Asia/Manila' });
+
+/** "12 played, and the average was 13 of 20. Ana came first with 18." */
+export const lastSummary = ({ players, average, count, top }) => `${players} played, and the average was ${average} of ${count}. ${top[0].displayName} came first with ${top[0].score}.`;
+
 /** Where a night stands at `now`: the server's answer, carried on by the clock. */
 export function phaseAt(night, now) {
   if (night.phase === 'over') return 'over';

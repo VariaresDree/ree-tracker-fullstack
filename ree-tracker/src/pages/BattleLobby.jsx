@@ -424,9 +424,9 @@ function BattleRoom({ battleId }) {
                                         <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-3">
                                             <PersonButton person={r} onOpen={setOpened} />
                                             {(r.id === currentUser?.uid || r.late) && (
-                                                <span className="max-sm:pl-12 flex gap-1.5">
+                                                <span className="max-sm:pl-12 flex flex-wrap gap-1.5">
                                                     {r.id === currentUser?.uid && <Badge tone="velocity" className="uppercase">You</Badge>}
-                                                    {r.late && <Badge tone="neutral">Joined late</Badge>}
+                                                    {r.late && <Badge tone="neutral" className="whitespace-nowrap shrink-0">Joined late</Badge>}
                                                 </span>
                                             )}
                                         </div>

@@ -177,6 +177,41 @@ describe('opening the lobby', () => {
     });
 });
 
+describe('after it', () => {
+    it('says how it went, the first three only, and gives its questions to whoever missed it', async () => {
+        const n = await setNight();
+        clock = START - 5 * MIN;
+        const { battleId } = (await call('post', `/${n.id}/enter`, A)).body;
+        expect((await call('get', `/${n.id}/last`, B)).status).toBe(404); // not over: no keys
+        const others = ['c', 'd', 'e'].map((x) => `${RUN}-${x}`);
+        await prisma.user.createMany({ data: others.map((id, i) => ({ id, email: `${id}@example.test`, displayName: `P${i}` })) });
+        const startedAt = new Date(Date.now() - 40 * MIN);
+        await prisma.battle.update({ where: { id: battleId }, data: { status: 'COMPLETED', startedAt } });
+        const row = (userId, score, placement) => ({ battleId, userId, score, total: 5, timeTakenSecs: 60, placement, eloBefore: 1200, eloAfter: 1200, eloDelta: 0, tierBefore: 'x', tierAfter: 'x' });
+        await prisma.battleOutcome.createMany({ data: [row(A, 5, 1), row(others[0], 4, 2), row(others[1], 3, 3), row(others[2], 1, 4)] });
+
+        clock = START + 60 * MIN;
+        const missed = (await call('get', `/${n.id}`, B)).body.night;
+        expect(missed).toMatchObject({ phase: 'upcoming', last: { at: new Date(START).toISOString(), count: 5, players: 4, average: 3, played: false, answered: 0 } });
+        expect(missed.last.top).toEqual([{ displayName: 'Ana', score: 5 }, { displayName: 'P0', score: 4 }, { displayName: 'P1', score: 3 }]);
+        expect(JSON.stringify(missed.last)).not.toContain('P2'); // nobody hears who came last
+        expect((await call('get', `/${n.id}`, A)).body.night.last.played).toBe(true);
+        expect((await call('get', '/', B)).body.items.find((i) => i.id === n.id).last.players).toBe(4);
+
+        const { questions } = (await call('get', `/${n.id}/last`, B)).body;
+        expect(questions).toHaveLength(5);
+        expect(questions[0]).toMatchObject({ answer: 'A', options: ['A', 'B', 'C', 'D'] });
+        // Two answered in Practice: three are left.
+        await prisma.questionAttempt.createMany({ data: questions.slice(0, 2).map((q) => ({ userId: B, questionId: q.id, subject: 'EE', subtopic: TOPIC, isCorrect: true, selectedAnswer: 'A', clientAttemptId: `${RUN}:${q.id}` })) });
+        expect((await call('get', `/${n.id}`, B)).body.night.last.answered).toBe(2);
+        expect((await call('get', `/${n.id}/last`, B)).body.questions.map((q) => q.id)).toEqual(questions.slice(2).map((q) => q.id));
+
+        clock = START + 8 * 24 * 60 * MIN;
+        expect((await call('get', `/${n.id}`, B)).body.night.last).toBeNull();
+        expect((await call('get', `/${n.id}/last`, B)).status).toBe(404);
+    });
+});
+
 describe('the reminder before it', () => {
     it('goes once, to those who are in and have a device', async () => {
         const pushService = require('../../src/services/pushService');
