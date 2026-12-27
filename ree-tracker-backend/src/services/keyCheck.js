@@ -204,7 +204,9 @@ async function openRepeats() {
         exact,
         items: rows.map((r) => {
             const keep = byId.get(r.detail?.keep) || null;
-            return { ...r, keep, apart: keep && !r.detail.exact ? wordsApart(keep.text, r.question.text) : null };
+            const apart = keep ? wordsApart(keep.text, r.question.text) : null;
+            // One said to be the same is only worth a line when a copy leaves a word out.
+            return { ...r, keep, apart: r.detail?.exact && !apart?.stays.length && !apart?.goes.length ? null : apart };
         }),
     };
 }

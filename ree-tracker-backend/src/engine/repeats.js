@@ -12,13 +12,20 @@
 'use strict';
 
 const DIGITS = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6, '⁷': 7, '⁸': 8, '⁹': 9, '₀': 0, '₁': 1, '₂': 2, '₃': 3, '₄': 4, '₅': 5, '₆': 6, '₇': 7, '₈': 8, '₉': 9 };
+// LaTeX that stands for one character, so "\\theta" and "θ" read alike and √2 is still not 2.
+const SYMBOLS = { sqrt: '√', int: '∫', le: '≤', leq: '≤', ge: '≥', geq: '≥', times: '×', cdot: '·', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', eta: 'η', theta: 'θ', lambda: 'λ', mu: 'μ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', omega: 'ω' };
 // Same words but for typing: super- and subscripts, dashes, LaTeX spacing and text wrappers.
 const plain = (text) => String(text ?? '')
     .replace(/[⁰¹²³⁴-⁹₀-₉]/g, (c) => `^${DIGITS[c]}`)
     .replace(/[−–—]/g, '-')
+    .replace(/\\(?:text|mathrm)\s*\{-/g, ' {') // "10\text{-ohm}": a hyphen, not a minus
     .replace(/\\(?:text|mathrm|mathbf|mathit|displaystyle|left|right|quad|qquad)(?![a-zA-Z])|\\[,;:! ]/g, ' ')
     .replace(/\\[dt]frac/g, '\\frac')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .replace(/\^?\s*\{?\s*\\circ\b\s*\}?|°/g, ' degree ')
+    .replace(/(\d[\s-]*[kKmM]?|\})\s*(?:\\Omega\b|[ΩΩ])/g, '$1ohm ')
+    .replace(/\\([a-z]+)/g, (all, name) => (Object.hasOwn(SYMBOLS, name) ? ` ${SYMBOLS[name]} ` : all))
+    .replace(/\\?%/g, ' percent ')
     .toLowerCase();
 
 /** The stem with only spacing, $, quotes and its closing punctuation set aside. */
@@ -28,13 +35,17 @@ const FILLER = new Set('a an the of is are was be been in to and at by on for fr
 // Words that turn a question around: a stem that has one and another that doesn't ask different things.
 const TURNS = new Set('not non off except incorrect false wrong true correct least most maximum minimum largest smallest greatest highest lowest increase decrease increasing decreasing before after without never always positive negative zero primary secondary series parallel leading lagging sin cos tan cot sec csc inside outside above below first second third last horizontal vertical major minor input output stator rotor real imaginary'.split(' '));
 
+// LaTeX that says nothing beside its numbers, and short forms of a unit.
+const TYPING = /\\(?:frac|[lcd]?dots|mathcal)(?![a-z])/g;
+const LONG = { lbs: 'lb', hr: 'hour', hrs: 'hour', yr: 'year', yrs: 'year', min: 'minute', mins: 'minute', deg: 'degree', amp: 'ampere', amps: 'ampere', ft: 'feet', foot: 'feet', metre: 'meter', metres: 'meter' };
+
 /** Its words in order, plurals as singulars, fillers left out. */
 function wordsOf(text) {
-    const words = plain(text).replace(/(\d)(?=[a-z])/g, '$1 ').replace(/\blbs\b/g, 'lb').replace(/[^a-z0-9.]+/g, ' ').split(' ').map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean);
+    const words = plain(text).replace(TYPING, ' ').replace(/(\d)(?=[a-z])/g, '$1 ').replace(/[^a-z0-9.]+/g, ' ').split(' ').map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean).map((w) => LONG[w] ?? w);
     return words.filter((w) => !FILLER.has(w)).map((w) => (/[a-z]{3,}s$/.test(w) && !w.endsWith('ss') ? w.slice(0, -1) : w));
 }
 /** The signs `wordsOf` drops that can turn a question around, in order: < is not >, and sin α is not sin β. */
-const signsOf = (text) => (plain(text).normalize('NFKC').match(/[<>≤≥=√∫α-ω]/g) || []).join('');
+const signsOf = (text) => (plain(text).normalize('NFKC').match(/[<>≤≥=√∫×·α-ω]/g) || []).join('');
 /** Its numbers in order of size, then how many plus and minus signs it has: 3x + 4y = 5 is not 3x + 4y = -5. */
 function numbersOf(text) {
     const t = plain(text);
@@ -55,19 +66,37 @@ const ALIKE = 0.7;
 
 /** What `sameQuestion` reads of a stem, worked out once per question. */
 function readStem(text) {
-    const words = wordsOf(text);
-    return { form: stemForm(text), numbers: numbersOf(text), words: new Set(words), said: `${words.join(' ')}|${signsOf(text)}` };
+    const said = wordsOf(text);
+    return { form: stemForm(text), numbers: numbersOf(text), said, words: new Set(said), signs: `${signsOf(text)}|${signedOf(text)}`, brackets: bracketsOf(text) };
+}
+
+// A copy may leave this many words out ("a thin-walled cylinder", "a thin-walled").
+const LEFT_OUT = 2;
+
+/** Whether two stems say the same words in the same order, signs and numbers too, but for a word or two that one leaves out. */
+function sameWords(a, b) {
+    if (a.form === b.form) return true;
+    if (a.numbers !== b.numbers || a.signs !== b.signs) return false;
+    if (a.brackets && b.brackets && a.brackets !== b.brackets) return false;
+    const [short, long] = [a.said, b.said].sort((x, y) => x.length - y.length);
+    if (long.length - short.length > LEFT_OUT || short.length < ALIKE * long.length) return false;
+    let at = 0;
+    for (const w of long) {
+        if (w === short[at]) at += 1;
+        else if (w.length < 2 || TURNS.has(w)) return false; // "load B", "not"
+    }
+    return at === short.length;
 }
 
 /**
- * 'exact' (the same words in the same order, typing and fillers aside), 'alike'
- * (the same question reworded) or null. The order counts: the integral of |x|
+ * 'exact' (the same words in the same order, typing, fillers and a word or two
+ * that one copy leaves out aside: 300 of 958 reworded pairs were only that,
+ * 2026-12-28), 'alike' (the same question reworded) or null. The order counts: the integral of |x|
  * from -3 to 1 and from -1 to 3 share every word, number and answer.
  */
 function sameQuestion(a, b) {
-    if (a.form === b.form) return 'exact';
+    if (sameWords(a, b)) return 'exact';
     if (a.numbers !== b.numbers) return null;
-    if (a.said === b.said) return 'exact';
     let shared = 0;
     for (const w of a.words) if (b.words.has(w)) shared += 1; else if (TURNS.has(w)) return null;
     for (const w of b.words) if (!a.words.has(w) && TURNS.has(w)) return null;
@@ -90,9 +119,6 @@ function sameAsked(a, b) {
         && !POINTS.test(a.answer) && wordsOf(a.text).some((w) => !BARE.has(w));
 }
 
-// A copy may leave this many words out ("a thin-walled cylinder", "a thin-walled").
-const LEFT_OUT = 2;
-
 /**
  * Whether two questions ({ text, options, answer }) are the same one with two
  * keys, so that one of them teaches a wrong answer (2026-12-28). Each key has to
@@ -106,16 +132,7 @@ function twoAnswers(a, b) {
     if (keyA === keyB || !ofA.has(keyB) || !ofB.has(keyA)) return false;
     // "All of these" says something else beside other choices.
     if ((POINTS.test(a.answer) || POINTS.test(b.answer)) && [...ofA].some((o) => !ofB.has(o))) return false;
-    if (stemForm(a.text) === stemForm(b.text)) return true;
-    if ([numbersOf, signsOf, signedOf, bracketsOf].some((read) => read(a.text) !== read(b.text))) return false;
-    const [short, long] = [wordsOf(a.text), wordsOf(b.text)].sort((x, y) => x.length - y.length);
-    if (long.length - short.length > LEFT_OUT || short.length < ALIKE * long.length) return false;
-    let at = 0;
-    for (const w of long) {
-        if (w === short[at]) at += 1;
-        else if (w.length < 2 || TURNS.has(w)) return false; // "load B", "not"
-    }
-    return at === short.length;
+    return sameWords(readStem(a.text), readStem(b.text));
 }
 
 /** The words only one of two stems has: { stays, goes }, for a quick look before merging. */

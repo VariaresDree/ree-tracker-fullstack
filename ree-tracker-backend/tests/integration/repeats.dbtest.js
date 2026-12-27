@@ -24,7 +24,7 @@ beforeAll(async () => {
             // The same text typed another way, its choices in another order.
             { ...base, id: Q(2), text: `What current flows in ${RUN} at $12$ V`, options: [`$-8$ ${RUN}`, `6 ${RUN}.`, `4 ${RUN}`, `2 ${RUN}`], answer: `$-8$ ${RUN}`, createdAt: day(2) },
             // Reworded.
-            { ...base, id: Q(3), text: `Find the electric current that flows in ${RUN} at 12 V.`, options: amps, answer: amps[3], createdAt: day(3) },
+            { ...base, id: Q(3), text: `At 12 V, what electric current flows in ${RUN}?`, options: amps, answer: amps[3], createdAt: day(3) },
             // Another number, another key, another subject: not repeats.
             { ...base, id: Q(4), text: `What current flows in ${RUN} at 24 V?`, options: amps, answer: amps[3], createdAt: day(4) },
             { ...base, id: Q(5), text: `What current flows in ${RUN} at 12 V?`, options: amps, answer: amps[0], createdAt: day(5) },
