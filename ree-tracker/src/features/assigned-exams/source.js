@@ -1,7 +1,7 @@
 // A set's review-center code, read off its title. Pure.
 // A code is <center letters><season><center letter>: CG2024A is Coach G 2024,
 // P2026L Powerline 2026, D2026F Dreamforce, M2022V Multivector,
-// U2024G Undergrounds, O2026S OpenSource, A2022C ACES. The lists show and filter by the code itself; the center's
+// U2024G Undergrounds, O2026S OpenSource, A2022C ACES, E2020X Excel. The lists show and filter by the code itself; the center's
 // name only helps Search. Sets with no code are the admin's own.
 import { setLabel } from './setLabel';
 
@@ -14,6 +14,7 @@ export const CENTERS = [
   { prefix: 'U', suffix: 'G', name: 'Undergrounds' },
   { prefix: 'O', suffix: 'S', name: 'OpenSource' },
   { prefix: 'A', suffix: 'C', name: 'ACES' },
+  { prefix: 'E', suffix: 'X', name: 'Excel' },
 ];
 
 export const OWN = 'own';
