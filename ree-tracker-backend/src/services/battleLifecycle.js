@@ -113,12 +113,14 @@ async function runSettle(battleId, { ns } = {}) {
     await flushBattleWrites(battleId);
 
     const emitter = emitterFor(ns);
-    for (const p of Array.from(lobby.participants.values())) {
-        if (p.finished) continue;
+    // Together: one after another, a room that let the clock run out waited for each (finish.js
+    // records four at a time).
+    await Promise.all(Array.from(lobby.participants.values()).map(async (p) => {
+        if (p.finished) return;
         // A submit already finishing them: wait for it instead.
-        if (p.finishPromise) { await p.finishPromise.catch(() => null); continue; }
+        if (p.finishPromise) { await p.finishPromise.catch(() => null); return; }
         const done = await finishParticipant(battleId, lobby, p.id, [], { timedOut: true });
-        if (!done) continue;
+        if (!done) return;
         emitter.to(battleId).emit('participant-finished', {
             id: p.id,
             displayName: p.displayName,
@@ -127,7 +129,7 @@ async function runSettle(battleId, { ns } = {}) {
             timeTakenSecs: done.timeTakenSecs,
             timedOut: true,
         });
-    }
+    }));
     const completed = await completeBattle(emitter, battleId, lobby);
     if (completed) logger.info('Battle settled after its deadline', { battleId });
     return completed ? 'completed' : 'lost-race';

@@ -203,7 +203,31 @@ describe('settling a battle whose time is up', () => {
         expect(recordAttempts).toHaveBeenCalledTimes(2); // one per player
         expect(emitted('battle-complete')).toHaveLength(1);
         expect(db.outcomesFor(id)).toHaveLength(2);
-        expect(prisma.user.update).toHaveBeenCalledTimes(2);
+        expect(prisma.$executeRaw).toHaveBeenCalledTimes(1); // both ratings, once
+    });
+
+    // 0.55 s a player at the live database's distance: about 22 of them ran past the
+    // transaction's limit, and the battle never ended (2026-12-27).
+    it('ends for a full class in as many writes as for two', async () => {
+        const id = 'DEADLC';
+        const names = Array.from({ length: 36 }, (_, i) => `s${String(i).padStart(2, '0')}`);
+        runningBattle(id, PAST_DEADLINE, Object.fromEntries(names.map((n, i) => [n, { answers: answered({ q1: 'A', q2: i % 2 ? 'B' : 'C' }) }])));
+        let [recording, most] = [0, 0];
+        recordAttempts.mockImplementation(async ({ attempts }) => {
+            recording += 1; most = Math.max(most, recording);
+            await new Promise((r) => { setImmediate(r); });
+            recording -= 1;
+            return { graded: attempts.filter((a) => !a.blank).map((a) => ({ isCorrect: a.isCorrect })) };
+        });
+
+        expect(await lifecycle.settleBattle(id, { ns })).toBe('completed');
+        expect(prisma.battleOutcome.createMany).toHaveBeenCalledTimes(1);
+        expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+        const outcomes = db.outcomesFor(id);
+        expect(outcomes.map((o) => o.placement).sort((x, y) => x - y)).toEqual(names.map((_, i) => i + 1));
+        for (const o of outcomes) expect(db.state.users.get(o.userId)).toMatchObject({ eloRating: o.eloAfter, tier: o.tierAfter });
+        expect(recordAttempts).toHaveBeenCalledTimes(36);
+        expect(most).toBe(4); // the rest of the pool stays free for everyone else
     });
 
     it('waits for a submit already finishing a player instead of finishing them again', async () => {
@@ -255,14 +279,14 @@ describe('settling a battle whose time is up', () => {
 
         expect(await lifecycle.settleBattle(id, { ns })).toBe('lost-race');
         expect(db.outcomesFor(id)).toHaveLength(0);
-        expect(prisma.user.update).not.toHaveBeenCalled();
+        expect(prisma.$executeRaw).not.toHaveBeenCalled();
         expect(emitted('battle-complete')).toHaveLength(0);
     });
 
     it('rolls the completion back on a failure, and the next settle completes it', async () => {
         const id = 'DEADL9';
         runningBattle(id, PAST_DEADLINE, { a: { answers: answered({ q1: 'A' }) }, b: { answers: answered({ q1: 'B' }) } });
-        prisma.user.update.mockRejectedValueOnce(new Error('connection reset'));
+        prisma.$executeRaw.mockRejectedValueOnce(new Error('connection reset'));
 
         await expect(lifecycle.settleBattle(id, { ns })).rejects.toThrow('connection reset');
         expect(db.state.battles.get(id).status).toBe('IN_PROGRESS');

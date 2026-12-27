@@ -45,7 +45,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 1 | **Set the first battle night** (owner): Battle nights are live (#466), and none is set yet. Exams › Battles › **Set a battle night**, then post its link in the group chat. Compare players and answers over the first four with the figures above | The biggest battle days had about twice the learners of other busy days | S |
+| 1 | **See how the first battle night went:** Sunday 27 December, 9 PM, weekly, Mathematics, 20 questions. Compare players and answers over the first four with the figures above. A **Mixed set** would bring EE and ESAS in too | The biggest battle days had about twice the learners of other busy days | S |
 | 2 | **Measure the way back in and the subject balance** (#463, #496), about 2027-01-06: how many who open the app answer something (5 of 13, then 6 of 17), whether new accounts answer a first question (0 of 3), EE's share (6%), and how many hold a badge (2 of 34) or wear anything (0). On 2026-12-26 it was 5 of 15 who opened in 14 days | Says whether to go further or try something else | S |
 | 3 | **See whether anyone can be reached:** Admin › Learners shows who has alerts on. The install card (after a finished session) and **Remind me** (battle nights) are both in; check with the next measurement | No device had alerts on 2026-12-23 | S |
 | 6 | **A push when a scheduled set opens** | Sets already take opening dates. Worth it once item 3 finds someone to reach | S |
@@ -123,6 +123,8 @@ More tools to add later, and how: [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md). Ol
 - **Reviews rebuild the order from the live question.** If an admin changes a question's number of choices after a sitting, that sitting's review lists them in a different order than was shown (a battle uses its own snapshot, so only the count matters there). Storing the order per attempt would close this, at the cost of a column.
 
 **Battles**
+- **Don't merge or deploy during a battle night** (8:50 to 9:45 PM on Sundays). Nothing is lost if it happens, but everyone is cut off while the server restarts.
+- **After the clock runs out, results wait for every sitting to be recorded:** about 50 s for 36 people who all finish in the last seconds, a few seconds when they finish apart. Recording one takes about 5 s, most of it one query after another per topic (`services/telemetryService.js`): the next thing to speed up if big battles become usual.
 - **One instance for live rooms.** There is no socket.io Redis adapter.
   - Completion is already safe across instances (a single DB transaction claims it).
   - Live broadcasts are not: running two backend instances needs `@socket.io/redis-adapter` and sticky sessions.

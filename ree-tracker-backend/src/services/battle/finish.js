@@ -11,8 +11,15 @@ const examHistory = require('../examHistory');
 const { mergeSubmitAttempts, computeElapsedSecs, recount, answersToJson, fillBlanks } = require('../../utils/battleLogic');
 const logger = require('../../utils/logger');
 const { fallbackDisplayName } = require('@ree/shared');
+const { gate } = require('../../utils/gate');
 const { retryInBackground } = require('../retryInBackground');
+const { persistAnswers } = require('./answers');
 const { ensureAnswerKey, lobbyTiming, perQuestionOf } = require('./lobby');
+
+// Recording a sitting holds a database connection for a few seconds, and a full room submits
+// together at the end. All at once they took the whole pool (8): the rest timed out waiting,
+// and so did anyone else using the app (2026-12-27).
+const recording = gate(4);
 
 async function writeFinishedRow(battleId, participant, data) {
     const { count } = await prisma.battleParticipant.updateMany({
@@ -45,7 +52,7 @@ async function writeFinishedRow(battleId, participant, data) {
     }
 }
 
-async function runFinish(battleId, lobby, participant, clientAttempts, { timedOut }) {
+async function runFinish(battleId, lobby, participant, clientAttempts, { timedOut, onScored }) {
     const userId = participant.id;
     const answerKey = await ensureAnswerKey(lobby, battleId);
     if (!answerKey) return null;
@@ -70,6 +77,13 @@ async function runFinish(battleId, lobby, participant, clientAttempts, { timedOu
     const total = lobby.questionCount || Object.keys(answerKey).length;
     // Server-authoritative timing, clamped to the battle's time limit.
     const timeTakenSecs = computeElapsedSecs(lobby.startedAt, now, lobby.timeLimitSecs);
+
+    // The player's own score doesn't wait for the statistics: their answers are graded, and
+    // once those are saved, nothing can lose them.
+    if (onScored) {
+        await persistAnswers(battleId, participant);
+        onScored({ participant, score: finalAttempts.filter((a) => a.isCorrect).length, total, timeTakenSecs, finalAttempts });
+    }
 
     // Persist per-question attempts so battle results feed the dashboard and
     // the sitting review. recordAttempts re-grades against Question.answer in
@@ -106,7 +120,7 @@ async function runFinish(battleId, lobby, participant, clientAttempts, { timedOu
             return recorded;
         };
         try {
-            const result = await persist();
+            const result = await recording(persist);
             graded = result?.graded || null;
         } catch (telErr) {
             logger.warn('battle telemetry persist failed; retrying in background', {
@@ -149,13 +163,14 @@ async function runFinish(battleId, lobby, participant, clientAttempts, { timedOu
  *
  * Runs once per player: the promise is kept on the participant before any
  * await, so a second submit, a settle and a late answer all see it. Null when
- * the player is unknown, already finished, or the answer key is gone.
+ * the player is unknown, already finished, or the answer key is gone. `onScored` gets the
+ * same result early, before it is on record.
  */
 function finishParticipant(battleId, lobby, userId, clientAttempts = [], opts = {}) {
     const participant = lobby.participants.get(userId);
     if (!participant || participant.finished) return Promise.resolve(null);
     if (participant.finishPromise) return participant.finishPromise;
-    participant.finishPromise = runFinish(battleId, lobby, participant, clientAttempts, { timedOut: !!opts.timedOut })
+    participant.finishPromise = runFinish(battleId, lobby, participant, clientAttempts, { timedOut: !!opts.timedOut, onScored: opts.onScored })
         .then((r) => { if (!r) participant.finishPromise = null; return r; },
             (err) => { participant.finishPromise = null; throw err; });
     return participant.finishPromise;

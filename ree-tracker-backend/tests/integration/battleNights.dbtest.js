@@ -114,7 +114,9 @@ describe('opening the lobby', () => {
         clock = START - 11 * MIN;
         expect((await call('post', `/${n.id}/enter`, A)).status).toBe(409);
         clock = START - 10 * MIN;
+        const draws = vi.spyOn(require('../../src/services/battleCreate'), 'createBattle');
         const [a, b] = await Promise.all([call('post', `/${n.id}/enter`, A), call('post', `/${n.id}/enter`, B)]);
+        expect(draws).toHaveBeenCalledTimes(1); // the second waits for the first's lobby
         expect([a.status, b.status]).toEqual([200, 200]);
         expect(a.body.battleId).toBe(b.body.battleId);
         const row = await prisma.battle.findUnique({ where: { id: a.body.battleId } });
