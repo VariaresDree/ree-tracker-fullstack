@@ -5,7 +5,7 @@ import { useReconnectKey } from '../../hooks/useConnection';
 import { todayManila } from '../../utils/manilaDate';
 import { getFive } from './dailyFive';
 
-/** { five (undefined while loading, null when there is none), error, reload } */
+/** { five (undefined while loading, null when there is none), loading, error, reload } */
 export function useDailyFive() {
   const isOnline = useNetworkStatus();
   const reconnect = useReconnectKey();
@@ -21,5 +21,5 @@ export function useDailyFive() {
     return () => document.removeEventListener('visibilitychange', look);
   }, [isOnline, reload]);
 
-  return { five, error, reload };
+  return { five, loading: isOnline && five === undefined && !error, error, reload };
 }

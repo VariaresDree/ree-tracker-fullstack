@@ -9,7 +9,7 @@ import { getNight, listNights } from './nightsApi';
 const HOUR = 3_600_000;
 const POLL_MS = 20_000;
 
-/** `id`: one night, or null for all. { nights (null while loading), now, error, reload, put } */
+/** `id`: one night, or null for all. { nights (null while loading), loading, now, error, reload, put } */
 function useNightData(id) {
   const isOnline = useNetworkStatus();
   const reconnect = useReconnectKey();
@@ -52,7 +52,7 @@ function useNightData(id) {
     return () => clearInterval(t);
   }, [nights?.length, near]);
 
-  return { nights, now, error, reload, put };
+  return { nights, loading: isOnline && nights === null && !error, now, error, reload, put };
 }
 
 export const useNights = () => useNightData(null);

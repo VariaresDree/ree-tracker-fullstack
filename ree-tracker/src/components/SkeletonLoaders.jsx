@@ -16,23 +16,21 @@ export function TodaySkeleton() {
   return (
     <Page role="status" aria-live="polite" aria-label="Loading Today">
       {/* Mirrors the real page, so nothing jumps on load: the header with its
-          chips, the "Up next" hero, the three tiles, and the "Also today"
-          rows. */}
+          pills, the "Up next" hero with today's target, and the "Also
+          today" rows. */}
       <div className="flex flex-col gap-2">
         <div className="skeleton-shimmer h-8 w-40 rounded-lg" />
         <div className="skeleton-shimmer h-4 w-56 rounded" />
       </div>
       <div aria-hidden="true" className="flex flex-col gap-6">
-        <Card variant="hero" className="flex flex-col gap-3">
-          <div className="skeleton-shimmer h-3 w-16" />
-          <div className="skeleton-shimmer h-7 w-72 max-w-full" />
-          <div className="skeleton-shimmer h-4 w-full max-w-prose" />
-          <div className="skeleton-shimmer h-11 w-full sm:w-32 mt-2" />
-        </Card>
-        <Grid kind="cards" className="@2xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <SkeletonCard key={i} className="h-40" />
-          ))}
+        <Grid kind="split">
+          <Card variant="hero" className="@4xl:col-span-2 flex flex-col gap-3">
+            <div className="skeleton-shimmer h-3 w-16" />
+            <div className="skeleton-shimmer h-7 w-72 max-w-full" />
+            <div className="skeleton-shimmer h-4 w-full max-w-prose" />
+            <div className="skeleton-shimmer h-11 w-full sm:w-32 mt-2" />
+          </Card>
+          <SkeletonCard className="h-52 @4xl:h-full" />
         </Grid>
         <Card padding="md" className="flex flex-col gap-3">
           <div className="skeleton-shimmer h-5 w-28" />
