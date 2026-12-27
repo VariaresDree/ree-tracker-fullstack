@@ -15,8 +15,22 @@ describe('sameQuestion', () => {
         expect(kind('Evaluate $\\int_{-3}^{1} |x|\\,dx$', 'Evaluate $\\int_{-1}^{3} |x|\\,dx$')).toBe('alike');
         expect(kind('Which region satisfies x < 5 and y > 2?', 'Which region satisfies x > 5 and y < 2?')).toBe('alike');
     });
+    // 2026-12-28: 300 of the 958 reworded pairs, every one the same question.
+    it('takes the same words in order as the same question when one copy leaves out a word or two', () => {
+        expect(kind('What is the length of the latus rectum of the hyperbola 9x² − 4y² = 36?', 'Find the length of the latus rectum of 9x² − 4y² = 36.')).toBe('exact');
+        // Two extra words in a short stem, a letter, or a sign that moved: worth a look.
+        expect(kind('What voltage appears across the load B of the circuit shown here?', 'What voltage appears across the load of the circuit shown here?')).toBe('alike');
+        expect(kind('Find the line of slope -3 and intercept 2 on the axis.', 'Find the line of slope 3 and intercept -2 on the axis.')).toBe('alike');
+    });
+    it('reads units however they are typed', () => {
+        expect(kind('What current does a $10\\text{-ohm}$ resistor take?', 'What current does a 10-Ω resistor take?')).toBe('exact');
+        expect(kind('Find the sine of an angle of $30^\\circ$', 'Find the sine of an angle of 30 degrees')).toBe('exact');
+        expect(kind('What load gives 75% of the efficiency in 2 hrs?', 'What load gives 75 percent of the efficiency in 2 hours?')).toBe('exact');
+        expect(kind('Find y when $y = \\frac{12}{5}$ of the sum.', 'Find y when y = 12/5 of the sum.')).toBe('exact');
+    });
     it('sees the same question reworded', () => {
-        expect(kind('What is the resonant frequency of the series RLC circuit?', 'What is the resonant frequency of a series RLC circuit in Hz?')).toBe('alike');
+        expect(kind('What is the resonant frequency of the series RLC circuit?', 'What is the resonant frequency of a series RLC circuit in Hz?')).toBe('exact');
+        expect(kind('What is the resonant frequency of the series RLC circuit?', 'A series RLC circuit is given. What is its resonant frequency?')).toBe('alike');
     });
     it('keeps apart a changed number, a changed sign and a turned word', () => {
         expect(kind('Find the distance of the line 3x + 4y = 5 from the origin.', 'Find the distance of the line 3x + 4y = 6 from the origin.')).toBeNull();
@@ -81,7 +95,7 @@ describe('twoAnswers', () => {
 
 describe('wordsApart', () => {
     it('names the words only one of them has', () => {
-        expect(wordsApart('A coil is one meter long. Find its flux.', 'A coil is one metre long. Find its flux.')).toEqual({ stays: ['meter'], goes: ['metre'] });
+        expect(wordsApart('A coil is one meter wide. Find its flux.', 'A coil is one metre long. Find its flux.')).toEqual({ stays: ['wide'], goes: ['long'] });
     });
 });
 
@@ -89,7 +103,7 @@ describe('findRepeats', () => {
     it('points each spare at the first copy, the exact one before a reworded one', () => {
         const rows = [
             { id: 'a', text: 'What is the formula for aluminum nitride?' },
-            { id: 'b', text: 'Give the chemical formula for aluminum nitride.' },
+            { id: 'b', text: 'For aluminum nitride, what is the formula?' },
             { id: 'c', text: 'What is the formula for aluminum nitride' },
             { id: 'd', text: 'What gas is given off?' },
         ];

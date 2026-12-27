@@ -93,9 +93,9 @@ Read both figures again with the next measurement.
 
 ## Still to check
 
-- **Repeated questions:** the first check (2026-12-26) found 1,825 and none is merged yet. Press **Check the bank** (Admin › Question bank ›
-  Fix) again, then **Merge the exact ones**: about 980 by a copy of the bank from 2026-12-27, up from about 500 once the same words count
-  as exact. About 960 reworded ones are left, 50 to a page, each naming the words that differ. The import now refuses reworded repeats.
+- **Repeated questions:** 1,262 are merged (2026-12-28) and 990 reworded ones were left. Press **Check the bank** (Admin › Question bank ›
+  Fix) after the 2026-12-28 release, then **Merge the sure ones**: about 370 of the 990. The rest name the words that differ, 50 to a page.
+- **Two keys:** the first check found 13 pairs; 10 keys were corrected and 2 pairs differ. The last one closes at the next check.
 - **Small updates, seen live (#491):** across the six releases #496 to #501, 81 of 481 files changed; one release used to change about 359.
   Compare `/sw.js` before and after a single deploy to finish this.
 - **AI failures (#498):** a week after it is live, Admin › App health says which features fail and why. It had 238 with neither.

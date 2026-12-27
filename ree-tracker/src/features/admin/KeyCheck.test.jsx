@@ -181,7 +181,7 @@ describe('Questions to check', () => {
 
     it('merges every exact one, once it is confirmed', async () => {
       render(<KeyCheck />);
-      fireEvent.click(await screen.findByRole('button', { name: 'Merge the exact ones' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge the sure ones' }));
       expect(apiRequest.mock.calls.some(([url]) => url.endsWith('/merge-exact'))).toBe(false);
       fireEvent.click(screen.getByRole('button', { name: 'Merge 412' }));
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith('412 copies merged. 30 assigned exams updated.'));
