@@ -104,6 +104,26 @@ describe('PackImport with several packs', () => {
     expect(screen.queryByText(/still drafts/)).toBeNull();
   });
 
+  it('says a pack is in already, and publishes one an earlier try left as a draft', async () => {
+    const was = { A: 'published', B: 'draft' };
+    const usual = apiRequest.getMockImplementation();
+    apiRequest.mockImplementation(async (url, method, body) => {
+      const res = await usual(url, method, body);
+      const title = body.sets?.[0].title;
+      if (!was[title]) return res;
+      const preview = { ...res.preview, questions: { total: 100, new: 0, reused: 100, repeats: 0 }, sets: [{ ...res.preview.sets[0], already: was[title] }] };
+      return { ...res, preview, ...(body.dryRun ? {} : { created: 0 }) };
+    });
+    const { container } = render(<PackImport onDone={vi.fn()} />);
+    pick(container, [fileOf('1.json', pack('A')), fileOf('2.json', pack('B'))]);
+    expect(await screen.findByText('1 pack ready, 1 already imported')).toBeInTheDocument();
+    expect(within(rowOf('A')).getByText('Already imported')).toBeInTheDocument();
+    expect(within(rowOf('B')).getByText(/still a draft/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Import 1 pack/ }));
+    await screen.findByText(/^Imported 1 pack/);
+    expect(apiRequest.mock.calls.filter(([, m]) => m === 'PATCH').map(([, , b]) => b.ids)).toEqual([['id-B']]);
+  });
+
   it('one pack still opens the full preview', async () => {
     const { container } = render(<PackImport onDone={vi.fn()} />);
     pick(container, [fileOf('1.json', pack('Only'))]);

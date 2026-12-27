@@ -55,6 +55,21 @@ describe('importPack with questions that share a text', () => {
         expect(after).toEqual(before);
     });
 
+    // 2026-12-27: the reply to an import was lost, so its set stayed a draft and a second try was refused.
+    it('sent again, finds its own set and publishes it', async () => {
+        const before = await prisma.assignedExam.findFirst({ where: { title: TITLE }, select: { id: true, questionIds: true } });
+        const again = { ...pack(), dryRun: true };
+        expect(await importPack(again, UID)).toMatchObject({ ok: true, preview: { questions: { new: 0 }, sets: [{ already: 'draft' }] } });
+        expect(await importPack({ ...again, dryRun: false, publish: true }, UID)).toMatchObject({ ok: true, created: 0, sets: [{ id: before.id, status: 'published' }] });
+        const after = await prisma.assignedExam.findMany({ where: { title: TITLE }, select: { id: true, questionIds: true, publishedAt: true } });
+        expect(after).toEqual([{ ...before, publishedAt: expect.any(Date) }]);
+        expect(await importPack(again, UID)).toMatchObject({ ok: true, preview: { sets: [{ already: 'published' }] } });
+
+        const other = { ...pack({ items: [1, 2] }), dryRun: true };
+        expect((await importPack(other, UID)).problems).toEqual([expect.stringMatching(/already exists with other items/)]);
+        await prisma.assignedExam.update({ where: { id: before.id }, data: { status: 'draft' } });
+    });
+
     // 2026-12-27: papers from different years ask the same thing in other words.
     it('uses the bank question, or the pack\'s own, that asks an item in other words', async () => {
         const amps = ['2 A', '4 A', '6 A', '8 A'].map((a) => `${a} ${RUN}`);

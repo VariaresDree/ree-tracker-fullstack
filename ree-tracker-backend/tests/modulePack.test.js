@@ -407,7 +407,7 @@ describe('POST /import-pack', () => {
             ] }));
             expect(res.body.ok).toBe(false);
             expect(res.body.problems).toEqual([
-                'A set named "Algebra - Topic Check (MATH)" already exists. Rename it in the pack, delete the old one, or mark the pack\'s set "replace": true to update it.',
+                'A set named "Algebra - Topic Check (MATH)" already exists with other items. Rename it in the pack, delete the old one, or mark the pack\'s set "replace": true to update it.',
                 '"Nowhere" is marked to replace a set, but no set has that title.',
             ]);
         });
