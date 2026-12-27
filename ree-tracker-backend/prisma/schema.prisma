@@ -739,6 +739,14 @@ model BattleNight {
   signups       BattleNightSignup[]
 }
 
+// Today's five (services/dailyFive.js): the questions the whole class gets on one Manila day.
+// Who has answered them, and how it went, is read from QuestionAttempt.
+model DailySet {
+  day         String   @id // YYYY-MM-DD
+  questionIds String[]
+  createdAt   DateTime @default(now())
+}
+
 // A badge level a learner has reached (services/badges.js), written the first time and
 // never taken back. Looks only: nothing that scores, ranks or forecasts reads it.
 model UserBadge {

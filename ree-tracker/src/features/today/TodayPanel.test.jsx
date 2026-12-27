@@ -22,6 +22,7 @@ vi.mock('../battle-nights/TodayNight', async () => {
   const { useEffect } = await import('react');
   return { default: function Night({ onUrgent }) { useEffect(() => { onUrgent(!!nightOn); }, [onUrgent]); return nightOn == null ? null : <p>battle-night</p>; } };
 });
+vi.mock('../daily-five/TodayFive', () => ({ default: () => <p>todays-five</p> }));
 vi.mock('../achievements/EarnedCard', () => ({ default: () => <p>earned-card</p> }));
 vi.mock('../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => true }));
 vi.mock('../diagnostic/PlacementPrompt', () => ({ default: () => <div>placement-prompt</div> }));
@@ -514,6 +515,7 @@ describe('back after a week or more', () => {
     const [lead] = await actionRows();
     expect(lead).toMatch(/Five quick questions on EE/);
     expect(await screen.findByText('Also waiting: 6 reviews.')).toBeInTheDocument();
+    expect(screen.queryByText('todays-five')).toBeNull(); // five questions already lead
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(lastState.preset).toMatchObject({ source: 'adaptive', subject: 'EE', count: 5 });
   });
@@ -569,6 +571,18 @@ describe('a battle night on Today', () => {
     renderPanel({ readiness: null, stats: { dailyTarget: 50 } });
     const lead2 = await screen.findByText('Up next');
     await waitFor(() => expect(after(screen.getByText('battle-night'), lead2)).toBe(true));
+  });
+});
+
+describe('Today’s five', () => {
+  it('comes after what to do next, and never before a first answer', async () => {
+    renderPanel();
+    const card = await screen.findByText('todays-five');
+    expect(screen.getByText('Up next').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    renderPanel({ answered: 0 });
+    await screen.findByText('Up next');
+    expect(screen.queryByText('todays-five')).toBeNull();
   });
 });
 

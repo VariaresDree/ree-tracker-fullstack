@@ -3,7 +3,8 @@
 // The end of a practice session: the score, where it went wrong by topic, the
 // questions missed with their answers, and what to do next. A session used to
 // end on a toast and drop straight back to the setup screen.
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
+import { lazy } from '../../utils/lazyWithRetry';
 import { useStore } from '../../store/useStore';
 import { dailyCountsToday } from '../../services/analyticsSync';
 import { Link } from 'react-router-dom';
@@ -19,6 +20,8 @@ import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import NewBadgeCard from '../achievements/NewBadgeCard';
 import { formatDuration } from '../../utils/time';
+
+const TodayFive = lazy(() => import('../daily-five/TodayFive'));
 
 /**
  * @param {object} props
@@ -179,6 +182,7 @@ export default function SessionSummary({ summary, loading, onAgain, onRest, rest
         </>)}
       />
 
+      {summary.config?.daily && <Suspense fallback={null}><TodayFive finished /></Suspense>}
       <NewBadgeCard />
       {/* The one-time reminder offer after a first session, as a card here
           rather than a floating one over the buttons above. */}

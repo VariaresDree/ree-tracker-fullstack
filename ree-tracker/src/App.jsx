@@ -34,6 +34,7 @@ const ProfilePage = lazy(() => import('./features/people/ProfilePage'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 const BattleLobby = lazy(() => import('./pages/BattleLobby'));
 const BattleNight = lazy(() => import('./pages/BattleNight'));
+const DailyFive = lazy(() => import('./pages/DailyFive'));
 const Gauntlet = lazy(() => import('./pages/Gauntlet'));
 const Diagnostic = lazy(() => import('./pages/Diagnostic'));
 const SittingReview = lazy(() => import('./pages/SittingReview'));
@@ -115,6 +116,7 @@ const SecureAppTerminal = () => {
             <Route path="profile" element={page('Your profile', <ProfilePage />)} />
             <Route path="admin" element={page('Admin', <AdminRoute><Admin /></AdminRoute>)} />
             <Route path="battle/:battleId" element={page('Battle', <BattleLobby />)} />
+            <Route path="daily-five" element={page('Today’s five', <DailyFive />)} />
             <Route path="battle-night/:nightId" element={page('Battle night', <BattleNight />)} />
           </Route>
 

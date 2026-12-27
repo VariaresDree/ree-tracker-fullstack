@@ -135,6 +135,19 @@ describe('end-of-session summary', () => {
     act(() => result.current.handleAnswerSelection(option));
   };
 
+  it('remembers a session was Today’s five until its summary, and not in the next one', async () => {
+    const { result } = setup(false);
+    await act(() => result.current.startSession({ ...itemsPreset([q('d1', 'EE', 'Machines')], { keepOrder: true }), daily: true }));
+    expect(result.current.config.daily).toBeUndefined();
+    await answer(result, 'A');
+    await act(() => result.current.endSession());
+    expect(result.current.lastSummary.config).toMatchObject({ daily: true, keepOrder: true });
+    await act(() => result.current.startSession(itemsPreset([q('d2', 'EE', 'Machines')])));
+    await answer(result, 'A');
+    await act(() => result.current.endSession());
+    expect(result.current.lastSummary.config.daily).toBeUndefined();
+  });
+
   it('summarizes what was answered, and "again" repeats the same session', async () => {
     fetchSmartDrillQuestions.mockResolvedValue({ items: [q('d1', 'EE', 'Protection'), q('d2', 'EE', 'Protection')] });
     const { result } = setup();

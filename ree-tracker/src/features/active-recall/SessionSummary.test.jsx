@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
 vi.mock('../../components/NotificationOptIn', () => ({ default: ({ inline }) => <p>reminder-offer inline={String(inline)}</p> }));
+vi.mock('../daily-five/TodayFive', () => ({ default: ({ finished }) => <p>todays-five finished={String(finished)}</p> }));
 vi.mock('../achievements/NewBadgeCard', () => ({ default: () => <p>new badges here</p> }));
 
 const { default: SessionSummary } = await import('./SessionSummary');
@@ -32,6 +33,15 @@ const renderSummary = (props = {}) => {
 };
 
 describe('SessionSummary', () => {
+  it('has the class’s result after Today’s five, and not after other sets', async () => {
+    renderSummary({ summary: { ...summary, config: { source: 'items', daily: true } } });
+    expect(await screen.findByText('todays-five finished=true')).toBeInTheDocument();
+    cleanup();
+    renderSummary({ summary: { ...summary, config: { source: 'items' } } });
+    await screen.findByText('new badges here');
+    expect(screen.queryByText(/todays-five/)).toBeNull();
+  });
+
   it('shows the score, the time and what went wrong', () => {
     renderSummary();
     expect(screen.getByRole('heading', { level: 1, name: 'Session complete' })).toBeInTheDocument();

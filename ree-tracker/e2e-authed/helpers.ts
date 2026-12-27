@@ -14,6 +14,7 @@ const tabs = (path: string, ids: string[]) => ids.map((id) => `${path}?tab=${id}
 /** Every screen and tab, for an admin. */
 export const SCREENS = [
   '/',
+  '/daily-five',
   '/practice',
   ...tabs('/exams', ['mock', 'assigned', 'gauntlet', 'battles', 'rankings', 'history', 'paper']),
   ...tabs('/leaderboard', ['today', 'week', 'overall']),
