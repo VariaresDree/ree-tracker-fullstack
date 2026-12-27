@@ -4,8 +4,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 // the copy it keeps, and a merge that leaves nothing pointing at a hidden copy.
 
 const prisma = require('../../src/config/db');
-const { findSpares, mergeSpares } = require('../../src/services/repeats');
-const { scanBank, openChecks, resolveMany, mergeExact } = require('../../src/services/keyCheck');
+const { findSpares, findTwoAnswers, mergeSpares } = require('../../src/services/repeats');
+const { scanBank, openChecks, resolveCheck, resolveMany, mergeExact } = require('../../src/services/keyCheck');
 
 const RUN = `rp${Date.now().toString(36)}`;
 const Q = (n) => `${RUN}-q${n}`;
@@ -58,6 +58,20 @@ describe('repeated questions', () => {
             { id: Q(12), keep: Q(11), kind: 'exact', otherChoices: true },
             { id: Q(3), keep: Q(2), kind: 'alike' },
         ]);
+    });
+
+    it('finds the copies with another key, and settling one gives both the right key', async () => {
+        // Keyed "2" where the older copies say "−8"; the one at 24 V and the ESAS one ask something else.
+        expect(mine(await findTwoAnswers())).toEqual([{ id: Q(5), other: Q(1) }]);
+        await scanBank();
+        const found = (await openChecks()).items.find((i) => i.reason === 'two-answers' && i.question.id === Q(5));
+        expect(found.other).toMatchObject({ id: Q(1), option: amps[3] });
+        await prisma.question.update({ where: { id: Q(5) }, data: { fixedExplanation: 'Worked out.' } });
+        expect(await resolveCheck(found.id, { action: 'use-option', answer: amps[3] }, USERS[0])).toMatchObject({ status: 200 });
+        expect((await prisma.question.findUnique({ where: { id: Q(5) } })).answer).toBe(amps[3]);
+        expect(mine(await findTwoAnswers())).toEqual([]);
+        // As it was, for the merges below.
+        await prisma.question.update({ where: { id: Q(5) }, data: { answer: amps[0], fixedExplanation: null } });
     });
 
     it('leaves a pair alone that is not the same question any more', async () => {

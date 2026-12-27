@@ -14,11 +14,12 @@
 const { createHash } = require('node:crypto');
 const prisma = require('../config/db');
 const { Prisma } = require('@prisma/client');
-const { form, stemForm, readStem, sameQuestion, sameAsked, findRepeats } = require('../engine/repeats');
+const { form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, findRepeats } = require('../engine/repeats');
 const questionBankCache = require('./questionBankCache');
 const { TX_OPTS } = require('../utils/txOpts');
 
 const REASON = 'repeats-another';
+const TWO_ANSWERS = 'two-answers';
 // Past this many questions, a set of choices ("True ;; False") says nothing about the question.
 const GROUP_MAX = 100;
 const MERGE_CHUNK = 200;
@@ -90,6 +91,46 @@ async function findSpares() {
         for (const r of rest) if (!keeps.has(r.id) && sameAsked(keep, r)) spares.push({ id: r.id, keep: keep.id, kind: 'exact', otherChoices: true });
     }
     return spares;
+}
+
+/**
+ * Live questions that may be one question with two keys: a group shares its
+ * subject, two choices that are each the key of one of them, and the digits of
+ * the stem in order. Grouped in Postgres (3 s), so about 3,300 rows cross the network.
+ */
+function rivals() {
+    return prisma.$queryRaw`
+        WITH "live" AS MATERIALIZED (
+            SELECT "id", "subject", "options", ${formSql(Prisma.sql`"answer"`)} COLLATE "C" AS "key" FROM "Question" WHERE NOT "isFlagged"
+        ), "pairs" AS MATERIALIZED (
+            SELECT l."id", l."key", md5(concat_ws(chr(31), l."subject", LEAST(l."key", o."c"), GREATEST(l."key", o."c"))) AS "pair"
+            FROM "live" l CROSS JOIN LATERAL (SELECT DISTINCT ${formSql(Prisma.sql`x."c"`)} COLLATE "C" AS "c" FROM unnest(l."options") AS x("c")) o
+            WHERE o."c" <> l."key"
+        ), "split" AS (
+            SELECT p."id", p."key", p."pair" || regexp_replace(translate(q."text", '⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉', '01234567890123456789'), '[^0-9]', '', 'g') AS "group"
+            FROM (SELECT "pair" FROM "pairs" GROUP BY 1 HAVING MIN("key") <> MAX("key")) r
+            JOIN "pairs" p ON p."pair" = r."pair" JOIN "Question" q ON q."id" = p."id"
+        ), "near" AS (
+            SELECT "group" FROM "split" GROUP BY 1 HAVING MIN("key") <> MAX("key") AND COUNT(*) <= ${GROUP_MAX}
+        )
+        SELECT q."id", q."text", q."options", q."answer", s."groups"
+        FROM (SELECT "id", array_agg(md5("group")) AS "groups" FROM "split" JOIN "near" USING ("group") GROUP BY 1) s
+        JOIN "Question" q ON q."id" = s."id"
+        ORDER BY q."createdAt", q."id"`;
+}
+
+/** Every live question an older one contradicts: the same question with another key. [{ id, other }]. */
+async function findTwoAnswers() {
+    const groups = new Map();
+    for (const r of await rivals()) for (const g of r.groups) groups.set(g, [...(groups.get(g) || []), r]);
+    const found = new Map();
+    for (const rows of groups.values()) {
+        rows.forEach((r, i) => {
+            const other = found.has(r.id) ? null : rows.slice(0, i).find((o) => twoAnswers(o, r));
+            if (other) found.set(r.id, { id: r.id, other: other.id });
+        });
+    }
+    return [...found.values()];
 }
 
 const choicesForm = (q) => `${q.options.map(form).sort().join('|')}>${form(q.answer)}`;
@@ -212,4 +253,4 @@ async function mergeSpares(pairs) {
     return { merged, stale, exams: examIds.size };
 }
 
-module.exports = { REASON, findSpares, alreadyAsked, mergeSpares, mergedIds };
+module.exports = { REASON, TWO_ANSWERS, findTwoAnswers, findSpares, alreadyAsked, mergeSpares, mergedIds };

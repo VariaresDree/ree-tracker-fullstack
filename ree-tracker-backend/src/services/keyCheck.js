@@ -11,7 +11,8 @@
 // about 5 MB for the whole bank: egress is the free tier's binding limit.
 //
 // Since 2026-12-26 it also finds repeated questions (services/repeats.js). They
-// are kept apart in the list: a repeat isn't a sign of a wrong key.
+// are kept apart in the list: a repeat isn't a sign of a wrong key. One question in
+// the bank twice with two different keys is one (2026-12-28).
 
 'use strict';
 
@@ -21,7 +22,7 @@ const { questionContentHash } = require('@ree/shared');
 const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, DOUBT_RE } = require('../engine/keyCheck');
 const { withJobRun } = require('./jobRuns');
 const repeats = require('./repeats');
-const { wordsApart } = require('../engine/repeats');
+const { wordsApart, form } = require('../engine/repeats');
 const questionReplace = require('./questionReplace');
 
 const JOB = 'key-check';
@@ -123,6 +124,10 @@ async function scanBank() {
                 });
             }
 
+            for (const { id, other } of await repeats.findTwoAnswers()) {
+                found.set(`${id}|${repeats.TWO_ANSWERS}`, { questionId: id, reason: repeats.TWO_ANSWERS, detail: { other }, hash: `${hashOf.get(id)}:${other}:${hashOf.get(other)}` });
+            }
+
             const existing = await prisma.questionCheck.findMany({
                 select: { id: true, questionId: true, reason: true, detail: true, contentHash: true, resolvedAt: true },
             });
@@ -141,7 +146,7 @@ async function scanBank() {
                 }
                 // Open and unchanged: nothing to write. Learners' counts move, so those are; and a
                 // duplicate found before 2026-11-16 gets which two options it is.
-                if (!ex.resolvedAt && ex.contentHash === f.hash && (f.reason.startsWith('explanation-') || f.reason === repeats.REASON)) continue;
+                if (!ex.resolvedAt && ex.contentHash === f.hash && (f.reason.startsWith('explanation-') || [repeats.REASON, repeats.TWO_ANSWERS].includes(f.reason))) continue;
                 if (ex.resolvedAt) reopened += 1;
                 await prisma.questionCheck.update({
                     where: { id: ex.id },
@@ -168,6 +173,12 @@ async function scanBank() {
     } finally {
         running = false;
     }
+}
+
+/** The copy with another key, and which choice of `q` that key is (`option`); null once the two no longer disagree. */
+function twin(q, other) {
+    const option = other && form(other.answer) !== form(q.answer) ? q.options.find((o) => form(o) === form(other.answer)) : null;
+    return option ? { id: other.id, text: other.text, fixedExplanation: other.fixedExplanation, option } : null;
 }
 
 const OPEN = { resolvedAt: null, question: { isFlagged: false } };
@@ -214,6 +225,10 @@ async function openChecks() {
         .sort((a, b) => ORDER.indexOf(a.reason) - ORDER.indexOf(b.reason))
         .slice(0, LIST_MAX);
     const picks = shown.length ? groupBy(await learnerPicks([...new Set(shown.map((s) => s.question.id))]), 'questionId') : new Map();
+    const others = shown.map((s) => s.detail?.other).filter(Boolean);
+    const otherById = new Map((others.length ? await prisma.question.findMany({
+        where: { id: { in: others }, isFlagged: false }, select: { id: true, text: true, answer: true, fixedExplanation: true },
+    }) : []).map((q) => [q.id, q]));
     return {
         total: rows.length + copies.total,
         byReason: { ...byReason, [repeats.REASON]: copies.total },
@@ -222,6 +237,7 @@ async function openChecks() {
         items: [
             ...shown.map((s) => ({
                 ...s,
+                ...(s.reason === repeats.TWO_ANSWERS && { other: twin(s.question, otherById.get(s.detail?.other)) }),
                 picks: (picks.get(s.question.id) || []).map(({ option, learners, isKey }) => ({ option, learners, isKey: !!isKey })),
             })),
             ...copies.items,
@@ -238,7 +254,8 @@ const REFUSED = {
 
 /**
  * Settles one finding: `keep` (the key is right), `use-option` (make the option
- * the explanation names the key, regrading past answers), `edited` (fixed in the
+ * the explanation names the key, regrading past answers; of two copies with
+ * different keys, the one whose key isn't `answer` takes it), `edited` (fixed in the
  * editor; the next scan judges the new version), `remove` (take the question
  * out of the bank) or `merge` (a repeat: keep the other copy). Closes the
  * question's other open key findings too.
@@ -280,6 +297,7 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
     // use-option; with no answer given, the option its explanation works out.
     if (answer === undefined && check.reason === 'explanation-names-other') answer = check.detail?.option;
     if (typeof answer !== 'string' || !q.options.includes(answer)) return { status: 400, error: 'Pick one of its options.' };
+    if (check.reason === repeats.TWO_ANSWERS) return settleTwoAnswers(check, answer, adminId, close);
     if (answer === q.answer) return { status: 400, error: "That's already the key." };
     const out = await questionReplace.replaceQuestions([{
         id: q.id, hash: questionContentHash(q), text: q.text, options: q.options, answer,
@@ -291,6 +309,29 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
     const applied = out.applied[0] || {};
     logger.info('Key changed from Questions to check', { questionId: q.id, by: adminId, regraded: applied.regraded ?? 0 });
     return { status: 200, closed: count, regraded: applied.regraded ?? 0, unrecorded: applied.unrecorded ?? 0 };
+}
+
+/** `answer`, a choice of the finding's question, is right: the copy keyed otherwise takes it, with the other's explanation. */
+async function settleTwoAnswers(check, answer, adminId, close) {
+    const q = check.question;
+    const other = await prisma.question.findUnique({
+        where: { id: check.detail?.other ?? '' }, select: { id: true, text: true, options: true, answer: true, fixedExplanation: true, isFlagged: true },
+    });
+    const option = other && !other.isFlagged && !q.isFlagged ? twin(q, other)?.option : null;
+    const own = other?.options.find((o) => form(o) === form(q.answer));
+    if (!option || !own) return { status: 409, error: REFUSED.stale };
+    if (![q.answer, option].includes(answer)) return { status: 400, error: 'Pick one of the two keys.' };
+    const mine = answer === q.answer;
+    const [right, wrong, key] = mine ? [q, other, own] : [other, q, option];
+    const out = await questionReplace.replaceQuestions([{
+        id: wrong.id, hash: questionContentHash(wrong), text: wrong.text, options: wrong.options, answer: key,
+        fixedExplanation: right.fixedExplanation || wrong.fixedExplanation, confirmKeyChange: true,
+    }], adminId);
+    if (out.skipped[0]) return { status: 409, error: REFUSED[out.skipped[0].reason] || 'It could not be changed.' };
+    const { count } = await close('key-changed', mine ? [repeats.TWO_ANSWERS] : undefined);
+    const { regraded = 0, unrecorded = 0 } = out.applied[0] || {};
+    logger.info('Key changed from Questions to check', { questionId: wrong.id, by: adminId, regraded });
+    return { status: 200, closed: count, regraded, unrecorded };
 }
 
 /**
