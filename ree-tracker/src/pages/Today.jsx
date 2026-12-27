@@ -69,7 +69,7 @@ function ExamCountdown({ examDate, next, reviewMode }) {
   }
   const pill = (
     <StatusPill tone={tone} dot={false}>
-      <CalendarDays size={13} strokeWidth={2} aria-hidden="true" /> {phase ? `${phase.label} · ` : ''}{text}{next ? ` · ${next}` : ''}
+      <CalendarDays size={13} strokeWidth={2} aria-hidden="true" /> <span>{phase && <span className="max-sm:hidden">{phase.label} · </span>}{text}{next ? ` · ${next}` : ''}</span>
     </StatusPill>
   );
   if (!phase) return pill;
@@ -114,22 +114,19 @@ export default function Today() {
         meta={
           <>
             <ExamCountdown examDate={activeStats.examDate} next={nextDateText(nextKeyDate(calendar.items, today || todayManila()))} reviewMode={calendar.prefs.reviewMode} />
-            {/* The two pills first, side by side where a phone has the room; the links wrap after them. */}
             {kpi.streak > 0 && (
               <StatusPill tone="amber" dot={false}>
                 <Flame size={13} strokeWidth={2} aria-hidden="true" /> {kpi.streak}-day streak
               </StatusPill>
             )}
-            <SyllabusCoverageLink />
-            <NewExamLink />
-            <CarryOnLink />
           </>
         }
       />
 
       {/* Keyed on the date so a new day remounts the panel: the forecast,
           due reviews, plan task and readiness trend all refetch. */}
-      <TodayPanel key={today} today={today} calendar={calendar} stats={activeStats} readiness={readiness} readinessSettled={readinessSettled} fresh={fresh} uid={currentUser?.uid} answered={kpi.answered} />
+      <TodayPanel key={today} today={today} calendar={calendar} stats={activeStats} readiness={readiness} readinessSettled={readinessSettled} fresh={fresh} uid={currentUser?.uid} answered={kpi.answered}
+        links={<><NewExamLink /><CarryOnLink /><SyllabusCoverageLink /></>} />
     </Page>
   );
 }

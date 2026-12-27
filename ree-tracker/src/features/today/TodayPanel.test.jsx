@@ -17,10 +17,11 @@ vi.mock('../../hooks/useCardReviewSummary', () => ({ useCardReviewSummary: () =>
 let loopData = null;
 vi.mock('../../hooks/useTodayLoop', () => ({ useTodayLoop: () => loopData }));
 vi.mock('../exams/RematchInvites', () => ({ default: () => null }));
+let nightMounts = 0;
 let nightOn = null; // null: no battle night; else whether its lobby is open
 vi.mock('../battle-nights/TodayNight', async () => {
   const { useEffect } = await import('react');
-  return { default: function Night({ onUrgent }) { useEffect(() => { onUrgent(!!nightOn); }, [onUrgent]); return nightOn == null ? null : <p>battle-night</p>; } };
+  return { default: function Night({ onUrgent }) { useEffect(() => { nightMounts += 1; }, []); useEffect(() => { onUrgent(!!nightOn); }, [onUrgent]); return nightOn == null ? null : <p>battle-night</p>; } };
 });
 vi.mock('../daily-five/TodayFive', () => ({ default: () => <p>todays-five</p> }));
 vi.mock('../achievements/EarnedCard', () => ({ default: () => <p>earned-card</p> }));
@@ -206,9 +207,10 @@ describe('TodayPanel', () => {
       readiness: { score: 54, breakdown: { topicCoverage: 61, accuracyRate: 58, thetaNormalized: 52, consistency: 40, blindSpotRatio: 25 } },
       stats: { lastActiveDate: todayManila(), dailyMath: 4, dailyESAS: 2, dailyEE: 6, dailyTarget: 40 },
     });
-    for (const name of ['Readiness index', 'Pass probability', 'Today’s target']) {
-      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
-    }
+    for (const name of ['Today’s target', 'How you stand']) expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    const stand = within(screen.getByRole('region', { name: 'How you stand' }));
+    for (const name of ['Readiness index', 'Pass probability']) expect(stand.getByRole('heading', { level: 3, name })).toBeInTheDocument();
+    expect(stand.getByRole('link', { name: 'See Progress' })).toHaveAttribute('href', '/progress');
     expect(screen.getByText('54')).toBeInTheDocument();
     expect(screen.getByText('Topics practised').nextSibling).toHaveTextContent('61%');
     // All five terms: a quarter of the topics under 40%, so 75% above it.
@@ -221,8 +223,8 @@ describe('TodayPanel', () => {
     expect(screen.getByRole('progressbar', { name: 'ESAS: 2 of 12' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'EE: 6 of 18' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Change your daily target' })).toHaveAttribute('href', '/account#exam-plan');
-    expect(screen.getByRole('link', { name: /in Progress/ })).toHaveAttribute('href', '/progress');
-    expect(screen.getByRole('link', { name: /in Progress/ }).className).toMatch(/pointer-coarse:min-h-11/);
+    expect(screen.getByRole('link', { name: 'See Progress' })).toHaveAttribute('href', '/progress');
+    expect(screen.getByRole('link', { name: 'See Progress' }).className).toMatch(/pointer-coarse:min-h-11/);
   });
 
   it('a new day’s target starts at 0, not at the last study day’s counts', () => {
@@ -568,9 +570,27 @@ describe('a battle night on Today', () => {
     expect(after(lead, await screen.findByText('battle-night'))).toBe(true);
     unmount();
     nightOn = true;
+    nightMounts = 0;
     renderPanel({ readiness: null, stats: { dailyTarget: 50 } });
     const lead2 = await screen.findByText('Up next');
     await waitFor(() => expect(after(screen.getByText('battle-night'), lead2)).toBe(true));
+    expect(nightMounts).toBe(1); // moved, not started again: it would report "not open" and go back
+  });
+});
+
+describe('the order of the page', () => {
+  it('is the day’s work, the class, how you stand, then badges', async () => {
+    nightOn = false;
+    renderPanel({ readiness: { score: 54 }, stats: { lastActiveDate: todayManila(), dailyMath: 4, dailyTarget: 40, activityCalendar: { '2026-10-07': 9 } }, today: '2026-10-08', links: <a href="/x">page-link</a> });
+    await screen.findByText('earned-card');
+    await screen.findByText('todays-five');
+    const at = ['Up next', 'Today’s target', 'Also today', 'page-link', 'todays-five', 'battle-night', 'How you stand', 'earned-card'].map((t) => screen.getByText(t));
+    at.slice(1).forEach((el, i) => expect(after(at[i], el), `${at[i].textContent} before ${el.textContent}`).toBe(true));
+  });
+
+  it('back after a gap, the target waits under the list: “0 of 50” isn’t beside five easy questions', async () => {
+    renderPanel({ readiness: null, stats: { dailyTarget: 50, activityCalendar: { '2026-09-20': 40 }, weekAnswers: { Mathematics: 91, ESAS: 3, EE: 6 } }, today: '2026-10-08' });
+    expect(after(await screen.findByText('Also today'), screen.getByText('Today’s target'))).toBe(true);
   });
 });
 

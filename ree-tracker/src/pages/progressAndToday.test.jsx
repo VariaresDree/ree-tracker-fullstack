@@ -15,9 +15,9 @@ vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => online }))
 let panelMounts = 0;
 vi.mock('../features/today/TodayPanel', async () => {
   const { useEffect } = await import('react');
-  function TodayPanelStub({ answered, today }) {
+  function TodayPanelStub({ answered, today, links }) {
     useEffect(() => { panelMounts += 1; }, []);
-    return <><p>today-panel answered={answered}</p><p>panel-day={String(today)}</p></>;
+    return <><p>today-panel answered={answered}</p><p>panel-day={String(today)}</p>{links}</>;
   }
   return { default: TodayPanelStub };
 });
@@ -98,7 +98,7 @@ describe('Today', () => {
     vi.useRealTimers();
   });
 
-  it('links to the syllabus checklist from the header', () => {
+  it('hands the panel the link to the syllabus checklist', () => {
     at('/', Today);
     expect(screen.getByRole('link', { name: 'Syllabus 42% covered' })).toHaveAttribute('href', '/progress?tab=syllabus');
   });
