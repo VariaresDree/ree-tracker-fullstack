@@ -1,5 +1,6 @@
 // src/services/dbQueries.js
 import { answersSaved, pickedFromAnswers } from './answerSaves';
+import { holdUpdateFor } from './appUpdate';
 import { auth } from '../config/firebaseDb';
 import { invalidateDashboardSeed } from './dashboardSeed';
 import { fnv1a } from '../utils/contentHash';
@@ -58,7 +59,7 @@ export const getAuthToken = async (user, forceRefresh = false) => {
     }
 };
 
-export const apiRequest = async (endpoint, method = 'GET', body = null, { timeoutMs = REQUEST_TIMEOUT_MS, idempotencyKey: idempotencyKeyOverride = null, freshToken = false, rawBody = null, asBuffer = false } = {}) => {
+const request = async (endpoint, method = 'GET', body = null, { timeoutMs = REQUEST_TIMEOUT_MS, idempotencyKey: idempotencyKeyOverride = null, freshToken = false, rawBody = null, asBuffer = false } = {}) => {
     const user = auth.currentUser;
     if (!user) throw new Error("You're signed out. Sign in again to continue.");
 
@@ -131,7 +132,7 @@ export const apiRequest = async (endpoint, method = 'GET', body = null, { timeou
     // was offline (Firebase refreshes it on a timer that may not have run).
     // One more try with a token fetched fresh, then the 401 stands.
     if (response.status === 401 && !freshToken) {
-        return apiRequest(endpoint, method, body, { timeoutMs, idempotencyKey: idempotencyKeyOverride || idemKey, freshToken: true, rawBody, asBuffer });
+        return request(endpoint, method, body, { timeoutMs, idempotencyKey: idempotencyKeyOverride || idemKey, freshToken: true, rawBody, asBuffer });
     }
 
     if (!response.ok) {
@@ -152,6 +153,11 @@ export const apiRequest = async (endpoint, method = 'GET', body = null, { timeou
     if (response.status === 204) return null;
     return asBuffer ? response.arrayBuffer() : response.json();
 };
+
+/** A request to the API. The app won't reload into a new version while a save is on its way (services/appUpdate). */
+export const apiRequest = (endpoint, method = 'GET', ...rest) => (
+    method === 'GET' ? request(endpoint, method, ...rest) : holdUpdateFor(request(endpoint, method, ...rest))
+);
 
 const safeApiRequest = async (endpoint, method = 'GET', body = null, fallback = null, opts = {}) => {
     try {

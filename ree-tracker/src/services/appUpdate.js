@@ -17,7 +17,9 @@
 //   2. The page reloads into it at a safe moment, never on an exam or a
 //      practice screen: straight away if the app has only just opened, when
 //      the app is put in the background, or on the next move to a calm
-//      screen. A toast offers the reload now.
+//      screen. A toast offers the reload now. Admin counts as busy, and so does
+//      any save still on its way (2026-12-27: switching tabs during a pack import
+//      reloaded the page, so the app never heard that the import had worked).
 //   3. The app asks for updates itself, every 15 minutes while in view, on
 //      coming back to it, and on coming back online.
 //   4. A version beacon (/version.json, written at build time) is compared
@@ -34,16 +36,28 @@ export const FRESH_LOAD_MS = 10_000;
 export const STUCK_AFTER_CHECKS = 3;
 
 // Screens where a reload would lose work in progress: a timed exam, a
-// practice session, a focus timer, a scan, a battle.
-const BUSY = /^\/(practice|simulator|focus|scan|gauntlet|diagnostic|battle|review|arena|library\/quiz)(\/|$)/;
+// practice session, a focus timer, a scan, a battle, or an admin's import or edit.
+const BUSY = /^\/(admin|practice|simulator|focus|scan|gauntlet|diagnostic|battle|review|arena|library\/quiz)(\/|$)/;
 
 /** May the page reload now without costing the learner anything? */
 export function isSafeToReload(pathname = globalThis.location?.pathname || '/') {
-    return !BUSY.test(pathname);
+    return state.saving === 0 && !BUSY.test(pathname);
+}
+
+/** `request` (a save on its way) keeps the page from reloading until it settles. */
+export async function holdUpdateFor(request) {
+    state.saving += 1;
+    try {
+        return await request;
+    } finally {
+        state.saving -= 1;
+        if (deps.hidden()) applyUpdateIfSafe();
+    }
 }
 
 const state = {
     pending: false,
+    saving: 0,
     registration: null,
     bootAt: Date.now(),
     mismatches: 0,
@@ -149,7 +163,7 @@ export function startUpdateWatch({ registration, notify, ...overrides } = {}) {
 /** Test seam. */
 export function __resetAppUpdate(overrides = {}) {
     clearTimeout(state.timer);
-    Object.assign(state, { pending: false, registration: null, bootAt: overrides.bootAt ?? 0, mismatches: 0, timer: null });
+    Object.assign(state, { pending: false, saving: 0, registration: null, bootAt: overrides.bootAt ?? 0, mismatches: 0, timer: null });
     deps = {
         reload: () => {},
         notify: () => {},
