@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   __resetAppUpdate, isSafeToReload, onNewVersionReady, applyUpdateIfSafe, checkForUpdate, startUpdateWatch,
-  FRESH_LOAD_MS, STUCK_AFTER_CHECKS, APP_VERSION,
+  holdUpdateFor, FRESH_LOAD_MS, STUCK_AFTER_CHECKS, APP_VERSION,
 } from './appUpdate';
 
 let reload;
@@ -18,8 +18,8 @@ beforeEach(() => {
 });
 
 describe('isSafeToReload', () => {
-  it('never on an exam, practice, focus, scan or battle screen', () => {
-    for (const p of ['/practice', '/simulator', '/focus', '/scan/abc', '/gauntlet/3', '/diagnostic', '/battle/X1', '/library/quiz']) {
+  it('never on an exam, practice, focus, scan, battle or admin screen', () => {
+    for (const p of ['/admin', '/practice', '/simulator', '/focus', '/scan/abc', '/gauntlet/3', '/diagnostic', '/battle/X1', '/library/quiz']) {
       expect(isSafeToReload(p)).toBe(false);
     }
     for (const p of ['/', '/library', '/progress', '/exams', '/account']) expect(isSafeToReload(p)).toBe(true);
@@ -50,6 +50,18 @@ describe('a new version taking over', () => {
   it('applies while the app is in the background', () => {
     __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS * 10, hidden: () => true });
     onNewVersionReady();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  // 2026-12-27: a pack import's reply was lost to this reload.
+  it('waits for a save on its way, then applies in the background', async () => {
+    let settle;
+    __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS * 10, hidden: () => true });
+    const save = holdUpdateFor(new Promise((resolve) => { settle = resolve; }));
+    onNewVersionReady();
+    expect(reload).not.toHaveBeenCalled();
+    settle('saved');
+    expect(await save).toBe('saved');
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
