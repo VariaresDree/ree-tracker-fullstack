@@ -55,6 +55,26 @@ describe('importPack with questions that share a text', () => {
         expect(after).toEqual(before);
     });
 
+    // 2026-12-27: papers from different years ask the same thing in other words.
+    it('uses the bank question, or the pack\'s own, that asks an item in other words', async () => {
+        const amps = ['2 A', '4 A', '6 A', '8 A'].map((a) => `${a} ${RUN}`);
+        const item = (ref, stem) => ({ ...q(ref, amps[1]), options: amps, text: `${stem} ${RUN}` });
+        const words = (list) => ({ ...pack(), dryRun: true, questions: list, sets: [] });
+        const live = await prisma.question.create({ data: { subject: topic.subject, subtopic: topic.name, text: `What current flows in the coil at 12 V? ${RUN}`, options: [...amps].reverse(), answer: amps[1], difficulty: 2 } });
+        try {
+            const out = await importPack(words([
+                item(1, 'Find the current that flows in the coil at 12 V.'), // the bank's, reworded
+                item(2, 'What current flows in the coil at 24 V?'), // another number
+                item(3, 'Find the current flows in the coil at 24 V.'), // item 2, reworded
+            ]), UID);
+            expect(out).toMatchObject({ ok: true, preview: { questions: { total: 3, new: 1, reused: 1, repeats: 1 } } });
+            expect(out.warnings).toEqual([
+                `Item 1: the bank asks this in other words, so that question is used: "${live.text}"`,
+                `Item 3: item 2 asks this in other words, so that question is used: "What current flows in the coil at 24 V? ${RUN}"`,
+            ]);
+        } finally { await prisma.question.delete({ where: { id: live.id } }); }
+    });
+
     // Repeats merged since the pack was made (services/repeats.js): by its text or by its id, an item is the kept question.
     it('takes the question a merged copy was merged into', async () => {
         const exam = await prisma.assignedExam.findFirst({ where: { title: TITLE }, select: { questionIds: true } });

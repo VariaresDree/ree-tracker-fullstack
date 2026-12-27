@@ -10,8 +10,9 @@
 // title, unless the pack marks that set to replace it) refuses the whole pack,
 // with every problem listed. A question whose
 // text, choices and key are already live is reused, not copied, so importing
-// the same pack twice adds nothing twice; a repeat inside the pack points at
-// its first.
+// the same pack twice adds nothing twice; so is one the bank asks in other
+// words, with a warning that shows them (services/repeats.js). A repeat inside
+// the pack points at its first.
 
 'use strict';
 
@@ -27,6 +28,7 @@ const assignedExams = require('./assignedExams');
 const { placeFigures } = require('../utils/figures');
 const { saveFigures } = require('./figures');
 const { stemKey } = require('./questionImport');
+const { alreadyAsked } = require('./repeats');
 const { TX_OPTS } = require('../utils/txOpts');
 const { sectionForTitle, sectionKey, homeTopic, titlePrefix } = require('./examPlacement');
 
@@ -206,6 +208,12 @@ async function importPack(given, userId) {
         return liveKey.get(id)?.mergedInto || id;
     };
 
+    // What is left may still be in the bank, or earlier in the pack, in other
+    // words. An explanation pack is about the wording it names, so it skips this.
+    const unmatched = pack.updateExplanations || problems.length ? [] : [...byRef].filter(([, x]) => !x.named && x.answer && !liveFor(x));
+    const asked = await alreadyAsked(unmatched.map(([, x]) => ({ subject, text: x.q.text, options: x.q.options, answer: x.answer })));
+    const askedBy = new Map(unmatched.map(([ref], i) => [ref, asked[i]]));
+
     const firstOf = new Map(); // a new question's text, choices and key → its first item
     let reused = 0;
     let repeats = 0;
@@ -216,6 +224,14 @@ async function importPack(given, userId) {
         const itself = `${x.key}>${x.same}`;
         const first = firstOf.get(itself);
         if (first) { x.id = first.id; x.repeatOf = first.ref; repeats += 1; continue; }
+        const other = askedBy.get(ref);
+        const earlier = other?.index === undefined ? null : unmatched[other.index][0];
+        if (other?.id || earlier) {
+            const words = other.text.replace(/\s+/g, ' ');
+            warnings.push(`Item ${ref}: ${earlier ? `item ${earlier} asks` : 'the bank asks'} this in other words, so that question is used: "${words.length > 160 ? `${words.slice(0, 160)}…` : words}"`);
+            if (earlier) { x.id = byRef.get(earlier).id; x.repeatOf = earlier; repeats += 1; } else { x.id = other.id; reused += 1; }
+            continue;
+        }
         if (live.has(x.key)) warnings.push(`Item ${ref}: an older bank question has this text with different choices, so the pack's version is added as a new question.`);
         x.id = randomUUID();
         x.isNew = true;

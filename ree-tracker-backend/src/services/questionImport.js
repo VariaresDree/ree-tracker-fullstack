@@ -67,7 +67,7 @@ async function importQuestions(items, submittedBy) {
         if (taken.has(key)) {
             rejected.push({ index, reasons: ['duplicate'] });
         } else if (asked[i]) {
-            rejected.push({ index, reasons: ['reworded'], repeats: asked[i] });
+            rejected.push({ index, reasons: ['reworded'], repeats: asked[i].text });
         } else {
             taken.add(key);
             rows.push({
