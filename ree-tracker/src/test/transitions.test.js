@@ -6,7 +6,6 @@
 //   - .btn-press names the colours it eases: its bare `transition: transform`
 //     replaced transition-colors, so every button's hover colour snapped
 //   - the sidebar snaps to its width (animating width re-laid out the page)
-//   - motion/react components follow the reduced-motion setting
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,11 +56,5 @@ describe('transitions', () => {
     const aside = read('layouts/Sidebar.jsx').match(/<aside className=\{[^\n]*/)?.[0] ?? '';
     expect(aside).toMatch(/w-72/);
     expect(aside).not.toMatch(/transition-\[width\]|transition-all/);
-  });
-
-  it('motion/react components follow the reduced-motion setting', () => {
-    const users = files.filter((f) => /from 'motion\/react'/.test(fs.readFileSync(f, 'utf8')));
-    expect(users.length).toBeGreaterThan(0);
-    for (const f of users) expect(fs.readFileSync(f, 'utf8'), path.relative(SRC, f)).toMatch(/<MotionConfig reducedMotion="user">/);
   });
 });

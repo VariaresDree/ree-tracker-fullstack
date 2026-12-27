@@ -16,7 +16,7 @@ import { Fragment, Suspense, useEffect, useState } from 'react';
 import { lazy } from '../../utils/lazyWithRetry';
 import { Link, useNavigate } from 'react-router-dom';
 import { fetchReadinessHistory } from '../../services/dbQueries';
-import { Badge, Card, CardTitle, CardWatermark, Button, Grid, IconChip, Skeleton, ProgressIndicator, Sparkline } from '../../components/ui';
+import { ActionRow, Badge, Card, CardTitle, CardWatermark, Button, Grid, Skeleton, ProgressIndicator, Sparkline } from '../../components/ui';
 import { useForecast } from '../../hooks/useForecast';
 import { useSrsSummary } from '../../hooks/useSrsSummary';
 import { useCardReviewSummary } from '../../hooks/useCardReviewSummary';
@@ -244,17 +244,6 @@ function ActionButton({ action, navigate, primary = false, size = 'sm', classNam
   );
 }
 
-// The "Also today" rows: a light action each, so the hero's Start is the one button on
-// the page (2026-11-13). The whole row takes the tap; on a phone the action is its arrow,
-// since "Take a mock board" left the text a strip five lines deep.
-const ROW_ACTION = 'shrink-0 inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium text-[var(--accent-text)] group-hover:underline underline-offset-2 cursor-pointer after:absolute after:inset-0';
-function RowAction({ action, navigate }) {
-  const label = <><span className="max-sm:sr-only">{action.cta}</span> <ArrowRight size={16} strokeWidth={2} aria-hidden="true" /></>;
-  return action.to
-    ? <Link to={action.to} state={action.state} className={ROW_ACTION}>{label}</Link>
-    : <button type="button" className={ROW_ACTION} onClick={() => launchPractice(navigate, action.preset)}>{label}</button>;
-}
-
 function LeadCard({ action, navigate }) {
   return (
     <Card as="section" variant="hero" aria-labelledby="today-lead" className="h-full flex flex-col gap-3">
@@ -443,18 +432,12 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
       <div className="flex flex-col gap-2 not-has-[a,button,[data-holder]]:hidden">
         {!settled && underway && !easyStart && <Skeleton data-holder className="h-44" />}
         {settled && !firstStep && also.length > 0 && (
-          <Card as="section" padding="md" aria-labelledby="today-also" className="flex flex-col gap-1">
+          <Card as="section" padding="md" aria-labelledby="today-also" className="flex flex-col gap-3">
             <CardTitle id="today-also">Also today</CardTitle>
             <ol className="flex flex-col divide-y divide-border">
               {also.map((a) => (
-                <li key={a.key} className="group relative py-3 last:pb-0 flex items-center gap-3">
-                  <IconChip icon={LEAD_ICON[a.key] || Target} size="sm" tone="muted" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-textMain [overflow-wrap:anywhere]">{a.title}</p>
-                    <p className="text-xs text-muted2">{a.detail}</p>
-                  </div>
-                  <RowAction action={a} navigate={navigate} />
-                </li>
+                <ActionRow key={a.key} icon={LEAD_ICON[a.key] || Target} title={a.title} detail={a.detail} cta={a.cta}
+                  to={a.to} state={a.state} onClick={a.to ? undefined : () => launchPractice(navigate, a.preset)} />
               ))}
             </ol>
           </Card>

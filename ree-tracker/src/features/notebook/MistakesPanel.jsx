@@ -2,8 +2,9 @@
 //
 // Library › Notebook › Mistakes: every question you got wrong (not left
 // blank), newest first, built from your answers, so there's no list to keep
-// up. Each shows your answer beside the key, the solution and an AI
-// explanation, how many times you've missed it, and why: tag the cause, and
+// up. Each opens to your answer beside the key, the solution, an AI explanation and
+// why you missed it: tag the cause there, where you can tell (on every closed card it took
+// half the room, and two had been tagged in all, 2026-12-27), and
 // the top line says what most of your misses come down to. A mistake reads
 // Fixed once you answer it right again, or you mark it fixed; missing it again
 // reopens it. "Practise N mistakes" runs the ones on screen as a Practice
@@ -55,13 +56,14 @@ function MistakeCard({ item, expanded, onToggle, onTag, isOnline, ai }) {
   const resolved = isMarkedFixed(item);
 
   return (
-    <Card as="li" padding="md" className="flex flex-col gap-4">
+    <Card as="li" padding="md" className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap gap-2 items-center text-xs text-muted2 min-w-0">
           <Badge tone="signal">{toDisplaySubject(item.subject) || 'General'}</Badge>
           {item.topic && <span className="truncate max-w-[14rem]">{item.topic}</span>}
           <span className="tabular-nums">Missed {item.timesWrong === 1 ? 'once' : `${item.timesWrong} times`} · last {shortDate(item.lastWrongAt)}</span>
           {item.fixed && <Badge tone="success">Fixed</Badge>}
+          {item.cause && <Badge tone="neutral">{MISTAKE_CAUSE_LABELS[item.cause]}</Badge>}
         </div>
         <NoteButton type="question" targetId={item.questionId} target={questionTarget(question)} className="shrink-0" />
       </div>
@@ -94,17 +96,17 @@ function MistakeCard({ item, expanded, onToggle, onTag, isOnline, ai }) {
             aiLoading={ai.isLoading(question)}
             onExplain={(force) => ai.explain(question, { force })}
             showAnswer
+            defaultOpen
           />
+          <CauseChips value={item.cause} suggested={item.suggestedCause} disabled={busy} onChange={(cause) => tag({ cause, resolved })} />
           <TopicCardsLink topic={item.topic} subject={item.subject} />
           <NoteView type="question" targetId={item.questionId} target={questionTarget(question)} />
         </div>
       )}
 
-      <CauseChips value={item.cause} suggested={item.suggestedCause} disabled={busy} onChange={(cause) => tag({ cause, resolved })} />
-
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" aria-expanded={expanded} onClick={() => onToggle(item.questionId)}>
-          {expanded ? 'Hide answer' : 'Show answer and solution'}
+          {expanded ? 'Hide answer' : 'Show answer'}
         </Button>
         {!item.fixed ? (
           <Button size="sm" variant="ghost" tone="success" disabled={busy} onClick={() => tag({ cause: item.cause, resolved: true })}>
@@ -140,6 +142,7 @@ export default function MistakesPanel({ currentUser, isOnline }) {
   const shown = useMemo(() => bySubject
     .filter((i) => (show === 'all' ? true : show === 'fixed' ? i.fixed : !i.fixed))
     .filter((i) => (cause === 'all' ? true : cause === UNTAGGED ? !i.cause : i.cause === cause)), [bySubject, show, cause]);
+  const tagged = all.some((i) => i.cause);
   const summary = useMemo(() => causeSummary(all.filter((i) => !i.fixed)), [all]);
   const reset = (fn) => (v) => { fn(v); setLimit(PAGE); };
   const practiseCount = Math.min(shown.length, PRACTICE_MAX);
@@ -181,9 +184,30 @@ export default function MistakesPanel({ currentUser, isOnline }) {
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted2">
           {counts.open} open · {counts.fixed} fixed{truncated ? ' (your newest 300)' : ''}.
-          {' '}A mistake turns Fixed when you answer it right again, or when you mark it fixed yourself.
+          {' '}One is fixed once you answer it right again, or mark it yourself.
         </p>
         {summary && <p className="text-sm text-textMain">{summary}</p>}
+      </div>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Button
+          className="w-full sm:w-auto whitespace-nowrap"
+          onClick={() => launchPractice(navigate, itemsPreset(shown.slice(0, PRACTICE_MAX).map(reviewItemToQuestion)))}
+          disabled={shown.length === 0}
+          title={shown.length > PRACTICE_MAX ? `The first ${PRACTICE_MAX} of the ${shown.length} on screen` : undefined}
+        >
+          <Play size={14} strokeWidth={2} aria-hidden="true" /> Practise {practiseCount} {practiseCount === 1 ? 'mistake' : 'mistakes'}
+        </Button>
+        <Button
+          variant="secondary"
+          className="w-full sm:w-auto whitespace-nowrap"
+          onClick={() => navigate('/simulator', {
+            state: retakeState({ ownerUid: currentUser?.uid, sourceSessionId: null, items: openShown.slice(0, MOCK_MAX), kind: 'mistakes' }),
+          })}
+          disabled={openShown.length === 0 || !currentUser?.uid}
+          title={openShown.length > MOCK_MAX ? `The first ${MOCK_MAX} of the ${openShown.length} open on screen` : 'Open mistakes on screen, timed at board pace'}
+        >
+          <Timer size={14} strokeWidth={2} aria-hidden="true" /> Mistakes mock (timed)
+        </Button>
       </div>
       <CauseTrend items={all} />
 
@@ -207,34 +231,18 @@ export default function MistakesPanel({ currentUser, isOnline }) {
           label="Subject"
           value={subject}
           onChange={reset(setSubject)}
-          options={[{ value: 'all', label: 'All subjects' }, ...SUBJECTS.map((s) => ({ value: s, label: toDisplaySubject(s) }))]}
+          options={[{ value: 'all', label: 'All' }, ...SUBJECTS.map((s) => ({ value: s, label: toDisplaySubject(s) }))]}
         />
-        <FormField label="Cause" className="w-full sm:w-48">
-          <Select value={cause} onChange={(e) => reset(setCause)(e.target.value)}>
-            <option value="all">Any cause</option>
-            {MISTAKE_CAUSES.map((c) => <option key={c} value={c}>{MISTAKE_CAUSE_LABELS[c]}</option>)}
-            <option value={UNTAGGED}>Not tagged yet</option>
-          </Select>
-        </FormField>
-        <Button
-          className="w-full sm:w-auto sm:ml-auto whitespace-nowrap"
-          onClick={() => launchPractice(navigate, itemsPreset(shown.slice(0, PRACTICE_MAX).map(reviewItemToQuestion)))}
-          disabled={shown.length === 0}
-          title={shown.length > PRACTICE_MAX ? `The first ${PRACTICE_MAX} of the ${shown.length} on screen` : undefined}
-        >
-          <Play size={14} strokeWidth={2} aria-hidden="true" /> Practise {practiseCount} {practiseCount === 1 ? 'mistake' : 'mistakes'}
-        </Button>
-        <Button
-          variant="secondary"
-          className="w-full sm:w-auto whitespace-nowrap"
-          onClick={() => navigate('/simulator', {
-            state: retakeState({ ownerUid: currentUser?.uid, sourceSessionId: null, items: openShown.slice(0, MOCK_MAX), kind: 'mistakes' }),
-          })}
-          disabled={openShown.length === 0 || !currentUser?.uid}
-          title={openShown.length > MOCK_MAX ? `The first ${MOCK_MAX} of the ${openShown.length} open on screen` : 'Open mistakes on screen, timed at board pace'}
-        >
-          <Timer size={14} strokeWidth={2} aria-hidden="true" /> Mistakes mock (timed)
-        </Button>
+        {/* Something to sort by only once a cause has been tagged. */}
+        {tagged && (
+          <FormField label="Cause" className="w-full sm:w-48">
+            <Select value={cause} onChange={(e) => reset(setCause)(e.target.value)}>
+              <option value="all">Any cause</option>
+              {MISTAKE_CAUSES.map((c) => <option key={c} value={c}>{MISTAKE_CAUSE_LABELS[c]}</option>)}
+              <option value={UNTAGGED}>Not tagged yet</option>
+            </Select>
+          </FormField>
+        )}
       </div>
 
       {shown.length === 0 ? (

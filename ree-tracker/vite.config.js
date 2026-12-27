@@ -177,16 +177,6 @@ export default defineConfig(async ({ mode, command }) => {
           // entry contained `from"./pdf-export-*.js"`; without it the chunk
           // leaves the preload list entirely and splits into two async chunks
           // fetched only when a user actually exports.
-          // NO manual chunk for motion, for the same reason — and this one only
-          // became visible once `latex` was removed. With `latex` named, motion
-          // was reached dynamically; without it, rolldown re-grouped and the
-          // `motion` rule promoted 128 kB into a STATIC entry import, silently
-          // eating a third of the win above.
-          //
-          // motion/react has exactly two importers, PrescriptionPanel and
-          // TrajectoryCard, both reached only through the lazy Dashboard. So it
-          // is lazy-only code and must not be named. Unnamed, it folds into
-          // Dashboard-*.js, its single consumer path, with no duplication.
           return undefined;
         },
       },

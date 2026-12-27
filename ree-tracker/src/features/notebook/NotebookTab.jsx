@@ -10,7 +10,7 @@ import MistakesPanel from './MistakesPanel';
 import NotesPanel from './NotesPanel';
 
 const VIEWS = [
-  { value: 'mistakes', label: 'Mistakes', about: 'What you got wrong, with solutions. Tag why, then practise the ones still open.' },
+  { value: 'mistakes', label: 'Mistakes', about: 'What you got wrong, with solutions. Practise the ones still open.' },
   { value: 'notes', label: 'My notes', about: 'Your own notes on questions and formula cards, newest first.' },
   { value: 'reports', label: 'Reports', about: 'Questions you reported with Report a problem, and what was done about each.' },
 ];

@@ -9,13 +9,14 @@
 // Every row ends in an action. The per-exam blind spots and slow items already
 // existed on the results screen; nothing tracked them across sessions.
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, Grid, Panel } from '../../components/ui';
+import { ActionRow, Button, Card, EmptyState, Grid, Panel } from '../../components/ui';
 import { ArrowRight, Crosshair } from '../../components/ui/icons';
 import { drillPreset, launchPractice } from '../active-recall/presets';
 import { BLIND_SPOT_MIN_ATTEMPTS, toDisplaySubject, TIME_SINK_MS } from '@ree/shared';
 import { formatDuration as fmtSecs } from '../../utils/time';
 import SmartText from '../../components/SmartText';
 
+const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 export default function WeakSignalsPanel({ data }) {
   const navigate = useNavigate();
@@ -45,22 +46,20 @@ export default function WeakSignalsPanel({ data }) {
         {blindSpots.length === 0 ? (
           <p className="text-sm text-muted2">
             {recent.length > 0
-              ? `No topic has enough of these yet. One is listed after ${BLIND_SPOT_MIN_ATTEMPTS} confident misses, once they’re a regular part of its answers. Your latest ones are below.`
+              ? `No topic has enough of these yet. One is listed after ${BLIND_SPOT_MIN_ATTEMPTS} confident misses, once they’re a regular part of its answers. Your latest ones are listed too.`
               : 'None — your confident answers are holding up.'}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-border">
             {blindSpots.map((b) => (
-              <li key={`${b.subject}:${b.topic}`} className="flex items-center gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-textMain [overflow-wrap:anywhere]">{b.topic}</p>
-                  <p className="text-xs text-muted2 tabular-nums">
-                    {toDisplaySubject(b.subject)} · {b.confidentMisses} confident misses of {b.attempts} answers ({Math.round(b.rate * 100)}%)
-                  </p>
-                </div>
-                {/* Quiet: the page's one filled button is the drill at its top (WeakSpotFixes). */}
-                <Button size="sm" variant="secondary" onClick={() => drill(b, 'blind-spot')}>Fix this</Button>
-              </li>
+              <ActionRow
+                key={`${b.subject}:${b.topic}`}
+                title={b.topic}
+                detail={`${toDisplaySubject(b.subject)} · ${b.confidentMisses} confident misses in ${b.attempts} (${Math.round(b.rate * 100)}%)`}
+                cta="Fix this"
+                label={`Fix this: ${b.topic}`}
+                onClick={() => drill(b, 'blind-spot')}
+              />
             ))}
           </ul>
         )}
@@ -69,11 +68,9 @@ export default function WeakSignalsPanel({ data }) {
         </Link>
       </Panel>
 
+      {timeSinks.length > 0 && (
       <Panel eyebrow="Over the board’s pace" title="Time sinks" bodyClassName="flex flex-col gap-3">
           <p className="text-xs text-muted2">Topics whose median answer runs past the {Math.round(TIME_SINK_MS / 60000)}-minute board pace.</p>
-        {timeSinks.length === 0 ? (
-          <p className="text-sm text-muted2">None — you&apos;re inside the board pace everywhere.</p>
-        ) : (
           <ul className="flex flex-col gap-2">
             {timeSinks.map((t) => (
               <li key={`${t.subject}:${t.topic}`} className="flex flex-wrap items-center gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border">
@@ -90,31 +87,24 @@ export default function WeakSignalsPanel({ data }) {
               </li>
             ))}
           </ul>
-        )}
       </Panel>
-      </Grid>
+      )}
 
       {recent.length > 0 && (
-        <Panel eyebrow="Latest" title="Recently answered confidently wrong" bodyClassName="flex flex-col gap-3">
-          <ul className="flex flex-col gap-2">
-            {/* The question renders its maths (it printed the raw "$\\frac{…}$"),
-                and each row ends in an action like the cards above. */}
+        <Panel eyebrow="Latest" title="Recently answered confidently wrong" className={timeSinks.length > 0 ? '@2xl:col-span-2' : undefined}>
+          <ul className="flex flex-col divide-y divide-border">
+            {/* The question renders its maths (it printed the raw "$\\frac{…}$"). */}
             {recent.map((m) => (
-              <li key={m.questionId} className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border">
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted2">{toDisplaySubject(m.subject)}{m.subtopic ? ` · ${m.subtopic}` : ''} · {new Date(m.answeredAt).toLocaleDateString()}</p>
-                  <div className="text-sm text-textMain line-clamp-3"><SmartText text={m.text} /></div>
-                </div>
-                {m.subtopic && (
-                  <Button size="sm" variant="ghost" onClick={() => drill({ topic: m.subtopic, subject: m.subject }, 'blind-spot')} aria-label={`Drill ${m.subtopic}`}>
-                    Drill
-                  </Button>
-                )}
-              </li>
+              <ActionRow key={m.questionId} cta="Drill" label={`Drill ${m.subtopic || toDisplaySubject(m.subject)}`} onClick={() => drill({ topic: m.subtopic, subject: m.subject }, 'blind-spot')}>
+                <div className="text-sm text-textMain line-clamp-2"><SmartText text={m.text} /></div>
+                <p className="mt-0.5 text-xs text-muted2">{toDisplaySubject(m.subject)}{m.subtopic ? ` · ${m.subtopic}` : ''} · {shortDate(m.answeredAt)}</p>
+              </ActionRow>
             ))}
           </ul>
         </Panel>
       )}
+      </Grid>
+      {timeSinks.length === 0 && <p className="text-sm text-muted2">No time sinks: every topic is inside the board’s {Math.round(TIME_SINK_MS / 60000)}-minute pace.</p>}
     </div>
   );
 }

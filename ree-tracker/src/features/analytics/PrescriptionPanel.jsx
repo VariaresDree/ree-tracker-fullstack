@@ -1,14 +1,7 @@
-import { MotionConfig, motion } from 'motion/react';
-import { Card, CardHeader, CardEyebrow, CardTitle, CardBody, Badge, Button, Skeleton } from '../../components/ui';
-import { ArrowRight } from '../../components/ui/icons';
+import { Card, CardHeader, CardEyebrow, CardTitle, CardBody, ActionRow, Button, Skeleton } from '../../components/ui';
+import { BookOpen, Crosshair, Layers, RotateCcw, Target } from '../../components/ui/icons';
 import { useForecast } from '../../hooks/useForecast';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-
-const rowEnter = (i) => ({
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.3, delay: 0.05 + i * 0.06, ease: [0.16, 1, 0.3, 1] },
-});
 
 // Prescription panel — concrete next 3 actions derived from the forecast
 // (engine/forecast buildPrescription). Types, in the order the engine ranks
@@ -22,22 +15,13 @@ const rowEnter = (i) => ({
 const ABOUT_PRESCRIPTION =
   'Three next steps targeting your weakest topics.';
 
-const ACTION_LABELS = {
-  BLIND_SPOT: 'Blind spot',
-  DRILL: 'Targeted drill',
-  SRS_DUE: 'Spaced review',
-  FORMULA_CARDS: 'Formula cards',
-  READ: 'Read source',
-  SRS_REVIEW: 'Spaced review',
-};
-
-const ACTION_TONES = {
-  BLIND_SPOT: 'danger',
-  DRILL: 'velocity',
-  SRS_DUE: 'success',
-  FORMULA_CARDS: 'amber',
-  READ: 'signal',
-  SRS_REVIEW: 'success',
+const ACTIONS = {
+  BLIND_SPOT: { label: 'Blind spot', icon: Crosshair, tone: 'danger' },
+  DRILL: { label: 'Targeted drill', icon: Target, tone: 'accent' },
+  SRS_DUE: { label: 'Spaced review', icon: RotateCcw, tone: 'success' },
+  FORMULA_CARDS: { label: 'Formula cards', icon: Layers, tone: 'amber' },
+  READ: { label: 'Read source', icon: BookOpen, tone: 'signal' },
+  SRS_REVIEW: { label: 'Spaced review', icon: RotateCcw, tone: 'success' },
 };
 
 export function PrescriptionPanel({ onAction }) {
@@ -88,54 +72,30 @@ export function PrescriptionPanel({ onAction }) {
   }
 
   const actions = snapshot?.recommendedActions ?? [];
-  const weak = snapshot?.weakTopics ?? [];
 
   return (
-    <MotionConfig reducedMotion="user">
-      <Card elevated>
-        <CardHeader>
-          <div>
-            <CardEyebrow>Recommended fixes</CardEyebrow>
-            <CardTitle>Three actions to close your widest gaps</CardTitle>
-          </div>
-          {weak[0] && <Badge tone="danger">Weak: {weak[0].topic}</Badge>}
-        </CardHeader>
-
-        <CardBody className="space-y-3">
-          {actions.length === 0 ? (
-            <p className="text-muted2 text-sm">
-              {ABOUT_PRESCRIPTION} Answer a few questions and they appear here.
-            </p>
-          ) : (
-            actions.map((a, i) => (
-              <motion.div key={i} {...rowEnter(i)}>
-                <PrescriptionRow action={a} onAction={onAction} />
-              </motion.div>
-            ))
-          )}
-        </CardBody>
-      </Card>
-    </MotionConfig>
-  );
-}
-
-function PrescriptionRow({ action, onAction }) {
-  const label = ACTION_LABELS[action.type] || action.type;
-  const tone = ACTION_TONES[action.type] || 'neutral';
-  const topic = action.payload?.topic ?? (action.type === 'SRS_DUE' ? 'Review queue' : '—');
-  return (
-    <div className="flex items-center justify-between gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border hover:bg-surface3 transition-colors">
-      <div className="min-w-0 flex-1">
-        {/* One above the other on a phone: side by side, the label broke in two and the topic was cut off. */}
-        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-          <Badge tone={tone} className="shrink-0 whitespace-nowrap">{label}</Badge>
-          <span className="min-w-0 text-textMain text-sm font-medium [overflow-wrap:anywhere]">{topic}</span>
+    <Card elevated>
+      <CardHeader>
+        <div>
+          <CardEyebrow>Recommended fixes</CardEyebrow>
+          <CardTitle>Three actions to close your widest gaps</CardTitle>
         </div>
-        <p className="text-muted2 text-xs mt-1">{action.reason}</p>
-      </div>
-      <Button size="sm" variant="ghost" onClick={() => onAction?.(action)}>
-        Start <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-      </Button>
-    </div>
+      </CardHeader>
+      <CardBody>
+        {actions.length === 0 ? (
+          <p className="text-muted2 text-sm">
+            {ABOUT_PRESCRIPTION} Answer a few questions and they appear here.
+          </p>
+        ) : (
+          <ol className="flex flex-col divide-y divide-border">
+            {actions.map((a, i) => {
+              const { label, icon, tone } = ACTIONS[a.type] || { label: a.type, icon: Target };
+              const topic = a.payload?.topic ?? (a.type === 'SRS_DUE' ? 'Review queue' : '—');
+              return <ActionRow key={i} icon={icon} tone={tone} title={topic} detail={`${label}: ${a.reason}`} cta="Start" label={`Start: ${topic}`} onClick={() => onAction?.(a)} />;
+            })}
+          </ol>
+        )}
+      </CardBody>
+    </Card>
   );
 }

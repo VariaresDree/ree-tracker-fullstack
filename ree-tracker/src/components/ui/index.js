@@ -23,6 +23,7 @@ export { Disclosure } from './Disclosure';
 export { StickyToolbar } from './StickyToolbar';
 export { QuestionSurface } from './QuestionSurface';
 export { IconChip } from './IconChip';
+export { ActionRow } from './ActionRow';
 export { ProgressIndicator } from './ProgressIndicator';
 export { Ring } from './Ring';
 export { Sparkline } from './Sparkline';
