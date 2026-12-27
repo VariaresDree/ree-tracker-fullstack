@@ -37,6 +37,7 @@ import { forecastPlan, NEW_LEARNER_MAX } from '../exams/startingPlan';
 const FirstRunTour = lazy(() => import('../onboarding/FirstRunTour'));
 const EarnedCard = lazy(() => import('../achievements/EarnedCard'));
 const TodayNight = lazy(() => import('../battle-nights/TodayNight'));
+const TodayFive = lazy(() => import('../daily-five/TodayFive'));
 
 const withSource = (plan, source) => (plan ? { ...plan, source } : null);
 import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, neglectedSubject, readinessTrend } from './todayActions';
@@ -417,11 +418,13 @@ export default function TodayPanel({ stats, readiness, readinessSettled = false,
   const earned = settled && underway && !nightOn && <Suspense key="earned" fallback={null}><EarnedCard /></Suspense>;
   // Back after a gap, nothing stands above the easy start.
   const easyStart = actions.some((a) => a.key === 'easy');
+  // The class's five for the day. Not beside an easy start: that is five questions too.
+  const five = settled && underway && !nightOn && !easyStart && <Suspense key="five" fallback={null}><TodayFive /></Suspense>;
   const order = easyStart ? [leadCard, prompts, tour] : underway ? [prompts, leadCard, tour] : [prompts, tour, leadCard];
 
   return (
     <section aria-label="Today" className="flex flex-col gap-6">
-      {[nightOn && night, ...order.flatMap((el) => (el === leadCard ? [el, dateCheck, !nightOn && night, earned] : [el]))]}
+      {[nightOn && night, ...order.flatMap((el) => (el === leadCard ? [el, dateCheck, !nightOn && night, five, earned] : [el]))]}
 
       <RematchInvites />
 

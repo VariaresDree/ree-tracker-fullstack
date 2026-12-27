@@ -168,7 +168,7 @@ export const useReviewSession = (currentUser, isOnline) => {
         // A preset's own question list (itemsPreset) never lands in the form
         // config: it would ride along into every later session.
         // eslint-disable-next-line no-unused-vars
-        const { items: _presetItems, keepOrder: _keepOrder, ...cfg } = overrides ? { ...config, ...overrides } : config;
+        const { items: _presetItems, keepOrder: _keepOrder, daily: _daily, ...cfg } = overrides ? { ...config, ...overrides } : config;
         // A drill's target comes ONLY from the launching preset (a Today
         // action, a heatmap tile). Read from `cfg` it would survive into the
         // next untargeted weak-spot drill, since overrides are merged into the
@@ -362,7 +362,7 @@ export const useReviewSession = (currentUser, isOnline) => {
                 ? { ...cfg, drillTopicId: target.drillTopicId ?? null, drillTopic: target.drillTopic ?? null, drillSubject: target.drillSubject ?? null, drillMode: target.drillMode ?? null }
                 : cfg.source === 'items'
                     // "Practise again" repeats the same set.
-                    ? { ...cfg, items: freshData, ...(target.keepOrder ? { keepOrder: true } : {}) }
+                    ? { ...cfg, items: freshData, ...(target.keepOrder ? { keepOrder: true } : {}), ...(target.daily ? { daily: true } : {}) }
                     : cfg.source === 'today-loop'
                         // Again repeats the same questions, without the formula
                         // cards: each was rated here already, and rating it again
