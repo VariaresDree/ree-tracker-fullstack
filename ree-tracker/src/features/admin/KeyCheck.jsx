@@ -13,6 +13,9 @@
 // shown. "Keep one" merges the copy into the one that stays (server
 // services/repeats.js); one button merges every copy with the same words in the
 // same order. The rest name the words that differ, so a page is a quick read.
+//
+// Two keys (2026-12-28): one question in the bank twice, and the copies disagree.
+// Both keys and explanations show; the one tapped becomes the key of both.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, EmptyState, SegmentedControl, Skeleton, StatusPill, StickyToolbar } from '../../components/ui';
@@ -40,10 +43,12 @@ const mergeExact = () => apiRequest('/api/questions/key-checks/merge-exact', 'PO
 });
 
 const REPEAT = 'repeats-another';
+const TWO_KEYS = 'two-answers';
 const isRepeat = (item) => item.reason === REPEAT;
 const KEY_REASONS = ['explanation-names-other', 'learners-chose-other'];
 const KINDS = [
   { value: 'explanation-names-other', label: 'Explanation disagrees' },
+  { value: TWO_KEYS, label: 'Two keys' },
   { value: 'explanation-doubts', label: 'Explanation in doubt' },
   { value: 'learners-chose-other', label: 'Learners disagree' },
   { value: 'duplicate-options', label: 'Same options' },
@@ -61,6 +66,7 @@ const mergedLine = (res) => `${plural(res.settled ?? res.closed ?? 1, 'copy', 'c
 function headline(item) {
   const d = item.detail || {};
   if (item.reason === 'explanation-names-other') return { tone: 'danger', text: 'Its explanation works out another option' };
+  if (item.reason === TWO_KEYS) return { tone: 'danger', text: 'In the bank twice, with two different keys' };
   if (item.reason === 'explanation-doubts') return { tone: 'danger', text: 'Its explanation says the numbers or choices don’t fit' };
   if (item.reason === 'learners-chose-other') return { tone: 'amber', text: `${n(d.chose)} of ${n(d.learners)} learners chose another option` };
   if (isRepeat(item)) return { tone: 'neutral', text: d.exact ? 'The same question twice' : 'The same question, reworded' };
@@ -71,13 +77,17 @@ function headline(item) {
 const usesExplanation = (item) => item.reason === 'explanation-names-other' && item.question.options.includes(item.detail?.option);
 
 function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
-  const { question: q, detail, reason, picks = [] } = item;
+  const { question: q, detail, reason, picks = [], other } = item;
+  const twoKeys = reason === TWO_KEYS;
   const twins = reason === 'duplicate-options' && Array.isArray(detail?.options) ? detail.options : [];
   const [confirmRemove, setConfirmRemove] = useState(false);
   const named = reason === 'explanation-names-other' ? detail?.option : null;
   const crowd = reason === 'learners-chose-other' ? detail?.option : null;
   const learnersOn = (o) => picks.find((p) => p.option === o)?.learners || 0;
   const head = headline(item);
+  // Its own key first, then the other copy's.
+  const keys = twoKeys && other ? [q.answer, other.option] : [];
+  const explanations = [[twoKeys ? 'This copy’s explanation' : 'Whole explanation', q.fixedExplanation], ['The other copy’s explanation', other?.fixedExplanation]].filter(([, text]) => text);
   const namedIndex = named ? q.options.indexOf(named) : -1;
   return (
     <li>
@@ -92,11 +102,19 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
           </div>
         </div>
         <div className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0"><LatexRenderer content={q.text} /></div>
+        {twoKeys && (
+          <div className="min-w-0">
+            <p className="text-eyebrow text-muted2 mb-0.5">The other copy</p>
+            <div className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0">
+              {other ? <LatexRenderer content={other.text} /> : 'The other copy has changed or left the bank. Check the bank again.'}
+            </div>
+          </div>
+        )}
         <ol className="flex flex-col gap-1 text-xs min-w-0" aria-label="Options">
           {q.options.map((o, i) => {
             const isKey = o === q.answer;
             const twin = twins.includes(i) ? twins.find((j) => j !== i) : null;
-            const flagged = o === named || o === crowd || twin != null;
+            const flagged = o === named || o === crowd || twin != null || keys.includes(o);
             return (
               <li key={i} className={`flex flex-wrap items-center gap-2 min-w-0 rounded-[var(--radius-sm)] px-1.5 py-1 ${isKey ? 'font-semibold text-textMain' : 'text-muted2'}`}
                 style={flagged ? { background: 'color-mix(in srgb, var(--color-reeAmber) 14%, transparent)' } : undefined}>
@@ -104,6 +122,7 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
                 <span className="min-w-0 flex-1 math-scroll-mobile"><LatexRenderer inline content={o} /></span>
                 {isKey && <Badge tone="success" className="shrink-0"><Check size={12} strokeWidth={2.5} aria-hidden="true" /> Key</Badge>}
                 {o === named && <Badge tone="signal" className="shrink-0">Explanation’s answer</Badge>}
+                {keys[1] === o && <Badge tone="signal" className="shrink-0">The other copy’s key</Badge>}
                 {twin != null && <Badge tone="amber" className="shrink-0">Same as {letter(twin)}</Badge>}
                 {learnersOn(o) > 0 && <span className="shrink-0 tabular-nums">{plural(learnersOn(o), 'learner')}</span>}
               </li>
@@ -122,20 +141,24 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             <span className="text-sm text-textMain break-words">“…{detail.line}…”</span>
           </p>
         )}
-        {q.fixedExplanation && (
-          <details className="text-xs text-muted2">
-            <summary className="cursor-pointer font-medium text-textMain">Whole explanation</summary>
-            <div className="mt-2 leading-relaxed min-w-0"><ExplanationBody text={q.fixedExplanation} /></div>
+        {explanations.map(([label, text]) => (
+          <details key={label} className="text-xs text-muted2">
+            <summary className="cursor-pointer font-medium text-textMain">{label}</summary>
+            <div className="mt-2 leading-relaxed min-w-0"><ExplanationBody text={text} /></div>
           </details>
-        )}
+        ))}
         <div className="flex flex-wrap gap-2">
           {named && namedIndex >= 0 && (
             <Button size="sm" onClick={() => onSettle(item, { action: 'use-option', answer: named }, `Key changed to ${letter(namedIndex)}.`)} disabled={busy} loading={busy}>
               Make {letter(namedIndex)} the key
             </Button>
           )}
+          {keys.map((k) => {
+            const at = letter(q.options.indexOf(k));
+            return <Button key={k} size="sm" onClick={() => onSettle(item, { action: 'use-option', answer: k }, `Both copies now have ${at} as the key.`)} disabled={busy} loading={busy}>{at} is right</Button>;
+          })}
           <Button size="sm" variant="secondary" onClick={() => onSettle(item, { action: 'keep' }, 'Kept. It won’t come back unless the question changes.')} disabled={busy}>
-            {reason === 'duplicate-options' ? 'They differ' : reason === 'explanation-doubts' ? 'It’s fine' : 'Key is right'}
+            {twoKeys || reason === 'duplicate-options' ? 'They differ' : reason === 'explanation-doubts' ? 'It’s fine' : 'Key is right'}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => onEdit(item)} disabled={busy}><Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Edit</Button>
           {confirmRemove ? (
@@ -322,7 +345,7 @@ export default function KeyCheck() {
           <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--accent-danger)' }} /> Questions to check
         </h3>
         <p className="text-xs text-muted2">
-          Signs that a key is wrong: the question’s own explanation works out another option, or admits that the numbers or choices don’t fit, or most of the learners who answered it chose another; and options that read the same. It also finds the same question in the bank twice: keep one, and it takes the other’s place in assigned exams, bookmarks and reviews. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right”, “It’s fine” and “They differ” hold until the question changes.
+          Signs that a key is wrong: the question’s own explanation works out another option, or admits that the numbers or choices don’t fit, or most of the learners who answered it chose another, or a copy of it has another key; and options that read the same. It also finds the same question in the bank twice: keep one, and it takes the other’s place in assigned exams, bookmarks and reviews. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right”, “It’s fine” and “They differ” hold until the question changes.
         </p>
       </header>
 

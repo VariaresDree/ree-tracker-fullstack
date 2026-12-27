@@ -35,6 +35,7 @@ const isPage = (strings) => strings.join('').includes('md5(');
 let existing;
 beforeEach(() => {
     vi.spyOn(repeats, 'findSpares').mockResolvedValue([]);
+    vi.spyOn(repeats, 'findTwoAnswers').mockResolvedValue([]);
     verifyIdToken.mockImplementation(async (token) => ({ uid: token, email: `${token}@example.com` }));
     vi.spyOn(prisma.user, 'upsert').mockImplementation(async ({ where }) => ({ id: where.id }));
     vi.spyOn(prisma.user, 'findUnique').mockImplementation(async ({ where }) => ({ role: where.id === ADMIN ? 'ADMIN' : 'USER' }));
@@ -119,6 +120,50 @@ describe('repeated questions', () => {
         const keepOf = new Map([['b', 'k'], ['d', 'k']]);
         expect(repeats.mergedIds(['a', 'b', 'c', 'd'], keepOf)).toEqual(['a', 'k', 'c']);
         expect(repeats.mergedIds(['k', 'a', 'b'], keepOf)).toEqual(['k', 'a']);
+    });
+});
+
+describe('one question with two keys', () => {
+    const [here, there] = [
+        { id: 'q1', text: 'Ideal transformers do NOT have', options: ['No leakage', '$no$ saturation', 'zero reactance'], answer: '$no$ saturation', fixedExplanation: 'Here.', isFlagged: false },
+        { id: 'q2', text: 'Ideal transformers do not have', options: ['zero reactance.', 'no saturation', 'no loss'], answer: 'zero reactance.', fixedExplanation: 'There.', isFlagged: false },
+    ];
+    let replace;
+    beforeEach(() => {
+        vi.spyOn(prisma.questionCheck, 'findUnique').mockResolvedValue({ id: 'c1', reason: 'two-answers', detail: { other: 'q2' }, resolvedAt: null, question: here });
+        vi.spyOn(prisma.question, 'findUnique').mockResolvedValue(there);
+        replace = vi.spyOn(questionReplace, 'replaceQuestions').mockResolvedValue({ applied: [{ regraded: 2 }], skipped: [] });
+    });
+
+    it('is kept with the other copy, and stays settled until either changes', async () => {
+        repeats.findTwoAnswers.mockResolvedValue([{ id: 'q4', other: 'q2' }]);
+        await keyCheck.scanBank();
+        const made = prisma.questionCheck.createMany.mock.calls[0][0].data.find((m) => m.reason === 'two-answers');
+        expect(made).toMatchObject({ questionId: 'q4', detail: { other: 'q2' }, contentHash: 'h4:q2:h2' });
+        existing = [{ id: 'c4', questionId: 'q4', reason: 'two-answers', contentHash: 'h4:q2:h2', resolvedAt: null }];
+        await keyCheck.scanBank();
+        expect(prisma.questionCheck.update).not.toHaveBeenCalled();
+    });
+
+    it('its own key is right: the other copy takes that key and the explanation that goes with it', async () => {
+        expect(await keyCheck.resolveCheck('c1', { action: 'use-option', answer: '$no$ saturation' }, ADMIN)).toMatchObject({ status: 200, regraded: 2 });
+        expect(replace.mock.calls[0][0][0]).toMatchObject({ id: 'q2', text: there.text, answer: 'no saturation', fixedExplanation: 'Here.', confirmKeyChange: true });
+        // The question whose key was right keeps its other findings.
+        expect(prisma.questionCheck.updateMany.mock.calls[0][0].where).toEqual({ questionId: 'q1', resolvedAt: null, reason: { in: ['two-answers'] } });
+    });
+
+    it('the other key is right: this copy is the one that changes', async () => {
+        await keyCheck.resolveCheck('c1', { action: 'use-option', answer: 'zero reactance' }, ADMIN);
+        expect(replace.mock.calls[0][0][0]).toMatchObject({ id: 'q1', answer: 'zero reactance', fixedExplanation: 'There.' });
+    });
+
+    it('changes nothing for a third choice, or once the two have changed', async () => {
+        expect(await keyCheck.resolveCheck('c1', { action: 'use-option', answer: 'No leakage' }, ADMIN)).toMatchObject({ status: 400 });
+        prisma.question.findUnique.mockResolvedValue({ ...there, answer: 'no saturation' });
+        expect(await keyCheck.resolveCheck('c1', { action: 'use-option', answer: 'zero reactance' }, ADMIN)).toMatchObject({ status: 409 });
+        prisma.question.findUnique.mockResolvedValue({ ...there, isFlagged: true });
+        expect(await keyCheck.resolveCheck('c1', { action: 'use-option', answer: 'zero reactance' }, ADMIN)).toMatchObject({ status: 409 });
+        expect(replace).not.toHaveBeenCalled();
     });
 });
 

@@ -98,6 +98,41 @@ describe('Questions to check', () => {
     await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/c1/resolve'))[2]).toEqual({ action: 'edited' }));
   });
 
+  describe('one question with two keys', () => {
+    const law = { id: 'q7', subject: 'EE', subtopic: 'Transformers', text: 'Ideal transformers do NOT have', options: ['leakage', 'saturation', 'reactance'], answer: 'saturation', fixedExplanation: 'Because A.' };
+    const item = { id: 'c7', reason: 'two-answers', detail: { other: 'q8' }, question: law, picks: [], other: { id: 'q8', text: 'Ideal transformers do not have', option: 'reactance', fixedExplanation: 'Because B.' } };
+    const show = async (over = {}) => {
+      apiRequest.mockResolvedValueOnce({ ...LIST, total: 1, byReason: { 'two-answers': 1 }, items: [{ ...item, ...over }] });
+      render(<KeyCheck />);
+      expect(await screen.findByText('In the bank twice, with two different keys')).toBeInTheDocument();
+    };
+    const sent = () => apiRequest.mock.calls.find(([url]) => url.endsWith('/c7/resolve'))[2];
+
+    it('shows both copies, both keys and both explanations, and either key can be the right one', async () => {
+      await show();
+      expect(screen.getByText('Ideal transformers do not have')).toBeInTheDocument();
+      expect(screen.getByText('The other copy’s key')).toBeInTheDocument();
+      expect(screen.getByText('Because A.')).toBeInTheDocument();
+      expect(screen.getByText('Because B.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'B is right' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'C is right' }));
+      await waitFor(() => expect(sent()).toEqual({ action: 'use-option', answer: 'reactance' }));
+      expect(toast.success).toHaveBeenCalledWith('Both copies now have C as the key. 3 past answers regraded.');
+    });
+
+    it('can be marked as two different questions', async () => {
+      await show();
+      fireEvent.click(screen.getByRole('button', { name: 'They differ' }));
+      await waitFor(() => expect(sent()).toEqual({ action: 'keep' }));
+    });
+
+    it('offers no key once the other copy has changed or gone', async () => {
+      await show({ other: null });
+      expect(screen.queryByRole('button', { name: /is right$/ })).toBeNull();
+      expect(screen.getByText('The other copy has changed or left the bank. Check the bank again.')).toBeInTheDocument();
+    });
+  });
+
   it('checks the bank on request and reloads the list', async () => {
     render(<KeyCheck />);
     await screen.findByText('Two coils in series aiding…');

@@ -296,7 +296,8 @@ function findIssues(q, picks = null) {
     return out;
 }
 
-const REASONS = Object.freeze(['explanation-names-other', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
+// 'two-answers' takes two questions to see: engine/repeats.js finds it.
+const REASONS = Object.freeze(['explanation-names-other', 'two-answers', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
 
 module.exports = {
     MIN_LEARNERS, LEARNER_MARGIN, REASONS, DOUBT_RE,
