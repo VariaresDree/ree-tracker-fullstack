@@ -18,11 +18,12 @@ const tones = {
     'bg-[color-mix(in_srgb,var(--color-reeAmber)_8%,transparent)] text-[color-mix(in_srgb,var(--color-reeAmber-text)_40%,var(--text-main))] border-[color-mix(in_srgb,var(--color-reeAmber)_35%,transparent)]',
 };
 
+// A least height, not a fixed one: words that have to wrap ran out of the pill.
 export function Badge({ tone = 'neutral', className, children }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 h-6 px-2 rounded-full border text-micro font-medium tracking-wide tabular-nums',
+        'inline-flex items-center gap-1 min-h-6 px-2 rounded-full border text-micro font-medium tracking-wide tabular-nums',
         tones[tone],
         className
       )}

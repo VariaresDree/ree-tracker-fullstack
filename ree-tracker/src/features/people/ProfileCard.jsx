@@ -3,7 +3,9 @@
 // A learner as others see them, opened from the Leaderboard, a battle room or its
 // results, and from Account to check your own. The name and picture come from
 // the list, so it opens at once; the words are fetched (GET /api/people/:id).
-// `children` are the list's own figures; without them it gives the overall place. `extra` goes last.
+// `children` are the list's own figures and `place` where they stand in it, beside the picture;
+// without a `place` it gives the overall one. `extra` goes last. Your own card ends in
+// Customize, always in reach: the body scrolls, and it was cut off at the end of it.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -16,7 +18,7 @@ import { CalendarDays, Flag, GraduationCap, Pencil } from '../../components/ui/i
 
 const REASONS = [['picture', 'The picture'], ['name', 'The name'], ['words', 'The bio or school']];
 
-export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose, extra, children }) {
+export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose, extra, place, children }) {
   const { currentUser, isAdmin } = useAuth();
   const me = currentUser?.uid === uid;
   const [attempt, setAttempt] = useState(0);
@@ -58,7 +60,14 @@ export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose
   };
 
   return (
-    <Modal open onClose={onClose} size="sm" eyebrow={eyebrow} title={me ? `${name} (you)` : name}>
+    <Modal
+      open onClose={onClose} size="sm" eyebrow={eyebrow} title={me ? `${name} (you)` : name}
+      footer={me && (
+        <Button as={Link} to="/profile" variant="secondary" className="w-full" onClick={onClose}>
+          <Pencil size={16} strokeWidth={1.75} aria-hidden="true" /> Customize your profile
+        </Button>
+      )}
+    >
       <div className="flex flex-col gap-5">
         <ProfileHeader uid={uid} name={name} avatar={card ? card.avatar : avatar} look={card} frame={frame} badges={card?.badges}>
           <div className="min-w-0 flex flex-col gap-1.5 text-sm text-textMain">
@@ -69,7 +78,7 @@ export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose
             {card?.examMonth && (
               <p className="flex items-start gap-2"><CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5 text-muted2" />Board exam in {monthOf(card.examMonth)}</p>
             )}
-            {card && !children && <p className="text-muted2">{card.rank ? `#${card.rank} overall` : 'No overall place yet'}</p>}
+            {place ?? (card && <p className="text-muted2">{card.rank ? `#${card.rank} overall` : 'No overall place yet'}</p>)}
           </div>
         </ProfileHeader>
         {card?.bio && <p className="text-sm text-textMain text-pretty [overflow-wrap:anywhere]">{card.bio}</p>}
@@ -79,11 +88,6 @@ export default function ProfileCard({ uid, name, avatar, frame, eyebrow, onClose
           </p>
         )}
         {children}
-        {me && (
-          <Button as={Link} to="/profile" variant="secondary" className="self-start" onClick={onClose}>
-            <Pencil size={16} strokeWidth={1.75} aria-hidden="true" /> Customize your profile
-          </Button>
-        )}
         {isAdmin && !me && (card?.bio || card?.school) && (
           clearing ? (
             <div className="flex flex-wrap items-center gap-2 text-sm text-textMain">

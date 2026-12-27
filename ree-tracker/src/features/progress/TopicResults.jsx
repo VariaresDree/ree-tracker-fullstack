@@ -75,7 +75,7 @@ function Key({ ref, words, counts, picked, onPick }) {
             aria-label={`${w.label}, ${w.range}: ${plural(n, 'topic')}`}
             onClick={() => onPick(picked === w.key ? null : w.key)}
             className={cn(
-              'flex items-center gap-1.5 min-w-0 min-h-14 px-2 sm:px-2.5 py-2 rounded-[var(--radius-default)] border text-left transition-colors',
+              'flex flex-wrap items-center gap-1.5 min-w-0 min-h-14 px-2 sm:px-2.5 py-2 rounded-[var(--radius-default)] border text-left transition-colors',
               picked === w.key
                 ? 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
                 : 'bg-surface2 border-border',
@@ -83,7 +83,7 @@ function Key({ ref, words, counts, picked, onPick }) {
             )}
           >
             <Dot fill={w.fill} />
-            <span className="flex-1 min-w-0 flex flex-col leading-snug">
+            <span className="flex-1 min-w-min flex flex-col leading-snug">
               <span className="text-sm font-medium text-textMain">{w.label}</span>
               <span className="text-xs text-muted2 tabular-nums">{w.range}</span>
             </span>

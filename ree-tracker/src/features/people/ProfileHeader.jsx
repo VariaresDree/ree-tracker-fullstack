@@ -24,19 +24,18 @@ export default function ProfileHeader({ uid, name, heading, avatar, frame, look,
         </div>
       </div>
       {plate && <p className="px-1 pt-2"><TitlePlate title={title} /></p>}
+      {/* As many to a row as have room for "Superconductor", the longest level: five narrow
+          columns, whatever the number of badges, ran the words into each other. */}
       {badges.length > 0 && (
-        <div className="@container">
-        <ul aria-label="Badges on display" className="grid grid-cols-5 gap-1 px-1 pt-3">
+        <ul aria-label="Badges on display" className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-1 gap-y-3 px-1 pt-3">
           {badges.map((b) => (
             <li key={b.id} className="flex flex-col items-center gap-0.5 min-w-0 text-center">
               <BadgeArt badge={b} className="w-full h-auto max-w-16" />
-              {/* A narrow card has room for the pictures only. */}
-              <span className="@max-xs:sr-only text-micro leading-tight font-semibold text-textMain text-balance">{b.name}</span>
-              <span className="@max-xs:sr-only text-micro leading-tight text-muted2">{b.single ? 'Earned' : levelName(b.id, b.level)}</span>
+              <span className="text-micro leading-tight font-semibold text-textMain text-balance">{b.name}</span>
+              <span className="text-micro leading-tight tracking-tight text-muted2">{b.single ? 'Earned' : levelName(b.id, b.level)}</span>
             </li>
           ))}
         </ul>
-        </div>
       )}
     </div>
   );
