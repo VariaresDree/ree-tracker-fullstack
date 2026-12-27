@@ -369,6 +369,14 @@ async function replaceItems(id, { questionIds, timeLimitSecs, description, kind,
     return tx.assignedExam.update({ where: { id }, data, select: LIST_SELECT });
 }
 
+/** A set as it is, or published when it is a draft and `publish` is on. Inside a pack's transaction, so it is never announced here. */
+async function publishDraft(id, { tx = prisma, publish }) {
+    const exam = await tx.assignedExam.findUnique({ where: { id }, select: LIST_SELECT });
+    if (!exam) throw new AssignedExamError(404, 'That exam isn’t there any more.');
+    if (!publish || exam.status !== 'draft') return exam;
+    return tx.assignedExam.update({ where: { id }, data: { status: 'published', publishedAt: exam.publishedAt || new Date() }, select: LIST_SELECT });
+}
+
 async function update(id, input, { quiet = false } = {}) {
     const prior = await prisma.assignedExam.findUnique({ where: { id }, select: { publishedAt: true, sectionId: true, topicId: true, sortOrder: true, kind: true } });
     if (!prior) throw new AssignedExamError(404, 'That exam isn’t there any more.');
@@ -710,6 +718,6 @@ async function proof(id) {
 
 module.exports = {
     AssignedExamError, LIST_SELECT, CLASS_MIN, availabilityOf, sittingsFor, topicsOf, summarize, rankFirsts, listForAdmin, getForAdmin, create, update, setStatus, remove,
-    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems,
+    listForLearner, questionsForLearner, publishedForBattle, tagFor, results, proof, announce, announceMany, setStatusMany, replaceItems, publishDraft,
     arrange, listContext, checkedTopic, seenAtFor, markSeen,
 };

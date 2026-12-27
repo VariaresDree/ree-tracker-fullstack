@@ -16,7 +16,7 @@ import { Badge, Button, Card, FormField, Input, SectionHeader, SegmentedControl,
 import { ChevronLeft, FileText, ListChecks } from '../../../components/ui/icons';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { importModulePack } from '../assignedExamsApi';
-import { examLength, groupProblems, groupWarnings, importLabel, keyOf, packItems } from '../examMath';
+import { alreadyIn, examLength, groupProblems, groupWarnings, importLabel, keyOf, packItems } from '../examMath';
 import ItemProof from './ItemProof';
 import PackBatch from './PackBatch';
 import { parsePack, readPackFiles } from './packFiles';
@@ -256,7 +256,12 @@ export default function PackImport({ onDone, onProof }) {
               {groupWarnings(check.warnings).map((x) => <li key={x}>{x}</li>)}
             </ul>
           )}
-          {check.problems.length === 0 && (
+          {check.problems.length === 0 && alreadyIn(p) && (
+            <p className="text-sm text-textMain">
+              {alreadyIn(p) === 'published' ? 'Already imported and published, with these same items. There is nothing left to do.' : 'Imported before, but still a draft. Import it again to publish it.'}
+            </p>
+          )}
+          {check.problems.length === 0 && alreadyIn(p) !== 'published' && (
             <>
               {p.sets.some((s) => !s.replaces) && (
                 <label className="flex items-start gap-2 text-sm text-textMain">

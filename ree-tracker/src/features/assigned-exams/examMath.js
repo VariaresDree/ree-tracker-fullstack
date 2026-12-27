@@ -138,6 +138,17 @@ export function importLabel(p) {
   return `${verb} ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
 }
 
+/**
+ * Whether a checked pack is in already, from an earlier try: 'published' (there
+ * is nothing left to do), 'draft' (its sets are in but learners can't see them
+ * all), or null.
+ */
+export function alreadyIn(p) {
+  const { questions: q, sets } = p;
+  if (!sets.length || q.new > 0 || q.updated > 0 || q.tagged > 0 || !sets.every((s) => s.already)) return null;
+  return sets.every((s) => s.already === 'published') ? 'published' : 'draft';
+}
+
 /** "145 of 149 items": a set's size in a pack's preview, and how many it lists when repeats are left out. */
 export const packItems = (s) => `${s.listed ? `${s.items} of ${s.listed}` : s.items} items`;
 

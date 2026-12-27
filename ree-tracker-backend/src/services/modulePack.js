@@ -12,7 +12,8 @@
 // text, choices and key are already live is reused, not copied, so importing
 // the same pack twice adds nothing twice; so is one the bank asks in other
 // words, with a warning that shows them (services/repeats.js). A repeat inside
-// the pack points at its first.
+// the pack points at its first. A set already there with the pack's title and
+// items is that set, so an import whose reply was lost can be sent again.
 
 'use strict';
 
@@ -278,11 +279,12 @@ async function importPack(given, userId) {
 
     // Each set: its items as ids, a repeat left out once.
     const existing = new Map((await prisma.assignedExam.findMany({ select: { id: true, title: true } })).map((e) => [e.title.trim().toLowerCase(), e.id]));
+    const takenIds = pack.sets.filter((s) => !s.replace).map((s) => existing.get(s.title.toLowerCase())).filter(Boolean);
+    const takenRows = takenIds.length ? await prisma.assignedExam.findMany({ where: { id: { in: takenIds } }, select: { id: true, status: true, questionIds: true } }) : [];
     const sets = pack.sets.map((s) => {
         const taken = existing.has(s.title.toLowerCase());
         const replaces = taken ? existing.get(s.title.toLowerCase()) : null;
         if (s.replace && !taken) problems.push(`"${s.title}" is marked to replace a set, but no set has that title.`);
-        if (!s.replace && taken) problems.push(`A set named "${s.title}" already exists. Rename it in the pack, delete the old one, or mark the pack's set "replace": true to update it.`);
         const ids = [];
         for (const r of s.items) {
             const x = byRef.get(String(r));
@@ -290,7 +292,10 @@ async function importPack(given, userId) {
             if (ids.includes(x.id)) { warnings.push(repeatInSet(s.title, r)); continue; }
             ids.push(x.id);
         }
-        return { ...s, ids, replaces: s.replace ? replaces : null };
+        const there = taken && !s.replace ? takenRows.find((e) => e.id === existing.get(s.title.toLowerCase())) : null;
+        const already = there && there.questionIds?.join() === ids.join() ? there : null;
+        if (!s.replace && taken && !already) problems.push(`A set named "${s.title}" already exists with other items. Rename it in the pack, delete the old one, or mark the pack's set "replace": true to update it.`);
+        return { ...s, ids, already, replaces: s.replace ? replaces : null };
     });
 
     problems.push(...duplicateTitles(pack.sets));
@@ -308,6 +313,7 @@ async function importPack(given, userId) {
             section: s.replaces && s.section === undefined ? null : s.sectionName ?? null,
             topic: s.replaces && s.topic === undefined ? null : s.topicName ?? null,
             ...(s.replaces ? { replaces: true } : {}),
+            ...(s.already ? { already: s.already.status } : {}),
         })),
         publish: pack.publish,
         ...(files.length ? { pictures: files.length } : {}),
@@ -352,6 +358,10 @@ async function importPack(given, userId) {
         for (const [subtopicId, ids] of bySub) await tx.question.updateMany({ where: { id: { in: ids }, subtopicId: null }, data: { subtopicId } });
         const out = [];
         for (const s of sets) {
+            if (s.already) {
+                out.push({ ...(await assignedExams.publishDraft(s.already.id, { tx, publish: pack.publish })), already: s.already.status });
+                continue;
+            }
             if (s.replaces) {
                 out.push({
                     ...(await assignedExams.replaceItems(s.replaces, {
@@ -381,7 +391,7 @@ async function importPack(given, userId) {
     }, TX_OPTS);
     questionBankCache.invalidateAll();
     // Learners hear once of every set this pack published, after it is saved.
-    assignedExams.announceMany(made.filter((e) => e.status === 'published' && !e.replaced));
+    assignedExams.announceMany(made.filter((e) => e.status === 'published' && !e.replaced && e.already !== 'published'));
 
     return {
         ok: true, problems, warnings, preview, created: rows.length, updated: updates.length, tagged: tags.length,
