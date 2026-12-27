@@ -12,6 +12,7 @@ describe('review-center codes', () => {
     ['EE Refresher 1 - Solving (EE) U2024G', 'U2024G', 'Undergrounds'],
     ['EE Refresher 1 (EE) O2026S', 'O2026S', 'OpenSource'],
     ['EE Refresher 1 (EE) A2022C', 'A2022C', 'ACES'],
+    ['EE Refresher 1 (EE) E2020X', 'E2020X', 'Excel'],
     ['Topic - Test (EE) RMay2027X', 'RMay2027X', null],
   ])('%s', (title, code, center) => {
     expect(codeOf(title)).toBe(code)
