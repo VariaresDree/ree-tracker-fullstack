@@ -20,8 +20,8 @@ export default function TopicCardsLink({ topicId = null, topic = null, subject =
   const inTopic = cards.filter((c) => c.subject === first.subject && c.topic?.name === first.topic.name).length;
   const link = topicCardsLink(first.subject, first.topic.name);
   return (
-    <Button as={Link} to={link.to} state={link.state} size="sm" variant="secondary" className={`self-start ${className}`}>
-      <Sigma size={14} strokeWidth={1.75} aria-hidden="true" /> Formula cards: {first.topic.name} ({inTopic})
+    <Button as={Link} to={link.to} state={link.state} size="sm" variant="secondary" className={`self-start !h-auto min-h-8 py-1.5 text-left ${className}`}>
+      <Sigma size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" /> Formula cards: {first.topic.name} ({inTopic})
     </Button>
   );
 }

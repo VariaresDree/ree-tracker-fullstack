@@ -32,7 +32,7 @@ export function Panel({
               {title && <CardTitle className="mt-0.5 text-pretty [overflow-wrap:anywhere]">{title}</CardTitle>}
             </div>
           </div>
-          {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
+          {action && <div className="shrink-0 max-w-full flex flex-wrap items-center gap-2">{action}</div>}
         </CardHeader>
       )}
       <CardBody className={cn('flex-1 min-h-0', bodyClassName)}>{children}</CardBody>

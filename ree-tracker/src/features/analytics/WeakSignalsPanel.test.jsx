@@ -33,7 +33,7 @@ const DATA = {
 describe('WeakSignalsPanel', () => {
   it('lists blind spots and time sinks with what makes them so', () => {
     renderPanel(DATA);
-    expect(screen.getByText(/6 confident misses of 12 answers \(50%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/6 confident misses in 12 \(50%\)/)).toBeInTheDocument();
     expect(screen.getByText(/median 4m 05s per item/)).toBeInTheDocument();
     expect(screen.getByText('Relay coordination…')).toBeInTheDocument();
   });
@@ -41,8 +41,8 @@ describe('WeakSignalsPanel', () => {
   it('"Fix this" starts a blind-spot drill on that topic', () => {
     renderPanel(DATA);
     // Quiet, so the drill at the top of the page is the one filled button.
-    expect(screen.getByRole('button', { name: 'Fix this' }).className).not.toMatch(/--btn-ink/);
-    fireEvent.click(screen.getByRole('button', { name: 'Fix this' }));
+    expect(screen.getByRole('button', { name: 'Fix this: Protection' }).className).not.toMatch(/--btn-ink/);
+    fireEvent.click(screen.getByRole('button', { name: 'Fix this: Protection' }));
     expect(lastLocation().pathname).toBe('/practice');
     expect(lastLocation().state.preset).toMatchObject({ source: 'smart-drill', drillMode: 'blind-spot', drillTopicId: 't-p' });
   });
@@ -74,6 +74,12 @@ describe('WeakSignalsPanel', () => {
     expect(screen.queryByText(/holding up/)).toBeNull();
     expect(screen.getByText(/No topic has enough of these yet/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /How sure you were/ })).toHaveAttribute('href', '/progress?tab=weak-spots&view=confidence');
+  });
+
+  it('without time sinks, one line says so in place of a card', () => {
+    renderPanel({ ...DATA, timeSinks: [] });
+    expect(screen.getByText(/No time sinks: every topic is inside the board’s 3-minute pace/)).toBeInTheDocument();
+    expect(screen.queryByText('Time sinks')).toBeNull();
   });
 
   it('with none at all, says the confident answers are holding up', () => {

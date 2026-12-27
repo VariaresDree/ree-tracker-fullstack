@@ -23,7 +23,7 @@ const toastFn = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() });
 vi.mock('react-hot-toast', () => ({ default: toastFn }));
 vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
 vi.mock('../../components/SmartText', () => ({ default: ({ text }) => <span>{text}</span> }));
-vi.mock('../quiz/SolutionPanel', () => ({ default: () => <p>solution panel</p> }));
+vi.mock('../quiz/SolutionPanel', () => ({ default: ({ defaultOpen }) => <p>solution {defaultOpen ? 'open' : 'closed'}</p> }));
 vi.mock('../quiz/useAiExplanation', () => ({ useAiExplanation: () => ({ textFor: () => null, isLoading: () => false, explain: vi.fn() }) }));
 
 const { useStore } = await import('../../store/useStore');
@@ -200,11 +200,19 @@ describe('mistakes', () => {
     expect(screen.getByText(/2 open · 1 fixed/)).toBeInTheDocument();
 
     const card = screen.getByText('Question q1').closest('li');
+    // Why is asked with the solution, not on every closed card.
+    expect(within(card).queryByRole('group', { name: 'Why did you miss it?' })).toBeNull();
+    expect(screen.queryByLabelText('Cause')).toBeNull(); // nothing tagged to sort by
+    fireEvent.click(within(card).getByRole('button', { name: 'Show answer' }));
+    expect(within(card).getByText('solution open')).toBeInTheDocument(); // one tap, not two
     const concept = within(card).getByRole('button', { name: /Concept/ });
     expect(concept).toHaveTextContent('suggested');
     fireEvent.click(within(card).getByRole('button', { name: /Computation/ }));
     expect(within(card).getByRole('button', { name: /Computation/ })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/api/user/mistakes/q1', 'PUT', { cause: 'computation', resolved: false }));
+    expect(screen.getByLabelText('Cause')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: 'Hide answer' }));
+    expect(within(card).getByText('Computation')).toBeInTheDocument(); // the closed card says it
 
     fireEvent.click(screen.getByRole('radio', { name: /^Math/ }));
     expect(screen.queryByText('Question q1')).not.toBeInTheDocument();
