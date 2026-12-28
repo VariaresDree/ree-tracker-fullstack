@@ -157,6 +157,11 @@ const DOUBT_RE = '(.{0,80}(?:' + [
     'listed in the answer key',
     'closest (?:matching )?option (?:provided|due to)',
     'none of the (?:choices|options) is right',
+    // Missed until 2026-12-28: 8 live hits, all real.
+    '(?:option typo|print shift)',
+    'keyed options? (?:corresponds? to|is the)',
+    'printed (?:option|choice)s? (?:labels|uses|are)[ ]',
+    'no (?:listed|given|printed) (?:option|choice) matches',
 ].join('|') + ').{0,80})';
 const DOUBT = new RegExp(DOUBT_RE, 'i');
 
