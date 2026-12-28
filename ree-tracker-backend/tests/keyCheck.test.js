@@ -89,6 +89,15 @@ describe('explanationDoubts', () => {
             'The printed 240 V result is not listed; the listed key corresponds to 220 V.',
             'indicating a likely typo in the original exam.',
             '**Select the closest matching option provided in the test item.**',
+            // Missed until 2026-12-28.
+            '\\approx 3650\\ \\text{kW}\\ \\text{(option typo for 3750 kW)}',
+            'or a decimal-place print shift of one power of ten in the choices',
+            'The keyed options correspond to the intended $L=20\\ \\text{mH}$ interpretation.',
+            "which is not listed; the quiz's keyed option is the 7.434 A choice",
+            'The printed option labels the numerical value as N; numerically it matches 494.424.',
+            'The printed choice uses kPa for the same numerical value.',
+            'The printed choices are phasor magnitudes, not angles.',
+            '**Answer:** 2.8 s as written; no listed option matches.',
         ];
         for (const ex of live) expect(explanationDoubts(ex), ex).not.toBeNull();
         expect(findIssues({ answer: 'A', options: ['A', 'B'], fixedExplanation: live[0] })[0]).toMatchObject({ reason: 'explanation-doubts', detail: { line: expect.stringContaining('intended printed key') } });
@@ -100,6 +109,9 @@ describe('explanationDoubts', () => {
             'The other solution is about 107 kHz and is not among the choices.',
             'The 0.85% choice is a decimal shift.',
             'The key idea is that the key word is "slightly".',
+            'None of the printed choices fits the data; the keyed choice is corrected to 176 days.',
+            'The printed 60° is the angle; a 1,500 kW load gives the keyed value.',
+            'The $98.6\\%$ option uses full-load copper loss.',
         ];
         for (const ex of fine) expect(explanationDoubts(ex), ex).toBeNull();
         expect(explanationDoubts(null)).toBeNull();
