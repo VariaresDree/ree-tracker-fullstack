@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 const prisma = require('../../src/config/db');
 const { importQuestions } = require('../../src/services/questionImport');
 const { invalidateTopicCache } = require('../../src/services/topicResolver');
-const { isBulkEligible } = require('../../src/services/reviewService');
+const { isBulkEligible, saveAnswerChecks } = require('../../src/services/reviewService');
 
 const RUN = `qi${Date.now().toString(36)}`;
 const TOPIC = `${RUN} Topic`;
@@ -32,13 +32,16 @@ afterAll(async () => {
 });
 
 describe('importQuestions', () => {
-    it('queues a clean item with an audit row, ready for Accept All', async () => {
+    it('queues a clean item with an audit row, ready for Accept All once its answer is checked', async () => {
         const res = await importQuestions([item(`${RUN} first?`)], null);
         expect(res.rejected).toEqual([]);
         const row = await prisma.questionPendingReview.findUnique({ where: { id: res.queued[0] } });
         expect(row).toMatchObject({ status: 'PENDING', source: 'external_ai', answer: '2 A' });
         expect(row.fixedExplanation).toContain('\\frac{1}{2}');
-        expect(isBulkEligible(row)).toBe(true);
+        // A pasted calculation has had no second model look at its answer yet.
+        expect(isBulkEligible(row)).toBe(false);
+        await saveAnswerChecks([{ id: row.id, note: null }]);
+        expect(isBulkEligible(await prisma.questionPendingReview.findUnique({ where: { id: row.id } }))).toBe(true);
         expect(await prisma.questionVersion.count({ where: { reviewId: row.id, action: 'SUBMITTED' } })).toBe(1);
     });
 
