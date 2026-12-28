@@ -221,6 +221,30 @@ describe('POST /import-pack', () => {
         });
     });
 
+    describe('an item marked inBank', () => {
+        it('is refused when the bank has no such question, instead of going live with a placeholder', async () => {
+            const res = await send(pack({ questions: [q(1, { inBank: true }), q(2), q(3), q(4)] }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toEqual(['Item 1: the pack says the bank has this question, but it isn\'t there. Take the wording from the bank again, or write its explanation and leave inBank out.']);
+            expect(created).toEqual([]);
+        });
+
+        it('says so when the bank has its text with another key', async () => {
+            live.set(stemKey('Find $x$ in item 1.'), 'q-live');
+            prisma.question.findMany.mockImplementation(async ({ where }) => where.id.in.map((id) => ({ id, subject: 'Mathematics', options: ['1', '2', '3', '4'], answer: '4' })));
+            const res = await send(pack({ questions: [q(1, { inBank: true }), q(2), q(3), q(4)] }));
+            expect(res.body.ok).toBe(false);
+            expect(res.body.problems).toEqual(['Item 1: the bank has this question with other choices or another key now. Take it from the bank again.']);
+        });
+
+        it('is reused like any other when the bank has it', async () => {
+            live.set(stemKey('Find $x$ in item 1.'), 'q-live');
+            const res = await send(pack({ questions: [q(1, { inBank: true }), q(2), q(3), q(4)] }));
+            expect(res.body.ok).toBe(true);
+            expect(created).toHaveLength(3);
+        });
+    });
+
     it(`replaces a live question's explanation when asked and the keys agree, keeping the old one`, async () => {
         live.set(stemKey(q(1).text), 'live-1');
         live.set(stemKey(q(2).text), 'live-2');

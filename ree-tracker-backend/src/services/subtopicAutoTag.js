@@ -15,6 +15,14 @@
 // unsure picks read by hand about 17 were right. Off unless the
 // `subtopic-autotag` switch is on. A few calls an hour, so the free AI
 // providers' daily limits stay mostly for learners' own AI features.
+//
+// Second look (2026-12-28): 5,109 live questions, a tenth of the bank, had been
+// asked about once, answered "none of these", and were never asked again. Some
+// did fit; most sat in the wrong topic (transformers under Electrical
+// Apparatus, code questions under Computer Programming). Once the first pass
+// has nothing left, a run asks again with every topic of the subject offered:
+// a place in the question's own topic is saved like any pick, and a sure place
+// in another topic waits for the admin (moveTo, resolveMoves).
 
 'use strict';
 
@@ -22,13 +30,14 @@ const prisma = require('../config/db');
 const { isFlagEnabled } = require('./featureFlags');
 const { applyTags } = require('./subtopicTagging');
 const { runTask, AiUnavailableError } = require('./ai/aiRouter');
-const { TAG_BATCH, TAG_SYSTEM, buildTagPrompt, readTagReply, splitTags, nearSubtopic } = require('@ree/shared/subtopicTagPrompt');
+const { TAG_BATCH, TAG_SYSTEM, buildTagPrompt, readTagReply, splitTags, nearSubtopic, buildPlacePrompt, readPlaceReply } = require('@ree/shared/subtopicTagPrompt');
 const { parseModelJson } = require('@ree/shared/modelJson');
 const logger = require('../utils/logger');
 
 const FLAG = 'subtopic-autotag';
 // AI calls per run: 3 an hour, 18 runs a day, about 2,700 questions a day.
 const CALLS_PER_RUN = 3;
+const SUBTOPICS_SELECT = { where: { active: true }, select: { id: true, name: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] };
 
 /**
  * The next batch nobody has asked about: one topic's untagged live questions
@@ -113,6 +122,68 @@ async function tagBatch(batch, { run = runTask } = {}) {
     return { saved, queued };
 }
 
+/**
+ * The next batch for the second look: one topic's questions that were asked
+ * about once and got no subtopic, with every topic of the subject. null when
+ * none are left.
+ */
+async function secondBatch(limit = TAG_BATCH) {
+    const [first] = await prisma.$queryRaw`
+        SELECT q."topicId"
+        FROM "SubtopicSuggestion" g
+        JOIN "Question" q ON q."id" = g."questionId" AND q."topicId" = g."topicId"
+        JOIN "Topic" t ON t."id" = q."topicId" AND t."active" = true
+        WHERE g."lookedAgainAt" IS NULL AND g."subtopicId" IS NULL AND g."resolvedAt" IS NULL
+          AND q."isFlagged" = false AND q."subtopicId" IS NULL
+        ORDER BY t."subject", t."sortOrder", t."name"
+        LIMIT 1`;
+    if (!first) return null;
+    const { topicId } = first;
+    const [topic, items] = await Promise.all([
+        prisma.topic.findUnique({ where: { id: topicId }, select: { id: true, subject: true, name: true } }),
+        prisma.$queryRaw`
+            SELECT q."id", q."text", q."options"
+            FROM "SubtopicSuggestion" g
+            JOIN "Question" q ON q."id" = g."questionId" AND q."topicId" = g."topicId"
+            WHERE g."topicId" = ${topicId} AND g."lookedAgainAt" IS NULL AND g."subtopicId" IS NULL AND g."resolvedAt" IS NULL
+              AND q."isFlagged" = false AND q."subtopicId" IS NULL
+            ORDER BY q."createdAt", q."id"
+            LIMIT ${limit}`,
+    ]);
+    if (!topic || !items.length) return null;
+    const topics = await prisma.topic.findMany({
+        where: { subject: topic.subject, active: true, subtopics: { some: { active: true } } },
+        select: { id: true, name: true, subtopics: SUBTOPICS_SELECT },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+    return { topic, topics, items };
+}
+
+/** One second-look batch: ask, then mark every question asked, with its pick or its move. */
+async function placeBatch({ topic, topics, items }, { run = runTask } = {}) {
+    const res = await run({
+        task: 'classify',
+        contents: buildPlacePrompt({ subject: topic.subject, topic: topic.name, topics, items }),
+        system: TAG_SYSTEM,
+        json: true,
+        temperature: 0,
+    }, { logger });
+    const parsed = parseModelJson(res.text);
+    if (!parsed.ok) throw new Error(`The AI's reply wasn't JSON (${parsed.message}).`);
+    const { answered, places } = readPlaceReply(parsed.value, items, topics);
+    // A question is asked only twice, so a cut-off reply must not use up its turn.
+    if (answered * 2 < items.length) throw new Error(`The AI answered ${answered} of ${items.length} questions.`);
+    const picks = places.map((p) => (p.topicId === topic.id ? p.subtopicId : ''));
+    const moves = places.map((p) => (p.subtopicId && p.topicId !== topic.id && p.sure ? p.subtopicId : ''));
+    // One statement for the batch: a write each would be 50 trips of ~200 ms.
+    await prisma.$executeRaw`
+        UPDATE "SubtopicSuggestion" g
+        SET "lookedAgainAt" = ${new Date()}, "subtopicId" = NULLIF(v."pick", ''), "moveTo" = NULLIF(v."move", '')
+        FROM (SELECT unnest(${places.map((p) => p.id)}::text[]) AS "id", unnest(${picks}::text[]) AS "pick", unnest(${moves}::text[]) AS "move") v
+        WHERE g."questionId" = v."id" AND g."topicId" = ${topic.id} AND g."resolvedAt" IS NULL AND g."subtopicId" IS NULL`;
+    return { placed: picks.filter(Boolean).length, moves: moves.filter(Boolean).length };
+}
+
 // Unsure picks saved per run: the first runs work through the pile already waiting.
 const PICKS_PER_RUN = 500;
 
@@ -167,11 +238,19 @@ async function runAutoTag({ calls = CALLS_PER_RUN, run = runTask } = {}) {
     if (running) return { skipped: 'running' };
     if (!(await isFlagEnabled(FLAG).catch(() => false))) return { skipped: 'off' };
     running = true;
-    const out = { batches: 0, saved: 0, queued: 0, picks: 0, done: false };
+    const out = { batches: 0, saved: 0, queued: 0, picks: 0, placed: 0, moves: 0, done: false };
     try {
         for (let i = 0; i < calls; i++) {
             const batch = await nextBatch();
-            if (!batch) { out.done = true; break; }
+            if (!batch) {
+                const again = await secondBatch();
+                if (!again) { out.done = true; break; }
+                const { placed, moves } = await placeBatch(again, { run });
+                out.batches += 1;
+                out.placed += placed;
+                out.moves += moves;
+                continue;
+            }
             const { saved, queued } = await tagBatch(batch, { run });
             out.batches += 1;
             out.saved += saved;
@@ -206,7 +285,8 @@ async function autoTagStatus() {
         prisma.$queryRaw`
             SELECT COUNT(*)::int AS "total",
                    COUNT(*) FILTER (WHERE q."subtopicId" IS NOT NULL)::int AS "tagged",
-                   COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND g."resolvedAt" IS NULL AND g."topicId" = q."topicId")::int AS "toReview",
+                   COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND g."resolvedAt" IS NULL AND g."topicId" = q."topicId" AND g."moveTo" IS NULL)::int AS "toReview",
+                   COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND g."resolvedAt" IS NULL AND g."topicId" = q."topicId" AND g."subtopicId" IS NULL AND g."lookedAgainAt" IS NULL)::int AS "toLookAgain",
                    COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND (g."questionId" IS NULL OR g."topicId" <> q."topicId"))::int AS "notAsked"
             FROM "Question" q
             JOIN "Topic" t ON t."id" = q."topicId" AND t."active" = true
@@ -218,7 +298,6 @@ async function autoTagStatus() {
 }
 
 const GROUP_MAX = 200;
-const SUBTOPICS_SELECT = { where: { active: true }, select: { id: true, name: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] };
 
 /**
  * The open suggestions still worth answering, each with the subtopic it points
@@ -229,7 +308,8 @@ const SUBTOPICS_SELECT = { where: { active: true }, select: { id: true, name: tr
  */
 async function liveSuggestions(where = {}, withText = false) {
     const rows = await prisma.subtopicSuggestion.findMany({
-        where: { resolvedAt: null, ...where, question: { isFlagged: false }, OR: [{ question: { subtopicId: null } }, { savedAt: { not: null } }] },
+        // One waiting to move to another topic is in openMoves, not here.
+        where: { resolvedAt: null, moveTo: null, ...where, question: { isFlagged: false }, OR: [{ question: { subtopicId: null } }, { savedAt: { not: null } }] },
         orderBy: [{ createdAt: 'asc' }, { questionId: 'asc' }],
         select: {
             questionId: true, topicId: true, subtopicId: true, guess: true, savedAt: true,
@@ -278,7 +358,81 @@ async function suggestionGroups() {
             return { id: t.id, subject: t.subject, name: t.name, subtopics: t.subtopics, count: groups.reduce((n, g) => n + g.count, 0), groups };
         })
         .sort((a, b) => a.subject.localeCompare(b.subject) || a.name.localeCompare(b.name));
-    return { total: rows.length, saved: rows.filter((r) => r.saved).length, topics: out };
+    return { total: rows.length, saved: rows.filter((r) => r.saved).length, topics: out, moves: await moveGroups() };
+}
+
+const OPEN_MOVE = { resolvedAt: null, moveTo: { not: null }, question: { isFlagged: false, subtopicId: null } };
+
+/** The open moves among `where`, each with the subtopic it goes to; one whose question or subtopic has since changed is left out. */
+async function openMoves(where = {}, withText = false) {
+    const rows = await prisma.subtopicSuggestion.findMany({
+        where: { ...where, ...OPEN_MOVE },
+        orderBy: [{ createdAt: 'asc' }, { questionId: 'asc' }],
+        select: { questionId: true, topicId: true, moveTo: true, question: { select: { topicId: true, subject: true, ...(withText ? { text: true } : {}) } } },
+    });
+    const subs = rows.length
+        ? await prisma.syllabusSubtopic.findMany({
+            where: { id: { in: [...new Set(rows.map((r) => r.moveTo))] }, active: true, topic: { active: true } },
+            select: { id: true, name: true, topicId: true, topic: { select: { name: true, subject: true } } },
+        })
+        : [];
+    const subOf = new Map(subs.map((s) => [s.id, s]));
+    return rows
+        .map((r) => ({ ...r, to: subOf.get(r.moveTo) }))
+        .filter((r) => r.to && r.question.topicId === r.topicId && r.to.topic.subject === r.question.subject);
+}
+
+/** The open moves by the topic they leave and the topic they go to, most first. */
+async function moveGroups() {
+    const rows = await openMoves();
+    if (!rows.length) return [];
+    const from = new Map((await prisma.topic.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.topicId))] } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]));
+    const groups = new Map();
+    for (const r of rows) {
+        const key = `${r.topicId}>${r.to.topicId}`;
+        const g = groups.get(key) || { fromId: r.topicId, from: from.get(r.topicId) || '', toId: r.to.topicId, to: r.to.topic.name, subject: r.to.topic.subject, count: 0 };
+        g.count += 1;
+        groups.set(key, g);
+    }
+    return [...groups.values()].sort((a, b) => b.count - a.count || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}
+
+/** One of those groups' questions, up to GROUP_MAX. */
+async function moveItems({ fromId, toId }) {
+    const rows = (await openMoves({ topicId: fromId }, true)).filter((r) => r.to.topicId === toId);
+    return { items: rows.slice(0, GROUP_MAX).map((r) => ({ id: r.questionId, text: r.question.text, subtopic: r.to.name })) };
+}
+
+/**
+ * The admin's answer to moves. move: the question goes to the other topic, with
+ * its label and its tag; past answers keep the topic they were given under.
+ * Otherwise it stays where it is and goes back to those to sort. The closed
+ * suggestion keeps the topic it left, so a move can be traced.
+ */
+async function resolveMoves({ ids, move }) {
+    if (!move) {
+        const { count } = await prisma.subtopicSuggestion.updateMany({ where: { questionId: { in: ids }, resolvedAt: null, moveTo: { not: null } }, data: { moveTo: null } });
+        return { moved: 0, kept: count ?? ids.length, refused: [] };
+    }
+    const rows = await openMoves({ questionId: { in: ids } });
+    const groups = new Map();
+    for (const r of rows) {
+        const key = `${r.topicId}>${r.moveTo}`;
+        if (!groups.has(key)) groups.set(key, { topicId: r.topicId, to: r.to, ids: [] });
+        groups.get(key).ids.push(r.questionId);
+    }
+    const moving = rows.map((r) => r.questionId);
+    if (!moving.length) return { moved: 0, kept: 0, refused: ids };
+    const results = await prisma.$transaction([
+        ...[...groups.values()].map((g) => prisma.question.updateMany({
+            // topicId in the WHERE: one moved by hand since keeps its place.
+            where: { id: { in: g.ids }, topicId: g.topicId, isFlagged: false },
+            data: { topicId: g.to.topicId, subtopic: g.to.topic.name, subtopicId: g.to.id },
+        })),
+        prisma.subtopicSuggestion.updateMany({ where: { questionId: { in: moving }, resolvedAt: null }, data: { resolvedAt: new Date() } }),
+    ], { timeout: 20_000 });
+    const known = new Set(moving);
+    return { moved: results.slice(0, -1).reduce((n, r) => n + r.count, 0), kept: 0, refused: ids.filter((id) => !known.has(id)) };
 }
 
 /** One group's questions (subtopicId null: those with no suggestion), oldest first, up to GROUP_MAX. */
@@ -322,5 +476,5 @@ async function resolveSuggestions(items) {
 }
 
 module.exports = {
-    FLAG, CALLS_PER_RUN, GROUP_MAX, PICKS_PER_RUN, nextBatch, recordSuggestions, tagBatch, saveOpenPicks, runAutoTag, autoTagStatus, suggestionGroups, groupItems, resolveSuggestions,
+    FLAG, CALLS_PER_RUN, GROUP_MAX, PICKS_PER_RUN, nextBatch, recordSuggestions, tagBatch, secondBatch, placeBatch, saveOpenPicks, runAutoTag, autoTagStatus, suggestionGroups, groupItems, resolveSuggestions, moveItems, resolveMoves,
 };

@@ -98,4 +98,53 @@ function splitTags(read) {
     };
 }
 
-module.exports = { TAG_BATCH, TAG_SYSTEM, buildTagPrompt, readTagReply, splitTags, nearSubtopic };
+/**
+ * The second look at questions no subtopic of their topic was found for: every
+ * topic of the subject, its subtopics numbered 1.1, 1.2 and so on.
+ */
+function buildPlacePrompt({ subject, topic, topics, items }) {
+    const list = topics.map((t, i) => [`${i + 1}. ${t.name}`, ...t.subtopics.map((s, j) => `  ${i + 1}.${j + 1} ${s.name}`)].join('\n')).join('\n');
+    const questions = items.map((q, i) => {
+        const options = (q.options || []).map((o) => clip(o, OPTION_MAX)).join(' | ');
+        return `${i + 1}. ${clip(q.text, STEM_MAX)}${options ? `\n   Options: ${options}` : ''}`;
+    }).join('\n');
+    return `Subject: ${subject}. Its topics, each with its numbered subtopics:
+${list}
+
+The questions below are filed under "${topic}", but a first pass found no subtopic there for them. Some do fit one of its subtopics after all; others belong to another topic.
+For each question, pick the one subtopic it mainly tests: prefer "${topic}" when one of its subtopics fits, otherwise the best one in any other topic. Copy its number and its name exactly as written above. If none fits anywhere, write "none" as the code.
+Set "sure" to true only when the question clearly belongs to that subtopic; otherwise false.
+
+Reply with JSON only, one entry per question, in this shape:
+{"tags": [{"n": 1, "code": "2.1", "subtopic": "<that subtopic's name>", "sure": true}]}
+
+Questions:
+${questions}`;
+}
+
+/**
+ * Reads that reply: { answered, places: [{ id, topicId, subtopicId, sure }] }.
+ * A place counts only when its number and its name are the same subtopic; a
+ * number alone could be a slip.
+ */
+function readPlaceReply(parsed, items, topics) {
+    const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tags) ? parsed.tags : [];
+    const byN = new Map();
+    for (const row of list) {
+        const n = Number(row?.n);
+        if (Number.isInteger(n) && n >= 1 && n <= items.length && !byN.has(n)) byN.set(n, row);
+    }
+    const places = items.map((q, i) => {
+        const row = byN.get(i + 1);
+        const [t, s] = String(row?.code ?? '').trim().split('.').map(Number);
+        const topic = topics[t - 1];
+        const sub = topic?.subtopics[s - 1];
+        const agrees = !!sub && normSubtopicKey(String(row.subtopic || '')) === normSubtopicKey(sub.name);
+        return agrees
+            ? { id: q.id, topicId: topic.id, subtopicId: sub.id, sure: row.sure === true }
+            : { id: q.id, topicId: null, subtopicId: null, sure: false };
+    });
+    return { answered: byN.size, places };
+}
+
+module.exports = { TAG_BATCH, TAG_SYSTEM, buildTagPrompt, readTagReply, splitTags, nearSubtopic, buildPlacePrompt, readPlaceReply };

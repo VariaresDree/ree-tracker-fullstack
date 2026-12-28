@@ -108,6 +108,8 @@ const tagSuggestSchema = z.object({
 });
 // The admin's answers to them: a subtopic tags it, null skips it.
 const tagResolveSchema = tagBulkSchema;
+// The admin's answer to moves the second look proposed: move them, or leave them where they are.
+const tagMovesSchema = z.object({ ids: z.array(z.string().min(1).max(100)).min(1).max(200), move: z.boolean() });
 
 // Closing a question's reports (services/questionReports).
 // Questions to check (services/keyCheck.resolveCheck).
@@ -128,4 +130,4 @@ const reportResolveSchema = z.object({
     note: z.string().trim().max(300).optional(),
 });
 
-module.exports = { keyCheckResolveSchema, keyCheckBulkSchema, reportResolveSchema, tagBulkSchema, tagClearSchema, tagSuggestSchema, tagResolveSchema, questionReplaceSchema, replacePreviewSchema, questionImportSchema, questionCreateSchema, questionUpdateSchema, questionCacheSchema, isPendingReview };
+module.exports = { keyCheckResolveSchema, keyCheckBulkSchema, reportResolveSchema, tagBulkSchema, tagClearSchema, tagSuggestSchema, tagResolveSchema, tagMovesSchema, questionReplaceSchema, replacePreviewSchema, questionImportSchema, questionCreateSchema, questionUpdateSchema, questionCacheSchema, isPendingReview };

@@ -1568,6 +1568,8 @@ model SubtopicSuggestion {
   guess      String?   // the AI's words; null when none fits or it gave no answer
   resolvedAt DateTime? // the admin tagged it or skipped it
   savedAt    DateTime? // the pick was saved as the question's tag, unchecked (saveOpenPicks)
+  lookedAgainAt DateTime? // asked a second time, with every topic of the subject offered
+  moveTo     String?   // the subtopic of ANOTHER topic it belongs to; the admin approves the move
   createdAt  DateTime  @default(now())
 
   @@index([resolvedAt, topicId])

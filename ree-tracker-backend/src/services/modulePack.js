@@ -233,6 +233,12 @@ async function importPack(given, userId) {
             if (earlier) { x.id = byRef.get(earlier).id; x.repeatOf = earlier; repeats += 1; } else { x.id = other.id; reused += 1; }
             continue;
         }
+        if (x.q.inBank) {
+            problems.push(live.has(x.key)
+                ? `Item ${ref}: the bank has this question with other choices or another key now. Take it from the bank again.`
+                : `Item ${ref}: the pack says the bank has this question, but it isn't there. Take the wording from the bank again, or write its explanation and leave inBank out.`);
+            continue;
+        }
         if (live.has(x.key)) warnings.push(`Item ${ref}: an older bank question has this text with different choices, so the pack's version is added as a new question.`);
         x.id = randomUUID();
         x.isNew = true;

@@ -46,6 +46,7 @@ This page is the recipe a session (usually a cloud session the owner starts from
 - `type`: `calculation` (the default) or `conceptual`.
 - `difficulty`: optional, 1 to 3.
 - `id`: optional, the bank question this item is. Give it for every item taken from the bank (Topic Checks, explanation packs). The import then uses that exact question; without it, the import matches the text and takes the **oldest** live question with that stem, which may not be the copy a set holds. The id must exist and its question's text must match `text` (ignoring spaces, case and `$`), or the pack is refused.
+- `inBank`: optional, `true` for an item copied from the bank without its `id`. The import is refused, naming the item, when the bank has no such question or has other choices or another key for it now. Always give it when the explanation is only a stand-in: without it, a question the bank corrected since the copy was taken goes live again with its old key (2026-12-28).
 - `subtopic`: optional, a subtopic of the item's topic as Admin › Syllabus names it (case and outer spaces don't matter). A new question is tagged with it; a bank question (by `id` or by its text) gets it only if it has no subtopic yet, and a different tag already on it stays, with a warning. A name the topic doesn't have refuses the pack. Give it on every item: results by subtopic read these tags.
 
 **Set fields:**

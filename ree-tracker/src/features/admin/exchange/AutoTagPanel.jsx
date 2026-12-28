@@ -12,10 +12,15 @@
 // waiting (the owner's call: the pile reached 1,668 with none reviewed, and
 // about 9 in 10 unsure picks were right). Those groups read "saved, to check";
 // only questions the AI couldn't place wait untagged, "to sort".
+//
+// Since 2026-12-28 those are asked about once more with the whole subject's
+// topics offered. The ones that belong in another topic are listed by where
+// they'd go (MoveGroup); nothing moves until the admin says so.
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Card, Disclosure, ProgressIndicator, SegmentedControl } from '../../../components/ui';
 import { apiRequest } from '../../../services/dbQueries';
+import MoveGroup from './MoveGroup';
 import SuggestionGroup from './SuggestionGroup';
 
 const FLAG = 'subtopic-autotag';
@@ -24,6 +29,24 @@ const n = (x) => Number(x || 0).toLocaleString();
 const fetchStatus = () => apiRequest('/api/questions/auto-tag-status', 'GET', null, { timeoutMs: 30_000 });
 const fetchGroups = () => apiRequest('/api/questions/tag-suggestions/groups', 'GET', null, { timeoutMs: 30_000 });
 const groupKey = (topicId, subtopicId) => `${topicId}:${subtopicId || 'none'}`;
+
+/** A group's row: its name and count, opening what is in it. */
+function GroupRow({ name, count, isOpen, onToggle, children }) {
+  return (
+    <li className="flex flex-col gap-3 min-w-0">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={onToggle}
+        className="flex items-center justify-between gap-3 w-full text-left px-3 py-2 min-h-11 rounded-[var(--radius-default)] border border-border bg-surface2 hover:bg-surface3 cursor-pointer"
+      >
+        <span className="text-sm text-textMain min-w-0">{name}</span>
+        <span className="text-sm text-muted2 tabular-nums shrink-0">{count}</span>
+      </button>
+      {isOpen && children}
+    </li>
+  );
+}
 
 export default function AutoTagPanel() {
   const [status, setStatus] = useState(null);
@@ -59,6 +82,7 @@ export default function AutoTagPanel() {
   const resolved = (topicId, subtopicId) => ({ resolved: count, wasSaved = 0 }) => {
     fetchStatus().then(setStatus).catch(() => {});
     setGroups((g) => ({
+      ...g,
       total: Math.max(0, g.total - count),
       saved: Math.max(0, (g.saved || 0) - wasSaved),
       topics: g.topics
@@ -74,6 +98,13 @@ export default function AutoTagPanel() {
     }));
   };
 
+  const answeredMove = (group) => (count) => {
+    fetchStatus().then(setStatus).catch(() => {});
+    setGroups((g) => ({ ...g, moves: g.moves.map((m) => (m.fromId === group.fromId && m.toId === group.toId ? { ...m, count: Math.max(0, m.count - count) } : m)) }));
+  };
+  const moves = (groups?.moves || []).filter((m) => m.count > 0);
+  const toMove = moves.reduce((sum, m) => sum + m.count, 0);
+
   const perHour = status ? status.callsPerRun * status.batch : 0;
 
   return (
@@ -82,7 +113,7 @@ export default function AutoTagPanel() {
         <div className="min-w-0">
           <h3 id="autotag-title" className="text-h3 text-textMain">In the background</h3>
           <p className="text-xs text-muted2 mt-1">
-            The in-app AI tags {perHour ? `about ${n(perHour)}` : 'a few batches of'} questions an hour, 6 AM to 11 PM, with nobody on this page. A pick that names a subtopic is saved at once; the ones it wasn&rsquo;t sure of are listed below for you to check when you like. Questions it couldn&rsquo;t place wait untagged. It goes slowly on purpose: it shares the free AI with learners.
+            The in-app AI tags {perHour ? `about ${n(perHour)}` : 'a few batches of'} questions an hour, 6 AM to 11 PM, with nobody on this page. A pick that names a subtopic is saved at once; the ones it wasn&rsquo;t sure of are listed below for you to check when you like. Questions it couldn&rsquo;t place are asked about once more with every topic of the subject, since some are in the wrong topic. It goes slowly on purpose: it shares the free AI with learners.
           </p>
         </div>
         {status && (
@@ -101,9 +132,30 @@ export default function AutoTagPanel() {
           <ProgressIndicator value={status.tagged} max={status.total || 1} label={`${n(status.tagged)} of ${n(status.total)} questions tagged`} />
           <p className="text-sm text-muted2" role="status">
             {status.notAsked > 0 ? `${n(status.notAsked)} not looked at yet` : 'Every question has been looked at'}
+            {status.toLookAgain > 0 && ` · ${n(status.toLookAgain)} to look at again`}
+            {toMove > 0 && ` · ${n(toMove)} in a wrong topic`}
             {groups ? ` · ${n(groups.saved)} saved to check · ${n(groups.total - (groups.saved || 0))} to sort` : ` · ${n(status.toReview)} to review`}
           </p>
         </>
+      )}
+
+      {moves.length > 0 && (
+        <section aria-label="In a wrong topic" className="flex flex-col gap-3 min-w-0 border-t border-border pt-4">
+          <p className="text-eyebrow">In a wrong topic · {n(toMove)}</p>
+          <p className="text-xs text-muted2">
+            These seem to belong to another topic. Open a group, untick any that are right where they are, and move the rest. Answers already given keep the topic they were given under.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {moves.map((m) => {
+              const key = `move:${m.fromId}:${m.toId}`;
+              return (
+                <GroupRow key={key} name={`${m.from} → ${m.to}`} count={`${n(m.count)} to move`} isOpen={opened === key} onToggle={() => setOpened(opened === key ? null : key)}>
+                  <MoveGroup group={m} onResolved={answeredMove(m)} />
+                </GroupRow>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {groups?.topics?.length > 0 && (
@@ -119,18 +171,15 @@ export default function AutoTagPanel() {
                   const key = groupKey(t.id, gr.subtopicId);
                   const isOpen = opened === key;
                   return (
-                    <li key={key} className="flex flex-col gap-3 min-w-0">
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpened(isOpen ? null : key)}
-                        className="flex items-center justify-between gap-3 w-full text-left px-3 py-2 min-h-11 rounded-[var(--radius-default)] border border-border bg-surface2 hover:bg-surface3 cursor-pointer"
-                      >
-                        <span className="text-sm text-textMain min-w-0">{gr.subtopicId ? (gr.name || 'A subtopic') : 'No suggestion'}</span>
-                        <span className="text-sm text-muted2 tabular-nums shrink-0">{n(gr.count)} {!gr.subtopicId ? 'to sort' : gr.saved >= gr.count ? 'saved, to check' : 'suggested'}</span>
-                      </button>
-                      {isOpen && <SuggestionGroup topic={t} group={gr} onResolved={resolved(t.id, gr.subtopicId)} />}
-                    </li>
+                    <GroupRow
+                      key={key}
+                      name={gr.subtopicId ? (gr.name || 'A subtopic') : 'No suggestion'}
+                      count={`${n(gr.count)} ${!gr.subtopicId ? 'to sort' : gr.saved >= gr.count ? 'saved, to check' : 'suggested'}`}
+                      isOpen={isOpen}
+                      onToggle={() => setOpened(isOpen ? null : key)}
+                    >
+                      <SuggestionGroup topic={t} group={gr} onResolved={resolved(t.id, gr.subtopicId)} />
+                    </GroupRow>
                   );
                 })}
               </ul>
