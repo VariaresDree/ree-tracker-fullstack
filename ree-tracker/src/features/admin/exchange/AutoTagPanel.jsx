@@ -143,7 +143,7 @@ export default function AutoTagPanel() {
         <section aria-label="In a wrong topic" className="flex flex-col gap-3 min-w-0 border-t border-border pt-4">
           <p className="text-eyebrow">In a wrong topic · {n(toMove)}</p>
           <p className="text-xs text-muted2">
-            These seem to belong to another topic. Open a group, untick any that are right where they are, and move the rest. Answers already given keep the topic they were given under.
+            These seem to belong to another topic. Open a group, untick any that are right where they are, and move the rest. Ones the AI wasn&rsquo;t sure of start unticked. Answers already given keep the topic they were given under.
           </p>
           <ul className="flex flex-col gap-2">
             {moves.map((m) => {

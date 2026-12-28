@@ -43,7 +43,7 @@ describe('the second look', () => {
         const run = async () => ({ text: JSON.stringify({ tags: [
             { n: 1, code: '1.1', subtopic: 'Fuses', sure: false },
             { n: 2, code: '2.1', subtopic: 'Regulation', sure: true },
-            { n: 3, code: '2.1', subtopic: 'Regulation', sure: true },
+            { n: 3, code: '2.1', subtopic: 'Regulation', sure: false },
             { n: 4, code: 'none' },
         ] }) });
         expect(await placeBatch(batch, { run })).toEqual({ placed: 1, moves: 2 });
@@ -58,7 +58,13 @@ describe('the second look', () => {
         // q4 alone is left to sort: the two moves have a group of their own.
         expect(groups.topics.find((t) => t.id === from.id).groups.find((g) => !g.subtopicId).count).toBe(1);
         expect((await autoTagStatus()).toLookAgain).toBeGreaterThanOrEqual(0);
-        expect((await moveItems({ fromId: from.id, toId: to.id })).items.map((i) => [i.id, i.subtopic])).toEqual([[Q(2), 'Regulation'], [Q(3), 'Regulation']]);
+        expect((await moveItems({ fromId: from.id, toId: to.id })).items.map((i) => [i.id, i.subtopic, i.sure])).toEqual([[Q(2), 'Regulation', true], [Q(3), 'Regulation', false]]);
+    });
+
+    it('asks again about those the first version marked without keeping what the AI said', async () => {
+        await prisma.subtopicSuggestion.update({ where: { questionId: Q(4) }, data: { guess: null } });
+        expect((await secondBatch()).items.map((q) => q.id)).toEqual([Q(4)]);
+        await prisma.subtopicSuggestion.update({ where: { questionId: Q(4) }, data: { guess: 'none' } });
     });
 
     it('moves one, leaves the other where it is, and neither is listed or asked again', async () => {

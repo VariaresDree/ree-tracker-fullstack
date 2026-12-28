@@ -79,18 +79,19 @@ describe('Tagging in the background', () => {
       const base = apiRequest.getMockImplementation();
       apiRequest.mockImplementation(async (url, method, body) => {
         if (url === '/api/questions/tag-suggestions/groups') return { ...GROUPS, moves: [MOVE] };
-        if (url.startsWith('/api/questions/tag-moves?')) return { items: [{ id: 'm1', text: 'Turns of a transformer', subtopic: 'EMF Equation' }, { id: 'm2', text: 'A fuse rating', subtopic: 'Regulation' }] };
+        if (url.startsWith('/api/questions/tag-moves?')) return { items: [{ id: 'm1', text: 'Turns of a transformer', subtopic: 'EMF Equation', sure: true }, { id: 'm2', text: 'A fuse rating', subtopic: 'Regulation', sure: false }] };
         if (url === '/api/questions/tag-moves') return { success: true, moved: body.move ? body.ids.length : 0, kept: body.move ? 0 : body.ids.length, refused: [] };
         return base(url, method, body);
       });
     });
 
-    it('lists them by where they would go, and moves only the ticked ones', async () => {
+    it('lists them by where they would go, and moves only the ticked ones; one the AI wasn’t sure of starts unticked', async () => {
       render(<AutoTagPanel />);
       expect(await screen.findByText(/2 in a wrong topic/)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Electrical Apparatus → Electrical Machinery 1.*2 to move/ }));
       expect(await screen.findByText('to EMF Equation')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Include: A fuse rating' }));
+      expect(screen.getByRole('checkbox', { name: 'Include: A fuse rating' })).not.toBeChecked();
+      expect(screen.getByText('to Regulation · not sure')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Move 1' }));
       await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/api/questions/tag-moves', 'POST', { ids: ['m1'], move: true }, expect.objectContaining({ idempotencyKey: expect.any(String) })));
       expect(await screen.findByRole('button', { name: /1 to move/ })).toBeInTheDocument();
@@ -101,7 +102,8 @@ describe('Tagging in the background', () => {
     it('Leave here answers the ticked ones without moving them', async () => {
       render(<AutoTagPanel />);
       fireEvent.click(await screen.findByRole('button', { name: /2 to move/ }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Leave 2 here' }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Tick all/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Leave 2 here' }));
       await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/api/questions/tag-moves', 'POST', { ids: ['m1', 'm2'], move: false }, expect.any(Object)));
       await waitFor(() => expect(screen.queryByText(/in a wrong topic/)).toBeNull());
     });

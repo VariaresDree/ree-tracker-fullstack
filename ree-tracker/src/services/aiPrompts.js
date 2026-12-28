@@ -200,7 +200,7 @@ export function buildQuestionPrompt({ subject, topic, topics = [], focus, batch,
  * The checker's prompt: solve each item without being told the key. Its
  * choice is compared with the generator's answer in the preview.
  */
-export const VERIFY_SYSTEM = `You are checking items for the Philippine REE board exam. Solve each item yourself, carefully and independently, before choosing. Work out every calculation fully. If no option is correct, or more than one is, say so.`;
+export const VERIFY_SYSTEM = `You are checking items for the Philippine REE board exam. Solve each item yourself, carefully and independently, before choosing. Work out every calculation fully before you look at the options, and answer exactly what is asked: a fault current is not a sequence current, and a line value is not a phase value. If no option is correct, or more than one is, say so; never pick the nearest.`;
 
 export function buildVerifyPrompt(questions) {
   const body = questions.map((q, i) => {
@@ -210,7 +210,7 @@ export function buildVerifyPrompt(questions) {
   return `${body}
 
 For every item, return your own answer. Return one JSON object and nothing else:
-{"items": [{"index": 0, "choice": "A", "confidence": "high, medium or low", "issue": "empty, or one short sentence if no option is right, more than one is right, or the item is unclear"}]}`;
+{"items": [{"index": 0, "value": "the answer you worked out, with its unit, before looking at the options", "choice": "A, B, C, D, or none if no option matches it", "confidence": "high, medium or low", "issue": "empty, or one short sentence if no option is right, more than one is right, or the item is unclear"}]}`;
 }
 
 /**
@@ -235,6 +235,7 @@ export function applyVerification(questions, verdicts) {
         choice: letter || null,
         confidence: ['high', 'medium', 'low'].includes(v.confidence) ? v.confidence : null,
         issue,
+        value: typeof v.value === 'string' && v.value.trim() ? v.value.trim().slice(0, 120) : null,
       },
     };
   });

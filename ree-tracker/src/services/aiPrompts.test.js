@@ -109,4 +109,10 @@ describe('verification', () => {
     expect(out.map((q) => q.check.status)).toEqual(['agrees', 'disagrees', 'flagged', 'unchecked']);
     expect(out[1].check.choice).toBe('C');
   });
+
+  it('asks for the worked value first, and "none" is a disagreement that keeps it', () => {
+    expect(buildVerifyPrompt(qs)).toMatch(/"value".*"choice"/);
+    const [q] = applyVerification(qs, [{ index: 0, value: '6.00 pu', choice: 'none', confidence: 'high' }]);
+    expect(q.check).toMatchObject({ status: 'disagrees', choice: null, value: '6.00 pu' });
+  });
 });

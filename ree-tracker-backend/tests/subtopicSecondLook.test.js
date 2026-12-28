@@ -23,21 +23,34 @@ describe('the prompt and its reply', () => {
         expect(p).toContain('4. Stem q4\n   Options: a | b');
     });
 
-    it('takes a place only when its number and name agree', () => {
-        const read = readPlaceReply({ tags: [
-            { n: 1, code: '2.1', subtopic: 'Regulation and Efficiency', sure: true },
-            { n: 2, code: '1.2', subtopic: 'Fuses', sure: true },
-            { n: 3, code: 'none' },
-        ] }, ITEMS, TOPICS);
-        expect(read).toEqual({
-            answered: 3,
-            places: [
-                { id: 'q1', topicId: 't-mach', subtopicId: 's-reg', sure: true },
-                { id: 'q2', topicId: null, subtopicId: null, sure: false },
-                { id: 'q3', topicId: null, subtopicId: null, sure: false },
-                { id: 'q4', topicId: null, subtopicId: null, sure: false },
-            ],
-        });
+    const read = (tags, topics = TOPICS) => readPlaceReply({ tags }, ITEMS, topics);
+
+    it('takes a place when its number and name agree, and says what was answered', () => {
+        expect(read([{ n: 1, code: '2.1', subtopic: 'Regulation and Efficiency', sure: true }, { n: 3, code: 'none' }])).toEqual([
+            { id: 'q1', answered: true, topicId: 't-mach', subtopicId: 's-reg', sure: true, guess: '2.1 Regulation and Efficiency' },
+            { id: 'q2', answered: false, topicId: null, subtopicId: null, sure: false, guess: 'none' },
+            { id: 'q3', answered: true, topicId: null, subtopicId: null, sure: false, guess: 'none' },
+            { id: 'q4', answered: false, topicId: null, subtopicId: null, sure: false, guess: 'none' },
+        ]);
+    });
+
+    it('still reads a reply that puts the topic or the name in the wrong field', () => {
+        const [a, b, c] = read([
+            { n: 1, code: '2.1 Regulation and Efficiency', subtopic: 'Electrical Machinery 1 › Regulation and Efficiency', sure: true },
+            { n: 2, code: '2.1', sure: true },
+            { n: 3, code: '', subtopic: 'Fuses', sure: true },
+        ]);
+        expect(a).toMatchObject({ subtopicId: 's-reg', sure: true });
+        // Only half of the place was given, so it isn't a sure one.
+        expect(b).toMatchObject({ subtopicId: 's-reg', sure: false });
+        expect(c).toMatchObject({ subtopicId: 's-fuse', sure: false });
+    });
+
+    it('goes by the name when the number is another subtopic’s, and takes neither when the name is unknown or shared', () => {
+        const twice = [APP, { ...MACH, subtopics: [...MACH.subtopics, { id: 's-fuse2', name: 'Fuses' }] }];
+        expect(read([{ n: 1, code: '1.2', subtopic: 'Regulation and Efficiency', sure: true }])[0]).toMatchObject({ subtopicId: 's-reg', sure: false });
+        expect(read([{ n: 1, code: '1.2', subtopic: 'Corona', sure: true }])[0]).toMatchObject({ subtopicId: null, guess: '1.2 Corona' });
+        expect(read([{ n: 1, code: '1.2', subtopic: 'Fuses', sure: true }], twice)[0]).toMatchObject({ subtopicId: null });
     });
 });
 
@@ -61,7 +74,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); invalidateFlagCache(); });
 
 describe('the second look', () => {
-    it('starts when the first pass is done; its own topic is a pick, a sure other topic is a move, the rest are only marked', async () => {
+    it('starts when the first pass is done; its own topic is a pick, another topic is a move, the rest are only marked', async () => {
         const run = reply([
             { n: 1, code: '1.1', subtopic: 'Fuses', sure: false },
             { n: 2, code: '2.1', subtopic: 'Regulation and Efficiency', sure: true },
@@ -69,16 +82,24 @@ describe('the second look', () => {
             { n: 4, code: 'none' },
         ]);
         const out = await autoTag.runAutoTag({ run });
-        expect(out).toMatchObject({ batches: 1, placed: 1, moves: 1, done: true });
-        const [ids, picks, moves] = written[0].filter(Array.isArray);
+        expect(out).toMatchObject({ batches: 1, placed: 1, moves: 2, done: true });
+        const [ids, picks, moves, guesses] = written[0].filter(Array.isArray);
         expect(ids).toEqual(['q1', 'q2', 'q3', 'q4']);
         expect(picks).toEqual(['s-fuse', '', '', '']);
-        expect(moves).toEqual(['', 's-reg', '', '']);
+        expect(moves).toEqual(['', 's-reg', 's-reg', '']);
+        // Nothing moves without the admin, so an unsure move is listed too, marked so.
+        expect(guesses).toEqual(['1.1 Fuses', '2.1 Regulation and Efficiency', 'unsure: 2.1 Regulation and Efficiency', 'none']);
     });
 
-    it('marks nothing when the reply answered under half the batch, so it is asked again', async () => {
+    it('keeps the answers of a reply that skipped most of the batch; the skipped ones are asked again', async () => {
         const out = await autoTag.runAutoTag({ run: reply([{ n: 1, code: '1.1', subtopic: 'Fuses', sure: true }]) });
-        expect(out).toMatchObject({ batches: 0, stopped: 'error' });
+        expect(out).toMatchObject({ batches: 1, placed: 1 });
+        expect(written[0].filter(Array.isArray)[0]).toEqual(['q1']);
+    });
+
+    it('a reply that answered nothing marks nothing, and the run says why it stopped', async () => {
+        const out = await autoTag.runAutoTag({ run: reply([]) });
+        expect(out).toMatchObject({ batches: 0, stopped: 'error', error: 'The AI answered none of 4 questions.' });
         expect(written).toEqual([]);
     });
 });

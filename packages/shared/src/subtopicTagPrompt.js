@@ -123,9 +123,11 @@ ${questions}`;
 }
 
 /**
- * Reads that reply: { answered, places: [{ id, topicId, subtopicId, sure }] }.
- * A place counts only when its number and its name are the same subtopic; a
- * number alone could be a slip.
+ * Reads that reply, one entry per question: { id, answered, topicId,
+ * subtopicId, sure, guess }, guess being the AI's own words or 'none'.
+ * The number and the name should be the same subtopic. When they aren't, a name
+ * only one subtopic has is taken, and a number without a name too, neither as a
+ * sure one; anything else is no place.
  */
 function readPlaceReply(parsed, items, topics) {
     const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tags) ? parsed.tags : [];
@@ -134,17 +136,28 @@ function readPlaceReply(parsed, items, topics) {
         const n = Number(row?.n);
         if (Number.isInteger(n) && n >= 1 && n <= items.length && !byN.has(n)) byN.set(n, row);
     }
-    const places = items.map((q, i) => {
+    const all = topics.flatMap((t) => t.subtopics.map((s) => ({ topicId: t.id, subtopicId: s.id, key: normSubtopicKey(s.name) })));
+    return items.map((q, i) => {
         const row = byN.get(i + 1);
-        const [t, s] = String(row?.code ?? '').trim().split('.').map(Number);
-        const topic = topics[t - 1];
-        const sub = topic?.subtopics[s - 1];
-        const agrees = !!sub && normSubtopicKey(String(row.subtopic || '')) === normSubtopicKey(sub.name);
-        return agrees
-            ? { id: q.id, topicId: topic.id, subtopicId: sub.id, sure: row.sure === true }
-            : { id: q.id, topicId: null, subtopicId: null, sure: false };
+        const code = String(row?.code ?? '').trim();
+        const name = String(row?.subtopic ?? '').trim();
+        const key = normSubtopicKey(name);
+        const m = /^(\d+)\.(\d+)/.exec(code);
+        const coded = m && topics[m[1] - 1]?.subtopics[m[2] - 1];
+        const byCode = coded && all.find((s) => s.subtopicId === coded.id);
+        // endsWith: some models write "Topic › Subtopic" as the name.
+        const agrees = !!byCode && !!key && key.endsWith(byCode.key);
+        const named = key ? all.filter((s) => s.key === key) : [];
+        const place = agrees || (byCode && !key) ? byCode : named.length === 1 ? named[0] : null;
+        return {
+            id: q.id,
+            answered: !!row,
+            topicId: place?.topicId ?? null,
+            subtopicId: place?.subtopicId ?? null,
+            sure: agrees && row.sure === true,
+            guess: `${code} ${name}`.trim().slice(0, 140) || 'none',
+        };
     });
-    return { answered: byN.size, places };
 }
 
 module.exports = { TAG_BATCH, TAG_SYSTEM, buildTagPrompt, readTagReply, splitTags, nearSubtopic, buildPlacePrompt, readPlaceReply };

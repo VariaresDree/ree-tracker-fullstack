@@ -338,6 +338,7 @@ export const rejectReviewItem = async (id, reviewNote) => apiRequest(`/api/revie
 // All used to take the whole review queue down with it for 30s.
 const BULK_APPROVE_TIMEOUT_MS = 45_000;
 export const bulkApproveReviewItems = async (ids) => apiRequest('/api/review/approve-bulk', 'POST', { ids }, { timeoutMs: BULK_APPROVE_TIMEOUT_MS });
+export const saveAnswerChecks = async (items) => apiRequest('/api/review/answer-checks', 'POST', { items }, { timeoutMs: 30_000 });
 export const fetchServerStats = async () => safeApiRequest('/api/questions/stats', 'GET', null, null);
 
 // `cursor` is an integer offset (or null for the first page). `sort` is one of

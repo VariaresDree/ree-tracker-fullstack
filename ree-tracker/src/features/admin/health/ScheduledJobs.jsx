@@ -21,7 +21,7 @@ function runLine(job, s) {
   if (s.picks > 0) parts.push(`${n(s.picks)} unsure ${s.picks === 1 ? 'pick' : 'picks'} saved to check.`);
   if (s.picksError) parts.push(`Some unsure picks weren’t saved: ${s.picksError}`);
   if (s.done) parts.push('Every question has been looked at.');
-  if (s.stopped) parts.push('Stopped early: the AI was busy. It tries again next hour.');
+  if (s.stopped) parts.push(`Stopped early: ${s.error ? s.error.replace(/\.$/, '') : 'the AI was busy'}. It tries again next hour.`);
   return parts.join(' ');
 }
 

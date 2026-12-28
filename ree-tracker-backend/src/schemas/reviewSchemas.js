@@ -23,4 +23,10 @@ const bulkIdsSchema = z.object({
     ids: z.array(z.string().min(1)).min(1).max(200),
 });
 
-module.exports = { reviewEditSchema, reviewApproveSchema, reviewRejectSchema, bulkIdsSchema };
+// POST /api/review/answer-checks — what the second model found on waiting
+// questions: null when it agrees with the key.
+const answerChecksSchema = z.object({
+    items: z.array(z.object({ id: z.string().min(1).max(100), note: z.string().max(1000).nullable() })).min(1).max(50),
+});
+
+module.exports = { answerChecksSchema, reviewEditSchema, reviewApproveSchema, reviewRejectSchema, bulkIdsSchema };

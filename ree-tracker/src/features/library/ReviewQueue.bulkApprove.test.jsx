@@ -20,7 +20,9 @@ vi.mock('../../store/useStore', () => ({
 }));
 
 const bulkApproveReviewItems = vi.fn();
+vi.mock('../../services/geminiApi', () => ({ verifyQuestions: vi.fn() }));
 vi.mock('../../services/dbQueries', () => ({
+  saveAnswerChecks: vi.fn(),
   updateDynamicTOS: vi.fn(),
   fetchReviewQueue: vi.fn(),
   updateReviewItem: vi.fn(),
@@ -59,6 +61,14 @@ const makeQueue = (n) =>
     answer: 'A',
     fixedExplanation: 'Worked.',
   }));
+
+it('Accept all leaves out calculations whose answer was never checked', async () => {
+  const [a, b, c] = makeQueue(3);
+  fetchReviewQueue.mockResolvedValue([{ ...a, type: 'calculation' }, { ...b, type: 'calculation', answerCheckedAt: '2026-12-28T00:00:00Z' }, { ...c, type: 'conceptual' }]);
+  render(<ReviewQueue resyncVaultMetadata={vi.fn()} />);
+  expect(await screen.findByRole('button', { name: /accept all 2 valid/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Double-check 1 answer' })).toBeInTheDocument();
+});
 
 describe('ReviewQueue — Accept All chunking', () => {
   beforeEach(() => {

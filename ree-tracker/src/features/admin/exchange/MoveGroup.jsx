@@ -1,7 +1,7 @@
 // One group of the wrong-topic list (Admin › Question bank › Subtopics › In a
 // wrong topic, 2026-12-28): questions the second look places in another topic of
-// the same subject, each ticked, with the subtopic it would get. The admin
-// unticks any that belong where they are, and moves the rest in one go.
+// the same subject, with the subtopic each would get. Those the AI was sure of
+// start ticked. The admin moves the ticked ones in one go, or leaves them.
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, Skeleton } from '../../../components/ui';
@@ -24,7 +24,7 @@ export default function MoveGroup({ group, onResolved }) {
       .then((res) => {
         if (!live) return;
         setItems(res.items);
-        setTicked(new Set(res.items.map((i) => i.id)));
+        setTicked(new Set(res.items.filter((i) => i.sure).map((i) => i.id)));
       })
       .catch((err) => toast.error(err.message || "Couldn't load these questions."));
     return () => { live = false; };
@@ -88,7 +88,7 @@ export default function MoveGroup({ group, onResolved }) {
               />
               <span className="flex flex-col gap-1 min-w-0">
                 <span className="text-sm text-textMain math-scroll-mobile min-w-0 line-clamp-3 [&_p]:!m-0"><LatexRenderer content={q.text} /></span>
-                <span className="text-xs text-muted2">to {q.subtopic}</span>
+                <span className="text-xs text-muted2">to {q.subtopic}{q.sure ? '' : ' · not sure'}</span>
               </span>
             </label>
           </li>
