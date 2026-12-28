@@ -10,10 +10,10 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const { requireAdmin } = require('../middlewares/roleMiddleware');
 const { validate } = require('../middlewares/validate');
 const idempotency = require('../middlewares/idempotency');
-const { reviewEditSchema, reviewApproveSchema, reviewRejectSchema, bulkIdsSchema } = require('../schemas/reviewSchemas');
+const { answerChecksSchema, reviewEditSchema, reviewApproveSchema, reviewRejectSchema, bulkIdsSchema } = require('../schemas/reviewSchemas');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
-const { buildVersionSnapshot, toLiveQuestionData, createLiveQuestion, approveBulk, withStorageOrder } = require('../services/reviewService');
+const { buildVersionSnapshot, toLiveQuestionData, createLiveQuestion, approveBulk, withStorageOrder, saveAnswerChecks } = require('../services/reviewService');
 
 // Whole surface is admin-only.
 router.use(authMiddleware, requireAdmin);
@@ -64,10 +64,12 @@ router.put('/:id', validate(reviewEditSchema), async (req, res) => {
         if (row.status !== 'PENDING') return res.status(409).json({ error: `Item is already ${row.status}.` });
 
         const edits = toLiveQuestionData(row, req.body); // merged content
+        // The check and its note were about the question as it was.
+        const changed = ['text', 'options', 'answer'].some((f) => JSON.stringify(edits[f]) !== JSON.stringify(row[f]));
         const updated = await prisma.$transaction(async (tx) => {
             const u = await tx.questionPendingReview.update({
                 where: { id: row.id },
-                data: edits,
+                data: changed ? { ...edits, answerCheckedAt: null, reviewNote: null } : edits,
             });
             await tx.questionVersion.create({
                 data: { reviewId: row.id, action: 'EDITED', editor: req.user.id, snapshot: buildVersionSnapshot(u) },
@@ -140,6 +142,17 @@ router.put('/:id/approve', validate(reviewApproveSchema), async (req, res) => {
         if (['INVALID_TAXONOMY', 'UNKNOWN_TOPIC', 'ANSWER_NOT_AN_OPTION'].includes(error.code)) return res.status(400).json({ error: error.message });
         logger.error('review approve failed', { error: error.message, stack: error.stack });
         return res.status(500).json({ error: 'Failed to approve review item.' });
+    }
+});
+
+// POST /api/review/answer-checks — the queue's Double-check answers.
+router.post('/answer-checks', validate(answerChecksSchema), async (req, res) => {
+    try {
+        await saveAnswerChecks(req.body.items);
+        return res.status(200).json({ success: true });
+    } catch (error) {
+        logger.error('answer checks save failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({ error: "The checks weren't saved. Try again." });
     }
 });
 

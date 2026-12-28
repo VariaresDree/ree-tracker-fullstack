@@ -21,8 +21,11 @@
 // did fit; most sat in the wrong topic (transformers under Electrical
 // Apparatus, code questions under Computer Programming). Once the first pass
 // has nothing left, a run asks again with every topic of the subject offered:
-// a place in the question's own topic is saved like any pick, and a sure place
-// in another topic waits for the admin (moveTo, resolveMoves).
+// a place in the question's own topic is saved like any pick, and a place in
+// another topic waits for the admin (moveTo, resolveMoves). Its first two runs
+// asked 50 at a time, stopped when a reply skipped most of them, and dropped
+// every move the AI wasn't sure of: 57 asked, none listed. Now 30 at a time,
+// whatever was answered is kept, and an unsure move is listed unticked.
 
 'use strict';
 
@@ -37,6 +40,9 @@ const logger = require('../utils/logger');
 const FLAG = 'subtopic-autotag';
 // AI calls per run: 3 an hour, 18 runs a day, about 2,700 questions a day.
 const CALLS_PER_RUN = 3;
+// The second look offers some 200 subtopics, so it asks fewer questions at a time.
+const PLACE_BATCH = 30;
+const UNSURE = 'unsure: ';
 const SUBTOPICS_SELECT = { where: { active: true }, select: { id: true, name: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] };
 
 /**
@@ -125,15 +131,16 @@ async function tagBatch(batch, { run = runTask } = {}) {
 /**
  * The next batch for the second look: one topic's questions that were asked
  * about once and got no subtopic, with every topic of the subject. null when
- * none are left.
+ * none are left. A second look always keeps the AI's words (guess), so a row
+ * without them was marked by the first version and is asked again.
  */
-async function secondBatch(limit = TAG_BATCH) {
+async function secondBatch(limit = PLACE_BATCH) {
     const [first] = await prisma.$queryRaw`
         SELECT q."topicId"
         FROM "SubtopicSuggestion" g
         JOIN "Question" q ON q."id" = g."questionId" AND q."topicId" = g."topicId"
         JOIN "Topic" t ON t."id" = q."topicId" AND t."active" = true
-        WHERE g."lookedAgainAt" IS NULL AND g."subtopicId" IS NULL AND g."resolvedAt" IS NULL
+        WHERE (g."lookedAgainAt" IS NULL OR g."guess" IS NULL) AND g."moveTo" IS NULL AND g."subtopicId" IS NULL AND g."resolvedAt" IS NULL
           AND q."isFlagged" = false AND q."subtopicId" IS NULL
         ORDER BY t."subject", t."sortOrder", t."name"
         LIMIT 1`;
@@ -145,7 +152,7 @@ async function secondBatch(limit = TAG_BATCH) {
             SELECT q."id", q."text", q."options"
             FROM "SubtopicSuggestion" g
             JOIN "Question" q ON q."id" = g."questionId" AND q."topicId" = g."topicId"
-            WHERE g."topicId" = ${topicId} AND g."lookedAgainAt" IS NULL AND g."subtopicId" IS NULL AND g."resolvedAt" IS NULL
+            WHERE g."topicId" = ${topicId} AND (g."lookedAgainAt" IS NULL OR g."guess" IS NULL) AND g."moveTo" IS NULL AND g."subtopicId" IS NULL AND g."resolvedAt" IS NULL
               AND q."isFlagged" = false AND q."subtopicId" IS NULL
             ORDER BY q."createdAt", q."id"
             LIMIT ${limit}`,
@@ -159,7 +166,7 @@ async function secondBatch(limit = TAG_BATCH) {
     return { topic, topics, items };
 }
 
-/** One second-look batch: ask, then mark every question asked, with its pick or its move. */
+/** One second-look batch: ask, then mark the questions answered, each with its pick or its move. */
 async function placeBatch({ topic, topics, items }, { run = runTask } = {}) {
     const res = await run({
         task: 'classify',
@@ -170,16 +177,21 @@ async function placeBatch({ topic, topics, items }, { run = runTask } = {}) {
     }, { logger });
     const parsed = parseModelJson(res.text);
     if (!parsed.ok) throw new Error(`The AI's reply wasn't JSON (${parsed.message}).`);
-    const { answered, places } = readPlaceReply(parsed.value, items, topics);
-    // A question is asked only twice, so a cut-off reply must not use up its turn.
-    if (answered * 2 < items.length) throw new Error(`The AI answered ${answered} of ${items.length} questions.`);
+    const read = readPlaceReply(parsed.value, items, topics);
+    const answered = read.filter((p) => p.answered);
+    if (!answered.length) throw new Error(`The AI answered none of ${items.length} questions.`);
+    // A reply that skipped most of the batch keeps its answers, and the rest are
+    // asked again. A few skipped count as "none": asking for them for ever would
+    // hold up the others.
+    const places = answered.length * 2 < items.length ? answered : read;
     const picks = places.map((p) => (p.topicId === topic.id ? p.subtopicId : ''));
-    const moves = places.map((p) => (p.subtopicId && p.topicId !== topic.id && p.sure ? p.subtopicId : ''));
+    const moves = places.map((p) => (p.subtopicId && p.topicId !== topic.id ? p.subtopicId : ''));
+    const guesses = places.map((p, i) => (moves[i] && !p.sure ? UNSURE + p.guess : p.guess));
     // One statement for the batch: a write each would be 50 trips of ~200 ms.
     await prisma.$executeRaw`
         UPDATE "SubtopicSuggestion" g
-        SET "lookedAgainAt" = ${new Date()}, "subtopicId" = NULLIF(v."pick", ''), "moveTo" = NULLIF(v."move", '')
-        FROM (SELECT unnest(${places.map((p) => p.id)}::text[]) AS "id", unnest(${picks}::text[]) AS "pick", unnest(${moves}::text[]) AS "move") v
+        SET "lookedAgainAt" = ${new Date()}, "subtopicId" = NULLIF(v."pick", ''), "moveTo" = NULLIF(v."move", ''), "guess" = v."guess"
+        FROM (SELECT unnest(${places.map((p) => p.id)}::text[]) AS "id", unnest(${picks}::text[]) AS "pick", unnest(${moves}::text[]) AS "move", unnest(${guesses}::text[]) AS "guess") v
         WHERE g."questionId" = v."id" AND g."topicId" = ${topic.id} AND g."resolvedAt" IS NULL AND g."subtopicId" IS NULL`;
     return { placed: picks.filter(Boolean).length, moves: moves.filter(Boolean).length };
 }
@@ -258,6 +270,8 @@ async function runAutoTag({ calls = CALLS_PER_RUN, run = runTask } = {}) {
         }
     } catch (error) {
         out.stopped = error instanceof AiUnavailableError ? error.reason || 'unavailable' : 'error';
+        // Said on App health: the logs aren't on a screen.
+        if (out.stopped === 'error') out.error = String(error.message || error).slice(0, 200);
         logger.warn('Subtopic auto-tag run stopped', { error: error.message, ...out });
     }
     // Also after a run the AI cut short: the pile needs no AI.
@@ -286,7 +300,7 @@ async function autoTagStatus() {
             SELECT COUNT(*)::int AS "total",
                    COUNT(*) FILTER (WHERE q."subtopicId" IS NOT NULL)::int AS "tagged",
                    COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND g."resolvedAt" IS NULL AND g."topicId" = q."topicId" AND g."moveTo" IS NULL)::int AS "toReview",
-                   COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND g."resolvedAt" IS NULL AND g."topicId" = q."topicId" AND g."subtopicId" IS NULL AND g."lookedAgainAt" IS NULL)::int AS "toLookAgain",
+                   COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND g."resolvedAt" IS NULL AND g."topicId" = q."topicId" AND g."subtopicId" IS NULL AND g."moveTo" IS NULL AND (g."lookedAgainAt" IS NULL OR g."guess" IS NULL))::int AS "toLookAgain",
                    COUNT(*) FILTER (WHERE q."subtopicId" IS NULL AND (g."questionId" IS NULL OR g."topicId" <> q."topicId"))::int AS "notAsked"
             FROM "Question" q
             JOIN "Topic" t ON t."id" = q."topicId" AND t."active" = true
@@ -368,7 +382,7 @@ async function openMoves(where = {}, withText = false) {
     const rows = await prisma.subtopicSuggestion.findMany({
         where: { ...where, ...OPEN_MOVE },
         orderBy: [{ createdAt: 'asc' }, { questionId: 'asc' }],
-        select: { questionId: true, topicId: true, moveTo: true, question: { select: { topicId: true, subject: true, ...(withText ? { text: true } : {}) } } },
+        select: { questionId: true, topicId: true, moveTo: true, guess: true, question: { select: { topicId: true, subject: true, ...(withText ? { text: true } : {}) } } },
     });
     const subs = rows.length
         ? await prisma.syllabusSubtopic.findMany({
@@ -400,7 +414,7 @@ async function moveGroups() {
 /** One of those groups' questions, up to GROUP_MAX. */
 async function moveItems({ fromId, toId }) {
     const rows = (await openMoves({ topicId: fromId }, true)).filter((r) => r.to.topicId === toId);
-    return { items: rows.slice(0, GROUP_MAX).map((r) => ({ id: r.questionId, text: r.question.text, subtopic: r.to.name })) };
+    return { items: rows.slice(0, GROUP_MAX).map((r) => ({ id: r.questionId, text: r.question.text, subtopic: r.to.name, sure: !r.guess?.startsWith(UNSURE) })) };
 }
 
 /**

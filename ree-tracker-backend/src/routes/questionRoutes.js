@@ -537,6 +537,7 @@ router.post('/', authMiddleware, validate(questionCreateSchema), async (req, res
                     bloomLevel: data.bloomLevel || 'REMEMBER',
                     difficultyTier: data.difficultyTier || 1,
                     reviewNote: data.reviewNote || null,
+                    answerCheckedAt: callerIsAdmin && data.answerChecked ? new Date() : null,
                     submittedBy: req.user?.id || null,
                 },
             });

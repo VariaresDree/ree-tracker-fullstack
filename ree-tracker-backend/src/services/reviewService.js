@@ -149,6 +149,10 @@ function isBulkEligible(row) {
     // A submission carrying a note (the admin generator's answer check
     // disagreed with the key) needs a person to look at it.
     if (typeof row.reviewNote === 'string' && row.reviewNote.trim()) return false;
+    // A calculation needs a second model's answer first. On 2026-12-28, 141
+    // AI-written questions went live in one press and 33 had a wrong key: a
+    // check that failed, or was never run, left no trace.
+    if (row.type === 'calculation' && !row.answerCheckedAt) return false;
     if (!SUBJECT_VARIANTS[normalizeSubject(row.subject)]) return false;
     if (typeof row.text !== 'string' || row.text.trim().length === 0) return false;
     const options = sanitizeOptions(row.options);
@@ -158,6 +162,18 @@ function isBulkEligible(row) {
     if (typeof row.fixedExplanation !== 'string' || row.fixedExplanation.trim().length === 0) return false;
     if ([row.text, ...options, row.fixedExplanation].some(hasUnbalancedMath)) return false;
     return matchOption(answer, options) !== null;
+}
+
+/** Keeps what the second model found: [{ id, note }], note null when it agrees. Only on questions still waiting. */
+async function saveAnswerChecks(items) {
+    const answerCheckedAt = new Date();
+    const agreed = items.filter((i) => !i.note).map((i) => i.id);
+    await prisma.$transaction([
+        ...(agreed.length ? [prisma.questionPendingReview.updateMany({ where: { id: { in: agreed }, status: 'PENDING' }, data: { answerCheckedAt } })] : []),
+        ...items.filter((i) => i.note).map((i) => prisma.questionPendingReview.updateMany({
+            where: { id: { in: [i.id] }, status: 'PENDING' }, data: { answerCheckedAt, reviewNote: i.note },
+        })),
+    ], { timeout: 20_000 });
 }
 
 /**
@@ -352,5 +368,5 @@ async function approveBulk(ids, editorId) {
 
 module.exports = {
     CONTENT_FIELDS, buildVersionSnapshot, toLiveQuestionData, buildQuestionCreateData, storageOrder, withStorageOrder,
-    createLiveQuestion, isBulkEligible, approveOneRow, approveBulk,
+    createLiveQuestion, isBulkEligible, saveAnswerChecks, approveOneRow, approveBulk,
 };

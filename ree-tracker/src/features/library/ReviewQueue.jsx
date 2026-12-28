@@ -19,6 +19,8 @@ import { isKnownTopic } from '../../utils/topicLabels';
 import { Button, Grid, Modal, FormField, Select, Input, Textarea, Badge, EmptyState, StatusPill, ProgressIndicator } from '../../components/ui';
 import { Shield, Sparkles, TriangleAlert } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
+import { needsAnswerCheck } from '../admin/ai/answerCheck';
+import AnswerCheckBar from './AnswerCheckBar';
 import toast from 'react-hot-toast';
 
 // Client mirror of the server's Accept-All clean-item gate
@@ -43,6 +45,7 @@ const isBulkEligibleClient = (q, tos) => {
   // The AI answer check disagreed with the key: a person decides (the server
   // applies the same rule).
   if (typeof q.reviewNote === 'string' && q.reviewNote.trim()) return false;
+  if (needsAnswerCheck(q)) return false;
   if (!BULK_OK_SUBJECTS.has(String(q.subject || '').trim().toLowerCase())) return false;
   if (isOffSyllabus(q, tos)) return false;
   const text = q.text || q.content || '';
@@ -336,12 +339,19 @@ export default function ReviewQueue({ resyncVaultMetadata }) {
           />
       ) : (
           <div className="flex flex-col gap-6">
+              <AnswerCheckBar
+                  items={quarantineItems.filter(needsAnswerCheck)}
+                  onChecked={(found) => {
+                      const byId = new Map(found.map((f) => [f.id, f.note]));
+                      setQuarantineItems((prev) => prev.map((q) => (byId.has(q.id) ? { ...q, answerCheckedAt: new Date().toISOString(), reviewNote: byId.get(q.id) ?? q.reviewNote } : q)));
+                  }}
+              />
               {/* Batch header — hidden entirely when nothing is bulk-eligible. */}
               {bulkEligible.length > 0 && (
                   <div className="flex items-center justify-between gap-3 flex-wrap border border-border bg-surface2/40 rounded-[var(--radius-default)] px-4 py-3">
                       <p className="text-xs text-muted2">
                           <span className="font-bold text-textMain">{bulkEligible.length}</span> item{bulkEligible.length === 1 ? '' : 's'} pass all checks
-                          {bulkExcludedCount > 0 && <> · <span className="font-bold">{bulkExcludedCount}</span> flagged, legacy or off-syllabus need individual review</>}
+                          {bulkExcludedCount > 0 && <> · <span className="font-bold">{bulkExcludedCount}</span> unchecked, flagged, legacy or off-syllabus stay for individual review</>}
                       </p>
                       <Button size="sm" tone="success" onClick={() => setShowBulkConfirm(true)} disabled={isBulkApproving}>
                           Accept all {bulkEligible.length} valid
@@ -498,7 +508,7 @@ export default function ReviewQueue({ resyncVaultMetadata }) {
       >
         <p className="text-sm text-muted2">
           This publishes them to users immediately.
-          {bulkExcludedCount > 0 && ` ${bulkExcludedCount} flagged/legacy item${bulkExcludedCount === 1 ? ' is' : 's are'} excluded and stay${bulkExcludedCount === 1 ? 's' : ''} in the queue for individual review.`}
+          {bulkExcludedCount > 0 && ` ${bulkExcludedCount} unchecked, flagged or legacy item${bulkExcludedCount === 1 ? ' is' : 's are'} excluded and stay${bulkExcludedCount === 1 ? 's' : ''} in the queue for individual review.`}
           {' '}Every approval is logged.
         </p>
       </Modal>

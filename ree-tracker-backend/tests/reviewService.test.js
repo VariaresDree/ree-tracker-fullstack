@@ -14,6 +14,7 @@ const reviewRow = {
   fixedExplanation: null,
   source: 'ai',
   type: 'calculation',
+  answerCheckedAt: new Date('2026-12-28T00:00:00Z'),
   bloomLevel: 'REMEMBER',
   difficultyTier: 1,
   status: 'PENDING',
@@ -129,6 +130,12 @@ describe('isBulkEligible — the Accept-All clean-item gate', () => {
   it('leaves an item with no explanation, or with broken math, for a person', () => {
     expect(isBulkEligible({ ...cleanRow, fixedExplanation: null })).toBe(false);
     expect(isBulkEligible({ ...cleanRow, fixedExplanation: '   ' })).toBe(false);
+  });
+
+  // 2026-12-28: 141 AI-written questions went live in one press; 33 had a wrong key.
+  it('leaves out a calculation whose answer was never double-checked; one in words still goes', () => {
+    expect(isBulkEligible({ ...cleanRow, answerCheckedAt: null })).toBe(false);
+    expect(isBulkEligible({ ...cleanRow, answerCheckedAt: null, type: 'conceptual' })).toBe(true);
     expect(isBulkEligible({ ...cleanRow, fixedExplanation: 'Stray $x here.' })).toBe(false);
     expect(isBulkEligible({ ...cleanRow, text: 'Stray $x here?' })).toBe(false);
   });

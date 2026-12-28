@@ -25,6 +25,9 @@ const baseQuestionSchema = z.object({
     // A note for the reviewer, kept only on pending-review submissions: the
     // admin generator records the AI answer check's disagreement here.
     reviewNote: z.string().max(1000).optional(),
+    // The admin generator's second model worked out the answer (pending-review
+    // submissions by an admin only).
+    answerChecked: z.boolean().optional(),
 });
 
 // Strip any baked-in answer-choice labels ("A.", "b)", "(C)") from options and

@@ -39,6 +39,7 @@ const baseRow = {
     difficulty: 2.0,
     source: 'ai',
     type: 'calculation',
+    answerCheckedAt: new Date('2026-12-28T00:00:00Z'),
     bloomLevel: 'REMEMBER',
     difficultyTier: 1,
 };

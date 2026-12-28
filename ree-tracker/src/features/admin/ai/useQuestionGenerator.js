@@ -17,6 +17,7 @@ import { saveQuestionToBank } from '../../../services/dbQueries';
 import { questionIssues, normalizeGenerated } from '../../../utils/questionChecks';
 import { labelForGenerated } from '../../../utils/topicLabels';
 import { useStore } from '../../../store/useStore';
+import { noteForCheck, wasChecked } from './answerCheck';
 
 export const DEFAULT_SPEC = {
   subject: 'EE',
@@ -57,13 +58,6 @@ export async function runPool(jobs, limit, onSettled) {
   await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, (_, w) => worker(w)));
   return results;
 }
-
-const reviewNoteFor = (q) => {
-  if (!q.check || q.check.status === 'agrees' || q.check.status === 'unchecked') return undefined;
-  const who = q.check.model ? ` (${q.check.model})` : '';
-  if (q.check.status === 'disagrees') return `AI answer check${who} picked ${q.check.choice || 'a different option'}; the key may be wrong.${q.check.issue ? ` ${q.check.issue}` : ''}`;
-  return `AI answer check${who}: ${q.check.issue}`;
-};
 
 export function useQuestionGenerator(onSaved) {
   const [spec, setSpec] = useState(DEFAULT_SPEC);
@@ -137,9 +131,13 @@ export function useQuestionGenerator(onSaved) {
       const chunks = [];
       for (let i = 0; i < collected.length; i += VERIFY_CHUNK) chunks.push(collected.slice(i, i + VERIFY_CHUNK));
       const results = await runPool(chunks.map((c) => () => verifyQuestions(c)), CONCURRENCY);
+      // A failure is usually a rate limit, so one more try, one at a time.
+      for (let i = 0; i < results.length && !cancelled.current; i++) {
+        if (!results[i].ok) [results[i]] = await runPool([() => verifyQuestions(chunks[i])], 1);
+      }
       if (cancelled.current) { setPhase('idle'); return; }
       checked = results.flatMap((r, i) => (r.ok ? r.value : chunks[i].map((q) => ({ ...q, check: { status: 'unchecked' } }))));
-      if (results.some((r) => !r.ok)) errors.push('The answer check could not run on some items.');
+      if (results.some((r) => !r.ok)) errors.push('The answer check could not run on some items. You can check them in Review.');
     }
 
     recent.current = [...recent.current, ...checked.map((q) => q.text)].slice(-40);
@@ -199,7 +197,8 @@ export function useQuestionGenerator(onSaved) {
           bloomLevel: q.type === 'calculation' ? 'APPLY' : 'UNDERSTAND',
           source: 'ai',
           status: 'quarantined',
-          reviewNote: reviewNoteFor(q),
+          reviewNote: noteForCheck(q.check) || undefined,
+          answerChecked: wasChecked(q.check),
           uploadedBy: currentUser?.uid || 'system',
         });
         saved += 1;
