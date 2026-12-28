@@ -25,6 +25,9 @@ const packQuestionSchema = z.object({
     // The bank question this item is (a pack built from the bank): used instead
     // of matching its text, which picks the oldest of two copies.
     id: z.string().trim().min(1).max(100).optional(),
+    // The bank must already have this item (its explanation here is only a
+    // stand-in): the import is refused, not a copy made, when it doesn't.
+    inBank: z.boolean().optional(),
     // A subtopic of the item's topic (Admin › Syllabus), by name: the import
     // tags the question with it, so results can be read by subtopic.
     subtopic: z.string().trim().min(1).max(160).optional(),

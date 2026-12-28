@@ -5,7 +5,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 
 const { validate } = require('../middlewares/validate');
 const idempotency = require('../middlewares/idempotency');
-const { keyCheckResolveSchema, keyCheckBulkSchema, reportResolveSchema, tagBulkSchema, tagClearSchema, tagSuggestSchema, tagResolveSchema, questionReplaceSchema, replacePreviewSchema, questionImportSchema, questionCreateSchema, questionUpdateSchema, questionCacheSchema, isPendingReview } = require('../schemas/questionSchemas');
+const { keyCheckResolveSchema, keyCheckBulkSchema, reportResolveSchema, tagBulkSchema, tagClearSchema, tagSuggestSchema, tagResolveSchema, tagMovesSchema, questionReplaceSchema, replacePreviewSchema, questionImportSchema, questionCreateSchema, questionUpdateSchema, questionCacheSchema, isPendingReview } = require('../schemas/questionSchemas');
 const { bulkIdsSchema } = require('../schemas/reviewSchemas');
 const { requireAdmin, isAdminUser } = require('../middlewares/roleMiddleware');
 const prisma = require('../config/db');
@@ -28,7 +28,7 @@ const { importQuestions } = require('../services/questionImport');
 const { questionsForChecking, replacePreview, replaceQuestions } = require('../services/questionReplace');
 const keyCheck = require('../services/keyCheck');
 const { taggingOverview, questionsForTagging, applyTags, clearTags } = require('../services/subtopicTagging');
-const { autoTagStatus, suggestionGroups, groupItems, recordSuggestions, resolveSuggestions } = require('../services/subtopicAutoTag');
+const { autoTagStatus, suggestionGroups, groupItems, recordSuggestions, resolveSuggestions, moveItems, resolveMoves } = require('../services/subtopicAutoTag');
 const { openReportCount, openReports, resolveReports } = require('../services/questionReports');
 
 // Any mutation in this router — publish, edit, delete, approve,
@@ -379,6 +379,27 @@ router.post('/tag-suggestions', authMiddleware, requireAdmin, validate(tagSugges
     } catch (error) {
         logger.error('Tag suggestions save error', { error: error.message });
         return res.status(500).json({ error: 'Nothing was kept. Try again.' });
+    }
+});
+
+// The second look's moves to another topic: one group's questions, and the admin's answer.
+router.get('/tag-moves', authMiddleware, requireAdmin, async (req, res) => {
+    try {
+        const { from, to } = req.query;
+        if (typeof from !== 'string' || !from || typeof to !== 'string' || !to) return res.status(400).json({ error: 'Pick a group.' });
+        return res.status(200).json(await moveItems({ fromId: from, toId: to }));
+    } catch (error) {
+        logger.error('Tag moves error', { error: error.message });
+        return res.status(500).json({ error: 'Failed to load the questions to move.' });
+    }
+});
+
+router.post('/tag-moves', authMiddleware, requireAdmin, validate(tagMovesSchema), idempotency(), async (req, res) => {
+    try {
+        return res.status(200).json({ success: true, ...await resolveMoves(req.body) });
+    } catch (error) {
+        logger.error('Tag moves save error', { error: error.message });
+        return res.status(500).json({ error: 'Nothing was moved. Try again.' });
     }
 });
 

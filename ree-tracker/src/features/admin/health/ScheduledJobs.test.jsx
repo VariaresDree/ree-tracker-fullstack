@@ -42,6 +42,13 @@ describe('Scheduled jobs', () => {
     expect(screen.getByText('3 batches: 47 tagged, 62 to review. 40 unsure picks saved to check.')).toBeInTheDocument();
   });
 
+  it('says what the second look found', () => {
+    render(<ScheduledJobs jobs={[
+      { job: 'subtopic-tags', last: run({ summary: { batches: 3, saved: 0, queued: 0, placed: 60, moves: 71, done: false } }), runs24h: 1, failed24h: 0, late: false },
+    ]} />);
+    expect(screen.getByText('3 batches: 0 tagged, 0 to review. Looked again: 60 placed, 71 in a wrong topic.')).toBeInTheDocument();
+  });
+
   it('says when some unsure picks could not be saved, and why', () => {
     render(<ScheduledJobs jobs={[
       { job: 'subtopic-tags', last: run({ summary: { batches: 3, saved: 47, queued: 62, picks: 12, picksError: 'Transaction already closed', done: false } }), runs24h: 1, failed24h: 0, late: false },
