@@ -3,8 +3,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 // Repeated questions against a real Postgres (2026-12-26): the grouping query,
 // the copy it keeps, and a merge that leaves nothing pointing at a hidden copy.
 
+const { Prisma } = require('@prisma/client');
 const prisma = require('../../src/config/db');
-const { findSpares, findTwoAnswers, mergeSpares } = require('../../src/services/repeats');
+const { form } = require('../../src/engine/repeats');
+const { formSql, findSpares, findTwoAnswers, mergeSpares } = require('../../src/services/repeats');
 const { scanBank, openChecks, resolveCheck, resolveMany, mergeExact } = require('../../src/services/keyCheck');
 
 const RUN = `rp${Date.now().toString(36)}`;
@@ -52,6 +54,16 @@ afterAll(async () => {
 });
 
 describe('repeated questions', () => {
+    it('Postgres sets the same typing aside as JS does', async () => {
+        const typed = [
+            '133.55 m/s', String.raw`$133.55\ \text{m/s}$`, String.raw`$16^{\circ}16'$`, '$3n^{2} - 3n + 1$', '3n² − 3n + 1', String.raw`$\sqrt{5}$`, '√5',
+            String.raw`$2\pi \times 10^{-3}$ N`, '2π × 10⁻³ N', '1 µH/m', '1,254 A', '$1{,}254$ A', '(1, 250)', String.raw`₱20 or \$20`,
+            String.raw`$\sqrt{x + 1}$`, String.raw`$\sqrt{5} x$`, String.raw`$e^{2} x$`, '{2} ∈ A', String.raw`$\dfrac{1}{2}x\ \text{mm}$`, String.raw`$R_{1}C_{12}\,\mathrm{F}$`, '5 Ω', String.raw`$5\ \Omega$`, 'a\u00a0b . c',
+        ];
+        const rows = await prisma.$queryRaw`SELECT x."c", ${formSql(Prisma.sql`x."c"`)} AS "form" FROM unnest(${typed}::text[]) AS x("c")`;
+        expect(rows.map((r) => [r.c, r.form])).toEqual(typed.map((c) => [c, form(c)]));
+    });
+
     it('finds the copies, however they are typed, and keeps the one learners have answered', async () => {
         expect(mine(await findSpares()).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
             { id: Q(1), keep: Q(2), kind: 'exact' },

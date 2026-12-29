@@ -183,17 +183,43 @@ const TASKS = {
         audience: 'admin',
         tier: 'accurate',
         json: true,
-        perModelTimeoutMs: 35_000,
-        budgetMs: 100_000,
-        maxTokens: 8_000,
+        // Live on 2026-12-29: Gemini 3.5 took 31 s, against a cap of 35 s, and its
+        // longer answers were cut at 8,000 tokens; gpt-oss on high effort spent
+        // all 8,000 thinking and answered nothing.
+        perModelTimeoutMs: 50_000,
+        budgetMs: 110_000,
+        maxTokens: 24_000,
+        providerMaxTokens: { groq: 8_000 },
         temperature: 0,
-        reasoningEffort: 'high',
+        reasoningEffort: 'medium',
         chain: [
             'gemini:gemini-3.5-flash',
             'gemini:gemini-2.5-flash',
             'cerebras:gpt-oss-120b',
             'groq:openai/gpt-oss-120b',
             'openrouter:@pick:nemotron-3-ultra|deepseek-r1|qwen3-235b|gpt-oss-120b|*',
+        ],
+    },
+    // Admin: the hourly answer check (services/answerCheck.js). Nobody waits for
+    // it, so each model gets the time it needs. Groq goes last: its free daily
+    // allowance is what learners' own AI features use first.
+    check: {
+        label: 'Hourly answer check',
+        audience: 'admin',
+        tier: 'accurate',
+        json: true,
+        perModelTimeoutMs: 100_000,
+        budgetMs: 200_000,
+        maxTokens: 24_000,
+        providerMaxTokens: { groq: 8_000 },
+        temperature: 0,
+        reasoningEffort: 'medium',
+        chain: [
+            'gemini:gemini-3.5-flash',
+            'cerebras:gpt-oss-120b',
+            OR_REASONING,
+            'gemini:gemini-2.5-flash',
+            'groq:openai/gpt-oss-120b',
         ],
     },
     // Admin: sorting questions into their topic's subtopics (Tag subtopics).

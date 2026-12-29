@@ -1,8 +1,36 @@
 import { describe, it, expect } from 'vitest';
 
 // Repeated questions (2026-12-26): whether two stems with the same choices and key are the same question.
-const { readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats } = require('../src/engine/repeats');
+const { form, readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats } = require('../src/engine/repeats');
 const kind = (a, b) => sameQuestion(readStem(a), readStem(b));
+
+describe('a choice, however its math is typed', () => {
+    const alike = (...all) => expect(new Set(all.map(form)).size, all.join(' ~ ')).toBe(1);
+    it('reads a unit, a power, a root and a symbol the same in LaTeX and in plain signs', () => {
+        alike('133.55 m/s', String.raw`$133.55\ \text{m/s}$`, String.raw`133.55\,\mathrm{m/s}`);
+        alike('16°16′', String.raw`$16^\circ 16′$`, String.raw`$16^{\circ}16′$`);
+        alike('3n² − 3n + 1', '$3n^2 - 3n + 1$', '$3n^{2} - 3n + 1$');
+        alike('√5', String.raw`$\sqrt{5}$`);
+        alike('2π × 10⁻³ N', String.raw`$2\pi \times 10^{-3}$ N`);
+        alike('1 µH/m', '1 μH/m');
+        alike('1254 A', '1,254 A', '$1{,}254$ A');
+        alike('₱20 or $20', String.raw`₱20 or \$20`);
+    });
+    it('keeps apart what a brace or a comma tells apart', () => {
+        const apart = (a, b) => expect(form(a), `${a} ~ ${b}`).not.toBe(form(b));
+        apart(String.raw`$\sqrt{x + 1}$`, String.raw`$\sqrt{x} + 1$`);
+        apart(String.raw`$\sqrt{5x}$`, String.raw`$\sqrt{5} x$`);
+        apart(String.raw`$e^{2x}$`, String.raw`$e^{2} x$`);
+        apart('{2} ∈ A', '2 ∈ A');
+        apart(String.raw`$\frac{1}{2x}$`, String.raw`$\frac{1}{2}x$`);
+        apart('(1, 250)', '(1250)');
+        apart('1,25', '125');
+        // The decimal point used to be dropped with the full stops.
+        apart('28.28 mA', '282.8 mA');
+        apart('3,351 A', '3.351 A');
+        expect(form('3.5 cu. ft.')).toBe(form('3.5 cu ft'));
+    });
+});
 
 describe('sameQuestion', () => {
     it('sees past typing: LaTeX, spacing, dashes and closing punctuation', () => {

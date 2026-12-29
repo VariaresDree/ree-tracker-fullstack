@@ -15,7 +15,9 @@
 // The riskiest go first: written or pasted by an AI, where a hand count on
 // 2026-12-28 found about 1 in 15 wrong against 1 in 150 for the review packs.
 // Off unless the `answer-check` switch is on. It runs after the hourly tagging,
-// and shares the free AI with learners, so it goes slowly.
+// and shares the free AI with learners, so it goes slowly: a pause between
+// batches, a longer one when the AI is busy. Its first two runs gave up at the
+// first busy model, with 32 questions checked in two hours.
 
 'use strict';
 
@@ -31,9 +33,15 @@ const { HASH_SQL } = require('../utils/questionHash');
 
 const FLAG = 'answer-check';
 const JOB = 'answer-check';
-const BATCHES_PER_RUN = 4;
+const TASK = 'check'; // patient: nobody waits for the hourly run (config/aiModels)
+const BATCHES_PER_RUN = 10;
+// The free server sleeps 15 minutes after its last request, and a batch can take almost 7.
+const RUN_MS = 8 * 60_000;
+const PAUSE_MS = 15_000;
+const BUSY_MS = 60_000;
+const BUSY_TRIES = 3;
 // A calculation has to be worked out in full; one in words is a short answer.
-const SIZE = { calculation: 8, conceptual: 25 };
+const SIZE = { calculation: 5, conceptual: 20 };
 const LETTERS = 'ABCDEF';
 
 const JSON_RULE = 'Return one JSON object and nothing else. Inside its strings, write every LaTeX backslash twice (\\\\frac).';
@@ -58,18 +66,24 @@ ${items.map(({ q, value, issue }, i) => `${listOf(q, i)}
 Decide all ${items.length}:
 {"items": [{"n": 1, "choice": "the letter of the right choice, or none", "explanation": "only if you don't choose the bank's answer: **Key idea:** one sentence, a blank line, **Solution:** numbered steps with the numbers put in, a blank line, **Answer:** the right choice's text. Math between single $ signs. Name choices by their text, never by letter."}]}`;
 
+// Asked to leave it empty, a model may say so in words.
+const NO_ISSUE = /^(?:empty|none|no issues?|n\/?a|null|-)?\.?$/i;
+
 /** { n → { choice: an index, -1 for none, null when it can't be read; ... } } */
 function readItems(value, count) {
     const out = new Map();
-    for (const it of Array.isArray(value?.items) ? value.items : []) {
-        const n = Number(it?.n);
+    // Asked for { items }, a model may send the bare list or name it something else.
+    const list = [value, value?.items, ...Object.values(value ?? {})].find(Array.isArray) ?? [];
+    const unnumbered = list.length === count && list.every((it) => it?.n === undefined);
+    for (const [i, it] of list.entries()) {
+        const n = unnumbered ? i + 1 : Number(it?.n);
         if (!Number.isInteger(n) || n < 1 || n > count || out.has(n)) continue;
         const word = String(it.choice ?? '').trim();
         const letter = /^\(?([A-F])\b/i.exec(word)?.[1]?.toUpperCase();
         const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
         out.set(n, {
             choice: /^none\b/i.test(word) ? -1 : letter ? LETTERS.indexOf(letter) : null,
-            value: text(it.value, 200), issue: text(it.issue, 300), explanation: text(it.explanation, 6000),
+            value: text(it.value, 200), issue: text(it.issue, 300).replace(NO_ISSUE, ''), explanation: text(it.explanation, 6000),
         });
     }
     return out;
@@ -95,8 +109,8 @@ async function nextBatch() {
         LIMIT ${calculation ? SIZE.calculation : SIZE.conceptual}`;
 }
 
-async function ask(contents, count, run) {
-    const res = await run({ task: 'verify', contents, system: SYSTEM, json: true, temperature: 0 }, { logger });
+async function ask(contents, count, { run, task }) {
+    const res = await run({ task, contents, system: SYSTEM, json: true, temperature: 0 }, { logger });
     const parsed = parseModelJson(res.text);
     if (!parsed.ok) throw new Error(`The AI's reply wasn't JSON (${parsed.message}).`);
     const read = readItems(parsed.value, count);
@@ -112,8 +126,8 @@ function usable(explanation, option) {
 }
 
 /** One batch: { asked, checked, listed }. A question the AI skipped is left for another run. */
-async function checkBatch(items, { run = runTask } = {}) {
-    const first = await ask(askPrompt(items), items.length, run);
+async function checkBatch(items, { run = runTask, task = TASK } = {}) {
+    const first = await ask(askPrompt(items), items.length, { run, task });
     const agreed = [];
     const doubted = [];
     items.forEach((q, i) => {
@@ -126,7 +140,7 @@ async function checkBatch(items, { run = runTask } = {}) {
     let stopped = null;
     if (doubted.length) {
         try {
-            const second = await ask(judgePrompt(doubted), doubted.length, run);
+            const second = await ask(judgePrompt(doubted), doubted.length, { run, task });
             doubted.forEach(({ q, issue }, i) => {
                 const a = second.get(i + 1);
                 if (!a || a.choice === null) return;
@@ -154,29 +168,43 @@ async function checkBatch(items, { run = runTask } = {}) {
 }
 
 let running = false;
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref(); });
 
 /**
- * Up to `batches` batches; stops at the first AI failure. `force`: the admin
- * pressed the button, so the switch doesn't matter. Never throws.
+ * Up to `batches` batches in RUN_MS. A busy AI is waited for, BUSY_TRIES times in
+ * a row at most. `force`: the admin pressed the button, so the switch doesn't
+ * matter; with another `task` than the hourly one, someone waits, so the first
+ * failure ends it. Never throws.
  */
-async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, run = runTask } = {}) {
+async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, task = TASK, run = runTask, pause = sleep, now = Date.now } = {}) {
     if (running) return { skipped: 'running' };
     if (!force && !(await isFlagEnabled(FLAG).catch(() => false))) return { skipped: 'off' };
     running = true;
     const out = { batches: 0, asked: 0, checked: 0, listed: 0, done: false };
     const add = (r) => { out.asked += r.asked; out.checked += r.checked; out.listed += r.listed; };
+    const until = now() + RUN_MS;
+    const tries = task === TASK ? BUSY_TRIES : 1;
+    let failures = 0;
     try {
-        for (let i = 0; i < batches; i += 1) {
+        for (;;) {
             const items = await nextBatch();
             if (!items.length) { out.done = true; break; }
-            add(await checkBatch(items, { run }));
-            out.batches += 1;
+            try {
+                add(await checkBatch(items, { run, task }));
+                out.batches += 1;
+                failures = 0;
+            } catch (error) {
+                if (error.partial) add(error.partial);
+                failures += 1;
+                logger.warn('Answer check batch failed', { error: error.message, failures });
+                if (failures >= tries || now() >= until) throw error;
+            }
+            if (out.batches >= batches || now() >= until) break;
+            await pause(failures ? BUSY_MS : PAUSE_MS);
         }
     } catch (error) {
-        if (error.partial) add(error.partial);
         out.stopped = error instanceof AiUnavailableError ? error.reason || 'unavailable' : 'error';
         if (out.stopped === 'error') out.error = String(error.message || error).slice(0, 200);
-        logger.warn('Answer check stopped', { error: error.message, ...out });
     } finally {
         running = false;
     }

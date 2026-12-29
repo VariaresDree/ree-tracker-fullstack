@@ -73,7 +73,8 @@ async function runTask(
                 system,
                 contents,
                 json: wantJson,
-                maxTokens: maxTokens || task.maxTokens,
+                // A host's free tier may refuse a request that asks for more than it gives in a minute.
+                maxTokens: Math.min(maxTokens || task.maxTokens, task.providerMaxTokens?.[m.provider] ?? Infinity),
                 temperature: temperature ?? task.temperature,
                 reasoningEffort: task.reasoningEffort,
                 signal,

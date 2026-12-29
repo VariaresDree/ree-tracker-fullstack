@@ -44,14 +44,16 @@ router.post('/reminders', cronSecret, async (req, res) => {
 
 // POST /api/cron/subtopic-tags — a few batches of subtopic tagging
 // (services/subtopicAutoTag.js), when the admin switched it on. It answers at
-// once and runs after: the AI calls take longer than the caller waits. A run
-// the AI cut short counts as failed; one skipped (off, or already running) doesn't.
+// once and runs after: the AI calls take longer than the caller waits. A run the
+// AI cut short counts as failed only when it got nothing done; Admin's front page
+// said "failed" of one that had checked 24 questions. One skipped doesn't count.
 // The answer check (services/answerCheck.js) goes after it on the same call, one
 // after the other: both ask the free AI, and the schedule needs no second job.
+const didSome = (out) => !out?.stopped || out.batches > 0 || out.asked > 0;
 router.post('/subtopic-tags', cronSecret, (req, res) => {
-    withJobRun('subtopic-tags', () => runAutoTag(), (out) => !out?.stopped)
+    withJobRun('subtopic-tags', () => runAutoTag(), didSome)
         .catch((error) => logger.error('Subtopic auto-tag failed', { error: error.message }))
-        .then(() => withJobRun(ANSWER_CHECK, () => runAnswerCheck(), (out) => !out?.stopped))
+        .then(() => withJobRun(ANSWER_CHECK, () => runAnswerCheck(), didSome))
         .catch((error) => logger.error('Answer check failed', { error: error.message }));
     res.status(202).json({ started: true });
 });

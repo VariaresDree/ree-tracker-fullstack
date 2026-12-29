@@ -14,7 +14,7 @@
 const { createHash } = require('node:crypto');
 const prisma = require('../config/db');
 const { Prisma } = require('@prisma/client');
-const { form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, findRepeats } = require('../engine/repeats');
+const { NOTATION, LONE, THOUSANDS, STOP, WRAP, form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, findRepeats } = require('../engine/repeats');
 const questionBankCache = require('./questionBankCache');
 const { TX_OPTS } = require('../utils/txOpts');
 
@@ -25,11 +25,18 @@ const GROUP_MAX = 100;
 const MERGE_CHUNK = 200;
 
 /**
- * A choice, its spacing, $ and dots set aside; `form` does the same in JS. A
- * translate, not a pattern: over 50,000 keys it takes 0.4 s, a regexp 4.5 s.
+ * A choice, its typing set aside, as `form` does in JS. Swaps and a translate,
+ * and a pattern only where there is a brace, a comma or a point: over 50,000 keys a
+ * translate takes 0.4 s, a regexp 4.5 s. OFFSET 0 works out each step once.
  */
-const SET_ASIDE = Prisma.raw(String.raw`E'−–$. \t\n\r\u00a0\u2009\u202f'`);
-const formSql = (col) => Prisma.sql`lower(translate(${col}, ${SET_ASIDE}, '--'))`;
+const SET_ASIDE = Prisma.raw(String.raw`E'−–$ \t\n\r\u00a0\u2009\u202f'`);
+const swapped = (col) => NOTATION.reduce((sql, [from, to]) => Prisma.sql`replace(${sql}, ${from}, ${to})`, col);
+const formSql = (col) => Prisma.sql`(
+    SELECT lower(translate(CASE WHEN position('{' IN b."s") > 0 THEN replace(b."s", ${WRAP}, '{') ELSE translate(b."s", ${`${WRAP}}`}, '') END, ${SET_ASIDE}, '--'))
+    FROM (SELECT CASE WHEN position('.' IN y."s") > 0 THEN regexp_replace(y."s", ${STOP}, '', 'g') ELSE y."s" END AS "s"
+    FROM (SELECT CASE WHEN position(',' IN a."s") > 0 THEN regexp_replace(a."s", ${THOUSANDS}, '\\1', 'g') ELSE a."s" END AS "s"
+          FROM (SELECT CASE WHEN position('{' IN z."s") > 0 THEN regexp_replace(z."s", ${LONE}, '\\1\\2', 'g') ELSE z."s" END AS "s"
+                FROM (SELECT ${swapped(col)} AS "s" OFFSET 0) z OFFSET 0) a OFFSET 0) y OFFSET 0) b)`;
 /** What two copies of a question share: their choices in any order, and the key. */
 const sameSql = Prisma.sql`(SELECT md5(string_agg(o."c", '|' ORDER BY o."c" COLLATE "C"))
                     FROM (SELECT ${formSql(Prisma.sql`x."c"`)} AS "c" FROM unnest(q."options") AS x("c")) o)
@@ -253,4 +260,4 @@ async function mergeSpares(pairs) {
     return { merged, stale, exams: examIds.size };
 }
 
-module.exports = { REASON, TWO_ANSWERS, findTwoAnswers, findSpares, alreadyAsked, mergeSpares, mergedIds };
+module.exports = { formSql, REASON, TWO_ANSWERS, findTwoAnswers, findSpares, alreadyAsked, mergeSpares, mergedIds };

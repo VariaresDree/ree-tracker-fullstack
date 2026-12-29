@@ -103,7 +103,33 @@ function sameQuestion(a, b) {
     return shared / (a.words.size + b.words.size - shared) >= ALIKE ? 'alike' : null;
 }
 
-const form = (s) => String(s).replace(/[−–]/g, '-').replace(/[\s$.]/g, '').toLowerCase();
+// One sign for each way of typing it (2026-12-29): "$133.55\ \text{m/s}$" and
+// "133.55 m/s", or √5 and \sqrt{5}, kept about 60 repeats in 24,000 questions
+// apart. Plain swaps, in order, because Postgres makes the same ones (formSql).
+const WRAP = '\u0001'; // stands for the brace a \text{ opens
+const NOTATION = Object.freeze([
+    ['\\text{', WRAP], ['\\mathrm{', WRAP], ['\\dfrac', '\\frac'], ['\\tfrac', '\\frac'], ['\\left', ''], ['\\right', ''],
+    ['\\,', ''], ['\\ ', ''], ['\\%', '%'], ['\\$', ''], ['{,}', ','], ['^{\\circ}', '°'], ['^\\circ', '°'],
+    ['⁻', '^-'], ['⁰', '^0'], ['¹', '^1'], ['²', '^2'], ['³', '^3'], ['⁴', '^4'], ['⁵', '^5'], ['⁶', '^6'], ['⁷', '^7'], ['⁸', '^8'], ['⁹', '^9'], ['-^', '-'],
+    ['\\sqrt', '√'], ['\\pi', 'π'], ['\\theta', 'θ'], ['\\times', '×'], ['\\cdot', '·'], ['\\infty', '∞'],
+    ['\\Omega', 'Ω'], ['\\omega', 'ω'], ['\\mu', 'μ'], ['\u00b5', 'μ'], ['\u2126', 'Ω'],
+].map(Object.freeze));
+// A brace around one number or letter says nothing (10^{-3}, √{5}), unless what
+// follows would then join it: \sqrt{5} x is not \sqrt{5x}. Same patterns in SQL.
+const LONE = '([\\^√_])\\{(-?[A-Za-z0-9]+)\\}(?!\\s*[A-Za-z0-9])';
+const THOUSANDS = '([0-9]),(?=[0-9]{3}(?![0-9]))';
+// A full stop, not a decimal point: 28.28 is not 282.8.
+const STOP = '\\.(?![0-9])';
+
+/** A choice, key or text with its typing set aside: spacing, $, dots and how its math is written. */
+function form(value) {
+    let s = String(value);
+    for (const [from, to] of NOTATION) s = s.replaceAll(from, to);
+    s = s.replace(new RegExp(LONE, 'g'), '$1$2').replace(new RegExp(THOUSANDS, 'g'), '$1').replace(new RegExp(STOP, 'g'), '');
+    // Any other brace may hold a root or a fraction together, so then all stay.
+    s = s.includes('{') ? s.replaceAll(WRAP, '{') : s.replace(/[}\u0001]/g, '');
+    return s.replace(/[−–]/g, '-').replace(/[\s$]/g, '').toLowerCase();
+}
 // A key that points at the other choices: "All of these", "Both A and B", "B".
 const POINTS = /\b(?:all|any|none|both|neither|either)\b.*\b(?:above|below|these|those|choices|options|statements|[a-e])\b|^\W*[a-e]\W*$/i;
 // A stem of nothing but these ("Which of the following statements is false?") only asks something with its choices.
@@ -162,4 +188,4 @@ function findRepeats(rows) {
     return out;
 }
 
-module.exports = { form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats };
+module.exports = { NOTATION, LONE, THOUSANDS, STOP, WRAP, form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats };
