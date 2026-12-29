@@ -65,6 +65,23 @@ describe('Questions to check', () => {
     await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/c4/resolve'))[2]).toEqual({ action: 'keep' }));
   });
 
+  it('shows what the AI answered twice, with its solution, and can take its answer', async () => {
+    const onTotal = vi.fn();
+    apiRequest.mockResolvedValueOnce({ ...LIST, total: 2, byReason: { 'ai-disagrees': 2 }, items: [
+      { id: 'a1', reason: 'ai-disagrees', detail: { option: '0.700 H', explanation: 'Worked again.' }, question: coils, picks: [] },
+      { id: 'a2', reason: 'ai-disagrees', detail: { option: null, issue: 'Two choices are right.' }, question: beam, picks: [] },
+    ] });
+    render(<KeyCheck onTotal={onTotal} />);
+    expect(await screen.findByText('The AI answered another option, twice')).toBeInTheDocument();
+    expect(screen.getByText('AI’s answer')).toBeInTheDocument();
+    expect(screen.getByText('Worked again.')).toBeInTheDocument();
+    expect(screen.getByText('The AI found no right choice, twice')).toBeInTheDocument();
+    expect(screen.getByText('Two choices are right.')).toBeInTheDocument();
+    await waitFor(() => expect(onTotal).toHaveBeenCalledWith(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Make B the key' }));
+    await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/a1/resolve'))[2]).toEqual({ action: 'use-option', answer: '0.700 H' }));
+  });
+
   it('makes the option the explanation names the key, and says how many answers were regraded', async () => {
     render(<KeyCheck />);
     fireEvent.click(await screen.findByRole('button', { name: 'Make C the key' }));
@@ -230,7 +247,7 @@ describe('Questions to check', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /Tick all 3/ }));
       expect(screen.getByText('3 of 3 ticked')).toBeInTheDocument();
       // Only the one whose explanation works out another option takes its answer.
-      expect(screen.getByRole('button', { name: /Use the explanation’s answer · 1/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Use the suggested answer · 1/ })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Keep as is · 3/ }));
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith('3 questions kept as they are.'));
       const call = apiRequest.mock.calls.find(([url]) => url.endsWith('/resolve-bulk'));
@@ -243,8 +260,8 @@ describe('Questions to check', () => {
       await screen.findByText('Simplify…');
       fireEvent.click(screen.getByRole('checkbox', { name: /Tick: Two coils/ }));
       fireEvent.click(screen.getByRole('checkbox', { name: /Tick: Simplify/ }));
-      fireEvent.click(screen.getByRole('button', { name: /Use the explanation’s answer · 1/ }));
-      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 question given their explanation’s answer. 3 past answers regraded.'));
+      fireEvent.click(screen.getByRole('button', { name: /Use the suggested answer · 1/ }));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 question given the suggested answer. 3 past answers regraded.'));
       expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/resolve-bulk'))[2]).toEqual({ ids: ['c1'], action: 'use-option' });
 
       fireEvent.click(screen.getByRole('checkbox', { name: /Tick: Simplify/ }));

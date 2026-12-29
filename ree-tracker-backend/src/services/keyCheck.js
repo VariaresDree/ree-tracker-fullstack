@@ -19,7 +19,8 @@
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { questionContentHash } = require('@ree/shared');
-const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, DOUBT_RE } = require('../engine/keyCheck');
+const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, AI_DISAGREES, DOUBT_RE } = require('../engine/keyCheck');
+const { HASH_SQL } = require('../utils/questionHash');
 const { withJobRun } = require('./jobRuns');
 const repeats = require('./repeats');
 const { wordsApart, form } = require('../engine/repeats');
@@ -31,7 +32,7 @@ const LIST_MAX = 50;
 const ALREADY = 'Someone has already settled this one.';
 // Strongest sign first: the explanation itself disagrees with the key.
 const ORDER = REASONS;
-const KEY_REASONS = ['explanation-names-other', 'learners-chose-other'];
+const KEY_REASONS = ['explanation-names-other', AI_DISAGREES, 'learners-chose-other'];
 // The explanation's answer line, as engine/keyCheck.answerLine reads it.
 const LINE_RE = '\\*\\*Answer:?\\*\\*:?([^\\n]*)';
 
@@ -41,8 +42,7 @@ function scanPage(afterId) {
         SELECT "id", "answer", "options",
                substring("fixedExplanation" from ${LINE_RE}) AS "line",
                btrim(substring(regexp_replace("fixedExplanation", '\\s+', ' ', 'g') from ${`(?i)${DOUBT_RE}`})) AS "doubt",
-               md5(coalesce("text", '') || chr(31) || array_to_string("options", chr(31)) || chr(31)
-                   || coalesce("answer", '') || chr(31) || coalesce("fixedExplanation", '')) AS "hash"
+               ${HASH_SQL('Question')} AS "hash"
         FROM "Question"
         WHERE NOT "isFlagged" AND "id" > ${afterId}
         ORDER BY "id"
@@ -163,7 +163,9 @@ async function scanBank() {
                 await prisma.$executeRaw`
                     UPDATE "QuestionCheck" SET "detail" = jsonb_set("detail", '{exact}', 'true') WHERE "id" = ANY(${nowExact}::text[])`;
             }
-            const goneIds = existing.filter((e) => !e.resolvedAt && !found.has(`${e.questionId}|${e.reason}`)).map((e) => e.id);
+            // A scan can't find what the AI disagreed with, only that the question has changed since (or left the bank).
+            const stands = (e) => found.has(`${e.questionId}|${e.reason}`) || (e.reason === AI_DISAGREES && hashOf.get(e.questionId) === e.contentHash);
+            const goneIds = existing.filter((e) => !e.resolvedAt && !stands(e)).map((e) => e.id);
             if (goneIds.length) {
                 await prisma.questionCheck.updateMany({ where: { id: { in: goneIds } }, data: { resolvedAt: new Date(), resolution: 'gone' } });
             }
@@ -284,6 +286,8 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
     if (action === 'keep') {
         const reasons = KEY_REASONS.includes(check.reason) ? KEY_REASONS : [check.reason];
         const { count } = await close('kept', reasons);
+        // The admin has looked at it: the AI isn't asked again.
+        if (check.reason === AI_DISAGREES) await prisma.question.update({ where: { id: q.id }, data: { qualityCheckedAt: new Date() } });
         return { status: 200, closed: count };
     }
     // Fixed in the editor: closed for now; the next scan judges the new version.
@@ -297,13 +301,14 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
         return { status: 200, closed: count };
     }
     // use-option; with no answer given, the option its explanation works out.
-    if (answer === undefined && check.reason === 'explanation-names-other') answer = check.detail?.option;
+    if (answer === undefined && ['explanation-names-other', AI_DISAGREES].includes(check.reason)) answer = check.detail?.option;
     if (typeof answer !== 'string' || !q.options.includes(answer)) return { status: 400, error: 'Pick one of its options.' };
     if (check.reason === repeats.TWO_ANSWERS) return settleTwoAnswers(check, answer, adminId, close);
     if (answer === q.answer) return { status: 400, error: "That's already the key." };
     const out = await questionReplace.replaceQuestions([{
         id: q.id, hash: questionContentHash(q), text: q.text, options: q.options, answer,
-        fixedExplanation: q.fixedExplanation, confirmKeyChange: true,
+        // The AI's own solution goes with its answer: the old one argues for the old key.
+        fixedExplanation: (check.reason === AI_DISAGREES && answer === check.detail?.option && check.detail.explanation) || q.fixedExplanation, confirmKeyChange: true,
     }], adminId);
     const refused = out.skipped[0];
     if (refused) return { status: 409, error: REFUSED[refused.reason] || 'It could not be changed.' };
@@ -377,7 +382,7 @@ const BULK_ACTIONS = ['keep', 'remove', 'use-option', 'merge'];
  * finding already closed by an earlier one of the same question counts as done;
  * the rest that can't be settled come back with why, and stay open.
  * `use-option` makes each one's explanation's answer the key, so it only takes
- * "explanation works out another option" findings.
+ * "explanation works out another option" findings, and the AI's with an answer.
  */
 async function resolveMany(ids, action, adminId) {
     if (!BULK_ACTIONS.includes(action)) return { status: 400, error: 'Pick what to do with them.' };

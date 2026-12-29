@@ -301,10 +301,12 @@ function findIssues(q, picks = null) {
     return out;
 }
 
-// 'two-answers' takes two questions to see: engine/repeats.js finds it.
-const REASONS = Object.freeze(['explanation-names-other', 'two-answers', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
+// 'two-answers' takes two questions to see: engine/repeats.js finds it. AI_DISAGREES
+// takes an AI: services/answerCheck.js lists it, and a scan of the bank never does.
+const AI_DISAGREES = 'ai-disagrees';
+const REASONS = Object.freeze(['explanation-names-other', AI_DISAGREES, 'two-answers', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
 
 module.exports = {
-    MIN_LEARNERS, LEARNER_MARGIN, REASONS, DOUBT_RE,
+    MIN_LEARNERS, LEARNER_MARGIN, REASONS, AI_DISAGREES, DOUBT_RE,
     explanationDoubts, normMath, sameOptionForm, constantValue, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
 };

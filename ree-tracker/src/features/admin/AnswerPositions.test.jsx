@@ -49,7 +49,8 @@ describe('AnswerPositions', () => {
     expect(screen.getByText(/answer isn’t one of the options/)).toBeInTheDocument();
     expect(screen.getByText('q-m')).toBeInTheDocument();
     expect(screen.getByText(/explanations name an option by letter/)).toBeInTheDocument();
-    expect(screen.getByText(/questions keep the stored order/)).toBeInTheDocument();
+    expect(screen.getByText(/2 questions keep the stored order/)).toBeInTheDocument();
+    expect(screen.getByText('4 to fix in 10 live questions', { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
     expect(writeUserCache).toHaveBeenCalledWith('admin-1', 'optionAudit', AUDIT);
   });
@@ -81,7 +82,7 @@ describe('AnswerPositions', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Fixed 1 answer.');
     expect(fixOptionKeys).toHaveBeenCalledWith(['q-m']);
     expect(fetchOptionAudit).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(/answers aren’t one of the options/)).toBeInTheDocument();
+    expect(await screen.findByText('Every answer is one of its options.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Use the option/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open question q-m' })).not.toBeInTheDocument();
     // The device's copy follows, so the card reopens on what was fixed.

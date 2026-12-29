@@ -16,6 +16,8 @@ vi.mock('../../features/admin/exchange/TagSubtopics', () => probe('tag-subtopics
 vi.mock('../../features/admin/QuestionReports', () => probe('question-reports'));
 vi.mock('../../services/dbQueries', () => ({ apiRequest: async (url) => (url === '/api/questions/reports/count' ? { open: 3 } : {}) }));
 vi.mock('../../features/admin/AnswerPositions', () => probe('answer-positions'));
+vi.mock('../../features/admin/fix/BankCheck', () => probe('bank-check'));
+vi.mock('../../features/admin/KeyCheck', () => probe('to-settle'));
 vi.mock('../../features/library/LibraryIngestion', () => probe('from-a-file'));
 vi.mock('../../features/library/LibraryOverview', () => probe('overview'));
 vi.mock('../../features/library/ManualIngestionForm', () => probe('manual'));
@@ -80,7 +82,7 @@ describe('Question bank views', () => {
     expect(mounted).not.toHaveBeenCalledWith('generator');
   });
 
-  it('Add shows one way at a time, and Fix holds the two repair tools', () => {
+  it('Add shows one way at a time, and so does Fix, under how much is checked', () => {
     show();
     pick('Add');
     expect(shown('generator')).toBe(true);
@@ -89,7 +91,13 @@ describe('Question bank views', () => {
     expect(shown('manual')).toBe(true);
     expect(shown('generator')).toBe(false);
     pick('Fix');
+    expect(shown('bank-check')).toBe(true);
+    expect(shown('to-settle')).toBe(true);
+    pick('Another AI');
+    expect(search).toContain('fix=ai');
     expect(shown('fix-with-ai')).toBe(true);
+    expect(shown('to-settle')).toBe(false);
+    pick('How it’s stored');
     expect(shown('answer-positions')).toBe(true);
     pick('Subtopics');
     expect(shown('tag-subtopics')).toBe(true);

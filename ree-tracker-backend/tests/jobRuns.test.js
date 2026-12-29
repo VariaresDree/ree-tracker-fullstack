@@ -66,7 +66,7 @@ describe('jobHealth', () => {
             : null));
         vi.spyOn(prisma.jobRun, 'count').mockResolvedValue(0);
         const jobs = await jobHealth(now);
-        expect(jobs.map((j) => j.job)).toEqual(['reminders', 'subtopic-tags']);
+        expect(jobs.map((j) => j.job)).toEqual(['reminders', 'subtopic-tags', 'answer-check']);
         expect(jobs[0]).toMatchObject({ late: false, last: { ok: true, summary: { sent: 1 } } });
         expect(jobs[1]).toMatchObject({ late: true, last: null, lastOkAt: null });
     });

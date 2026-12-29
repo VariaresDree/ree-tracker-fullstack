@@ -16,9 +16,12 @@
 //
 // Two keys (2026-12-28): one question in the bank twice, and the copies disagree.
 // Both keys and explanations show; the one tapped becomes the key of both.
+//
+// The AI disagrees (2026-12-29): one the hourly check (server services/answerCheck.js)
+// answered another way twice, with the solution it would give. Taking its answer takes that too.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Card, EmptyState, SegmentedControl, Skeleton, StatusPill, StickyToolbar } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Grid, SegmentedControl, Skeleton, StatusPill, StickyToolbar } from '../../components/ui';
 import { Check, Layers, Pencil, RefreshCw, ShieldAlert, Trash2 } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
 import ExplanationBody from '../quiz/ExplanationBody';
@@ -45,9 +48,11 @@ const mergeExact = () => apiRequest('/api/questions/key-checks/merge-exact', 'PO
 const REPEAT = 'repeats-another';
 const TWO_KEYS = 'two-answers';
 const isRepeat = (item) => item.reason === REPEAT;
-const KEY_REASONS = ['explanation-names-other', 'learners-chose-other'];
+const AI_DISAGREES = 'ai-disagrees';
+const KEY_REASONS = ['explanation-names-other', AI_DISAGREES, 'learners-chose-other'];
 const KINDS = [
   { value: 'explanation-names-other', label: 'Explanation disagrees' },
+  { value: AI_DISAGREES, label: 'AI disagrees' },
   { value: TWO_KEYS, label: 'Two keys' },
   { value: 'explanation-doubts', label: 'Explanation in doubt' },
   { value: 'learners-chose-other', label: 'Learners disagree' },
@@ -66,6 +71,7 @@ const mergedLine = (res) => `${plural(res.settled ?? res.closed ?? 1, 'copy', 'c
 function headline(item) {
   const d = item.detail || {};
   if (item.reason === 'explanation-names-other') return { tone: 'danger', text: 'Its explanation works out another option' };
+  if (item.reason === AI_DISAGREES) return { tone: 'danger', text: d.option ? 'The AI answered another option, twice' : 'The AI found no right choice, twice' };
   if (item.reason === TWO_KEYS) return { tone: 'danger', text: 'In the bank twice, with two different keys' };
   if (item.reason === 'explanation-doubts') return { tone: 'danger', text: 'Its explanation says the numbers or choices don’t fit' };
   if (item.reason === 'learners-chose-other') return { tone: 'amber', text: `${n(d.chose)} of ${n(d.learners)} learners chose another option` };
@@ -73,21 +79,24 @@ function headline(item) {
   const [a, b] = Array.isArray(d.options) ? d.options : [];
   return { tone: 'neutral', text: a != null ? `Options ${letter(a)} and ${letter(b)} are the same answer` : 'Two options are the same answer' };
 }
-/** Whether a finding can take "use the explanation's answer" without a choice. */
-const usesExplanation = (item) => item.reason === 'explanation-names-other' && item.question.options.includes(item.detail?.option);
+/** Whether a finding names the option to use: its explanation's, or the AI's. */
+const namesOption = (item) => ['explanation-names-other', AI_DISAGREES].includes(item.reason) && item.question.options.includes(item.detail?.option);
 
 function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
   const { question: q, detail, reason, picks = [], other } = item;
   const twoKeys = reason === TWO_KEYS;
   const twins = reason === 'duplicate-options' && Array.isArray(detail?.options) ? detail.options : [];
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const named = reason === 'explanation-names-other' ? detail?.option : null;
+  const byAi = reason === AI_DISAGREES;
+  const named = namesOption(item) ? detail.option : null;
   const crowd = reason === 'learners-chose-other' ? detail?.option : null;
   const learnersOn = (o) => picks.find((p) => p.option === o)?.learners || 0;
   const head = headline(item);
   // Its own key first, then the other copy's.
   const keys = twoKeys && other ? [q.answer, other.option] : [];
-  const explanations = [[twoKeys ? 'This copy’s explanation' : 'Whole explanation', q.fixedExplanation], ['The other copy’s explanation', other?.fixedExplanation]].filter(([, text]) => text);
+  // The two solutions a decision needs, side by side and open; any other is folded.
+  const versus = byAi && detail?.explanation ? [['The bank’s solution', q.fixedExplanation], ['The AI’s solution', detail.explanation]] : [];
+  const explanations = versus.length ? [] : [[twoKeys ? 'This copy’s explanation' : 'Whole explanation', q.fixedExplanation], ['The other copy’s explanation', other?.fixedExplanation]].filter(([, text]) => text);
   const namedIndex = named ? q.options.indexOf(named) : -1;
   return (
     <li>
@@ -110,18 +119,18 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             </div>
           </div>
         )}
-        <ol className="flex flex-col gap-1 text-xs min-w-0" aria-label="Options">
+        <ol className="flex flex-col gap-1 text-sm min-w-0" aria-label="Options">
           {q.options.map((o, i) => {
             const isKey = o === q.answer;
             const twin = twins.includes(i) ? twins.find((j) => j !== i) : null;
             const flagged = o === named || o === crowd || twin != null || keys.includes(o);
             return (
-              <li key={i} className={`flex flex-wrap items-center gap-2 min-w-0 rounded-[var(--radius-sm)] px-1.5 py-1 ${isKey ? 'font-semibold text-textMain' : 'text-muted2'}`}
+              <li key={i} className={`flex flex-wrap items-baseline gap-2 min-w-0 rounded-[var(--radius-sm)] px-1.5 py-1 ${isKey ? 'font-semibold text-textMain' : 'text-muted2'}`}
                 style={flagged ? { background: 'color-mix(in srgb, var(--color-reeAmber) 14%, transparent)' } : undefined}>
                 <span className="font-mono opacity-60 shrink-0">{letter(i)}.</span>
-                <span className="min-w-0 flex-1 math-scroll-mobile"><LatexRenderer inline content={o} /></span>
+                <span className="min-w-0 math-scroll-mobile"><LatexRenderer inline content={o} /></span>
                 {isKey && <Badge tone="success" className="shrink-0"><Check size={12} strokeWidth={2.5} aria-hidden="true" /> Key</Badge>}
-                {o === named && <Badge tone="signal" className="shrink-0">Explanation’s answer</Badge>}
+                {o === named && <Badge tone="signal" className="shrink-0">{byAi ? 'AI’s answer' : 'Explanation’s answer'}</Badge>}
                 {keys[1] === o && <Badge tone="signal" className="shrink-0">The other copy’s key</Badge>}
                 {twin != null && <Badge tone="amber" className="shrink-0">Same as {letter(twin)}</Badge>}
                 {learnersOn(o) > 0 && <span className="shrink-0 tabular-nums">{plural(learnersOn(o), 'learner')}</span>}
@@ -140,6 +149,22 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             <span className="text-eyebrow block mb-0.5">Its explanation says</span>
             <span className="text-sm text-textMain break-words">“…{detail.line}…”</span>
           </p>
+        )}
+        {byAi && detail?.issue && (
+          <p className="text-xs text-muted2 min-w-0">
+            <span className="text-eyebrow block mb-0.5">The AI says</span>
+            <span className="text-sm text-textMain break-words"><LatexRenderer inline content={detail.issue} /></span>
+          </p>
+        )}
+        {versus.length > 0 && (
+          <Grid kind="pair" gap="sm">
+            {versus.map(([label, text]) => (
+              <section key={label} aria-label={label} className="min-w-0 rounded-[var(--radius-default)] border border-border bg-bg p-3">
+                <p className="text-eyebrow text-muted2 mb-1.5">{label}</p>
+                <div className="text-sm leading-relaxed min-w-0">{text ? <ExplanationBody text={text} /> : 'It has none.'}</div>
+              </section>
+            ))}
+          </Grid>
         )}
         {explanations.map(([label, text]) => (
           <details key={label} className="text-xs text-muted2">
@@ -221,7 +246,7 @@ function RepeatCard({ item, busy, selected, onSelect, onSettle }) {
   );
 }
 
-export default function KeyCheck() {
+export default function KeyCheck({ onTotal }) {
   const [state, setState] = useState({ status: 'loading', items: [], total: 0, lastScan: null });
   const [scanning, setScanning] = useState(false);
   const [busyId, setBusyId] = useState(null);
@@ -238,6 +263,7 @@ export default function KeyCheck() {
     .then((res) => setState({ status: 'done', ...res }))
     .catch(() => setState((s) => ({ ...s, status: 'error' }))), []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (state.status === 'done') onTotal?.(state.total); }, [state.status, state.total, onTotal]);
 
   const scan = async () => {
     setScanning(true);
@@ -277,7 +303,7 @@ export default function KeyCheck() {
     return next;
   });
 
-  const BULK_DONE = { keep: 'kept as they are', remove: 'taken out of the bank', 'use-option': 'given their explanation’s answer' };
+  const BULK_DONE = { keep: 'kept as they are', remove: 'taken out of the bank', 'use-option': 'given the suggested answer' };
   const onBulk = async (action, list) => {
     setBulk(action);
     setConfirmBulkRemove(false);
@@ -333,7 +359,7 @@ export default function KeyCheck() {
   const kinds = KINDS.filter((k) => byReason[k.value] > 0);
   const shown = useMemo(() => (kind === 'all' ? items : items.filter((x) => x.reason === kind)), [items, kind]);
   const picked = shown.filter((x) => selected.has(x.id));
-  const explained = picked.filter(usesExplanation);
+  const explained = picked.filter(namesOption);
   const copies = picked.filter(isRepeat);
   // A repeat is merged, not removed: removing it would leave a gap in its exams.
   const removable = picked.filter((x) => !isRepeat(x));
@@ -344,8 +370,8 @@ export default function KeyCheck() {
         <h3 id="key-check-title" className="text-h3 text-textMain flex items-center gap-2">
           <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--accent-danger)' }} /> Questions to check
         </h3>
-        <p className="text-xs text-muted2">
-          Signs that a key is wrong: the question’s own explanation works out another option, or admits that the numbers or choices don’t fit, or most of the learners who answered it chose another, or a copy of it has another key; and options that read the same. It also finds the same question in the bank twice: keep one, and it takes the other’s place in assigned exams, bookmarks and reviews. Settle each in a tap, or tick several and settle them together. A key you change regrades past answers; “Key is right”, “It’s fine” and “They differ” hold until the question changes.
+        <p className="text-sm text-muted2 max-w-prose">
+          Signs that a key is wrong, and questions the bank has twice. A key you change regrades past answers. What you keep won’t come back unless the question changes.
         </p>
       </header>
 
@@ -402,7 +428,7 @@ export default function KeyCheck() {
             <div className="flex flex-wrap gap-2">
               {explained.length > 0 && (
                 <Button size="sm" onClick={() => onBulk('use-option', explained)} loading={bulk === 'use-option'} disabled={!!bulk}>
-                  Use the explanation’s answer · {n(explained.length)}
+                  Use the suggested answer · {n(explained.length)}
                 </Button>
               )}
               {copies.length > 0 && (

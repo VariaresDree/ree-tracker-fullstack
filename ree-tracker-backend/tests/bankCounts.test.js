@@ -129,8 +129,8 @@ describe('every file that changes questions is accounted for', () => {
         'routes/questionRoutes.js', 'services/keyCheck.js', 'services/questionReplace.js', 'services/questionReports.js',
         'services/topicRelabel.js', // called by configRoutes, which clears
     ];
-    const CHANGES_NOTHING_COUNTED = [ // item statistics and subtopic tags only
-        'services/calibrationService.js', 'services/subtopicAutoTag.js', 'services/subtopicTagging.js',
+    const CHANGES_NOTHING_COUNTED = [ // item statistics, subtopic tags and the checked mark only
+        'services/answerCheck.js', 'services/calibrationService.js', 'services/subtopicAutoTag.js', 'services/subtopicTagging.js',
     ];
 
     const src = path.join(__dirname, '../src');

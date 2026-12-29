@@ -48,7 +48,8 @@ select cron.schedule(
 
 -- Subtopic tagging in the background: minute 15, 06:00-23:00 Manila (22:00-15:00
 -- UTC). Does nothing unless Admin › Question bank › Subtopics › In the
--- background is on. Answers 202 at once and works after.
+-- background is on. Answers 202 at once and works after. The answer check
+-- (Question bank › Fix) runs after it on the same call.
 select cron.schedule(
   'subtopic-tags',
   '15 0-15,22,23 * * *',

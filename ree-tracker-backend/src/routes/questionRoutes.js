@@ -27,6 +27,7 @@ const { matchOption } = require('../utils/sanitizeOptions');
 const { importQuestions } = require('../services/questionImport');
 const { questionsForChecking, replacePreview, replaceQuestions } = require('../services/questionReplace');
 const keyCheck = require('../services/keyCheck');
+const answerCheck = require('../services/answerCheck');
 const { taggingOverview, questionsForTagging, applyTags, clearTags } = require('../services/subtopicTagging');
 const { autoTagStatus, suggestionGroups, groupItems, recordSuggestions, resolveSuggestions, moveItems, resolveMoves } = require('../services/subtopicAutoTag');
 const { openReportCount, openReports, resolveReports } = require('../services/questionReports');
@@ -410,6 +411,24 @@ router.post('/tag-suggestions/resolve', authMiddleware, requireAdmin, validate(t
         logger.error('Tag suggestions resolve error', { error: error.message });
         return res.status(500).json({ error: 'Nothing was saved. Try again.' });
     }
+});
+
+// The in-app AI answering unchecked questions in the background, a few batches
+// an hour (services/answerCheck.js); the button runs one batch now.
+router.get('/answer-check', authMiddleware, requireAdmin, async (req, res) => {
+    try {
+        return res.status(200).json(await answerCheck.answerCheckStatus());
+    } catch (error) {
+        logger.error('Answer check status error', { error: error.message });
+        return res.status(500).json({ error: 'Failed to load how far the check has got.' });
+    }
+});
+
+router.post('/answer-check/run', authMiddleware, requireAdmin, async (req, res) => {
+    const out = await answerCheck.runAnswerCheck({ batches: 1, force: true });
+    if (out.skipped) return res.status(409).json({ error: 'The hourly check is running now. Try again in a few minutes.' });
+    if (out.stopped && !out.checked) return res.status(503).json({ error: 'The AI is busy or out of its free quota. It goes on by itself later.' });
+    return res.status(200).json(out);
 });
 
 // Learners' reports (Admin › Question bank › Reports, services/questionReports).
