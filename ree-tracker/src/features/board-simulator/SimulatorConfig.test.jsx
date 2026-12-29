@@ -123,9 +123,26 @@ describe('SimulatorConfig: the format', () => {
     renderConfig(PRC_EE, { setConfig });
     const format = screen.getByRole('radiogroup', { name: 'Format' });
     expect(within(format).getByRole('radio', { name: 'One subject' })).toBeChecked();
-    expect(within(format).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Full board', 'Mixed', 'One subject', 'Custom']);
+    expect(within(format).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Short', 'Full board', 'Mixed', 'One subject', 'Custom']);
     await user.click(within(format).getByRole('radio', { name: 'Mixed' }));
     expect(setConfig).toHaveBeenCalledWith(expect.objectContaining({ mode: 'blended', isPrcStandard: true }));
+  });
+
+  it('the short mock asks only its length, and says the time that gives', async () => {
+    const user = userEvent.setup();
+    const setConfig = vi.fn();
+    const startSimulation = vi.fn();
+    drawPrefs.prefs = { drawMode: 'own', ownCounts: { EE: { Machines: 5 } } };
+    const short = { ...PRC_EE, mode: 'blended', subject: 'blended', isPrcStandard: false, count: 30 };
+    renderConfig(short, { setConfig, startSimulation, initialProfile: 'short' });
+    expect(screen.getByRole('radio', { name: 'Short' })).toBeChecked();
+    expect(within(screen.getByRole('radiogroup', { name: 'Number of questions' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['20', '30', '50']);
+    expect(screen.getByText('01:33:00')).toBeInTheDocument();
+    for (const name of ['Subject', 'Question source', 'How questions are picked']) expect(screen.queryByRole('radiogroup', { name })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: '50' }));
+    expect(setConfig).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'blended', isPrcStandard: false, count: 50 }));
+    await user.click(screen.getByRole('button', { name: 'Start mock board' }));
+    expect(startSimulation).toHaveBeenCalledWith(expect.objectContaining({ mode: 'blended', isPrcStandard: false, count: 30, source: 'library', drawMode: 'even' }));
   });
 
   it('the full board asks nothing a custom mock does, whatever the setup last held', () => {

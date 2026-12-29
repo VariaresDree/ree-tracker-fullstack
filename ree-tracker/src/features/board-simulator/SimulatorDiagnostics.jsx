@@ -177,6 +177,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         verdict={!pending && !oneSubjectSet ? diagnostics.verdict : null}
         notes={[
           oneSubjectSet && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
+          !pending && !isBattle && engine?.config?.mode === 'blended' && !engine.config.isPrcStandard && diagnostics.totalItems > 0 && `A short mock: one question moves the score about ${Math.max(1, Math.round(100 / diagnostics.totalItems))} points, so go by several, not one.`,
           isPart && 'A part of the exam: it doesn’t set your place or count for your reviewer.',
           diagnostics.timedOut && 'Time ran out, so your answers were submitted.',
           !pending && halvesLine(session.questions),

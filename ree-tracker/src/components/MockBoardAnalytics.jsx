@@ -47,7 +47,7 @@ const TONE_TEXT = { success: 'var(--accent-success)', amber: 'var(--color-reeAmb
 const barFill = { success: 'var(--accent-success)', amber: 'var(--color-reeAmber)', danger: 'var(--accent-danger)' };
 const toneText = (verdict) => TONE_TEXT[toneOf(verdict)];
 const kindLabel = (r) => (r.assignedExamTitle ? `Assigned · ${labelText(setLabel(r.assignedExamTitle))}` : null)
-  || sittingKindLabel(r.kind) || (r.isPrcStandard ? 'One subject (PRC clock)' : 'Mock board');
+  || sittingKindLabel(r.kind, r.isPrcStandard) || (r.isPrcStandard ? 'One subject (PRC clock)' : 'Mock board');
 
 // The chart's hover card. Module level: defined inside the component it was a
 // new component type every render, so recharts remounted it on each one.

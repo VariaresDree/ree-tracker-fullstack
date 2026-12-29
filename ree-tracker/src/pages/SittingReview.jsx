@@ -195,7 +195,7 @@ export default function SittingReview() {
   const { session } = state.data;
   const correct = items.filter((i) => i.isCorrect).length;
   const blank = items.filter((i) => i.answered === false).length;
-  const kind = sittingKindLabel(session.kind) || 'Sitting';
+  const kind = sittingKindLabel(session.kind, session.isPrcStandard) || 'Sitting';
   // An assigned sitting is headed by its set's name, its series beside the verdict.
   const setName = session.title ? setLabel(session.title) : null;
   const date = session.createdAt ? new Date(session.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null;

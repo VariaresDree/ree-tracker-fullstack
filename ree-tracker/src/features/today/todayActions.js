@@ -3,7 +3,7 @@
 // The Today panel's shortlist — pure, so the ordering is a tested rule rather
 // than JSX order. Each action carries either a review `preset` or a route `to`.
 
-import { PRC_FORMAT_SUMMARY } from '../../config/examStandards';
+import { PRC_FORMAT_SUMMARY, SHORT_MOCK_COUNT, shortMockSeconds } from '../../config/examStandards';
 import { toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, SUBJECT_FLOOR, PLAN_CARRY_DAYS, lastStudyDay, todayManila } from '@ree/shared';
 import { adaptivePreset, drillPreset, dueReviewPreset, easyStartPreset, quickReviewPreset, todayLoopPreset } from '../active-recall/presets';
 import { isTaskDone, taskLaunch } from '../profile/plannerTasks';
@@ -131,6 +131,17 @@ const shortLine = ({ subject, share, weight, week }) =>
   `${toDisplaySubject(subject)} is ${weight}% of the board but ${share < 1 ? 'under 1' : share}% of your answers${week ? ' in your last week of study' : ''}.`;
 
 const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+// Which mock to suggest: a short one across the board, and in the last month the real length.
+const FULL_BOARD_DAYS = 30;
+function mockFor(examInDays) {
+  const ahead = examInDays != null && examInDays >= 0;
+  const toGo = ahead ? `${examInDays === 1 ? '1 day' : `${examInDays} days`} to go: ` : '';
+  const say = (text) => (toGo ? toGo + text : text[0].toUpperCase() + text.slice(1));
+  return ahead && examInDays <= FULL_BOARD_DAYS
+    ? { title: 'Sit a timed mock board', detail: say(`rehearse on the PRC clock (${PRC_FORMAT_SUMMARY}).`), cta: 'Take a mock board', to: '/simulator?profile=prc_full' }
+    : { title: 'Sit a short mock', detail: say(`${SHORT_MOCK_COUNT} questions across all three subjects, in about ${examLength(shortMockSeconds(SHORT_MOCK_COUNT))}.`), cta: 'Set up', to: '/simulator?profile=short' };
+}
 
 /**
  * @param {object} input
@@ -311,12 +322,7 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
       to: `/exams?tab=assigned&start=${encodeURIComponent(exam.id)}`,
     } : {
       key: 'mock',
-      title: 'Sit a timed mock board',
-      detail: examInDays != null && examInDays >= 0
-        ? `${examInDays === 1 ? '1 day' : `${examInDays} days`} to go — rehearse on the PRC clock (${PRC_FORMAT_SUMMARY}).`
-        : `Rehearse on the PRC clock (${PRC_FORMAT_SUMMARY}).`,
-      cta: 'Take a mock board',
-      to: '/simulator',
+      ...mockFor(examInDays),
     });
   }
 

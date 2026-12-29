@@ -73,6 +73,16 @@ describe('buildTodayActions', () => {
     expect(actions.map((a) => a.key)).toEqual(['mock']);
   });
 
+  it('suggests a short mock, and the full board in the last month', () => {
+    const mock = (examInDays) => buildTodayActions({ examInDays }).find((a) => a.key === 'mock');
+    expect(mock(118)).toMatchObject({ title: 'Sit a short mock', to: '/simulator?profile=short', detail: '118 days to go: 30 questions across all three subjects, in about 1 h 33 min.' });
+    expect(mock(null).detail).toBe('30 questions across all three subjects, in about 1 h 33 min.');
+    expect(mock(-5).to).toBe('/simulator?profile=short');
+    expect(mock(31).to).toBe('/simulator?profile=short');
+    expect(mock(30)).toMatchObject({ title: 'Sit a timed mock board', to: '/simulator?profile=prc_full' });
+    expect(mock(30).detail).toMatch(/^30 days to go: rehearse on the PRC clock \(Math 5h/);
+  });
+
   it('says "1 day to go", not "1 days"', () => {
     const mock = buildTodayActions({ examInDays: 1 }).find((a) => a.key === 'mock');
     expect(mock.detail).toMatch(/^1 day to go/);

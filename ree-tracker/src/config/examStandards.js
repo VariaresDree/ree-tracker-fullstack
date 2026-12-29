@@ -5,7 +5,7 @@
 // and GAUNTLET_TIERS was duplicated in Arena (minutes) + useGauntletEngine
 // (seconds) with different shapes — a change-one-forget-the-other trap.
 
-import { PRC_EXAM_FORMAT } from '@ree/shared';
+import { apportionItems, boardPaceSeconds, DEFAULT_SYLLABUS_WEIGHTS, PRC_EXAM_FORMAT } from '@ree/shared';
 
 // Per-subject PRC board exam durations, in SECONDS — derived from the shared
 // PRC_EXAM_FORMAT so the Simulator, Gauntlet boards, battles and every copy
@@ -17,6 +17,20 @@ export const PRC_TIMES = {
   Mathematics: sectionSecs('Mathematics'),
   ESAS: sectionSecs('ESAS'),
   BLENDED: 5 * 3600,
+};
+
+// The short mock's lengths, the middle one unless changed. 36 of the first 37 mocks
+// anyone sat had under 100 items, most of them on one subject (2026-12-28).
+export const SHORT_MOCK_COUNTS = [20, 30, 50];
+export const SHORT_MOCK_COUNT = 30;
+
+/**
+ * The short mock's clock: `count` questions split by the board's weights, each at its
+ * subject's own pace (Math 3 min, ESAS 2 min 24 s, EE 3 min 36 s), to the whole minute.
+ */
+export const shortMockSeconds = (count, weights = DEFAULT_SYLLABUS_WEIGHTS) => {
+  const split = apportionItems(count, weights);
+  return Math.round(Object.keys(split).reduce((sum, s) => sum + split[s] * boardPaceSeconds(s), 0) / 60) * 60;
 };
 
 const hoursLabel = (minutes) => `${minutes / 60}h`;
