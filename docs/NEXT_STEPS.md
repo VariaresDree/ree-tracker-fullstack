@@ -38,7 +38,7 @@ When a round ends, update this page in place and move what is finished to the ar
   | Devices that can get an alert | 0 |
   | Exam date set | 5 |
   | Notes written | 0 |
-  | Database | 269 MB of 500 |
+  | Database | 287 MB of 500 |
 
   The content is well ahead of the use, and the use is all Math.
 
@@ -79,7 +79,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 15 | **Room in the database.** Edit history was 111 MB; `history:archive` clears it (a yes or no in the owner's list) | It grew 32 MB in five days of imports, and 500 MB is the limit | S |
+| 15 | **Room in the database.** 287 of 500 MB on 2026-12-29, 123 of it edit history. `history:archive` (a yes or no in the owner's list) frees about 32 MB, not all of it: it keeps each question's last two versions and every AI fix, which grading reads | History grew 28 MB in twelve days of imports and fixes, so there is no hurry | S |
 | 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
 | 17 | **AI writing and checking that wait and try again** when every free provider is busy | 13 failed runs in three days, all from rate limits or timeouts | S |
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
@@ -125,7 +125,7 @@ Read both figures again with the next measurement.
 - [ ] **A phone check** on a real iPhone and a real Android phone: post a profile photo, open a lesson, start a practice set.
 - [ ] **Copy the history archive to Drive:** `Documents/ree-history/history-2026-11-11.jsonl.gz` and its `.json`.
 - [ ] **Yes or no:** drop the empty `PracticeSet` table (unused since #455).
-- [ ] **Yes or no:** run `history:archive`. Edit history is 111 MB of the 237 MB database (the limit is 500 MB).
+- [ ] **Yes or no:** run `history:archive`. It would remove 21,604 old versions and 4,756 approved review copies, about 32 MB (287 of 500 MB used, 2026-12-29).
 - [ ] **Android push,** if the phone app is still wanted: [`mobile/capacitor-android.md`](mobile/capacitor-android.md).
 
 ## Still to check
