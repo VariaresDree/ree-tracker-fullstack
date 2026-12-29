@@ -1,15 +1,19 @@
 // src/features/assigned-exams/AssignedExamsTab.test.jsx
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
-import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { apiRequest, createMultiplayerBattle } from '../../services/dbQueries';
 import AssignedExamsTab from './AssignedExamsTab';
 import { __resetAssignedExamList } from './assignedExamsApi';
 import { retakeConfig } from '../exams/review/retake';
+import { useStore } from '../../store/useStore';
+import { pickSubject } from '../../utils/subjectBalance';
 
 vi.mock('../../services/dbQueries', () => ({ apiRequest: vi.fn(), createMultiplayerBattle: vi.fn() }));
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
+// The store keeps itself in IndexedDB, which jsdom hasn't got.
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {}, del: async () => {}, createStore: () => undefined }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
 const printed = vi.hoisted(() => ({ createPrintedSetFromConfig: vi.fn() }));
@@ -56,6 +60,8 @@ const renderTab = (at = '/exams?tab=assigned') => render(
 
 let items;
 beforeEach(() => {
+  pickSubject(null);
+  useStore.setState({ stats: null });
   __resetAssignedExamList();
   vi.clearAllMocks();
   localStorage.clear();
@@ -417,6 +423,44 @@ describe('Exams › Assigned, a long list', () => {
       </Routes>
     </MemoryRouter>,
   );
+
+  describe('the subject it opens on', () => {
+    // Something to take in both subjects, for a learner who only answers Math.
+    const mathOnly = { microTopics: { Algebra: { subject: 'Mathematics', attempts: 200 } } };
+    const both = () => [...big(), exam({ id: 'a2', title: 'Algebra - Topic Check (MATH) CG2024A', subject: 'Mathematics', topicId: 'alg' })];
+    const chosen = () => screen.getByRole('radio', { checked: true, name: /^(Math|ESAS|EE) ·/ }).textContent;
+
+    it('is the one furthest behind its share of the board, and says why', async () => {
+      items = both();
+      useStore.setState({ stats: mathOnly });
+      renderAt();
+      expect(await screen.findByText('EE is 45% of the board but under 1% of your answers.')).toBeInTheDocument();
+      expect(chosen()).toMatch(/^EE/);
+      // Picking Math holds for the next visit, and the line goes.
+      fireEvent.click(screen.getByRole('radio', { name: /^Math ·/ }));
+      expect(screen.queryByText(/of your answers/)).toBeNull();
+    });
+
+    it('is the first with something to take when no subject is behind, and an address wins', async () => {
+      items = both();
+      renderAt();
+      await waitFor(() => expect(chosen()).toMatch(/^Math/));
+      cleanup();
+      useStore.setState({ stats: mathOnly });
+      renderAt('/exams?tab=assigned&subject=Mathematics');
+      await waitFor(() => expect(chosen()).toMatch(/^Math/));
+      expect(screen.queryByText(/of your answers/)).toBeNull();
+    });
+
+    it('is the subject last picked, on this list or on Topics', async () => {
+      items = both();
+      useStore.setState({ stats: mathOnly });
+      pickSubject('Mathematics');
+      renderAt();
+      await waitFor(() => expect(chosen()).toMatch(/^Math/));
+      expect(screen.queryByText(/of your answers/)).toBeNull();
+    });
+  });
 
   it('folds each topic to one line: how far along, and the next set with its Start', async () => {
     items = big();

@@ -27,7 +27,7 @@ function makeApp() {
     return app;
 }
 
-const q = (id, subject, answer = 'A') => ({ id, subject, subtopic: `${subject} topic`, text: `Q ${id}`, options: ['A', 'B', 'C', 'D'], answer, fixedExplanation: `Why ${id}`, type: 'computational' });
+const q = (id, subject, answer = 'A') => ({ id, subject, subtopic: `${subject} topic`, text: `Q ${id}`, options: ['A', 'B', 'C', 'D'], answer, fixedExplanation: `Why ${id}`, type: 'computational', subtopicId: `sub-${id}` });
 const attempt = (questionId, subject, over = {}) => ({
     id: `a-${questionId}`, questionId, subject, subtopic: `${subject} topic`, isCorrect: false, confidenceLevel: 'MED',
     timeSpentMs: 60000, selectedAnswer: 'B', itemIndex: 0, answeredAt: new Date(NOW), createdAt: new Date(NOW), ...over,
@@ -86,7 +86,7 @@ describe('GET /sittings/:id/review', () => {
         const res = await get('fb');
         expect(res.status).toBe(200);
         expect(res.body.items.map((i) => i.questionId)).toEqual(['m1', 's1', 's2', 'e1']);
-        expect(res.body.items[0]).toMatchObject({ order: 1, selectedAnswer: 'B', correctAnswer: 'A', answered: true, isCorrect: false, explanation: 'Why m1' });
+        expect(res.body.items[0]).toMatchObject({ order: 1, selectedAnswer: 'B', correctAnswer: 'A', answered: true, isCorrect: false, explanation: 'Why m1', subtopicId: 'sub-m1' });
         expect(res.body.items[1]).toMatchObject({ selectedAnswer: '', answered: false, marked: true });
         expect(res.body.session).toMatchObject({ kind: 'full-board', verdict: 'FAILED', generalAverage: 68.4, hasMarks: true });
     });

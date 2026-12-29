@@ -61,6 +61,9 @@ describe('mistake rules', () => {
         expect(truncated).toBe(true);
         const items = buildMistakes({ wrong, correct: [{ questionId: 'q2', answeredAt: at(10) }], questions: [q('q1'), q('q2')], tags: [], ids });
         expect(items.map((i) => [i.questionId, i.timesWrong, i.lastAnswer, i.fixed])).toEqual([['q2', 1, 'B', true], ['q1', 2, 'C', false]]);
+        // Its syllabus subtopic goes along (null when it has none): it ranks the related formulas.
+        const [tagged] = buildMistakes({ wrong, questions: [{ ...q('q1'), subtopicId: 's1' }], ids: ['q1'] });
+        expect([tagged.subtopicId, items[0].subtopicId]).toEqual(['s1', null]);
     });
 });
 

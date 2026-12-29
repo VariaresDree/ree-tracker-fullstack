@@ -45,6 +45,8 @@ import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
 import ListToolbar, { PHONE } from './ListToolbar';
 import useMediaQuery from '../../hooks/useMediaQuery';
+import { useStore } from '../../store/useStore';
+import { balanceLine, pickSubject, startSubject } from '../../utils/subjectBalance';
 import SetRow from './SetRow';
 
 const SHOW = [{ value: 'all', label: 'All' }, { value: 'todo', label: 'To take' }, { value: 'taken', label: 'Taken' }];
@@ -269,10 +271,15 @@ export default function AssignedExamsTab() {
   ), []);
   useEffect(() => { load(); }, [load]);
 
-  // Opens on the first subject with something to take.
-  const firstSubject = useCallback((tabs, items) => (
-    tabs.find((t) => items.some((e) => subjectOf(e) === t.value && learnerSection(e) === 'todo')) || tabs[0]
-  )?.value, []);
+  // Opens on the subject last picked, else the one furthest behind its share of the
+  // board, else the first, if it has something to take. Read once, so an answer
+  // syncing in doesn't change the tab under the learner.
+  const [start] = useState(() => startSubject(useStore.getState().stats));
+  const firstSubject = useCallback((tabs, items) => {
+    const toTake = (t) => items.some((e) => subjectOf(e) === t.value && learnerSection(e) === 'todo');
+    const lead = tabs.find((t) => t.value === start?.subject);
+    return ((lead && (start.picked || toTake(lead)) ? lead : tabs.find(toTake)) || tabs[0])?.value;
+  }, [start]);
   const list = useAssignedList(state.data, { filter: SHOWN[show], firstSubject });
   const { items, context: ctx, base, blocks, searching, search, foldable, folds } = list;
   const counts = { all: base.length, todo: base.filter(SHOWN.todo).length, taken: base.filter(isDone).length };
@@ -314,9 +321,10 @@ export default function AssignedExamsTab() {
       )}
       <ListToolbar
         // Another subject or topic starts on All. In the sheet, a topic keeps the Show picked just above it.
-        list={{ ...list, setSubject: (v) => { list.setSubject(v); setShow('all'); }, setFocus: (v) => { list.setFocus(v); if (!phone) setShow('all'); } }}
+        list={{ ...list, setSubject: (v) => { pickSubject(v); list.setSubject(v); setShow('all'); }, setFocus: (v) => { list.setFocus(v); if (!phone) setShow('all'); } }}
         pickLabel={pickLabel} compact={!many} phone={phone} show={phone ? showing : null}
       />
+      {start?.weight && !params.get('subject') && list.subject === start.subject && !searching && <p className="text-sm text-muted2">{balanceLine(start)}</p>}
       {/* On a phone Show is in the sheet, so this row is only for a list long enough to fold. */}
       {(!phone || foldable) && (
         <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">

@@ -131,6 +131,15 @@ export function FormulaList({ cards }) {
   return group.map((g) => <GroupRows key={g.label} group={g} eager hidden={() => false} onReveal={() => {}} />);
 }
 
+/** A few cards as plain rows, for under a missed question (QuestionFormulas). */
+export function FormulaRows({ cards }) {
+  return (
+    <ul className="divide-y divide-border">
+      {cards.map((c) => <SheetRow key={c.id} card={c} hidden={false} />)}
+    </ul>
+  );
+}
+
 const anchorOf = (g) => `cards-${g.id || 'other'}`;
 
 /**

@@ -28,6 +28,8 @@ import TopicTile from './TopicTile';
 import TopicSheet from './TopicSheet';
 import { CHECKS } from './topicChecks';
 import { bandCounts, filterTopics, sortTopics } from './trackerModel';
+import { useStore } from '../../store/useStore';
+import { balanceLine, pickSubject, startSubject } from '../../utils/subjectBalance';
 
 const SUBJECT_LABEL = { Mathematics: 'Math', ESAS: 'ESAS', EE: 'EE' };
 const fmtPct = (n) => `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
@@ -62,14 +64,16 @@ export default function SyllabusTab({ examDate = null }) {
   const subtopics = useSubtopics();
   // In the URL, so a reload or a shared link lands in the same place.
   const [params, setParams] = useSearchParams();
-  const subject = SYLLABUS_SUBJECTS.includes(params.get('subject')) ? params.get('subject') : 'Mathematics';
+  // Until one is picked, the subject furthest behind its share of the board. Read once: it doesn't move under the learner.
+  const [start] = useState(() => startSubject(useStore.getState().stats));
+  const subject = SYLLABUS_SUBJECTS.includes(params.get('subject')) ? params.get('subject') : start?.subject || 'Mathematics';
   const openTopic = params.get('topic');
   const withParam = (key, value) => (prev) => {
     const next = new URLSearchParams(prev);
     if (value) next.set(key, value); else next.delete(key);
     return next;
   };
-  const setSubject = (next) => setParams(withParam('subject', next), { replace: true });
+  const setSubject = (next) => { pickSubject(next); setParams(withParam('subject', next), { replace: true }); };
   // Narrow the list: a filter, and the order to read it in.
   const [filter, setFilter] = useState('all');
   const [sortBy, setSortBy] = useState('board');
@@ -183,6 +187,7 @@ export default function SyllabusTab({ examDate = null }) {
       >
         <StatusLine status={status} queuedCount={queuedCount} subtopicsQueued={subtopics.queuedCount} hasTopics />
         <SubjectRings tiles={tiles} active={subject} onPick={setSubject} />
+        {start?.weight && !params.get('subject') && <p className="text-sm text-muted2">{balanceLine(start)}</p>}
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-2xl text-display tabular-nums text-textMain">{fmtPct(overall.percent)}</span>
           <span className="text-sm text-muted2">covered · {overall.covered} of {overall.total} topics</span>

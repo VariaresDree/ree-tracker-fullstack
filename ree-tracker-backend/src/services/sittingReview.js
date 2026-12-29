@@ -126,6 +126,7 @@ function reviewItem(row, question, order, marked, orderKey = null, shownFrom = n
         questionId: row.questionId,
         subject: normalizeSubject(question?.subject || row.subject || ''),
         topic: question?.subtopic || row.subtopic || null,
+        subtopicId: question?.subtopicId ?? null, // its syllabus subtopic: ranks its related formulas
         text: question?.text || null,
         options: orderKey ? orderShown(stored, optionKey(orderKey, row.questionId), shownFrom) : stored,
         // The stored order too, when reordered: a retake or Practice set made
@@ -144,7 +145,7 @@ function reviewItem(row, question, order, marked, orderKey = null, shownFrom = n
     };
 }
 
-const QUESTION_SELECT = { id: true, subject: true, subtopic: true, text: true, options: true, answer: true, fixedExplanation: true, type: true };
+const QUESTION_SELECT = { id: true, subject: true, subtopic: true, subtopicId: true, text: true, options: true, answer: true, fixedExplanation: true, type: true };
 
 /** The review for one of the learner's sittings. */
 async function buildSittingReview({ userId, sessionId, now = Date.now() }) {

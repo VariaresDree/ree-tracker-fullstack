@@ -31,6 +31,7 @@ const { default: SyllabusTab } = await import('./SyllabusTab');
 const { __resetSyllabusMemory } = await import('./useSyllabus');
 const { __resetSubtopicsMemory } = await import('./useSubtopics');
 const model = await import('./trackerModel');
+const { pickSubject } = await import('../../utils/subjectBalance');
 const { forgetSubtopicChoices } = await import('./subtopicChoices');
 
 const MINE = '/api/user/syllabus-subtopics';
@@ -77,6 +78,7 @@ const open = async (name) => {
 };
 
 beforeEach(() => {
+  pickSubject(null);
   vi.clearAllMocks();
   idbMem.clear();
   __resetSyllabusMemory();

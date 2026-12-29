@@ -19,6 +19,7 @@ import { topicLessonLink } from '../lessons/lessonContent';
 import { topicCardsLink } from '../reference/topicCards';
 import { boardShare, topicResults } from './topicFigures';
 import { adviceFor, wordFor, wordsFor } from './topicWords';
+import { balanceLine, pickSubject, startSubject } from '../../utils/subjectBalance';
 
 const SUBJECTS = ['Mathematics', 'ESAS', 'EE'].map((s) => ({ value: s, label: toDisplaySubject(s) }));
 const MODES = [{ value: 'lately', label: 'Lately' }, { value: 'all', label: 'All time' }, { value: 'speed', label: 'Speed' }];
@@ -160,7 +161,13 @@ export default function TopicResults({ stats, onPractise }) {
   // the URL, so coming Back from a lesson lands where you left, and Back on a
   // phone closes the sheet instead of leaving the page.
   const [params, setParams] = useSearchParams();
-  const subject = SUBJECTS.some((s) => s.value === params.get('subject')) ? params.get('subject') : 'Mathematics';
+  // Until one is picked, the subject furthest behind its share of the board, once it has
+  // results to show. Read once: it doesn't move under the learner.
+  const [start] = useState(() => {
+    const s = startSubject(stats);
+    return s && (s.picked || Object.values(stats.microTopics || {}).some((t) => t?.subject === s.subject && t.attempts > 0)) ? s : null;
+  });
+  const subject = SUBJECTS.some((s) => s.value === params.get('subject')) ? params.get('subject') : start?.subject || 'Mathematics';
   const [mode, setMode] = useState('lately');
   // The word picked in the key. It goes when the subject or the view does.
   const [pick, setPick] = useState(null);
@@ -170,7 +177,7 @@ export default function TopicResults({ stats, onPractise }) {
     if (value) next.set(key, value); else next.delete(key);
     return next;
   };
-  const setSubject = (next) => { setPick(null); setParams(withParam('subject', next), { replace: true }); };
+  const setSubject = (next) => { setPick(null); pickSubject(next); setParams(withParam('subject', next), { replace: true }); };
   const showMode = (next) => { setPick(null); setMode(next); };
   const setOpenName = (name) => setParams(withParam('open', name), { state: { topicOpen: true } });
   const closeSheet = () => {
@@ -204,6 +211,7 @@ export default function TopicResults({ stats, onPractise }) {
         <SegmentedControl label="Subject" value={subject} onChange={setSubject} options={SUBJECTS} />
         <SegmentedControl label="Show" value={mode} onChange={showMode} options={MODES} />
       </div>
+      {start?.weight && !params.get('subject') && <p className="text-sm text-muted2">{balanceLine(start)}</p>}
 
       {answered.length > 0 && (
         <>

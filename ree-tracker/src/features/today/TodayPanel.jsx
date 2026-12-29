@@ -39,7 +39,8 @@ const TodayNight = lazy(() => import('../battle-nights/TodayNight'));
 const TodayFive = lazy(() => import('../daily-five/TodayFive'));
 
 const withSource = (plan, source) => (plan ? { ...plan, source } : null);
-import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, neglectedSubject, readinessTrend } from './todayActions';
+import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, readinessTrend } from './todayActions';
+import { neglectedSubject } from '../../utils/subjectBalance';
 import { useAssignedItems } from './useAssignedItems';
 import { nextExam } from '../assigned-exams/nextExam';
 import { savedSitting } from '../exams/savedRuns';

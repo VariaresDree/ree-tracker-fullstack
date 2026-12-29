@@ -4,13 +4,14 @@
 // than JSX order. Each action carries either a review `preset` or a route `to`.
 
 import { PRC_FORMAT_SUMMARY, SHORT_MOCK_COUNT, shortMockSeconds } from '../../config/examStandards';
-import { toDisplaySubject, DEFAULT_SYLLABUS_WEIGHTS, SUBJECT_FLOOR, PLAN_CARRY_DAYS, lastStudyDay, todayManila } from '@ree/shared';
+import { toDisplaySubject, SUBJECT_FLOOR, PLAN_CARRY_DAYS, lastStudyDay, todayManila } from '@ree/shared';
 import { adaptivePreset, drillPreset, dueReviewPreset, easyStartPreset, quickReviewPreset, todayLoopPreset } from '../active-recall/presets';
 import { isTaskDone, taskLaunch } from '../profile/plannerTasks';
 import { dailyCountsToday } from '../../services/analyticsSync';
 import { NEW_LEARNER_MAX } from '../exams/startingPlan';
 import { examLength, RESUME } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
+import { balanceLine } from '../../utils/subjectBalance';
 
 const MAX_ACTIONS = 4;
 const DEFAULT_TARGET = 50;
@@ -93,42 +94,9 @@ export function pickPlanTask(tasks, today) {
   return missed ? { ...missed, carried: true } : null;
 }
 
-// Under this many answers the shares say little; a set on the subject today is enough.
-const BALANCE_MIN_ANSWERS = 100;
-const BALANCE_MIN_WEEK = 20;
+// A set on the subject today is enough.
 const BALANCE_SET = 20;
 const DAILY_KEY = { Mathematics: 'dailyMath', ESAS: 'dailyESAS', EE: 'dailyEE' };
-
-// The subject with under half its share of the board; of two, the one missing
-// the most of it (91% Math, 3% ESAS, 6% EE is short on EE, not ESAS).
-function shortSubject(counts, atLeast) {
-  const total = counts.Mathematics + counts.ESAS + counts.EE;
-  if (total < atLeast) return null;
-  const [worst] = Object.keys(DAILY_KEY)
-    .map((subject) => ({ subject, share: (counts[subject] / total) * 100, weight: Math.round(DEFAULT_SYLLABUS_WEIGHTS[subject] * 100) }))
-    .filter((s) => s.share < s.weight / 2)
-    .sort((a, b) => (b.weight - b.share) - (a.weight - a.share));
-  return worst ? { ...worst, share: Math.round(worst.share) } : null;
-}
-
-/**
- * The subject the learner has neglected most against the board's weights: in
- * their last week of study (`weekAnswers`, marked `week`), else over every
- * answer so far (`microTopics`). Null with none, or too few answers to say.
- * (2026-12-17: 97% of a month's answers were Math, which is 25% of the board.)
- * @returns {{ subject: string, share: number, weight: number, week?: true } | null} percents
- */
-export function neglectedSubject(microTopics, weekAnswers) {
-  const short = weekAnswers && shortSubject(weekAnswers, BALANCE_MIN_WEEK);
-  if (short) return { ...short, week: true };
-  const counts = { Mathematics: 0, ESAS: 0, EE: 0 };
-  for (const t of Object.values(microTopics || {})) if (t?.subject in counts) counts[t.subject] += t.attempts || 0;
-  return shortSubject(counts, BALANCE_MIN_ANSWERS);
-}
-
-// "EE is 45% of the board but 6% of your answers in your last week of study."
-const shortLine = ({ subject, share, weight, week }) =>
-  `${toDisplaySubject(subject)} is ${weight}% of the board but ${share < 1 ? 'under 1' : share}% of your answers${week ? ' in your last week of study' : ''}.`;
 
 const sameTopic = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
@@ -279,7 +247,7 @@ export function buildTodayActions({ loop, srs, cards, planTask, forecast, daily,
     balance = {
       key: 'balance',
       title: `Give ${name} some time`,
-      detail: `${shortLine(neglected)} An adaptive set on ${name}, picked to match your level.`,
+      detail: `${balanceLine(neglected)} An adaptive set on ${name}, picked to match your level.`,
       cta: 'Start',
       preset: adaptivePreset({ subject: neglected.subject, count: BALANCE_SET }),
     };
@@ -358,7 +326,7 @@ function easyStart({ neglected, srs, loop, planTask }) {
   return {
     key: 'easy',
     title: neglected ? `Five quick questions on ${toDisplaySubject(neglected.subject)}` : 'Five quick questions',
-    detail: neglected ? shortLine(neglected) : 'A short mix from across the board exam.',
+    detail: neglected ? balanceLine(neglected) : 'A short mix from across the board exam.',
     waiting: waiting ? `Also waiting: ${waiting}.` : null,
     cta: 'Start',
     preset: easyStartPreset(neglected?.subject),

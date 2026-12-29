@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { todayManila, dayBefore } from '@ree/shared';
-import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, isBoardDay, neglectedSubject, pickPlanTask, readinessTrend } from './todayActions';
+import { buildTodayActions, dailyProgress, daysSinceStudy, daysToExam, isBoardDay, pickPlanTask, readinessTrend } from './todayActions';
+import { neglectedSubject } from '../../utils/subjectBalance';
 
 // "What should I do next?" — one ordered shortlist assembled from the review
 // queue, the forecast's prescription, today's target and the exam calendar.

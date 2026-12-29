@@ -34,6 +34,7 @@ const { default: SyllabusTab } = await import('./SyllabusTab');
 const { default: SyllabusCoverageLink } = await import('./SyllabusCoverageLink');
 const { __resetSyllabusMemory, nextTopicState, queuedTopicStates, useSyllabus } = await import('./useSyllabus');
 const { paceLine } = await import('./syllabusPace');
+const { pickSubject } = await import('../../utils/subjectBalance');
 
 const KEY = '/api/user/syllabus';
 const row = (topicId, subject, name, over = {}) => ({
@@ -75,6 +76,8 @@ function routeApi({ failWrites } = {}) {
 }
 
 beforeEach(() => {
+  pickSubject(null);
+  useStore.setState({ stats: null });
   apiRequest.mockReset();
   toastFn.error.mockClear();
   idbMem.clear();
@@ -86,6 +89,13 @@ beforeEach(() => {
 });
 
 describe('SyllabusTab', () => {
+  it('opens on the subject furthest behind its share of the board, and says why', async () => {
+    useStore.setState({ stats: { microTopics: { Calculus: { subject: 'Mathematics', attempts: 200 } } } });
+    renderTab();
+    expect(await screen.findByText('EE is 45% of the board but under 1% of your answers.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Calculus' })).toBeNull();
+  });
+
   it('shows board-weighted coverage under h2s, and the subject’s topics as h3s', async () => {
     renderTab();
     expect(await screen.findByRole('heading', { level: 2, name: 'Syllabus coverage' })).toBeInTheDocument();
