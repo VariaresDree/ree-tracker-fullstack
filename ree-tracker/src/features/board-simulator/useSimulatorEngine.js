@@ -406,7 +406,7 @@ export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {
                 diagnostics: {
                     pending: true, score: null, verdict: null,
                     timeTakenSecs: timeTakenActual, totalItems: finalQs.length,
-                    correctItems: null, subjectScores: {}, weakTopics: [],
+                    correctItems: null, subjectScores: {},
                     chronoAnomalies: [], blindSpots: [], pendingAttempts, timedOut,
                     unansweredItems: finalQs.filter((_, idx) => finalAns[idx] == null).length,
                     // The battle server records this player's sitting under

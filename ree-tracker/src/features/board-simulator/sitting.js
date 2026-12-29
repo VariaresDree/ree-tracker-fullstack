@@ -2,7 +2,7 @@
 // how the sitting is described to the server, and its results. Pure.
 import { boardPaceSeconds, gradeBoardExam, OPTION_ORDER_VERSION, TIME_SINK_MS, toDisplaySubject } from '@ree/shared';
 import { confidenceField } from '../../utils/confidence';
-import { oneSubjectScores, weakTopicsOf } from './battleGrades';
+import { oneSubjectScores } from './battleGrades';
 
 // No confidence picked, or no answer, is UNRATED. A blank was once HIGH, a "confidently wrong" blind spot.
 const confidenceFor = (answer, picked) => (answer != null ? (picked || 'UNRATED') : 'UNRATED');
@@ -21,11 +21,10 @@ export function lockIn({ questions: finalQs, answers: finalAns, confidences: fin
   return { mappedQuestions, pendingAttempts };
 }
 
-/** Graded on the device: { correct, subjBreakdown, topicBreakdown, attemptsPayload }. The server grades again. */
+/** Graded on the device: { correct, subjBreakdown, attemptsPayload }. The server grades again. */
 export function gradeSitting({ questions: finalQs, answers: finalAns, confidences: finalConf, timeSpent, sessionId }) {
   let correct = 0;
   const subjBreakdown = { Math: {c:0, t:0}, ESAS: {c:0, t:0}, EE: {c:0, t:0} };
-  const topicBreakdown = {};
 
   const attemptsPayload = finalQs.map((q, idx) => {
       const isCorrect = finalAns[idx] === q.answer;
@@ -36,10 +35,6 @@ export function gradeSitting({ questions: finalQs, answers: finalAns, confidence
           subjBreakdown[sKey].t += 1;
           if (isCorrect) subjBreakdown[sKey].c += 1;
       }
-
-      if (!topicBreakdown[q.subtopic]) topicBreakdown[q.subtopic] = { t:0, c:0 };
-      topicBreakdown[q.subtopic].t += 1;
-      if (isCorrect) topicBreakdown[q.subtopic].c += 1;
 
       return {
           questionId: q.id, subject: q.subject, subtopic: q.subtopic,
@@ -62,7 +57,7 @@ export function gradeSitting({ questions: finalQs, answers: finalAns, confidence
           clientAttemptId: `${sessionId}:${q.id}`,
       };
   });
-  return { correct, subjBreakdown, topicBreakdown, attemptsPayload };
+  return { correct, subjBreakdown, attemptsPayload };
 }
 
 /** What the server is told about the sitting when it closes it. */
@@ -88,7 +83,7 @@ export function examMetaOf({ config, sessionId, sittingId, isFullBoard, sectionM
 
 /** { score, verdict, mappedQuestions, diagnostics } for the results screen. */
 export function sittingResults({ config, questions: finalQs, answers: finalAns, confidences: finalConf, timeSpent, graded, timeTakenActual, timedOut, sessionId }) {
-  const { correct, subjBreakdown, topicBreakdown } = graded;
+  const { correct, subjBreakdown } = graded;
   const score = Math.round((correct / finalQs.length) * 100);
 
   // Computed BEFORE the verdict now: the PRC rule needs the per-subject
@@ -115,12 +110,8 @@ export function sittingResults({ config, questions: finalQs, answers: finalAns, 
       userConf: finalAns[idx] != null ? confidenceFor(finalAns[idx], finalConf[idx]) : null,
   }));
 
-  const weakTopics = weakTopicsOf(topicBreakdown);
   const diagnostics = {
       score, generalAverage, verdict, timeTakenSecs: timeTakenActual, subjectScores, timedOut,
-      weakTopics,
-      // With each topic's subject, so a weak topic opens a drill on it.
-      weakTopicDetails: weakTopics.map((topic) => ({ topic, subject: finalQs.find((q) => q.subtopic === topic)?.subject || null })),
       totalItems: finalQs.length, correctItems: correct,
       unansweredItems: finalQs.filter((_, idx) => finalAns[idx] == null).length,
       sessionId,

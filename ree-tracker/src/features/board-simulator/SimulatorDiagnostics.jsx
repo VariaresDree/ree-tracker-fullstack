@@ -5,7 +5,7 @@
 // The headline is the PRC general WEIGHTED average — the number the verdict is
 // judged on and the one Past sittings shows. It used to lead with the raw share
 // correct, so a sitting could read "71%" here and "69.3" in history. The raw
-// score sits beside it. Weak topics open a drill on the topic, pacing is
+// score sits beside it. What to work on starts a set on the topics missed most, pacing is
 // against the board's pace per subject, and "Review every item" opens the
 // sitting from the server (Exams › Past sittings), all three sections of a
 // full board included.
@@ -16,8 +16,8 @@ import LatexRenderer from '../../components/LatexRenderer';
 import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import NewBadgeCard from '../achievements/NewBadgeCard';
-import { Badge, Button, Card, EmptyState, Grid, PageHeader, ProgressIndicator } from '../../components/ui';
-import { ChevronDown, Shield, TriangleAlert, ClipboardList, Clock, Play, RotateCcw, Swords, Target } from '../../components/ui/icons';
+import { Badge, Button, Card, Grid, PageHeader, ProgressIndicator } from '../../components/ui';
+import { ChevronDown, ClipboardList, Clock, RotateCcw, Swords } from '../../components/ui/icons';
 import ItemActions from '../../components/exam/ItemActions';
 import ResultsCard from '../../components/exam/ResultsCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -31,7 +31,6 @@ import SolutionPanel from '../quiz/SolutionPanel';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useItemTools } from '../quiz/useItemTools';
 import { formatDuration } from '../../utils/time';
-import { drillPreset, launchPractice, topicsPreset } from '../active-recall/presets';
 import { fetchMockHistory } from '../../services/dbQueries';
 import { changeWords, halvesLine, sittingChange } from '../exams/sittingDelta';
 import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
@@ -39,6 +38,7 @@ import { classLine } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
 import { scoreTone } from '../../utils/scoreTone';
 import { bySubtopic, byTopic } from './bySubtopic';
+import WhatToWorkOn, { PractiseWeakest } from './WhatToWorkOn';
 import { lazy } from '../../utils/lazyWithRetry';
 import { placeLabel } from '../exams/battleModes';
 import BattleWait, { WhileYouWait } from './BattleWait';
@@ -114,7 +114,7 @@ function useIsPast(at) {
 }
 
 // `headingLevel`: 1 on its own; 2 under the full-board result, which has the
-// h1. The sections (By subject, Pacing, Weak topics, Blind spots) sit one
+// h1. The sections (By subject, What to work on, Pacing, Blind spots) sit one
 // level below the title: they were fixed h2s, level with "Last section".
 // At level 1 the title is the screen's PageHeader (never an h1 inside a
 // card); at level 2 it is the hero card's eyebrow heading.
@@ -161,6 +161,8 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   // A retake or another mock, from the results of an ordinary one. A battle has its
   // room for what comes next, and the full board's result has its own way out.
   const canGoAgain = !pending && !isBattle && !onExit && !!engine?.startSimulation;
+  const blindSpots = diagnostics.blindSpots || [];
+  const rated = (session.questions || []).filter((q) => q.userAnswer != null && ['LOW', 'MED', 'HIGH'].includes(q.userConf)).length;
   const missed = (session.questions || []).filter((q) => q.answer != null && q.userAnswer !== q.answer);
 
   const leave = () => {
@@ -243,14 +245,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
               <Section className="text-base font-semibold text-textMain">{topics ? 'By topic' : 'By subtopic'}</Section>
               {classAverage && <p className="text-sm text-muted2">{classAverage}.</p>}
               {topics && <p className="text-sm text-muted2">Weakest first. Open a topic to see its subtopics.</p>}
-              {weak.length > 0 && (
-                <div className="flex flex-col items-start gap-1.5">
-                  <Button variant="secondary" size="sm" onClick={() => launchPractice(navigate, topicsPreset({ subject, topics: weak }))}>
-                    <Target size={16} strokeWidth={1.75} aria-hidden="true" /> {weak.length === 1 ? 'Practise your weakest topic' : `Practise your ${weak.length} weakest topics`}
-                  </Button>
-                  <p className="text-xs text-muted2">20 questions from the bank on {weak.length > 1 ? `${weak.slice(0, -1).join(', ')} and ${weak.at(-1)}` : weak[0]}.</p>
-                </div>
-              )}
+              {weak.length > 0 && <PractiseWeakest subject={subject} topics={weak} />}
               <ul className="flex flex-col gap-3">
                 {(topics || bySubtopic(session.questions)).map((g) => (
                   <li key={g.name} className="min-w-0">
@@ -297,42 +292,26 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
           </Card>
           )}
 
+          {/* An assigned set has its topics above, weakest first. */}
+          {!oneSubjectSet && <WhatToWorkOn questions={session.questions} heading={Section} />}
+
           {diagnostics.pacingItems?.length > 0 && <PacingPanel items={diagnostics.pacingItems} headingLevel={headingLevel + 1} />}
 
-          <Card padding="md" className="flex flex-col gap-4">
-            <div className="flex items-start gap-3">
-              <TriangleAlert size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" style={{ color: 'var(--accent-danger)' }} />
-              <div className="min-w-0">
-                <Section className="text-base font-semibold text-textMain">Weak topics</Section>
-                <p className="text-sm text-muted2">Topics under 60% in this sitting. Drill one to work on it.</p>
-              </div>
-            </div>
-            {(diagnostics.weakTopicDetails || diagnostics.weakTopics?.map((topic) => ({ topic })) || []).length > 0 ? (
-              <ul className="flex flex-col gap-2">
-                {(diagnostics.weakTopicDetails || diagnostics.weakTopics.map((topic) => ({ topic }))).map(({ topic, subject }) => (
-                  <li key={topic} className="flex items-center justify-between gap-3 p-3 rounded-[var(--radius-default)] bg-surface2 border border-border">
-                    <span className="text-sm text-textMain min-w-0 truncate">{topic}</span>
-                    <Button size="sm" variant="ghost" onClick={() => launchPractice(navigate, drillPreset({ topic, subject }))}>
-                      <Play size={14} strokeWidth={1.75} aria-hidden="true" /> Drill
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState compact icon={Shield} title="No weak topics" description="Every topic in this sitting scored 60% or better." />
-            )}
-          </Card>
-
-          <Card padding="md" className="flex flex-col gap-4" style={{ borderColor: 'color-mix(in srgb, var(--accent-danger) 35%, transparent)' }}>
+          <Card padding="md" className="flex flex-col gap-4" style={blindSpots.length > 0 ? { borderColor: 'color-mix(in srgb, var(--accent-danger) 35%, transparent)' } : undefined}>
             <div>
               <Section className="text-base font-semibold text-textMain flex items-center gap-2">
-                Blind spots <Badge tone="danger">{diagnostics.blindSpots?.length || 0}</Badge>
+                Blind spots {blindSpots.length > 0 && <Badge tone="danger">{blindSpots.length}</Badge>}
               </Section>
-              <p className="text-sm text-muted2">Answers you were sure of that were wrong. Review these first.</p>
+              <p className="text-sm text-muted2">
+                {blindSpots.length > 0 && 'Answers you were sure of that were wrong. Review these first.'}
+                {blindSpots.length === 0 && (rated > 0
+                  ? `None: nothing you marked High was wrong, of the ${rated} ${rated === 1 ? 'answer' : 'answers'} you rated.`
+                  : 'You didn’t mark how sure you were of any answer. Next time, tap Low, Med or High after you pick one: what you were sure of and got wrong shows here.')}
+              </p>
             </div>
-            {diagnostics.blindSpots?.length > 0 ? (
+            {blindSpots.length > 0 && (
               <ul className="flex flex-col gap-4">
-                {diagnostics.blindSpots.map((q, i) => (
+                {blindSpots.map((q, i) => (
                   <li key={q.id || i} className="p-4 rounded-[var(--radius-default)] bg-surface2 border border-border flex flex-col gap-3 min-w-0">
                     <div className="text-sm sm:text-base text-textMain [&_p]:!m-0 overflow-x-auto custom-scrollbar [overflow-wrap:anywhere]">
                       <LatexRenderer content={q.text || q.question} />
@@ -370,8 +349,6 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
                   </li>
                 ))}
               </ul>
-            ) : (
-              <EmptyState compact icon={Shield} title="No blind spots" description="Your confidence matched your results on every question." />
             )}
           </Card>
 
