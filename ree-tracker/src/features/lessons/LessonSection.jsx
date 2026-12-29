@@ -10,6 +10,9 @@ import { Badge, Button, Card, Disclosure, Skeleton } from '../../components/ui';
 import { Check, CheckCircle2, ChevronUp, Lightbulb, RotateCcw, TriangleAlert } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
 import ErrorBoundary from '../../components/ErrorBoundary';
+import { readingText } from '../../utils/readingText';
+import { FitLines } from '../reference/CardBody';
+import { formulaLines } from '../reference/fastMathText';
 import { FormulaList } from '../reference/QuickSheet';
 import { anchorOf, CONTENTS } from './lessonContent';
 
@@ -48,7 +51,7 @@ function Figure({ spec, number }) {
           <div className="w-full max-w-[34rem] mx-auto flex justify-center min-w-0"><LessonFigure {...drawing} /></div>
         </Suspense>
       </ErrorBoundary>
-      <figcaption className="text-xs text-muted2 text-center">
+      <figcaption className="text-sm text-muted2 text-center">
         <span className="font-semibold text-textMain">Figure {number}</span>{/* Written for the lesson's own numbers, so it steps aside once a moving drawing is moved. */}
         {caption && <span className="group-has-[[data-moved]]/figure:hidden"> · {caption}</span>}
       </figcaption>
@@ -56,11 +59,19 @@ function Figure({ spec, number }) {
   );
 }
 
-// `lead`: the topic's overview, a size up. `strong`: a section's In short.
-export function Markdown({ text, lead = false, strong = false }) {
+// A formula on a line of its own. The capture makes split() give text, formula, text…
+const DISPLAY = /\$\$([\s\S]+?)\$\$/;
+
+// `strong`: a section's In short. A formula on its own line is fitted to the width
+// as on a formula card (one result a line, then smaller, then wrapped): at this
+// size 41 of the lessons' 94 ran off a phone and had to be scrolled sideways.
+export function Markdown({ text, strong = false }) {
+  const parts = String(text ?? '').split(DISPLAY);
   return (
-    <div className={`${lead ? 'text-fluid-lg' : 'text-fluid-base'} ${strong ? 'font-semibold' : ''} text-textMain leading-relaxed min-w-0 math-scroll-mobile [&_p]:my-1.5 [&_table]:w-full`}>
-      <LatexRenderer content={text} />
+    <div className={`text-fluid-base ${strong ? 'font-semibold' : ''} text-textMain leading-relaxed min-w-0 math-scroll-mobile !pb-0 [&_p]:m-0 [&_p+p]:mt-3 [&_table]:w-full`}>
+      {parts.map((part, i) => (i % 2
+        ? <FitLines key={i} className="my-2 text-center" lines={formulaLines(`$${part.trim().replace(/\s*\n\s*/g, ' ')}$`)} />
+        : part.trim() && <LatexRenderer key={i} content={readingText(part)} />))}
     </div>
   );
 }
@@ -75,11 +86,11 @@ function Body({ items, section }) {
 
 function IconList({ items, icon: Icon, iconColor }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-2.5">
       {items.map((t, i) => (
         <li key={i} className="flex items-start gap-2.5 text-fluid-base text-textMain leading-relaxed min-w-0">
-          <Icon size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-1" style={{ color: iconColor }} />
-          <div className="min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0"><LatexRenderer content={t} /></div>
+          <Icon size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-[0.3125rem]" style={{ color: iconColor }} />
+          <div className="min-w-0 flex-1 math-scroll-mobile !pb-0 [&_p]:!m-0"><LatexRenderer content={readingText(t)} /></div>
         </li>
       ))}
     </ul>
@@ -96,7 +107,7 @@ function KeyFormulas({ cards }) {
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-eyebrow">Key formulas</p>
+      <p className="text-h3 text-textMain">Key formulas</p>
       <Card variant="inset" padding="sm" className="!py-0">
         <FormulaList cards={cards} />
       </Card>
@@ -114,13 +125,13 @@ function Example({ example, number }) {
   return (
     <Card variant="inset" padding="md" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-eyebrow">Worked example {number}</p>
+        <p className="text-label">Worked example {number}</p>
         {example.level && <Badge tone={example.level === 'board' ? 'signal' : 'neutral'}>{LEVELS[example.level] || example.level}</Badge>}
       </div>
-      {example.title && <p className="text-sm font-semibold text-textMain">{example.title}</p>}
+      {example.title && <p className="text-h3 text-textMain">{example.title}</p>}
       <Markdown text={example.problem} />
       {shown > 0 && (
-        <ol aria-label={`Worked example ${number} solution`} className="flex flex-col gap-2 border-t border-border pt-3">
+        <ol aria-label={`Worked example ${number} solution`} className="flex flex-col gap-3 border-t border-border pt-4">
           {steps.slice(0, shown).map((step, i) => (
             <li key={i} className="flex items-start gap-2.5 min-w-0">
               <span aria-hidden="true" className="shrink-0 grid place-items-center w-6 h-6 mt-0.5 rounded-full border border-border2 text-xs tabular-nums text-muted2">{i + 1}</span>
@@ -130,8 +141,8 @@ function Example({ example, number }) {
         </ol>
       )}
       {all && example.answer && (
-        <div className="rounded-[var(--radius-default)] border px-3 py-2" style={tint('var(--accent-success)', 10)}>
-          <p className="text-eyebrow">Answer</p>
+        <div className="rounded-[var(--radius-default)] border px-3 py-2.5" style={tint('var(--accent-success)', 10)}>
+          <p className="text-label">Answer</p>
           <Markdown text={example.answer} />
         </div>
       )}
@@ -158,7 +169,7 @@ function LegacyExample({ example }) {
       <div className="flex flex-col gap-3">
         <Markdown text={example.problem} />
         <div className="border-t border-border pt-3">
-          <p className="text-eyebrow mb-1">Solution</p>
+          <p className="text-label mb-1">Solution</p>
           <Markdown text={example.solution} />
         </div>
       </div>
@@ -175,12 +186,12 @@ export function CheckItem({ item, number, missed, onMark }) {
   return (
     <li className="flex flex-col gap-2 py-3 min-w-0">
       <div className="flex items-start gap-2.5 min-w-0">
-        <span aria-hidden="true" className="shrink-0 text-sm font-semibold tabular-nums text-muted2 pt-px">{number}.</span>
+        <span aria-hidden="true" className="shrink-0 text-fluid-base leading-relaxed font-semibold tabular-nums text-muted2">{number}.</span>
         <Markdown text={item.q} />
       </div>
       {open ? (
         <>
-          <div className="rounded-[var(--radius-default)] border px-3 py-2" style={tint('var(--accent-success)', 10)}>
+          <div className="rounded-[var(--radius-default)] border px-3 py-2.5" style={tint('var(--accent-success)', 10)}>
             <Markdown text={item.a} />
           </div>
           <div role="group" aria-label={`Question ${number}: how did it go?`} className="flex flex-wrap items-center gap-2">
@@ -206,8 +217,8 @@ export function CheckItem({ item, number, missed, onMark }) {
 function CheckYourself({ items, missed, onMark }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-eyebrow flex items-center gap-1.5">
-        <Lightbulb size={13} strokeWidth={2} aria-hidden="true" /> Check yourself
+      <p className="text-h3 text-textMain flex items-center gap-2">
+        <Lightbulb size={16} strokeWidth={2} aria-hidden="true" /> Check yourself
       </p>
       <ol className="divide-y divide-border">
         {items.map((item, i) => <CheckItem key={i} item={item} number={i + 1} missed={missed.includes(i)} onMark={(m) => onMark(i, m)} />)}
@@ -223,7 +234,7 @@ function CheckYourself({ items, missed, onMark }) {
 export default function SubtopicSection({ index, row, section, cards, questions, missed, onMark, onPractise, onToggleRead, contentsLink, quickCheck = null, page = false }) {
   const examples = section?.examples || [];
   return (
-    <section id={anchorOf(row)} aria-labelledby={`${anchorOf(row)}-h`} className={`flex flex-col gap-4 scroll-mt-28 min-w-0 ${page ? '' : 'border-t border-border pt-6'}`}>
+    <section id={anchorOf(row)} aria-labelledby={`${anchorOf(row)}-h`} className={`flex flex-col gap-5 scroll-mt-28 min-w-0 ${page ? '' : 'border-t border-border pt-6'}`}>
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
@@ -234,7 +245,7 @@ export default function SubtopicSection({ index, row, section, cards, questions,
         >
           {row.done ? <Check size={15} strokeWidth={2.5} /> : index}
         </span>
-        <h3 id={`${anchorOf(row)}-h`} className="text-fluid-lg font-bold text-textMain leading-snug pt-0.5 [overflow-wrap:anywhere]">
+        <h3 id={`${anchorOf(row)}-h`} className={`${page ? 'text-h1' : 'text-h2 pt-0.5'} text-textMain [overflow-wrap:anywhere]`}>
           <span className="sr-only">{index}. </span>{row.name}{row.done && <span className="sr-only"> (read)</span>}
         </h3>
       </div>
@@ -246,7 +257,7 @@ export default function SubtopicSection({ index, row, section, cards, questions,
           {section.body?.length > 0 && <Body items={section.body} section={index} />}
           {section.keyIdeas?.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-eyebrow">{section.body?.length > 0 ? 'Remember' : 'Key ideas'}</p>
+              <p className="text-h3 text-textMain">{section.body?.length > 0 ? 'Remember' : 'Key ideas'}</p>
               <IconList items={section.keyIdeas} icon={CheckCircle2} iconColor="var(--accent-success)" />
             </div>
           )}
@@ -254,8 +265,8 @@ export default function SubtopicSection({ index, row, section, cards, questions,
           {examples.map((ex, i) => <Example key={i} example={ex} number={i + 1} />)}
           {examples.length === 0 && section.example && <LegacyExample example={section.example} />}
           {section.traps?.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-[var(--radius-default)] border p-3" style={tint('var(--color-reeAmber)')}>
-              <p className="text-eyebrow">Board traps</p>
+            <div className="flex flex-col gap-2 rounded-[var(--radius-default)] border p-4" style={tint('var(--color-reeAmber)')}>
+              <p className="text-h3 text-textMain">Board traps</p>
               <IconList items={section.traps} icon={TriangleAlert} iconColor="var(--color-reeAmber-text)" />
             </div>
           )}

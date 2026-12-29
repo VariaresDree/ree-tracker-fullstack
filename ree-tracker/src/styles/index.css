@@ -148,9 +148,11 @@
   /* Fluid type scale — bounded clamp() (floor + ceiling on each) so text reads
      comfortably on high-DPI tablets without an unbounded vw term scaling to
      extremes on an unexpected viewport. Consumed via the .text-fluid-* utilities. */
-  --fluid-fine: clamp(0.72rem, 0.68rem + 0.2vw, 0.8rem);   /* fine print / captions */
-  --fluid-base: clamp(0.85rem, 0.8rem + 0.25vw, 1rem);     /* body */
-  --fluid-lg:   clamp(1.05rem, 0.95rem + 0.5vw, 1.25rem);  /* subhead */
+  /* Reading text (lessons, formula cards): 16px on a phone, 17px on a computer.
+     It was 13.7px on a phone, smaller than the buttons under it. */
+  --fluid-fine: 0.9375rem;                                 /* a formula card's details */
+  --fluid-base: clamp(1rem, 0.95rem + 0.2vw, 1.0625rem);   /* body */
+  --fluid-lg:   clamp(1.05rem, 0.95rem + 0.5vw, 1.25rem);  /* a subject's tile */
   /* The small label size (chips, hints, timer captions): `text-micro`. It
      was written as the arbitrary text-[11px] in 35 places. 12px is the floor for
      any text in the app. */
@@ -1209,8 +1211,9 @@ body {
     color: var(--text-muted);
   }
 
-  /* A form field's label: sentence case in the body font, because it's read
-     before every choice. text-eyebrow is for a section's heading. */
+  /* A form field's label, and the small labels in a lesson or on a formula card:
+     sentence case in the body font, because it's read before every choice.
+     text-eyebrow is for a section's heading. */
   .text-label {
     font-size: 0.8125rem;
     line-height: 1.4;
@@ -1471,6 +1474,21 @@ body {
   font-weight: 600;
   background: color-mix(in srgb, var(--text-main) 6%, transparent);
 }
+
+/* READING (the Library's lessons, and a formula card's words): with
+   utils/readingText. A formula that fits a line moves to the next one whole;
+   only one wider than the line splits. No `overflow` here: see MATH TEXT. */
+.reading .katex:not(.katex-display > .katex) {
+  display: inline-block;
+  max-width: 100%;
+}
+/* A full-size fraction keeps off the lines above and below. */
+.reading .katex:has(.mfrac) { margin-block: 0.15em; }
+/* A step above the text it heads (16 to 17px). */
+.reading .text-h3 { font-size: 1.125rem; }
+.reading .math-text table { font-size: 0.9375em; }
+.reading .math-text :is(th, td) { padding-inline: 0.5rem; }
+
 /* ==========================================================================
    UNIVERSAL DEEP DARK SCROLLBARS (For Dashboards, Ledgers, Library)
    ========================================================================== */

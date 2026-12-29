@@ -42,7 +42,7 @@ describe('BootSequence — escalating disclosure', () => {
     const status = screen.getByRole('status');
     expect(status).toHaveAttribute('aria-live', 'polite');
     act(() => { vi.advanceTimersByTime(1500); });
-    const tip = document.querySelector('p.text-fluid-sm');
+    const tip = document.querySelector('p.text-xs');
     expect(tip).not.toBeNull();
     expect(status.contains(tip)).toBe(false);
     vi.useRealTimers();

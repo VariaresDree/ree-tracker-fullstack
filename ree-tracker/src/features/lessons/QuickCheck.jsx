@@ -64,7 +64,7 @@ export default function QuickCheck({ subject, topic, row, pool, onPass }) {
   return (
     <Card as="section" variant="inset" padding="md" aria-labelledby={`check-${row.id}`} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p id={`check-${row.id}`} className="text-sm font-semibold text-textMain flex items-center gap-2">
+        <p id={`check-${row.id}`} className="text-h3 text-textMain flex items-center gap-2">
           <ListChecks size={16} strokeWidth={1.75} aria-hidden="true" /> Quick check
         </p>
         {phase === 'asking' && <span ref={headRef} tabIndex={-1} className="text-xs text-muted2 tabular-nums outline-hidden">Question {at + 1} of {questions.length}</span>}

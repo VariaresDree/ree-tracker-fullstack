@@ -145,7 +145,7 @@ export default function Flashcard({ card, onFlip, initialFlipped = false, flippe
           {(backReady || flipped) && <CardBody card={card} />}
 
           {card.source?.title && (
-            <span className="mt-auto text-eyebrow truncate" title={`${card.source.title}${card.source.edition ? ` (${card.source.edition})` : ''}${card.source.section ? ` · ${card.source.section}` : ''}`}>
+            <span className="mt-auto text-xs text-muted2 truncate" title={`${card.source.title}${card.source.edition ? ` (${card.source.edition})` : ''}${card.source.section ? ` · ${card.source.section}` : ''}`}>
               {card.source.title}{card.source.edition ? ` (${card.source.edition})` : ''}{card.source.section ? ` · ${card.source.section}` : ''}
             </span>
           )}

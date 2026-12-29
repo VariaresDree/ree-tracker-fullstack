@@ -35,6 +35,17 @@ describe('mathSegments and MathText', () => {
     expect(mathSegments('$$x$$')).toBeNull();
     expect(mathSegments('a stray $ sign')).toBeNull();
     expect(mathSegments('plain words')).toEqual([{ math: false, value: 'plain words' }]);
+    expect(mathSegments('$|x|$ and **bold**')).toBeNull();
+    expect(mathSegments('a | b')).toBeNull();
+  });
+
+  // 215 cards were drawn small, as text, for an absolute value or a bracket.
+  it('a | or [ inside a formula is math, not Markdown', () => {
+    for (const tex of [String.raw`|x_1 - x_2| = \frac{\sqrt{b^2 - 4ac}}{|a|}`, 'P[A]', 'a*b', String.raw`\begin{bmatrix}a\\[4pt]b\end{bmatrix}`]) {
+      expect(mathSegments(`$${tex}$`)).toEqual([{ math: true, value: tex }]);
+    }
+    const { container } = render(<MathText content="$|a| = \frac{1}{2}$" display />);
+    expect(container.querySelector('.katex-display')).not.toBeNull();
   });
 
   it('draws math with KaTeX and caches it', () => {

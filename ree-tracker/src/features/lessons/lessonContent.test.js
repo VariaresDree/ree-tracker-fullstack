@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import LessonFigure from './figures/LessonFigure';
 import { samplesOf } from './figures/figureMath';
+import { readingText } from '../../utils/readingText';
 import { lessonFiles, lessonSlug, sectionFor } from './lessonContent';
 
 const LOADERS = import.meta.glob('./content/*/*.js', { import: 'default', eager: true });
@@ -143,9 +144,12 @@ describe('lesson content', () => {
         }
       });
 
+      // As drawn: readingText adds joins and full-size fractions, and changes no word.
       it('every formula renders', () => {
         for (const text of textsOf(lesson)) {
-          for (const { tex, display } of mathIn(text)) {
+          const drawn = readingText(text);
+          expect(drawn.replace(/\u2060/g, '').replace(/\u00a0/g, ' ').replace(/\$\\displaystyle /g, '$')).toBe(text);
+          for (const { tex, display } of mathIn(drawn)) {
             expect(() => katex.renderToString(tex, { throwOnError: true, displayMode: display }), tex).not.toThrow();
           }
         }

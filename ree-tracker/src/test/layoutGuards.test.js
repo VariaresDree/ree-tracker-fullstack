@@ -44,6 +44,14 @@ describe('layout standard', () => {
     expect(scan(/text-\[(0?\.[0-6]\d*rem|0?\.7(?:[0-4]\d*)?rem|\d(\.\d+)?px|1[01](\.\d+)?px)\]/)).toEqual([]);
   });
 
+  // Lessons were 13.7px on a phone, under the buttons' 14 to 16, and a card's details 11.6px.
+  it('reading text is 16px or more on a phone, a formula card\'s details 15px', () => {
+    const css = fs.readFileSync(path.join(SRC, 'styles/index.css'), 'utf8');
+    const least = (token) => Number(new RegExp(`${token}:\\s*(?:clamp\\()?([\\d.]+)rem`).exec(css)[1]) * 16;
+    expect(least('--fluid-base')).toBeGreaterThanOrEqual(16);
+    expect(least('--fluid-fine')).toBeGreaterThanOrEqual(15);
+  });
+
   it('page grids follow the room they have (<Grid>), not the window', () => {
     expect(scan(/(?<![@\w-])(md|lg|xl):grid-cols-[3-6]\b/, {
       'components/ui/Grid.jsx': 'documents the rule it replaces',
