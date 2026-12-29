@@ -15,6 +15,7 @@ import { writeOrQueue } from '../../services/writeOrQueue';
 import {
   deleteUserCache, printedSetCacheName, printedSheetsCacheName, readUserCacheEntry, writeUserCache,
 } from '../../services/userCache';
+import { drawAssignedPaper } from '../exam-export/drawAssignedPaper';
 import { ExportError, drawExamPaper } from '../exam-export/drawExamPaper';
 import { defaultPrefs, newPrintId, setSizeProblem, toPrintedSet } from './printedSetModel';
 import { PRINTED_SETS_ENDPOINT } from './printedSetQueue';
@@ -74,14 +75,14 @@ export function __resetPrintedSetMemory() {
 }
 
 /**
- * Draw a paper from the setup screen's config and save it as a printed set.
- * @param {object} config  the setup screen's config
- * @param {{ draw?: object }} [deps]  passed to drawExamPaper (tests inject the bank)
+ * Draw a paper and save it as a printed set.
+ * @param {object} config  the setup screen's config, or an assigned exam's (assignedPrintConfig)
+ * @param {{ draw?: object }} [deps]  passed to the draw (tests inject the bank)
  * @returns {Promise<{ set: object, status: 'sent'|'queued' }>}
  * @throws ExportError with a sentence to show (an AI mock, no questions, refused)
  */
 export async function createPrintedSetFromConfig(config, deps = {}) {
-  const draw = await drawExamPaper(config, deps.draw);
+  const draw = await (config?.mode === 'assigned' ? drawAssignedPaper : drawExamPaper)(config, deps.draw);
   const id = newPrintId();
   const body = toPrintedSet(draw, { id, config, prefs: defaultPrefs() });
   const problem = setSizeProblem(body);

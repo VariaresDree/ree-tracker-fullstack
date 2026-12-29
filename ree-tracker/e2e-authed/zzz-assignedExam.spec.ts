@@ -64,3 +64,27 @@ test('an assigned exam: open it, sit it, see the score by topic and the try on i
   await expect(page.getByRole('heading', { level: 1, name: 'Leaderboard' })).toBeVisible();
   await expect(page.getByText('You', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 });
+
+test('an assigned exam on paper: printed whole, and another set of it for the next seat', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/exams?tab=assigned&start=${EXAM}&how=print`);
+  const sheet = page.getByRole('dialog', { name: 'EE Weekly Exam 9' });
+  await expect(sheet.getByRole('radio', { name: 'Print' })).toBeChecked({ timeout: 20_000 });
+  await sheet.getByRole('button', { name: 'Print this exam' }).click();
+
+  await expect(page).toHaveURL(/\/print\/[0-9A-HJKMNP-TV-Z]{12}$/, { timeout: 30_000 });
+  const first = page.url();
+  await expect(page.getByRole('heading', { level: 1, name: /SET A · EE Weekly Exam 9 · CG2024A/ })).toBeVisible();
+  // The reviewer's four questions in order, the answer sheet and the key.
+  const pages = page.locator('.ree-sheets');
+  await expect(pages.locator('.ree-item')).toHaveCount(4, { timeout: 30_000 });
+  await expect(pages.locator('.ree-item').first()).toContainText('Assigned item 1: pick A');
+  await expect(pages.locator('svg[data-sheet-page="1"]')).toBeVisible();
+  await expect(pages.locator('.ree-key-row')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Make another set' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /SET B · EE Weekly Exam 9/ })).toBeVisible({ timeout: 30_000 });
+  expect(page.url()).not.toBe(first);
+  await expect(pages.locator('.ree-item').first()).toContainText('Assigned item 1: pick A');
+});

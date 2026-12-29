@@ -273,6 +273,10 @@ function Preview({ ps, onBack }) {
     }
   };
 
+  // An assigned exam keeps its questions: another set of it has the choices in another order.
+  const assigned = set.config?.mode === 'assigned';
+  const drawLabel = assigned ? 'Make another set' : 'Draw a new set';
+
   // A new set from the same setup. This one is deleted when nothing has
   // happened to it yet; kept otherwise (asking first when it has sheets).
   const drawNew = async (confirmed = false) => {
@@ -282,10 +286,10 @@ function Preview({ ps, onBack }) {
     }
     setConfirmNew(false);
     setDrawBusy(true);
-    setMessage('Drawing a new set\u2026');
+    setMessage(assigned ? 'Making another set\u2026' : 'Drawing a new set\u2026');
     try {
       const unused = isUnusedSet(set, ps.sheetCount);
-      const { set: next } = await createPrintedSetFromConfig(set.config || {});
+      const { set: next } = await createPrintedSetFromConfig(set.config || {}, assigned ? { draw: { after: draw.setLabel } } : {});
       navigate(`/print/${next.id}`, { replace: true });
       // The server deletes it only if it is still unused: this device's copy
       // may be behind (printed or scanned elsewhere).
@@ -346,6 +350,7 @@ function Preview({ ps, onBack }) {
           onMoreOpen={() => { prepareTex().catch(() => {}); }}
           texBusy={texBusy}
           onDrawNew={() => drawNew(false)}
+          drawLabel={drawLabel}
           drawBusy={drawBusy}
           links={links}
           message={message}
@@ -397,17 +402,19 @@ function Preview({ ps, onBack }) {
         onClose={() => setConfirmNew(false)}
         tone="amber"
         icon={Shuffle}
-        title="Draw a new set?"
+        title={`${drawLabel}?`}
         footer={(
           <>
             <Button variant="secondary" onClick={() => setConfirmNew(false)}>Cancel</Button>
-            <Button tone="amber" onClick={() => drawNew(true)}>Draw a new set</Button>
+            <Button tone="amber" onClick={() => drawNew(true)}>{drawLabel}</Button>
           </>
         )}
       >
         <p className="text-sm text-muted2">
           {ps.sheetCount === 1 ? '1 answer sheet is' : `${ps.sheetCount} answer sheets are`} already scanned for this set.
-          It stays in Paper sets with its results; the new set gets questions and a code of its own.
+          It stays in Paper sets with its results. {assigned
+            ? 'The other set has the same questions with their choices in another order, and a code of its own.'
+            : 'The new set gets questions and a code of its own.'}
         </p>
       </Modal>
     </>

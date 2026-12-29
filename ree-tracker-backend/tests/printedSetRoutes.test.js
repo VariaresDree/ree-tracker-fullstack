@@ -274,6 +274,17 @@ describe('POST /printed-sets', () => {
         expect(res.body.item).not.toHaveProperty('userId');
     });
 
+    it('keeps what another set needs: an assigned exam and its part, or the topics picked', async () => {
+        for (const config of [
+            { mode: 'assigned', assignedExamId: 'x1', subject: 'EE', timeLimitMins: 150, from: 51, to: 100 },
+            { mode: 'subject', subject: 'EE', subtopic: 'All', topics: ['Electric Circuits 1', 'Protection'], count: 20 },
+        ]) {
+            prisma.printedSet.create.mockClear();
+            await post(setBody({ config }));
+            expect(prisma.printedSet.create.mock.calls[0][0].data.config).toEqual(config);
+        }
+    });
+
     it('defaults the edits to none and drops a config field of the wrong type instead of refusing', async () => {
         const { edits: _e, warnings: _w, ...body } = setBody({ config: { mode: 'blended', count: 'lots' } });
         const res = await post(body);

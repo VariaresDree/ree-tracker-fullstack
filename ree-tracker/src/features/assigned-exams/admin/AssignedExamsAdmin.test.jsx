@@ -72,6 +72,10 @@ describe('AssignedExamsAdmin', () => {
     expect(within(live).getByRole('button', { name: 'Results' })).toBeInTheDocument();
     fireEvent.click(within(live).getByRole('button', { name: 'More for Circuits mock' }));
     expect(within(live).getByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
+    // Printing goes through the learners' start sheet, opened on Print.
+    expect(within(live).getByRole('link', { name: 'Print Circuits mock' }).getAttribute('href')).toMatch(/^\/exams\?tab=assigned&start=[^&]+&how=print$/);
+    fireEvent.click(within(draft).getByRole('button', { name: 'More for EE prelim' }));
+    expect(within(draft).queryByRole('link', { name: /^Print/ })).toBeNull();
   });
 
   it('follows the syllabus: the whole subject first, then each topic in order, its sets under their sections', async () => {

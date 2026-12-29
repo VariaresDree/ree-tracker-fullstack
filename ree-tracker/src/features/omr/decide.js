@@ -40,12 +40,14 @@ const letterOf = (k) => String.fromCharCode(65 + k);
  *
  * @param {{ bubbles: { n, k, letter }[] }} page a geometry page
  * @param {number[]} fills one per page.bubbles entry, same order
+ * @param {{ e: number, f: number }} [levels] the empty and marked levels to use, for boxes too few to
+ *   have their own (omr/taker.js)
  * @returns {{ n, status, choice: string|null, marked: string[], fills: number[], levels: number[], confidence: number }[]}
  *   sorted by n; `choice` is the letter an `unsure` row reads as (its top), or
  *   the single mark; `marked` lists every letter with v >= 0.5. The array
  *   also carries `e` and `f`.
  */
-export function decideRows(page, fills) {
+export function decideRows(page, fills, levels) {
   const D = DECISION;
   const byRow = new Map();
   page.bubbles.forEach((b, i) => {
@@ -61,17 +63,17 @@ export function decideRows(page, fills) {
     cells.forEach((c, i) => { if (i !== top) rest.push(c.fill); });
     maxima.push(cells[top].fill);
   });
-  const e = median(rest.length ? rest : maxima);
+  const e = levels?.e ?? median(rest.length ? rest : maxima);
   const markedMaxima = maxima.filter((m) => m > e + D.markedGap);
-  const f = markedMaxima.length >= D.minMarkedRows ? median(markedMaxima) : e + D.defaultGap;
+  const f = levels?.f ?? (markedMaxima.length >= D.minMarkedRows ? median(markedMaxima) : e + D.defaultGap);
   const span = Math.max(1e-6, f - e);
 
   const out = rows.map(({ n, cells }) => {
-    const levels = cells.map((c) => (c.fill - e) / span);
-    const order = levels.map((v, i) => i).sort((a, b) => levels[b] - levels[a]);
-    const v1 = levels[order[0]];
-    const v2 = order.length > 1 ? levels[order[1]] : -Infinity;
-    const marked = order.filter((i) => levels[i] >= D.marked).map((i) => cells[i].letter);
+    const scaled = cells.map((c) => (c.fill - e) / span);
+    const order = scaled.map((v, i) => i).sort((a, b) => scaled[b] - scaled[a]);
+    const v1 = scaled[order[0]];
+    const v2 = order.length > 1 ? scaled[order[1]] : -Infinity;
+    const marked = order.filter((i) => scaled[i] >= D.marked).map((i) => cells[i].letter);
     const top = cells[order[0]].letter;
     let status;
     let choice = null;
@@ -96,7 +98,7 @@ export function decideRows(page, fills) {
       status = 'blank';
       confidence = Math.max(0, Math.min(1, (D.marked - v1) / D.marked));
     }
-    return { n, status, choice, marked, fills: cells.map((c) => c.fill), levels, confidence };
+    return { n, status, choice, marked, fills: cells.map((c) => c.fill), levels: scaled, confidence };
   });
   // The page's empty and marked levels, for diagnostics.
   out.e = e;

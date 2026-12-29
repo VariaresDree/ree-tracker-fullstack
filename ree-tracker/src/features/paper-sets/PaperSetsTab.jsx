@@ -1,6 +1,7 @@
 // src/features/paper-sets/PaperSetsTab.jsx
 //
-// Exams > Paper sets: the papers you printed from the mock board setup, each
+// Exams > Paper sets: the papers you printed from the mock board setup or an
+// assigned exam, each
 // with its answer sheets scanned so far. From here: print a set (again), scan
 // its sheets, see its results, or delete it with its sheets. Lazy (its own
 // chunk, like the hub's other tabs).
@@ -123,7 +124,7 @@ export default function PaperSetsTab() {
             title={status === 'error' ? 'Your paper sets couldn\u2019t load' : 'No paper sets yet'}
             description={status === 'error'
               ? 'Try again in a moment.'
-              : 'Set up a mock board and choose Print this paper. Each printed set keeps its answer key, so you can scan its sheets here and see the results.'}
+              : 'Set up a mock board and choose Print this paper, or start an assigned exam and choose Print. Each printed set keeps its answer key, so you can scan its sheets here and see the results.'}
           />
         </Card>
       ) : (

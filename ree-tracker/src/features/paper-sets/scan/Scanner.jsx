@@ -10,7 +10,8 @@
 //      steady, or the shutter does; "Take a photo" and "Choose from gallery"
 //      read a photo instead (the only way when the camera is blocked or
 //      missing). A sheet of several pages is read page by page, in order.
-//   4. Review: the rows the scanner wasn't sure of, corrections, the name.
+//   4. Review: the rows the scanner wasn't sure of, corrections, the name (filled in
+//      from the examinee number shaded on the sheet, once it has been typed for it).
 //   5. The score, saved to the set (and, for a self-check, to your history).
 //
 // Photos never leave the device: the OMR engine (features/omr) reads them
@@ -27,13 +28,15 @@ import {
 import { createOmrClient, hintFor } from '../../omr/omrClient';
 import { layoutHash } from '../../exam-export/sheetLayout';
 import { newEntryId, useOutsideScores } from '../../exams/useOutsideScores';
+import { readUserCache, writeUserCache } from '../../../services/userCache';
+import { currentUid } from '../printedSetsApi';
 import { usePrintedSet } from '../usePrintedSet';
 import { useSetSheets } from '../useSetSheets';
 import { useCamera } from './useCamera';
 import { decodeImageFile } from './imageInput';
 import { readQr } from './qrReader';
 import {
-  CAPTURE_SIDE, answersOf, firstSelfCheckId, mergePages, nextPage, progressLine, refusalReason, selfCheckEntry, selfCheckSubject,
+  CAPTURE_SIDE, answersOf, examineeName, firstSelfCheckId, mergePages, nextPage, progressLine, refusalReason, selfCheckEntry, selfCheckSubject, takerOf,
 } from './scanModel';
 import Viewfinder from './Viewfinder';
 import ReviewSheet from './ReviewSheet';
@@ -135,6 +138,10 @@ function ScanFlow({ set, draw, who, camera, sheetsApi }) {
   const upNext = pageCount == null ? 0 : nextPage(readIndexes, pageCount);
   const ordered = useMemo(() => Object.values(reads).sort((a, b) => a.page.index - b.page.index), [reads]);
   const { rows } = useMemo(() => mergePages(ordered, itemCount), [ordered, itemCount]);
+  const taker = useMemo(() => takerOf(ordered), [ordered]);
+  // Examinee number -> the name typed for it, on this device: typed once, filled in after.
+  const examinees = useRef({});
+  useEffect(() => { readUserCache(currentUid(), 'examinees').then((v) => { examinees.current = { ...v, ...examinees.current }; }); }, []);
 
   // The camera runs while this screen is open, the review and result included,
   // so the next sheet is a moment away.
@@ -182,6 +189,8 @@ function ScanFlow({ set, draw, who, camera, sheetsApi }) {
       if (after != null) {
         setNotice({ tone: 'ok', text: progressLine(res.page.index, res.page.count, after) });
       } else {
+        const { number } = takerOf(Object.values(next));
+        if (number) setName((typed) => typed || examinees.current[number] || examineeName(number));
         setPhase('review');
       }
     } catch {
@@ -264,6 +273,10 @@ function ScanFlow({ set, draw, who, camera, sheetsApi }) {
       setSaving(false);
       return;
     }
+    if (!self && taker.number && takerName !== examineeName(taker.number)) {
+      examinees.current = { ...examinees.current, [taker.number]: takerName };
+      writeUserCache(currentUid(), 'examinees', examinees.current);
+    }
     let outsideError = null;
     if (historyEntry) {
       try {
@@ -328,6 +341,7 @@ function ScanFlow({ set, draw, who, camera, sheetsApi }) {
             draw={draw}
             reads={ordered}
             rows={rows}
+            taker={taker}
             corrections={corrections}
             onCorrect={(n, ch) => setCorrections((c) => ({ ...c, [n]: ch }))}
             who={who}

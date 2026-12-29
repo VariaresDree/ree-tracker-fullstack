@@ -64,7 +64,7 @@ const icon = (Icon) => <Icon size={16} strokeWidth={1.75} aria-hidden="true" />;
 export default function PrintToolbar({
   title, setCode, syncState, prefs, onBack, onPaper, onDoc, onSolutions,
   editing, onToggleEdit, onPrint, printDisabled, printBusy, native, printHint,
-  downloads, onTex, onMoreOpen, texBusy, onDrawNew, drawBusy, links, message,
+  downloads, onTex, onMoreOpen, texBusy, onDrawNew, drawLabel, drawBusy, links, message,
 }) {
   const docs = prefs.docs;
   return (
@@ -98,7 +98,7 @@ export default function PrintToolbar({
             )}
             <Button variant="ghost" size="sm" onClick={onDrawNew} disabled={drawBusy}>
               {icon(Shuffle)}
-              Draw a new set
+              {drawLabel}
             </Button>
             <Button as={Link} variant="ghost" size="sm" to={links.scan}>
               {icon(FileText)}

@@ -5,12 +5,14 @@
 // sheet (the camera stays on) or see the set's results. For a self-check:
 // it's saved to your history (Exams > Past sittings, outside scores), with
 // the items you missed, each with its question typeset, your answer, the key
-// and the solution.
-import { Link } from 'react-router-dom';
+// and the solution. Practise the ones you missed starts them as a session, so they
+// reach your mistakes and reviews, which the paper score itself never does.
+import { Link, useNavigate } from 'react-router-dom';
 import { VERDICT, stripChoicePrefix } from '@ree/shared';
 import LatexRenderer from '../../../components/LatexRenderer';
 import { Button, Card, StatusPill } from '../../../components/ui';
-import { ArrowRight, CheckCircle2, CloudOff, History, ScanLine } from '../../../components/ui/icons';
+import { ArrowRight, CheckCircle2, CloudOff, History, Play, ScanLine } from '../../../components/ui/icons';
+import { itemsPreset, launchPractice } from '../../active-recall/presets';
 import { answerLabel } from './scanModel';
 
 const VERDICT_LABEL = { [VERDICT.PASSED]: 'Passed', [VERDICT.CONDITIONAL]: 'Conditional pass', [VERDICT.FAILED]: 'Failed' };
@@ -24,8 +26,11 @@ function missedItems(draw, score, answers) {
     .map(({ it, i }) => ({ item: it, answer: answers[i] || '-' }));
 }
 
-function Missed({ draw, score, answers }) {
-  const missed = missedItems(draw, score, answers);
+/** The missed ones as the question bank has them: one reworded for this printing can't be graded there. */
+const toPractise = (missed) => missed.map(({ item }) => item).filter((it) => it.id != null && !it.edited)
+  .map((it) => ({ ...it, id: String(it.id), subtopic: it.subtopic || 'General', question: it.text, fixedExplanation: it.explanation }));
+
+function Missed({ missed }) {
   if (!missed.length) return <p className="text-sm text-muted2">You got every scored item right.</p>;
   return (
     <ol className="ree-scan-missed">
@@ -68,6 +73,9 @@ function Missed({ draw, score, answers }) {
 export default function ScanResult({ draw, result, onNext, resultsTo }) {
   const { score, answers, status, outsideError, who, name, inHistory } = result;
   const self = who === 'self';
+  const navigate = useNavigate();
+  const missed = self ? missedItems(draw, score, answers) : [];
+  const practise = toPractise(missed);
   return (
     <section className="ree-scan-result" aria-labelledby="ree-result-title">
       <Card padding="md" className="flex flex-col gap-3">
@@ -106,7 +114,13 @@ export default function ScanResult({ draw, result, onNext, resultsTo }) {
         <div className="flex flex-wrap gap-2">
           {self ? (
             <>
-              <Button as={Link} to="/exams?tab=history">
+              {practise.length > 0 && (
+                <Button onClick={() => launchPractice(navigate, itemsPreset(practise))}>
+                  <Play size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {practise.length === 1 ? 'Practise the one you missed' : `Practise the ${practise.length} you missed`}
+                </Button>
+              )}
+              <Button as={Link} variant={practise.length ? 'secondary' : 'primary'} to="/exams?tab=history">
                 <History size={16} strokeWidth={1.75} aria-hidden="true" />
                 Past sittings
               </Button>
@@ -133,7 +147,7 @@ export default function ScanResult({ draw, result, onNext, resultsTo }) {
       {self && (
         <section className="flex flex-col gap-3" aria-labelledby="ree-missed-title">
           <h2 id="ree-missed-title" className="text-h2 text-textMain">Items you missed</h2>
-          <Missed draw={draw} score={score} answers={answers} />
+          <Missed missed={missed} />
         </section>
       )}
     </section>

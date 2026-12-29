@@ -52,12 +52,12 @@ export function makeSet(seed, { options, count, paper, blankRate = 0.1, doubleRa
  *   quarter turn round; false for one held sideways, which sees it as it is read
  */
 export function photoOfPage(set, pageIndex, opts) {
-  const { seed, ppm = 5, outLong = 1600, flip, curlMm = 0, faint = {}, camera = {}, photo = {}, pencil = {} } = opts;
+  const { seed, ppm = 5, outLong = 1600, flip, curlMm = 0, faint = {}, side = {}, camera = {}, photo = {}, pencil = {} } = opts;
   const rng = mulberry32(seed * 104729 + pageIndex * 31 + 7);
   const page = set.geometry.pages[pageIndex];
   const marks = {};
   for (let n = page.from; n <= page.to; n += 1) if (set.truth[n].length) marks[n] = set.truth[n];
-  let sheet = renderSheet(page, { ppm, marks, faint, rng, pencil });
+  let sheet = renderSheet(page, { ppm, marks, side, faint, rng, pencil });
   if (curlMm) sheet = curl(sheet, curlMm, { angleDeg: between(rng, 30, 150) });
   const portrait = rng() < 0.85;
   const outW = portrait ? Math.round(outLong * 0.75) : outLong;

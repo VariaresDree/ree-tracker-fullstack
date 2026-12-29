@@ -283,24 +283,28 @@ function drawNameBoxes(P) {
   };
 }
 
-// The set, the examinee's number and how to mark: as the board's sheet has them, to
-// practise on. The scanner doesn't read these (the set is in the strip, the name typed).
+// The set, the examinee's number and how to mark, as the board's sheet has them. The scanner
+// reads the first two (omr/taker.js): the number stands in for a typed name, and a set letter
+// that isn't this sheet's means the wrong question paper.
 function drawSideBoxes(P) {
   const { main, top, bottom } = P;
   const { w, h } = OMR_SPEC.box;
   const x = main + 2;
   const width = 40;
-  const box = (cx, cy, letter) => ({ cx, cy, w, h, letter });
+  const box = (n, k, cx, cy, letter) => ({ n, k, r: OMR_SPEC.box.r, cx, cy, w, h, letter });
   const idX = x + 4;
   const idPitch = 5.4;
   const idTop = top + 22;
   const idRow = (bottom - 2 - 38 - (idTop + 7)) / 10;
   const note = bottom - 2 - 34;
   return {
-    boxes: [
-      ...[0, 1, 2, 3].map((k) => box(x + 19 + k * 5.4, top + 9.2, LETTER(k))),
-      ...Array.from({ length: 60 }, (_, i) => box(idX + idPitch * ((i % 6) + 0.5), idTop + 7 + idRow * (Math.floor(i / 6) + 0.5), String(Math.floor(i / 6)))),
-    ],
+    setBoxes: [0, 1, 2, 3].map((k) => box(1, k, x + 19 + k * 5.4, top + 9.2, LETTER(k))),
+    // `n` is the digit's place, 1 to 6, `k` the digit.
+    numberBoxes: Array.from({ length: 60 }, (_, i) => {
+      const place = i % 6;
+      const digit = Math.floor(i / 6);
+      return box(place + 1, digit, idX + idPitch * (place + 0.5), idTop + 7 + idRow * (digit + 0.5), String(digit));
+    }),
     shapes: [
       rect(x, top, width, 5.4, { fill: 'ink' }),
       rect(x, top, width, 13, { stroke: 'ink', sw: 0.9 }),
@@ -348,7 +352,8 @@ function drawSideBoxes(P) {
  *     text: [{ x, y (baseline), size (pt), weight, italic, anchor, color, str }],
  *     labels: [{ n, x, y, pale }],
  *     bubbles: [{ n, k, letter, cx, cy, r, w, h }],   // what the scanner reads
- *     boxes: [{ cx, cy, w, h, letter, pale }] }       // printed, not read
+ *     setBoxes, numberBoxes: as `bubbles`; `n` is the place of a digit of the examinee's number,
+ *     boxes: [{ cx, cy, w, h, letter, pale }] }       // the rest printed: those two, and the pale numbers
  */
 export function answerSheetGeometry({ optionCounts = [], paper = 'a4', printId = '', keyVersion = '', meta = {} } = {}) {
   const kind = PAPER_CODES.includes(paper) ? paper : 'a4';
@@ -381,7 +386,7 @@ export function answerSheetGeometry({ optionCounts = [], paper = 'a4', printId =
     const blocks = [];
     const labels = [];
     const bubbles = [];
-    const boxes = [...side.boxes];
+    const boxes = [...side.setBoxes, ...side.numberBoxes];
     const mid = P.top + 4 + 10 * P.rowPitch + P.halfGap / 2;
     for (let c = 0; c < OMR_SPEC.blocks; c += 1) {
       const x = P.blocksX + c * (P.blockW + P.gap);
@@ -422,7 +427,7 @@ export function answerSheetGeometry({ optionCounts = [], paper = 'a4', printId =
         ...strip.text, ...mast.text, ...name.text, ...side.text,
         words((barX + P.x1) / 2, stripY + 2.6, 7.4, footer, { bold: true, anchor: 'middle', color: 'white' }),
       ].filter((t) => t.str),
-      labels, bubbles, boxes,
+      labels, bubbles, boxes, setBoxes: side.setBoxes, numberBoxes: side.numberBoxes,
     };
   });
 

@@ -22,6 +22,7 @@ import { bubbleFill, cellOf, refineOffsets } from './sample';
 import { answersFromRows, decideRows } from './decide';
 import { readIdStrip, stripCells } from './idStrip';
 import { edgeBlurMm, verifySquares } from './quality';
+import { readTaker } from './taker';
 import { REASON_HINTS, hintFor } from './reasons';
 
 export { REASON_HINTS, OMR_REASONS, hintFor } from './reasons';
@@ -344,6 +345,9 @@ export function readSheet(img, opts = {}) {
   quality.empty = decided.e;
   quality.marked = decided.f;
 
+  // 5. What the taker shaded about themselves: their set letter and examinee number.
+  const taker = readTaker(gray, w, h, H, page, decided, refine);
+
   // Results in the caller's pixels: work px -> original px is a scale by wf.
   const s = wf;
   const t = (wf - 1) / 2;
@@ -360,6 +364,7 @@ export function readSheet(img, opts = {}) {
     H: Horig,
     rows,
     answers: answersFromRows(rows),
+    taker,
     nameBox,
     quality,
   };

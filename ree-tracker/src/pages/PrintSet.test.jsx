@@ -324,6 +324,23 @@ describe('Print preview', () => {
     expect(calls('DELETE')).toHaveLength(0);
   });
 
+  it('an assigned exam makes another set of the same questions, under another letter', async () => {
+    const user = userEvent.setup();
+    const questions = SET.items.map((it) => ({ id: `q${it.n}`, subject: 'EE', subtopic: null, text: it.text, options: it.options, answer: it.options[0], fixedExplanation: null }));
+    routes[`GET ${SET_URL}`] = () => ({ item: { ...SET, config: { mode: 'assigned', assignedExamId: 'x1', subject: 'EE', timeLimitMins: 60 } } });
+    routes['GET /api/assigned-exams/x1/questions'] = () => ({ id: 'x1', title: 'EE Weekly Exam 9 (EE)', timeLimitSecs: 3600, questions });
+    renderPage();
+    await ready();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.queryByRole('button', { name: 'Draw a new set' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Make another set' }));
+    await waitFor(() => expect(calls('POST', '/api/user/printed-sets')).toHaveLength(1));
+    const created = calls('POST', '/api/user/printed-sets')[0][2];
+    expect(created).toMatchObject({ title: 'EE Weekly Exam 9', config: { mode: 'assigned', assignedExamId: 'x1' } });
+    expect(created.items.map((it) => it.id)).toEqual(questions.map((x) => x.id));
+    expect([SET.label, created.label]).toEqual(['SET A', 'SET B']);
+  });
+
   it('says so when the set isn\u2019t in the account, and Back leaves', async () => {
     const user = userEvent.setup();
     routes[`GET ${SET_URL}`] = () => { throw Object.assign(new Error('nf'), { status: 404 }); };
