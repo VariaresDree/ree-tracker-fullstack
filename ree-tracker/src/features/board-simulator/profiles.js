@@ -3,10 +3,19 @@
 // The mock-board profiles, stated once: the Simulator's setup screen and the
 // Exams hub (features/exams/MockBoardTab) both list them, and the hub links to
 // /simulator?profile=<id> to open setup with one already chosen.
-import { Settings2, Landmark, Scale, Layers } from '../../components/ui/icons';
-import { PRC_FORMAT_SUMMARY } from '../../config/examStandards';
+import { Settings2, Landmark, Scale, Layers, Timer } from '../../components/ui/icons';
+import { PRC_FORMAT_SUMMARY, SHORT_MOCK_COUNT, SHORT_MOCK_COUNTS } from '../../config/examStandards';
+
 
 export const SIM_PROFILES = [
+  {
+    id: 'short',
+    icon: Timer,
+    name: 'Short mock',
+    short: 'Short',
+    blurb: 'All three subjects in one sitting',
+    description: 'Math, ESAS and EE in one sitting, by the board’s weights and at the board’s pace.',
+  },
   {
     id: 'custom',
     icon: Settings2,
@@ -36,6 +45,7 @@ export const SIM_PROFILES = [
     icon: Layers,
     name: 'Full PRC board',
     short: 'Full board',
+    blurb: 'The real thing: 300 items, in three sections',
     description: `Math, ESAS and EE in board order: 300 items on the PRC clock (${PRC_FORMAT_SUMMARY}), results after the last section.`,
   },
 ];
@@ -47,8 +57,12 @@ export const SIM_PROFILES = [
 const PROFILE_BY_KIND = { custom: 'custom', subject: 'prc_subject', blended: 'prc_blended', 'full-board': 'prc_full' };
 const OTHER_KINDS = { battle: 'Battle', retake: 'Retake', mistakes: 'Mistakes mock', assigned: 'Assigned exam', placement: 'Placement test', gauntlet: 'Gauntlet run' };
 
-/** "Mixed paper", "Full PRC board", "Battle"… for a sitting kind; null when unknown. */
-export function sittingKindLabel(kind) {
+/**
+ * "Mixed paper", "Full PRC board", "Battle"… for a sitting; null when unknown. A short mock is
+ * filed as a mixed sitting that isn't the PRC standard one.
+ */
+export function sittingKindLabel(kind, isPrcStandard) {
+  if (kind === 'blended' && isPrcStandard === false) return SIM_PROFILES[0].name;
   const profile = SIM_PROFILES.find((p) => p.id === PROFILE_BY_KIND[kind]);
   return profile?.name || OTHER_KINDS[kind] || null;
 }
@@ -72,10 +86,12 @@ export function setupConfig(config = {}) {
 }
 
 export function configForProfile(profile, rawConfig) {
-  const config = setupConfig(rawConfig);
+  // From the bank, whatever a custom mock last used: an AI source has no mixed paper to write.
+  const config = { ...setupConfig(rawConfig), ...(profile === 'custom' ? {} : { source: 'library', cognitiveFocus: 'mixed' }) };
   const subject = config.subject === 'blended' || config.subject === 'Mixed' ? 'Mathematics' : config.subject;
   if (profile === 'custom') return { ...config, mode: 'subject', isPrcStandard: false, count: 50, subject };
   if (profile === 'prc_subject') return { ...config, mode: 'subject', isPrcStandard: true, count: 100, subject };
+  if (profile === 'short') return { ...config, mode: 'blended', isPrcStandard: false, count: SHORT_MOCK_COUNTS.includes(config.count) && config.mode === 'blended' && !config.isPrcStandard ? config.count : SHORT_MOCK_COUNT, subject: 'blended' };
   if (profile === 'prc_blended') return { ...config, mode: 'blended', isPrcStandard: true, count: 100, subject: 'blended' };
   return null;
 }

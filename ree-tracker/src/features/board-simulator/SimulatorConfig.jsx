@@ -5,7 +5,7 @@ import { useStore } from '../../store/useStore';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { Card, Button, FormField, PageHeader, Select, SegmentedControl, Modal, StatusPill } from '../../components/ui';
 import { FileText, TriangleAlert } from '../../components/ui/icons';
-import { PRC_TIMES } from '../../config/examStandards';
+import { PRC_TIMES, SHORT_MOCK_COUNTS, shortMockSeconds } from '../../config/examStandards';
 import { SIM_PROFILES, configForProfile } from './profiles';
 import { readSavedRuns } from '../exams/savedRuns';
 import { FULL_BOARD_SECTIONS } from './fullBoard';
@@ -21,8 +21,8 @@ import { pickedTopics, topicFields } from '../syllabus/topicPick';
 const hms = (secs) => [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60]
   .map((n) => String(n).padStart(2, '0')).join(':');
 
-// The board's own sitting first, the custom mock last.
-const FORMAT_ORDER = ['prc_full', 'prc_blended', 'prc_subject', 'custom'];
+// As in Exams: the short mock, the board's own sitting, the custom mock last.
+const FORMAT_ORDER = ['short', 'prc_full', 'prc_blended', 'prc_subject', 'custom'];
 const FORMATS = FORMAT_ORDER.map((id) => SIM_PROFILES.find((p) => p.id === id));
 const SUBJECT_OPTIONS = SYLLABUS_SUBJECTS.map((s) => ({ value: s, label: toDisplaySubject(s) }));
 
@@ -49,10 +49,12 @@ export default function SimulatorConfig({ config, setConfig, session, startSimul
   const subtopicChoices = useSubtopicChoices(config.subject, isCustom && config.subject !== 'blended' ? config.subtopic || 'All' : 'All');
   const isPrcSubject = config.mode === 'subject' && config.isPrcStandard;
   const isBlended = config.mode === 'blended';
-  const activeProfile = fullBoardSelected ? 'prc_full' : isBlended ? 'prc_blended' : isPrcSubject ? 'prc_subject' : 'custom';
+  const isShort = !fullBoardSelected && isBlended && !config.isPrcStandard;
+  const activeProfile = fullBoardSelected ? 'prc_full' : isShort ? 'short' : isBlended ? 'prc_blended' : isPrcSubject ? 'prc_subject' : 'custom';
   const { prefs: draw, save: saveDraw } = useDrawPrefs();
-  // What a paper is drawn from: the setup's choices plus how questions are picked.
-  const withDraw = { ...config, drawMode: draw.drawMode, ownCounts: draw.ownCounts };
+  // What a paper is drawn from: the setup's choices plus how questions are picked. A short mock
+  // asks only its length: an even spread, so its few questions reach the most topics.
+  const withDraw = isShort ? { ...config, drawMode: 'even' } : { ...config, drawMode: draw.drawMode, ownCounts: draw.ownCounts };
 
   const setProfile = (profile) => {
     setFullBoardSelected(profile === 'prc_full');
@@ -138,10 +140,10 @@ export default function SimulatorConfig({ config, setConfig, session, startSimul
             value={activeProfile}
             onChange={setProfile}
             columns={2}
-            className="sm:[grid-template-columns:repeat(4,minmax(0,1fr))]!"
+            className="sm:[grid-template-columns:repeat(5,minmax(0,1fr))]!"
             options={FORMATS.map((p) => ({ value: p.id, label: p.short, icon: p.icon }))}
           />
-          <p className="text-sm text-muted2">{SIM_PROFILES.find((p) => p.id === activeProfile)?.description}</p>
+          {!isShort && <p className="text-sm text-muted2">{SIM_PROFILES.find((p) => p.id === activeProfile)?.description}</p>}
         </div>
 
         {fullBoardSelected && (
@@ -191,19 +193,25 @@ export default function SimulatorConfig({ config, setConfig, session, startSimul
           </FormField>
         )}
 
-        {isCustom && (
+        {(isCustom || isShort) && (
           <div className="flex flex-col gap-2">
             <span className="text-label block">Questions</span>
             <SegmentedControl
               label="Number of questions"
               value={config.count}
               onChange={(v) => setConfig({ ...config, count: v })}
-              options={[10, 20, 50, 100].map((n) => ({ value: n, label: String(n) }))}
+              options={(isShort ? SHORT_MOCK_COUNTS : [10, 20, 50, 100]).map((n) => ({ value: n, label: String(n) }))}
             />
           </div>
         )}
 
-        {!fullBoardSelected && !isCustom && (
+        {isShort && (
+          <p className="text-sm text-muted2">
+            Time limit <span className="font-semibold text-textMain tabular-nums">{hms(shortMockSeconds(config.count))}</span>. {SIM_PROFILES.find((p) => p.id === 'short').description}
+          </p>
+        )}
+
+        {!fullBoardSelected && !isCustom && !isShort && (
           <p className="text-sm text-muted2">
             Time limit <span className="font-semibold text-textMain tabular-nums">{hms(isBlended ? PRC_TIMES.BLENDED : (prcSectionSeconds(config.subject) || PRC_TIMES.BLENDED))}</span>, fixed by PRC board rules.
           </p>
@@ -225,7 +233,7 @@ export default function SimulatorConfig({ config, setConfig, session, startSimul
           </div>
         )}
 
-        {(fullBoardSelected || drawApplies(config)) && (
+        {(fullBoardSelected || (drawApplies(config) && !isShort)) && (
           <DrawPicker
             prefs={draw}
             onChange={saveDraw}

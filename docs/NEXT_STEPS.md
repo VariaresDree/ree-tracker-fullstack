@@ -49,8 +49,8 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 1 | **Every loop holds some of each subject.** Built 2026-12-28: at least 3 EE, 2 ESAS and 1 Math a loop, new ones where there is nothing to review. Read the subject shares again about 10 January | The loop was made only of questions met before, so a Math learner got Math for ever | Done |
-| 2 | **A short mock on the board's weights:** about 30 items across the three subjects, in under two hours, leading Exams beside the full board | Exams leads with 300 items; 36 of 37 sittings were under 100, most of them one subject | M |
+| 1 | **Every loop holds some of each subject.** Built 2026-12-28: at least 3 EE, 2 ESAS and 1 Math a loop, new ones where there is nothing to review. In its first day and a half, two learners answered 79 EE, 63 ESAS and 40 Math; EE had been 2% of answers. Read the shares again about 10 January | The loop was made only of questions met before, so a Math learner got Math for ever | Done |
+| 2 | **A short mock on the board's weights.** Built 2026-12-29: 20, 30 or 50 questions at the board's pace, leading Exams. Read how many are sat, and finished, about 10 January | Exams led with 300 items; 36 of 37 sittings were under 100, most of them one subject | Done |
 | 3 | **Open Problem sets and Topics on the subject most behind,** and list EE first. They open on Math | The first tab decides what gets practised. Ask the owner first: the class may be doing Math first on purpose | S |
 | 4 | **A Mixed set for the Sunday battle.** The owner's setting: Exams › Battles › Change | 2,040 of the month's answers came from battles, all Math | S |
 

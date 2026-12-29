@@ -222,6 +222,7 @@ async function buildSittingReview({ userId, sessionId, now = Date.now() }) {
             id: session.id,
             mode: session.mode,
             kind: cfg.kind || (session.mode === 'BATTLE' ? 'battle' : session.mode === 'DIAGNOSTIC' ? 'placement' : session.mode === 'GAUNTLET' ? 'gauntlet' : null),
+            isPrcStandard: cfg.isPrcStandard ?? null, // a mixed sitting that isn't is a short mock
             targetSubject: cfg.targetSubject || session.targetSubject || null,
             createdAt: session.createdAt,
             verdict: session.verdict && session.verdict !== 'IN_PROGRESS' ? session.verdict : null,

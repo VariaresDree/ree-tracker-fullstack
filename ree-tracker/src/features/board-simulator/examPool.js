@@ -2,7 +2,7 @@
 // exam (they come with the config), the question bank, or the AI.
 import toast from 'react-hot-toast';
 import { apportionItems, boardPaceSeconds, PRC_EXAM_FORMAT, prcSectionSeconds } from '@ree/shared';
-import { PRC_TIMES } from '../../config/examStandards';
+import { PRC_TIMES, shortMockSeconds } from '../../config/examStandards';
 import { fetchBoardGroups, fetchSyllabusWeights, fetchVaultQuestions } from '../../services/dbQueries';
 import { loadAi } from '../../services/loadAi';
 import { shuffleArray } from '../../utils/shuffle';
@@ -13,7 +13,7 @@ import { applyFocusFilter, boardWeightedSample, deepestGroup, poolLimit, stratif
 /** { pool, timeLimitSecs }; throws, in words for the learner, when there is nothing to sit. */
 export async function buildExamPool(config, { dynamicTOS, isOnline }) {
   let pool = [];
-  let timeLimitSecs = config.timeLimitMins * 60;
+  let timeLimitSecs;
   // A PRC subject sitting is that subject's board item count; the blended
   // mock is 100 items split by syllabus weight.
   const totalCount = config.isPrcStandard
@@ -70,7 +70,7 @@ export async function buildExamPool(config, { dynamicTOS, isOnline }) {
           for (const subj of ['Mathematics', 'ESAS', 'EE']) {
               pool = pool.concat(await drawSubject(subj, 'All', dist[subj] || 0));
           }
-          timeLimitSecs = config.isPrcStandard ? PRC_TIMES.BLENDED : timeLimitSecs;
+          timeLimitSecs = config.isPrcStandard ? PRC_TIMES.BLENDED : shortMockSeconds(totalCount, w);
       } else {
           // Direct Deep Fetch
           // A PRC paper covers its whole subject, whatever the setup last held.
