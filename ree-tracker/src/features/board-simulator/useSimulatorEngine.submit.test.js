@@ -111,7 +111,6 @@ describe('handing in a mock', () => {
     expect(d).toMatchObject({ score: 25, totalItems: 4, correctItems: 1, unansweredItems: 1, subjectScores: { EE: 50, Math: 0, ESAS: 0 }, sessionId: sessionId(), timedOut: false });
     expect(d.verdict).toBe('FAILED');
     expect(d.blindSpots.map((q) => q.id)).toEqual(['q2']);
-    expect([...d.weakTopicDetails].sort((a, b) => (a.topic < b.topic ? -1 : 1))).toEqual([{ topic: 'Algebra', subject: 'Mathematics' }, { topic: 'Machines', subject: 'EE' }, { topic: 'Physics', subject: 'ESAS' }]);
     expect(d.pacingItems.map((p) => p.order)).toEqual([1, 2, 3, 4]);
     expect(questions.find((q) => q.id === 'q4')).toMatchObject({ userAnswer: null, userConf: null });
   });

@@ -2,7 +2,7 @@
 // judged on, and what Past sittings shows) and coloured by the VERDICT — it
 // used to band on the raw score, so a 65% showed amber beside "FAILED". A
 // battle still waiting on the others gets a proper waiting state (it rendered
-// "%" and the raw word "GRADING"), weak topics open a drill, and the sitting
+// "%" and the raw word "GRADING"), what to work on starts a set, and the sitting
 // links to its full review.
 import { describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
@@ -168,7 +168,7 @@ const session = (diagnostics) => ({
   diagnostics: {
     totalItems: 100, correctItems: 75, timeTakenSecs: 3600, unansweredItems: 2,
     subjectScores: { Math: 40, ESAS: 90, EE: 85 },
-    weakTopics: [], chronoAnomalies: [], blindSpots: [],
+    chronoAnomalies: [], blindSpots: [],
     ...diagnostics,
   },
   questions: [],
@@ -176,13 +176,14 @@ const session = (diagnostics) => ({
 
 function PracticeProbe() {
   const loc = useLocation();
-  return <p>practice with {loc.state?.preset?.drillTopic}</p>;
+  const preset = loc.state?.preset;
+  return <p>practice with {preset?.drillTopic || [preset?.subject, ...(preset?.topics || [])].join(', ')}</p>;
 }
 
-const renderIt = (d, props = {}) => render(
+const renderIt = (d, props = {}, questions = []) => render(
   <MemoryRouter initialEntries={['/simulator']}>
     <Routes>
-      <Route path="/simulator" element={<SimulatorDiagnostics session={session(d)} engine={{ resetToSetup: vi.fn() }} {...props} />} />
+      <Route path="/simulator" element={<SimulatorDiagnostics session={{ ...session(d), questions }} engine={{ resetToSetup: vi.fn() }} {...props} />} />
       <Route path="/practice" element={<PracticeProbe />} />
     </Routes>
   </MemoryRouter>,
@@ -214,7 +215,7 @@ describe('SimulatorDiagnostics', () => {
     const pacingItems = [{ order: 1, subject: 'EE', timeSpentMs: 400_000, text: 'Slow one' }, { order: 2, subject: 'EE', timeSpentMs: 60_000, text: 'Quick one' }];
     const { container } = renderIt({ score: 75, generalAverage: 76.25, verdict: 'PASSED', pacingItems }, { headingLevel });
     const sections = screen.getAllByRole('heading', { level: headingLevel + 1 }).map((h) => h.textContent);
-    expect(sections).toEqual(expect.arrayContaining(['By subject', 'Pacing', 'Weak topics']));
+    expect(sections).toEqual(expect.arrayContaining(['By subject', 'Pacing', 'What to work on']));
     expectNoSkippedLevels(container);
   });
 
@@ -244,10 +245,50 @@ describe('SimulatorDiagnostics', () => {
     expect(screen.queryByText(/^%$/)).not.toBeInTheDocument();
   });
 
-  it('opens a drill on a weak topic', () => {
-    renderIt({ score: 50, generalAverage: 50, verdict: 'FAILED', weakTopics: ['Power Factor'], weakTopicDetails: [{ topic: 'Power Factor', subject: 'EE' }] });
-    fireEvent.click(screen.getByRole('button', { name: /Drill/ }));
-    expect(screen.getByText('practice with Power Factor')).toBeInTheDocument();
+  describe('what to work on', () => {
+    const failed = { score: 50, generalAverage: 50, verdict: 'FAILED' };
+    const item = (subject, subtopic, right, userConf) => ({ id: `${subtopic}${right}`, subject, subtopic, answer: 'A', userAnswer: right ? 'A' : 'B', userConf });
+    const EE = ['Power System Analysis', 'Electromagnetism', 'Electric Circuits 1', 'Electric Circuits 2', 'Electrical Machinery 1'];
+    const shortMock = [...EE.map((t) => item('EE', t, false)), item('EE', 'Industrial Electronics', true), item('ESAS', 'Fluid Mechanics', false), item('Mathematics', 'Algebra', false), item('Mathematics', 'Calculus 1', true)];
+
+    it('starts a short mock’s learner on the subject that cost the most, not on every topic missed', () => {
+      renderIt(failed, {}, shortMock);
+      expect(screen.getByText(/^Start with/)).toHaveTextContent('Start with EE: 1 of 6 right, and it is 45% of the board.');
+      expect(screen.getByText(/take them as a hint/)).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Drill / })).toHaveLength(5);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
+      expect(screen.getAllByRole('button', { name: /^Drill / })).toHaveLength(7);
+      fireEvent.click(screen.getByRole('button', { name: 'Practise 3 EE topics' }));
+      expect(screen.getByText('practice with EE, Power System Analysis, Electric Circuits 1, Electric Circuits 2')).toBeInTheDocument();
+    });
+
+    it('opens a drill on one topic, with the score that put it there; one subject isn’t compared', () => {
+      renderIt(failed, {}, [item('EE', 'Electromagnetism', false), item('EE', 'Electromagnetism', true), item('EE', 'Electric Circuits 1', true)]);
+      expect(screen.queryByText(/^Start with/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Practise your weakest topic' })).toBeInTheDocument();
+      expect(screen.getByText('1 of 2 right')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Drill Electromagnetism' }));
+      expect(screen.getByText('practice with Electromagnetism')).toBeInTheDocument();
+    });
+
+    it('isn’t said twice for an assigned set, which has its topics above', () => {
+      const engine = { config: { retake: { kind: 'assigned', assignedExamId: 'x1', title: 'EE Weekly Exam 1 (EE)' } }, resetToSetup: vi.fn() };
+      renderIt(failed, { engine }, shortMock.filter((q) => q.subject === 'EE'));
+      expect(screen.getByRole('heading', { name: 'By topic' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'What to work on' })).toBeNull();
+      expect(screen.getAllByRole('button', { name: /^Practise your/ })).toHaveLength(1);
+    });
+
+    // Three answers in four in a battle carry no rating, and the card said
+    // "Your confidence matched your results on every question" all the same.
+    it.each([
+      ['nothing was rated', 'UNRATED', /You didn’t mark how sure you were of any answer/],
+      ['some were, and none of the sure ones was wrong', 'LOW', /nothing you marked High was wrong, of the 9 answers you rated/],
+    ])('blind spots say so when %s', (_, conf, words) => {
+      renderIt(failed, {}, shortMock.map((q) => ({ ...q, userConf: conf })));
+      expect(screen.getByText(words)).toBeInTheDocument();
+      expect(screen.queryByText(/matched your results/)).toBeNull();
+    });
   });
 
   it('links to the full review of the sitting', () => {

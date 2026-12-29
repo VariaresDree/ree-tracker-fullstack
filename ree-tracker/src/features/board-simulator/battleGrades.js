@@ -1,13 +1,5 @@
 // src/features/board-simulator/battleGrades.js
-import { gradeBoardExam, mainSubject, toDisplaySubject, WEAK_TOPIC_ACCURACY, TIME_SINK_MS } from '@ree/shared';
-
-/**
- * The topics of one sitting under the weak mark, from its per-topic tallies
- * (`{ [topic]: { t: asked, c: right } }`). A mock and a battle both list them.
- */
-export const weakTopicsOf = (topicBreakdown) => Object.entries(topicBreakdown || {})
-  .filter(([, d]) => d.t > 0 && (d.c / d.t) < WEAK_TOPIC_ACCURACY)
-  .map(([topic]) => topic);
+import { gradeBoardExam, mainSubject, toDisplaySubject, TIME_SINK_MS } from '@ree/shared';
 
 /**
  * An assigned exam's per-subject scores: the whole score under its one subject.
@@ -27,7 +19,6 @@ export const oneSubjectScores = (questions, score) => ({ Math: null, ESAS: null,
 export function computeBattleDiagnostics({ questions, answerKey, explanationKey = {}, timeSpentPerQuestion = {}, timeTakenSecs = 0, oneSubject = false }) {
   let correct = 0;
   const subjBreakdown = { Math: { c: 0, t: 0 }, ESAS: { c: 0, t: 0 }, EE: { c: 0, t: 0 } };
-  const topicBreakdown = {};
 
   const mappedQuestions = (questions || []).map((q) => {
     const answer = answerKey?.[q.id] ?? q.answer ?? null;
@@ -39,10 +30,6 @@ export function computeBattleDiagnostics({ questions, answerKey, explanationKey 
       subjBreakdown[sKey].t += 1;
       if (isCorrect) subjBreakdown[sKey].c += 1;
     }
-
-    if (!topicBreakdown[q.subtopic]) topicBreakdown[q.subtopic] = { t: 0, c: 0 };
-    topicBreakdown[q.subtopic].t += 1;
-    if (isCorrect) topicBreakdown[q.subtopic].c += 1;
 
     const fixedExplanation = explanationKey?.[q.id] ?? q.fixedExplanation ?? null;
     return {
@@ -68,7 +55,6 @@ export function computeBattleDiagnostics({ questions, answerKey, explanationKey 
   // ONE definition, shared with the API (@ree/shared): the WEIGHTED general
   // average plus the subject floor. `score` stays the raw share correct.
   const { generalAverage, verdict } = gradeBoardExam(subjectScores);
-  const weakTopics = weakTopicsOf(topicBreakdown);
 
   return {
     mappedQuestions,
@@ -78,9 +64,6 @@ export function computeBattleDiagnostics({ questions, answerKey, explanationKey 
       verdict,
       timeTakenSecs,
       subjectScores,
-      weakTopics,
-      // With each topic's subject, so a weak topic opens a drill on it.
-      weakTopicDetails: weakTopics.map((topic) => ({ topic, subject: mappedQuestions.find((q) => q.subtopic === topic)?.subject || null })),
       totalItems,
       correctItems: correct,
       unansweredItems: mappedQuestions.filter((q) => q.userAnswer == null).length,
