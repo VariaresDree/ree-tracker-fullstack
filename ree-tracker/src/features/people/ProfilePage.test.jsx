@@ -54,12 +54,27 @@ describe('your profile page', () => {
     expect(screen.getByText('Board exam in April 2027')).toBeInTheDocument();
     expect(container.querySelector(`img[src="/rewards/banners/${startingBanner('me')}.svg"]`)).not.toBeNull();
     const frames = screen.getByRole('group', { name: 'Frame' });
-    expect(within(frames).getAllByRole('radio')).toHaveLength(FRAMES.length + 1);
     expect(within(frames).getByRole('radio', { name: 'No frame' })).toBeChecked();
-    // Yours first, then what is still to earn.
-    expect(within(frames).getByText('5 of 56 are yours. The rest can be tried on, and say what earns them.')).toBeInTheDocument();
-    expect(within(frames).getAllByRole('radio').slice(0, 6).map((r) => r.getAttribute('aria-label'))).toEqual(['No frame', 'Sampaguita', 'Brass', 'Chalk line', 'Mathematics, Copper', 'Mathematics, Silver. Needs Silver in Mathematics']);
+    // Yours first, then the six closest: the next level of each, the furthest along first.
+    expect(within(frames).getByText('5 of 56 are yours.')).toBeInTheDocument();
+    const names = () => within(frames).getAllByRole('radio').map((r) => r.getAttribute('aria-label'));
+    expect(names().slice(0, 8)).toEqual(['No frame', 'Sampaguita', 'Brass', 'Chalk line', 'Mathematics, Copper', 'Electricity, Copper. Needs Copper in EE', 'Lantern, Copper. Needs Copper in Days in a row', 'Mathematics, Silver. Needs Silver in Mathematics']);
+    expect(names()).toHaveLength(5 + 6);
+    expect(names().filter((n) => n.startsWith('Mathematics'))).toHaveLength(2);
+    expect(within(frames).getByText('7 more right answers')).toBeInTheDocument();
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('shows every one still to earn on request, and keeps the one tried on in sight after', () => {
+    show();
+    const frames = within(screen.getByRole('group', { name: 'Frame' }));
+    fireEvent.click(frames.getByRole('button', { name: 'Show all 51 still to earn' }));
+    expect(frames.getAllByRole('radio')).toHaveLength(FRAMES.length + 1);
+    const far = 'Mathematics, Superconductor. Needs Superconductor in Mathematics';
+    fireEvent.click(frames.getByRole('radio', { name: far }));
+    fireEvent.click(frames.getByRole('button', { name: 'Show only the closest' }));
+    expect(frames.getAllByRole('radio')).toHaveLength(5 + 6 + 1);
+    expect(frames.getByRole('radio', { name: far })).toBeChecked();
   });
 
   it('saves everything picked in one go', async () => {
@@ -149,6 +164,7 @@ describe('your profile page', () => {
   it('a title sits on the plate its badge earns, and a free one on none', () => {
     show();
     kind('Title');
+    fireEvent.click(screen.getByRole('button', { name: /^Show all/ }));
     const plate = (name) => screen.getByRole('radio', { name }).closest('label').querySelector('[data-plate]')?.dataset.plate;
     expect(['Reviewee', 'One of the regulars', 'Absolute zero. Needs Superconductor in ESAS', 'Back again', 'Summiteer. Needs stop 10 on the road'].map(plate)).toEqual([undefined, 'silver', 'superconductor', 'jade', 'road']);
   });

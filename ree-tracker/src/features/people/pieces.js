@@ -17,6 +17,17 @@ export function leftText(needs, badges) {
   const b = holderOf(needs, badges);
   return b && leftLine({ ...b, level: needs.level - 1 });
 }
+/** Pieces not held, the closest first: for each badge the next one it brings, by how far along it is; then the rest, in the list's order. */
+export function closestFirst(pieces, badges) {
+  const share = ({ needs }) => {
+    const b = holderOf(needs, badges);
+    return b ? Math.min(1, b.count / b.levels[needs.level - 1]) : 0;
+  };
+  const next = new Map(); // badge → its piece at the lowest level
+  for (const p of pieces) if (!next.has(p.needs.badge) || p.needs.level < next.get(p.needs.badge).needs.level) next.set(p.needs.badge, p);
+  const near = [...next.values()].sort((a, b) => share(b) - share(a));
+  return [...near, ...pieces.filter((p) => !near.includes(p))];
+}
 export const nameOf = (piece) => (piece.level ? `${piece.label}, ${LEVELS[piece.level - 1]}` : piece.label);
 /** '2027-04' as "April 2027". */
 export const monthOf = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
