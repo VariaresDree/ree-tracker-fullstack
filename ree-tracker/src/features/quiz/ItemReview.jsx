@@ -15,6 +15,7 @@ import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { ITEM_FOCUS_CLASS, useItemFocus } from '../../hooks/useItemFocus';
 import { explanationKey } from '../../services/aiExplanations';
 import NoteButton, { NoteView } from '../notebook/NoteButton';
+import QuestionFormulas from '../reference/QuestionFormulas';
 import { questionTarget } from '../notebook/targets';
 import { COPY, itemOf } from './examCopy';
 import QuestionCard from './QuestionCard';
@@ -88,6 +89,9 @@ export default function ItemReview({ items, headingLevel = 3 }) {
             defaultOpen
             headingLevel={headingLevel}
           />
+          {!item.isCorrect && (
+            <QuestionFormulas question={question} topicId={question.topicId} subtopicId={question.subtopicId} topic={question.subtopic || question.topic} subject={question.subject} />
+          )}
           {question.id && <NoteView type="question" targetId={question.id} target={questionTarget(question)} />}
           {shown.length > 1 && (
             <div className="flex justify-between gap-3 border-t border-border pt-5">

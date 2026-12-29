@@ -71,6 +71,7 @@ function buildMistakes({ wrong = [], correct = [], questions = [], tags = [], id
             questionId,
             subject,
             topic: q.subtopic || m.last.subtopic || null,
+            subtopicId: q.subtopicId ?? null,
             text: q.text,
             options: Array.isArray(q.options) ? q.options : [],
             correctAnswer: q.answer ?? null,

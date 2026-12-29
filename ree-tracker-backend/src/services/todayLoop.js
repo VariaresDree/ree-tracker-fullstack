@@ -194,7 +194,7 @@ async function loadTodayLoop(userId, now = new Date(), { withCards = false } = {
         if (!row) return null; // deleted since the first read
         return item.loop.reason !== 'mistake'
             ? { ...row, loop: item.loop }
-            : { ...item, text: row.text, options: Array.isArray(row.options) ? row.options : [], answer: row.answer ?? null, fixedExplanation: row.fixedExplanation || null };
+            : { ...item, text: row.text, options: Array.isArray(row.options) ? row.options : [], answer: row.answer ?? null, fixedExplanation: row.fixedExplanation || null, subtopicId: row.subtopicId ?? null };
     }).filter(Boolean);
     return { ...loop, items, cardsDue, reviewsLater: budget.later };
 }

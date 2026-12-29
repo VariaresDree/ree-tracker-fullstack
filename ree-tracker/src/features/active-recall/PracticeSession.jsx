@@ -22,7 +22,7 @@ import SolutionPanel from '../quiz/SolutionPanel';
 import { explanationKey } from '../../services/aiExplanations';
 import NoteButton, { NoteView } from '../notebook/NoteButton';
 import { questionTarget } from '../notebook/targets';
-import TopicCardsLink from '../reference/TopicCardsLink';
+import QuestionFormulas from '../reference/QuestionFormulas';
 import { shouldIgnoreHotkey } from '../../utils/hotkeys';
 import { useOverlays } from '../../store/overlays';
 import { prefersReducedMotion } from '../../motion/presets';
@@ -226,9 +226,9 @@ export default function PracticeSession({ review, isOnline }) {
                       headingLevel={2}
                       defaultOpen
                   />
-                  {/* A miss: the formula cards for its topic, when it has any. */}
+                  {/* A miss: the closest formulas, and its topic's cards. */}
                   {session.wrongSelection != null && (
-                      <TopicCardsLink topicId={currentQ.topicId} topic={currentQ.subtopic || currentQ.topic} subject={currentQ.subject} />
+                      <QuestionFormulas question={currentQ} topicId={currentQ.topicId} subtopicId={currentQ.subtopicId} topic={currentQ.subtopic || currentQ.topic} subject={currentQ.subject} />
                   )}
                   <NoteView type="question" targetId={currentQ.id} target={questionTarget(currentQ)} />
               </div>

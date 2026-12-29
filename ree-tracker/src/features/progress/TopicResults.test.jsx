@@ -1,6 +1,6 @@
 // Progress › Topics › Results: one line a topic against the pass mark, the most
 // to gain on the board first, and a sheet with where to go from there.
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
@@ -8,6 +8,9 @@ vi.mock('../../store/useStore', () => ({
   useStore: (selector) => selector({ dynamicTOS: { Mathematics: ['Algebra', 'Calculus 1', 'Trigonometry'], ESAS: ['Physics for Engineers'], EE: [] } }),
 }));
 const { default: TopicResults } = await import('./TopicResults');
+const { pickSubject } = await import('../../utils/subjectBalance');
+
+beforeEach(() => pickSubject(null));
 
 const topic = (over) => ({ attempts: 20, correct: 12, totalTime: 1_700_000, timedAttempts: 10, masteryN: 10, mastery: 0.54, daysSincePractice: 0, ...over });
 const micro = { Algebra: topic({ mastery: 0.2, correct: 6 }), 'Calculus 1': topic() };
@@ -24,6 +27,21 @@ const show = (microTopics = micro, onPractise = vi.fn()) => {
 const rows = (name = 'Math topics') => within(screen.getByRole('list', { name })).getAllByRole('button');
 
 describe('TopicResults', () => {
+  it('opens on the subject furthest behind, once it has results to show', () => {
+    const physics = { ...topic({ mastery: 0.5 }), subject: 'ESAS', attempts: 12 };
+    const maths = { ...topic({ mastery: 0.6 }), subject: 'Mathematics', attempts: 300 };
+    const ee = { subject: 'EE', attempts: 250 };
+    show({ 'Calculus 1': maths, 'Physics for Engineers': physics, 'Machines': ee });
+    expect(rows('ESAS topics')).toHaveLength(1);
+    expect(screen.getByText('ESAS is 30% of the board but 2% of your answers.')).toBeInTheDocument();
+  });
+
+  it('stays on Math when the one behind has no answers yet', () => {
+    show({ 'Calculus 1': { ...topic({ mastery: 0.6 }), subject: 'Mathematics', attempts: 300 } });
+    expect(rows('Math topics')).toHaveLength(1);
+    expect(screen.queryByText(/of your answers/)).toBeNull();
+  });
+
   it('lists the most to gain on the board first, each named with its figure and the gap', () => {
     show();
     expect(rows().map((b) => b.getAttribute('aria-label'))).toEqual([

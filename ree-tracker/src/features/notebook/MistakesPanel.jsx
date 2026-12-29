@@ -27,7 +27,7 @@ import { useMistakes } from './useMistakes';
 import CauseChips from './CauseChips';
 import NoteButton, { NoteView } from './NoteButton';
 import { questionTarget } from './targets';
-import TopicCardsLink from '../reference/TopicCardsLink';
+import QuestionFormulas from '../reference/QuestionFormulas';
 import { causeSummary } from './causeSummary';
 import CauseTrend from './CauseTrend';
 
@@ -99,7 +99,7 @@ function MistakeCard({ item, expanded, onToggle, onTag, isOnline, ai }) {
             defaultOpen
           />
           <CauseChips value={item.cause} suggested={item.suggestedCause} disabled={busy} onChange={(cause) => tag({ cause, resolved })} />
-          <TopicCardsLink topic={item.topic} subject={item.subject} />
+          <QuestionFormulas question={question} subtopicId={item.subtopicId} topic={item.topic} subject={item.subject} />
           <NoteView type="question" targetId={item.questionId} target={questionTarget(question)} />
         </div>
       )}

@@ -16,7 +16,7 @@ const { lockedQuestionIds } = require('./answerGate');
 // How many recent wrong attempts are read to find the newest mistakes.
 const WRONG_SCAN_MAX = 5000;
 const QUESTION_SELECT = {
-    id: true, subject: true, subtopic: true, text: true, options: true, answer: true, fixedExplanation: true, type: true,
+    id: true, subject: true, subtopic: true, subtopicId: true, text: true, options: true, answer: true, fixedExplanation: true, type: true,
 };
 
 /**

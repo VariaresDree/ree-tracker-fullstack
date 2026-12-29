@@ -39,7 +39,7 @@ import NoteButton, { NoteView } from '../features/notebook/NoteButton';
 import CauseChips from '../features/notebook/CauseChips';
 import { useMistakes } from '../features/notebook/useMistakes';
 import { questionTarget } from '../features/notebook/targets';
-import TopicCardsLink from '../features/reference/TopicCardsLink';
+import QuestionFormulas from '../features/reference/QuestionFormulas';
 import BattlePicks from '../features/exams/BattlePicks';
 import { ordinal } from '../features/exams/battleModes';
 import { labelText, setLabel } from '../features/assigned-exams/setLabel';
@@ -368,7 +368,7 @@ export default function SittingReview() {
               />
 
               {!current.isCorrect && (
-                <TopicCardsLink topic={current.topic} subject={current.subject} />
+                <QuestionFormulas question={shownQuestion} subtopicId={current.subtopicId} topic={current.topic} subject={current.subject} />
               )}
 
               <NoteView type="question" targetId={current.questionId} target={questionTarget(shownQuestion)} />
