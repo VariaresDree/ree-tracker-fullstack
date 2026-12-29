@@ -5,7 +5,7 @@
 // the user's IRT theta + lastActive.
 const prisma = require('../config/db');
 const { mapAttemptRows, partitionNewAttempts, aggregateTopicRollups } = require('./telemetryHelpers');
-const { saveSession, saveActivity, nextStreak, saveTopics, saveReviewCards, saveAbility } = require('./telemetrySteps');
+const { readSaved, saveSession, saveActivity, nextStreak, saveTopics, saveReviewCards, saveAbility } = require('./telemetrySteps');
 const { resolveTopic } = require('./topicResolver');
 const dashboardCache = require('./dashboardCache');
 const readinessCache = require('./readinessCache');
@@ -133,9 +133,9 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
 
     /**
      * Write one chunk. Ordering is load-bearing: the `SELECT ... FOR UPDATE` on
-     * User is taken FIRST, before the ActivityLog read that decides
-     * `addedDay` (saveActivity), so a concurrent writer observes this one's
-     * committed ActivityLog row instead of racing it.
+     * User is taken FIRST, before anything the chunk continues from is read
+     * (readSaved: the study calendar, mastery, cards, ability), so a concurrent
+     * writer observes this one's committed rows instead of racing them.
      */
     const runChunk = async (db, rows) => {
         // 1. Serialize same-user writers.
@@ -144,14 +144,8 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
         // 2. Hard dedupe: rows whose clientAttemptId this user already recorded
         //    are replays (retry after a timeout the server actually completed,
         //    app-reopen re-flush, etc.) — grade them, but write NOTHING.
-        const claimedIds = rows.map((m) => m.clientAttemptId).filter(Boolean);
-        const existing = claimedIds.length
-            ? await db.questionAttempt.findMany({
-                where: { userId, clientAttemptId: { in: claimedIds } },
-                select: { clientAttemptId: true },
-            })
-            : [];
-        const partition = partitionNewAttempts(new Set(existing.map((e) => e.clientAttemptId)), rows);
+        const saved = await readSaved(db, { userId, rows, sessionId });
+        const partition = partitionNewAttempts(saved.recorded, rows);
         const newOnly = partition.newOnly;
         dedupedCount += partition.duplicates.length;
 
@@ -160,7 +154,7 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
         sawAnyWrite = true;
 
         // 3. The session row, so the QuestionAttempt FK is satisfied.
-        if (sessionId) await saveSession(db, { userId, sessionId, mode, targetSubject, rows: newOnly });
+        if (sessionId) await saveSession(db, { userId, sessionId, mode, targetSubject, rows: newOnly, hasSession: saved.hasSession });
         resolvedSessionId = sessionId || null;
 
         const attemptsData = newOnly.map(({ _difficulty, _a, _b, _c, _serverGraded, sessionId: _s, ...rest }) => ({
@@ -185,11 +179,11 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
         writtenCount += insertedCount;
 
         // 4 to 6. Everything counted from the new rows (services/telemetrySteps).
-        const { addedDay } = await saveActivity(db, { userId, rows: attemptsData, insertedCount });
-        await saveTopics(db, { userId, rows: newOnly, topicIdByKey });
-        await saveReviewCards(db, { userId, rows: newOnly });
-        const streak = await nextStreak(db, { userId, user, addedDay });
-        const ability = await saveAbility(db, { userId, user, rows: newOnly, streak, today });
+        const days = await saveActivity(db, { userId, rows: attemptsData, insertedCount });
+        await saveTopics(db, { userId, rows: newOnly, topicIdByKey, mastery: saved.mastery });
+        await saveReviewCards(db, { userId, rows: newOnly, cards: saved.cards });
+        const streak = nextStreak({ user, calendar: saved.calendar, days });
+        const ability = await saveAbility(db, { userId, user, rows: newOnly, streak, today, abilities: saved.abilities, lastTheta: saved.lastTheta });
         updatedTheta = ability.theta;
     };
 
