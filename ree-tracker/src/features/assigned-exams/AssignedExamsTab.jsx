@@ -38,7 +38,8 @@ import { examParts, LEFT_AT_ONCE, partLabel } from './parts';
 import { FOLD_ABOVE, nextSet, startsAsPractice, subjectName, subjectOf, WHOLE } from './organize';
 import { useAssignedList } from './useAssignedList';
 import GroupCard, { SetGroups } from './GroupCard';
-import ListToolbar from './ListToolbar';
+import ListToolbar, { PHONE } from './ListToolbar';
+import useMediaQuery from '../../hooks/useMediaQuery';
 import SetRow from './SetRow';
 
 const SHOW = [{ value: 'all', label: 'All' }, { value: 'todo', label: 'To take' }, { value: 'taken', label: 'Taken' }];
@@ -241,6 +242,7 @@ export default function AssignedExamsTab() {
     if (startId) setParams((prev) => { const p = new URLSearchParams(prev); p.delete('start'); return p; }, { replace: true });
   };
   const [show, setShow] = useState('all');
+  const small = useMediaQuery(PHONE);
 
   const load = useCallback((fresh = false) => listAssignedBoard({ fresh }).then(
     (data) => setState({ data, error: '' }),
@@ -272,6 +274,9 @@ export default function AssignedExamsTab() {
   // One filled button: Resume at the top, or the first card with something to take.
   // One a card was fifteen of them down the page, and none of them stood out.
   const leadKey = unfinished ? null : blocks.find((b) => nextSet(b.exams, ctx.sectionOf))?.key;
+  // A phone with a long list: Show sits in the Filter sheet, with the other pickers.
+  const phone = small && many;
+  const showing = { value: show, onChange: setShow, options: SHOW.map((o) => ({ value: o.value, name: o.label, label: `${o.label} · ${counts[o.value]}` })) };
   const pickLabel = (b) => `${b.kind === WHOLE ? 'Whole subject' : b.name} · ${b.exams.filter(isDone).length} of ${b.exams.length} done`;
 
   return (
@@ -288,23 +293,24 @@ export default function AssignedExamsTab() {
           </Button>
         </Card>
       )}
-      <ListToolbar list={{ ...list, setSubject: (v) => { list.setSubject(v); setShow('all'); }, setFocus: (v) => { list.setFocus(v); setShow('all'); } }} pickLabel={pickLabel} compact={!many} />
-      <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">
-        <SegmentedControl
-          label="Show"
-          size="sm"
-          value={show}
-          onChange={setShow}
-          options={SHOW.map((o) => ({ ...o, label: `${o.label} · ${counts[o.value]}` }))}
-          tight
-          className="sm:max-w-xs"
-        />
-        {foldable && (
-          <Button size="sm" variant="ghost" className="max-sm:px-1.5" onClick={() => folds.setAll(!folds.allOpen)}>
-            {folds.allOpen ? 'Fold all' : 'Open all'}
-          </Button>
-        )}
-      </div>
+      <ListToolbar
+        // Another subject or topic starts on All. In the sheet, a topic keeps the Show picked just above it.
+        list={{ ...list, setSubject: (v) => { list.setSubject(v); setShow('all'); }, setFocus: (v) => { list.setFocus(v); if (!phone) setShow('all'); } }}
+        pickLabel={pickLabel} compact={!many} phone={phone} show={phone ? showing : null}
+      />
+      {/* On a phone Show is in the sheet, so this row is only for a list long enough to fold. */}
+      {(!phone || foldable) && (
+        <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">
+          {phone
+            ? <p className="text-sm text-muted2 tabular-nums">{list.shown.length} sets{show === 'all' && `, ${counts.taken} taken`}</p>
+            : <SegmentedControl label="Show" size="sm" {...showing} tight className="sm:max-w-xs" />}
+          {foldable && (
+            <Button size="sm" variant="ghost" className="max-sm:px-1.5" onClick={() => folds.setAll(!folds.allOpen)}>
+              {folds.allOpen ? 'Fold all' : 'Open all'}
+            </Button>
+          )}
+        </div>
+      )}
       {searching && (
         <p className="text-sm text-muted2" aria-live="polite">
           {base.length === 0 ? `No set matches “${search.trim()}”.` : `${base.length} ${base.length === 1 ? 'set matches' : 'sets match'} “${search.trim()}” in every subject.`}
