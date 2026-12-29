@@ -14,6 +14,11 @@ describe('buildQuestionImportPrompt', () => {
     expect(p).toContain('topic "Electric Circuits 2"');
   });
 
+  // Questions to check reads the Answer line; the conceptual layout asked for none until 2026-12-29.
+  it('asks for an Answer line in both layouts', () => {
+    expect(EXPLANATION_RULES.split('- Conceptual:').map((half) => half.includes('**Answer:**'))).toEqual([true, true]);
+  });
+
   it('never asks for doubled backslashes: this isn’t JSON', () => {
     expect(prompt()).not.toContain(JSON_MATH_RULE);
     expect(prompt()).toMatch(/single backslashes/);

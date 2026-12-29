@@ -13,7 +13,7 @@ import { Check, ClipboardList, Copy, ExternalLink } from '../../../components/ui
 import { importQuestions } from '../../../services/dbQueries';
 import { buildQuestionImportPrompt, MAX_PER_MESSAGE } from '../../../services/externalPrompts';
 import { copyText } from '../../exam-export/deliver';
-import { normalizeGenerated, questionIssues } from '../../../utils/questionChecks';
+import { layoutIssues, normalizeGenerated, questionIssues, withAnswerLine } from '../../../utils/questionChecks';
 import { labelForGenerated } from '../../../utils/topicLabels';
 import { normalizeSubject } from '@ree/shared';
 import { GeneratedItem } from '../ai/QuestionGenerator';
@@ -43,6 +43,7 @@ const forServer = (row) => {
   const q = { ...row };
   delete q.issues;
   delete q.selected;
+  delete q.answerFilled;
   return q;
 };
 
@@ -83,11 +84,11 @@ export default function ImportFromAI({ onSaved }) {
     const found = parsed.questions.map(normalizeGenerated).map((q) => {
       const itemSubject = normalizeSubject(q.subject) || spec.subject;
       const shaped = {
-        ...q,
+        ...withAnswerLine(q),
         subject: itemSubject,
         subtopic: labelForGenerated(q.subtopic, { target: 'All', topics: dynamicTOS?.[itemSubject] }),
       };
-      const issues = questionIssues(shaped);
+      const issues = [...questionIssues(shaped), ...layoutIssues(shaped)];
       return { ...shaped, issues, selected: issues.length === 0 };
     });
     // Read onto what's already here: replies can come back one message at a time.

@@ -22,7 +22,20 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 
 const { default: ImportFromAI } = await import('./ImportFromAI');
 
-const block = (stem, key = 'B') => `===QUESTION===
+const EXPLANATION = `**Key idea:** Ohm's law.
+
+**Given:** 230 V across 115 ohms.
+
+**Find:** the current.
+
+**Solution:** I = V/R = 230/115 = 2 A.
+
+**Answer:** 2 A, which is the current through it.
+
+**Why the others are wrong:** They divide by the wrong resistance.
+
+**Remember:** I = V/R.`;
+const block = (stem, key = 'B', explanation = EXPLANATION) => `===QUESTION===
 subject: EE
 topic: electric circuits 2
 type: calculation
@@ -37,7 +50,7 @@ D. 4 A
 ---KEY---
 ${key}
 ---EXPLANATION---
-**Answer:** 2 A, which is the current through it.
+${explanation}
 ===END===`;
 
 const open = (props) => render(<ImportFromAI {...props} />);
@@ -94,6 +107,20 @@ describe('ImportFromAI', () => {
     paste(block('A load draws what current at 230 V?', 'Z'));
     expect(screen.getByRole('checkbox', { name: 'Send question 1' })).not.toBeChecked();
     expect(screen.getByText('The answer matches none of the options')).toBeInTheDocument();
+  });
+
+  it('fills in an Answer line that was left out, and says which other parts are missing', async () => {
+    importQuestions.mockResolvedValue({ queued: ['a'], rejected: [] });
+    open();
+    paste(`${block('A load draws what current at 230 V?', 'B', EXPLANATION.replace(/\*\*Answer:.*\n\n/, ''))}\n${block('What current does the lamp draw?', 'B', EXPLANATION.replace(/\n\n\*\*Remember:.*/, ''))}`);
+    expect(screen.getByRole('checkbox', { name: 'Send question 1' })).toBeChecked();
+    expect(screen.getByText('The explanation is missing: Remember')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Send question 2' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 to review queue' }));
+    await waitFor(() => expect(importQuestions).toHaveBeenCalled());
+    const [sent] = importQuestions.mock.calls[0][0];
+    expect(sent.fixedExplanation).toContain('**Answer:** 2 A\n\n**Why the others are wrong:**');
+    expect(sent.answerFilled).toBeUndefined();
   });
 
   it('says so when nothing can be read', () => {

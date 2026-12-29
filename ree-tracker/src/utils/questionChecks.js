@@ -23,15 +23,42 @@ export const numbersIn = (text) => (String(text ?? '')
   .replace(/(\d),(?=\d{3}\b)/g, '$1')
   .match(/\d+(?:\.\d+)?/g) || []).map(Number);
 
+const partsOf = (q) => explanationSections(structureExplanation(q?.fixedExplanation));
+
 /** Whether a written solution disagrees with itself or with the key. */
 export function explanationIssues(q) {
   const issues = [];
   if (SELF_CORRECTION.test(String(q?.fixedExplanation ?? ''))) issues.push('The explanation shows the AI correcting itself. Check the key and options');
-  const stated = explanationSections(structureExplanation(q?.fixedExplanation)).find((s) => s.label === 'Answer');
+  const stated = partsOf(q).find((s) => s.label === 'Answer');
   const said = numbersIn(stated?.body);
   const key = numbersIn(q?.answer);
   if (said.length && key.length && key.some((n) => !said.includes(n))) issues.push("The explanation's answer doesn't match the key");
   return issues;
+}
+
+/** The parts of the layout (services/aiPrompts EXPLANATION_RULES) a pasted explanation leaves out, as one issue. */
+export function layoutIssues(q) {
+  if (!String(q?.fixedExplanation ?? '').trim()) return []; // questionIssues says so
+  const has = new Set(partsOf(q).filter((s) => s.body).map((s) => (s.label === 'Required' ? 'Find' : s.label)));
+  const worked = has.has('Solution') || (q.type === 'calculation' && !has.has('Why')) ? ['Given', 'Find', 'Solution'] : ['Why'];
+  const missing = ['Key idea', ...worked, 'Answer', 'Why the others are wrong', 'Remember'].filter((part) => !has.has(part));
+  return missing.length ? [`The explanation is missing: ${missing.join(', ')}`] : [];
+}
+
+/**
+ * An explanation with no **Answer:** line gets one from the key, before the parts that follow it
+ * (`answerFilled`). Questions to check reads that line, so a later change of key is noticed; it
+ * can't show that this key is right, as a line the AI wrote can.
+ */
+export function withAnswerLine(q) {
+  const text = String(q?.fixedExplanation ?? '');
+  if (!text.trim() || !q.options.includes(q.answer) || partsOf(q).some((s) => s.label === 'Answer')) return q;
+  const line = `**Answer:** ${q.answer.replace(/\s*\n\s*/g, ' ')}`;
+  const next = /^[ \t]*(?:\*\*)?(?:Why the others are wrong|Remember)(?:\*\*)?:/m.exec(text);
+  const fixedExplanation = next
+    ? `${text.slice(0, next.index).trimEnd()}\n\n${line}\n\n${text.slice(next.index)}`
+    : `${text.trimEnd()}\n\n${line}`;
+  return { ...q, fixedExplanation, answerFilled: true };
 }
 
 /**

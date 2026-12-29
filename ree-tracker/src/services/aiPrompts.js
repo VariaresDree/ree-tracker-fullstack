@@ -106,6 +106,7 @@ export const EXPLANATION_RULES = `Explanations, in this exact layout, with a bla
 - Conceptual:
   **Key idea:** one sentence.
   **Why:** why the correct option is right, in two to four sentences.
+  **Answer:** the correct option, copied word for word.
   **Why the others are wrong:** one short bullet for each wrong option.
   **Remember:** one line to carry into the exam.
 - Short sentences and plain words. No paragraph longer than three sentences.
