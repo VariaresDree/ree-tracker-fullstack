@@ -91,6 +91,28 @@ describe('one batch', () => {
         expect(rows[1].detail.explanation).toContain('**Answer:** 4 A');
     });
 
+    // The first live finding, 2026-12-29: its working ended "the bank's answer is
+    // right. **Answer:** A. 34.3 kV" under the letter of another choice.
+    it('goes by where its working ends when the letter says otherwise', async () => {
+        const run = reply(
+            [{ n: 1, choice: 'C' }, { n: 2, choice: 'C' }, { n: 3, choice: 'C' }],
+            [{ n: 1, choice: 'D', explanation: 'So it is right.\n\n**Answer:** B. 2 A' },
+                { n: 2, choice: 'D', explanation: '**Key idea:** Add.\n\n**Answer:** 1 A' },
+                { n: 3, choice: 'none', explanation: '**Answer:** None of them; 2 A leaves out the loss.' }],
+        );
+        expect(await checkBatch([Q(1), Q(2), Q(3)], { run })).toMatchObject({ listed: 2 });
+        expect(prisma.$executeRaw.mock.calls[0].slice(1).flat()).toContain('q1');
+        const rows = prisma.questionCheck.upsert.mock.calls.map(([a]) => a.create);
+        expect(rows.map((r) => [r.questionId, r.detail.option])).toEqual([['q2', '1 A'], ['q3', null]]);
+    });
+
+    it('works it out before it names a choice, and offers no explanation that thinks aloud', () => {
+        const p = judgePrompt([{ q: Q(1), value: '3.1 A', issue: '' }]);
+        expect(p.lastIndexOf('"explanation"')).toBeLessThan(p.lastIndexOf('"choice"'));
+        expect(usable('**Key idea:** Add.\n\nWait, let us check again.\n\n**Answer:** 1 A', '1 A')).toBeNull();
+        expect(usable('**Key idea:** The waiting time adds up.\n\n**Answer:** 1 A', '1 A')).toContain('waiting');
+    });
+
     it('leaves a question it skipped for another run', async () => {
         const run = reply([{ n: 2, choice: 'C' }], [{ n: 5, choice: 'B' }, { n: 1, choice: '?' }]);
         expect(await checkBatch([Q(1), Q(2)], { run })).toEqual({ asked: 2, checked: 0, listed: 0 });

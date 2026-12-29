@@ -143,7 +143,7 @@ describe('PUT /api/questions/:id/cache — global explanation is admin-only', ()
 
     it('lets an admin through, and re-opens the explanation for review', async () => {
         vi.spyOn(prisma, '$transaction').mockImplementation(async (fn) => fn({
-            question: { update: vi.fn().mockResolvedValue({ id: 'q1', explanationStatus: 'PENDING' }) },
+            question: { findUnique: vi.fn().mockResolvedValue({ id: 'q1' }), update: vi.fn().mockResolvedValue({ id: 'q1', explanationStatus: 'PENDING' }) },
             questionVersion: { create: vi.fn().mockResolvedValue({}) },
         }));
 
