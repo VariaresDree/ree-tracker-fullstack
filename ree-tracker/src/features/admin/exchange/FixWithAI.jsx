@@ -16,7 +16,7 @@ import LatexRenderer from '../../../components/LatexRenderer';
 import { fetchQuestionsForChecking, previewReplacements, replaceQuestions } from '../../../services/dbQueries';
 import { buildFixPrompt } from '../../../services/externalPrompts';
 import { canDownloadFiles, copyText, downloadBlob } from '../../exam-export/deliver';
-import { normalizeGenerated, numbersIn, questionIssues } from '../../../utils/questionChecks';
+import { layoutIssues, normalizeGenerated, numbersIn, questionIssues, withAnswerLine } from '../../../utils/questionChecks';
 import ExplanationBody from '../../quiz/ExplanationBody';
 import { parseExchange, toExchangeBlock } from './aiExchange';
 
@@ -55,10 +55,14 @@ const sameNumbers = (a, b) => numbersIn(a).join() === numbersIn(b).join();
 const numbersChanged = (before, after) => !sameNumbers(before.text, after.text)
   || after.options.some((o, i) => !sameNumbers(before.options[i], o));
 
-function reviewRow(before, after) {
+function reviewRow(before, read) {
+  // Only an explanation the AI wrote is held to the layout. The old versions that Undo copies come
+  // back through here too, with no verdict, and must go back exactly as they were.
+  const rewritten = !!read.verdict && replacePlan(before, read).explanationChanged;
+  const after = rewritten ? withAnswerLine(read) : read;
   const plan = replacePlan(before, after);
-  const issues = questionIssues({ ...normalizeGenerated({ ...after, type: before.type, difficulty: before.difficulty || 2 }), type: before.type || 'conceptual', difficulty: before.difficulty || 2 })
-    .filter((i) => !/^Has \d+ options|^Type is|^Difficulty is|^Asked for/.test(i));
+  const typed = { ...normalizeGenerated({ ...after, type: before.type, difficulty: before.difficulty || 2 }), type: before.type || 'conceptual', difficulty: before.difficulty || 2 };
+  const issues = [...questionIssues(typed).filter((i) => !/^Has \d+ options|^Type is|^Difficulty is|^Asked for/.test(i)), ...(rewritten ? layoutIssues(typed) : [])];
   const refusal = before.inBattle ? 'in-battle' : plan.refusal;
   const unsure = after.verdict === 'unsure';
   const valuesChanged = !refusal && numbersChanged(before, after);
@@ -113,6 +117,7 @@ function ReplaceRow({ row, index, toggle, disabled }) {
         {[...issues, ...(valuesChanged ? ['A number changed in the stem or an option, so this is more than formatting. Check it yourself.'] : []), ...(unsure ? ['The AI is unsure about this one. Read its notes.'] : []), ...(plan.changesReviewOrder ? ['Adding or removing "All of the above" changes the order past reviews show.'] : [])].map((issue) => (
           <p key={issue} className="text-xs flex items-center gap-1.5" style={{ color: 'var(--color-reeAmber-text)' }}><TriangleAlert size={13} strokeWidth={1.75} aria-hidden="true" />{issue}</p>
         ))}
+        {after.answerFilled && <p className="text-xs text-muted2">The reply had no Answer line, so it was filled in from the key.</p>}
         {plan.keyChanged && !refusal && (
           <p className="text-xs" style={{ color: 'var(--accent-danger)' }}>
             Ticking this regrades {plural(before.recorded || 0, 'past answer')}{before.unrecorded ? `; ${before.unrecorded} more stored no option and can't be regraded` : ''}. Solve it yourself before you accept it.

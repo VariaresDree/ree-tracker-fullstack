@@ -18,7 +18,9 @@ const live = (id, over = {}) => {
   const q = { id, subject: 'EE', subtopic: 'Circuits', type: 'calculation', difficulty: 2, text: `Live stem ${id}, long enough?`, options: ['1 A', '2 A', '3 A', '4 A'], answer: '2 A', fixedExplanation: 'Old solution text for this one.', recorded: 4, unrecorded: 2, inBattle: false, ...over };
   return { ...q, hash: questionContentHash(q) };
 };
-const reply = (q, { stem = q.text, key = 'B', explanation = '**Answer:** $2\\ \\text{A}$ is the current.', verdict = 'formatted', notes = '', options = q.options, hash = q.hash } = {}) => [
+// A whole explanation in the layout, with its Answer line (null: left out).
+const laidOut = (answer = '**Answer:** $2\\ \\text{A}$ is the current.') => ['**Key idea:** One path, one current.', '**Why:** The same current passes through every part of a series circuit.', answer, '**Why the others are wrong:**\n- They split the current.', '**Remember:** Series: same current.'].filter(Boolean).join('\n\n');
+const reply = (q, { stem = q.text, key = 'B', explanation = laidOut(), verdict = 'formatted', notes = '', options = q.options, hash = q.hash } = {}) => [
   '===QUESTION===', `id: ${q.id}`, `hash: ${hash}`, 'subject: EE', 'topic: Circuits', `verdict: ${verdict}`,
   '---STEM---', stem, '---OPTIONS---', ...options.map((o, i) => `${'ABCD'[i]}. ${o}`), '---KEY---', key, '---EXPLANATION---', explanation, '---NOTES---', notes, '===END===',
 ].join('\n');
@@ -127,6 +129,48 @@ describe('comparing', () => {
     await compare(reply(q), [q]);
     expect(screen.getByRole('checkbox', { name: 'Apply question 1' })).toBeDisabled();
     expect(screen.getByText(/running battle/)).toBeInTheDocument();
+  });
+
+  // DeepSeek's reply of 2026-12-29: the prompt's own layout for a conceptual item had no Answer line.
+  it('fills in the Answer line from the key when the reply leaves it out, and still ticks it', async () => {
+    const q = live('q1', { type: 'conceptual' });
+    db.replaceQuestions.mockResolvedValue({ applied: [{ id: 'q1', hash: 'h' }], skipped: [] });
+    show();
+    await compare(reply(q, { explanation: laidOut(null) }), [q]);
+    expect(screen.getByText(/had no Answer line, so it was filled in from the key/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Apply question 1' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1' }));
+    await waitFor(() => expect(db.replaceQuestions).toHaveBeenCalled());
+    expect(db.replaceQuestions.mock.calls[0][0][0].fixedExplanation).toBe(laidOut('**Answer:** 2 A'));
+  });
+
+  it('says which other parts of the layout are missing, and leaves it unticked', async () => {
+    const q = live('q1', { type: 'conceptual' });
+    show();
+    await compare(reply(q, { explanation: '**Key idea:** One path, one current.\n\n**Why:** The same current passes through.\n\n**Answer:** 2 A' }), [q]);
+    expect(screen.getByText('The explanation is missing: Why the others are wrong, Remember')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Apply question 1' })).not.toBeChecked();
+  });
+
+  it('puts an old version back exactly as it was, whatever its layout', async () => {
+    const old = live('q1');
+    const now = live('q1', { fixedExplanation: laidOut('**Answer:** 2 A') });
+    db.replaceQuestions.mockResolvedValue({ applied: [{ id: 'q1', hash: 'h' }], skipped: [] });
+    show();
+    await compare(toExchangeBlock({ ...old, hash: now.hash }), [now]);
+    expect(screen.queryByText(/Answer line|is missing/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Apply question 1' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1' }));
+    await waitFor(() => expect(db.replaceQuestions).toHaveBeenCalled());
+    expect(db.replaceQuestions.mock.calls[0][0][0].fixedExplanation).toBe(old.fixedExplanation);
+  });
+
+  it('leaves an explanation the AI kept as it was alone', async () => {
+    const q = live('q1');
+    show();
+    await compare(reply(q, { explanation: q.fixedExplanation, verdict: 'ok' }), [q]);
+    expect(screen.getByText('No change')).toBeInTheDocument();
+    expect(screen.queryByText(/Answer line|is missing/)).toBeNull();
   });
 
   it('flags an explanation that contradicts the key', async () => {
