@@ -667,6 +667,7 @@ router.put('/:id/cache', authMiddleware, requireAdmin, validate(questionCacheSch
         const nextExplanation = fixedExplanation || cachedExplanation;
 
         const updated = await prisma.$transaction(async (db) => {
+            const previous = await db.question.findUnique({ where: { id: req.params.id } });
             const question = await db.question.update({
                 where: { id: req.params.id },
                 data: {
@@ -680,7 +681,7 @@ router.put('/:id/cache', authMiddleware, requireAdmin, validate(questionCacheSch
                     questionId: question.id,
                     action: 'LIVE_EDIT',
                     editor: req.user?.id || null,
-                    snapshot: buildVersionSnapshot(question),
+                    snapshot: buildVersionSnapshot(previous),
                 },
             });
             return question;
@@ -812,15 +813,16 @@ router.put('/:id/explanation-status', authMiddleware, requireAdmin, async (req, 
 
 // 7.2 BULK APPROVE EXPLANATIONS — "Accept All" over the pending page in one
 // batched request. Only rows still PENDING are touched; ids outside that
-// subset come back in `failed`. Also writes the previously-MISSING audit
-// trail: one QuestionVersion row per approval (who/when + the approved
-// explanation snapshot), matching the question-review gate's traceability.
+// subset come back in `failed`. Also writes the audit trail: one
+// QuestionVersion row per approval, who and when. Not the text: the question
+// holds it, and every edit keeps the text it replaces. Copies of it were 24 MB
+// of a 500 MB database by 2026-12-29.
 router.post('/explanations/approve-bulk', authMiddleware, requireAdmin, validate(bulkIdsSchema), idempotency(), async (req, res) => {
     try {
         const uniqueIds = [...new Set(req.body.ids)];
         const pending = await prisma.question.findMany({
             where: { id: { in: uniqueIds }, explanationStatus: 'PENDING', fixedExplanation: { not: null } },
-            select: { id: true, fixedExplanation: true },
+            select: { id: true },
         });
         const pendingIds = pending.map((q) => q.id);
         const pendingSet = new Set(pendingIds);
@@ -837,7 +839,7 @@ router.post('/explanations/approve-bulk', authMiddleware, requireAdmin, validate
                         questionId: q.id,
                         action: 'EXPLANATION_APPROVED',
                         editor: req.user.id,
-                        snapshot: { fixedExplanation: q.fixedExplanation },
+                        snapshot: {},
                     })),
                 }),
             ]);

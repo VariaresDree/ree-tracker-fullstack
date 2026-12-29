@@ -28,7 +28,7 @@ const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { isFlagEnabled } = require('./featureFlags');
 const { runTask, AiUnavailableError } = require('./ai/aiRouter');
-const { AI_DISAGREES, answerLine } = require('../engine/keyCheck');
+const { AI_DISAGREES, answerLine, normMath, containsMath, explanationNamesOther } = require('../engine/keyCheck');
 const { HASH_SQL } = require('../utils/questionHash');
 
 const FLAG = 'answer-check';
@@ -64,10 +64,13 @@ ${items.map(({ q, value, issue }, i) => `${listOf(q, i)}
    The reviewer's answer: ${value || 'none of these'}${issue ? ` (${issue})` : ''}`).join('\n\n')}
 
 Decide all ${items.length}:
-{"items": [{"n": 1, "choice": "the letter of the right choice, or none", "explanation": "only if you don't choose the bank's answer: **Key idea:** one sentence, a blank line, **Solution:** numbered steps with the numbers put in, a blank line, **Answer:** the right choice's text. Math between single $ signs. Name choices by their text, never by letter."}]}`;
+{"items": [{"n": 1, "explanation": "the solution you end on, with no second thoughts in it: **Key idea:** one sentence, a blank line, **Solution:** numbered steps with the numbers put in, a blank line, **Answer:** the right choice's text. Math between single $ signs. Name choices by their text, never by letter. If the bank's answer is right, only: the bank is right", "choice": "the letter of the choice your explanation ends on, or none"}]}`;
 
 // Asked to leave it empty, a model may say so in words.
 const NO_ISSUE = /^(?:empty|none|no issues?|n\/?a|null|-)?\.?$/i;
+
+// "**Answer:** A. 34.3 kV": a learner's choices are in another order, so a letter there misleads.
+const ANSWER_LETTER = /(\*\*Answer:?\*\*:?\s*)\(?[A-F][.):]\s+/g;
 
 /** { n → { choice: an index, -1 for none, null when it can't be read; ... } } */
 function readItems(value, count) {
@@ -83,7 +86,7 @@ function readItems(value, count) {
         const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
         out.set(n, {
             choice: /^none\b/i.test(word) ? -1 : letter ? LETTERS.indexOf(letter) : null,
-            value: text(it.value, 200), issue: text(it.issue, 300).replace(NO_ISSUE, ''), explanation: text(it.explanation, 6000),
+            value: text(it.value, 200), issue: text(it.issue, 300).replace(NO_ISSUE, ''), explanation: text(it.explanation, 6000).replace(ANSWER_LETTER, '$1'),
         });
     }
     return out;
@@ -118,9 +121,23 @@ async function ask(contents, count, { run, task }) {
     return read;
 }
 
-/** The AI's explanation, if it can be shown: it ends on the choice it argues for, and its math closes. */
+/**
+ * The choice a reply stands for: null for none of them. Its letter, unless its
+ * own working ends on another choice: the first question ever listed was one whose
+ * working ended on the bank's answer, under the letter of a wrong one.
+ */
+function argued(q, { choice, explanation }) {
+    const option = q.options[choice] ?? null;
+    const line = answerLine(explanation);
+    if (option === null || !line || containsMath(normMath(line), normMath(option))) return option;
+    if (containsMath(normMath(line), normMath(q.answer))) return q.answer;
+    return explanationNamesOther({ options: q.options, answer: q.answer, fixedExplanation: explanation }) ?? option;
+}
+
+const THINKS_ALOUD = /\b(?:wait,|hmm|let(?:['’]s| us| me) re-?(?:check|calculate|compute|do|examine|evaluate|consider))/i;
+/** The AI's explanation, if it can be shown: it ends on the choice it argues for, its math closes, and it doesn't change its mind on the way. */
 function usable(explanation, option) {
-    if (!explanation || !option) return null;
+    if (!explanation || !option || THINKS_ALOUD.test(explanation)) return null;
     const text = answerLine(explanation) ? explanation : `${explanation}\n\n**Answer:** ${option}`;
     return hasUnbalancedMath(text) ? null : text;
 }
@@ -144,7 +161,7 @@ async function checkBatch(items, { run = runTask, task = TASK } = {}) {
             doubted.forEach(({ q, issue }, i) => {
                 const a = second.get(i + 1);
                 if (!a || a.choice === null) return;
-                const option = q.options[a.choice] ?? null;
+                const option = argued(q, a);
                 if (option === q.answer) agreed.push(q);
                 else listed.push({ q, detail: { option, explanation: usable(a.explanation, option), ...(issue && { issue }) } });
             });
