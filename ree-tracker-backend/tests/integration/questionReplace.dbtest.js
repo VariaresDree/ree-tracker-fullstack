@@ -7,6 +7,7 @@ const prisma = require('../../src/config/db');
 const { questionContentHash } = require('@ree/shared');
 const { replaceQuestions, translateStaleAnswers, questionsForChecking } = require('../../src/services/questionReplace');
 const { recordAttempts } = require('../../src/services/telemetryService');
+const pictures = require('../helpers/pictures');
 
 const RUN = `qr${Date.now().toString(36)}`;
 const U = `${RUN}-u`;
@@ -30,7 +31,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-    const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(Q);
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(Q);
     await prisma.questionVersion.deleteMany({ where: { questionId: { in: ids } } });
     await prisma.userTopicPerformance.deleteMany({ where: { userId: U } });
     await prisma.questionAttempt.deleteMany({ where: { userId: U } });
@@ -45,6 +46,22 @@ describe('replaceQuestions', () => {
         const row = await prisma.question.create({ data: base(9, { subtopic: `${TOPIC} pictures`, text: `${RUN} stem 9?\n\n${picture}` }) });
         expect((await replaceQuestions([fix(row, { text: `${RUN} stem nine?` })], U)).skipped).toEqual([{ id: Q(9), reason: 'missing-picture' }]);
         expect((await replaceQuestions([fix(row, { text: `${RUN} stem nine?\n\n${picture}` })], U)).skipped).toEqual([]);
+    });
+
+    it('keeps a picture typed into the text as one of ours, and Undo takes it out again', async () => {
+        const row = await prisma.question.create({ data: base(10, { subtopic: `${TOPIC} pictures` }) });
+        const typed = `${row.text}\n\n![Series circuit](data:image/png;base64,${pictures.png})`;
+        expect((await replaceQuestions([fix(row, { text: typed.replace('Series circuit', '') })], U)).skipped).toEqual([{ id: Q(10), reason: 'bad-picture' }]);
+        const { applied } = await replaceQuestions([fix(row, { text: typed })], U);
+        const now = await prisma.question.findUnique({ where: { id: Q(10) } });
+        const src = /!\[Series circuit\]\((\/figures\/([0-9a-f]{32})-40x24\.png)\)$/.exec(now.text);
+        expect(src).not.toBeNull();
+        expect(applied).toEqual([{ id: Q(10), hash: questionContentHash(now) }]);
+        expect(await prisma.figure.findUnique({ where: { id: src[2] }, select: { mime: true, width: true } })).toEqual({ mime: 'image/png', width: 40 });
+        const old = { ...fix(row), hash: applied[0].hash };
+        expect((await replaceQuestions([old], U)).skipped).toEqual([{ id: Q(10), reason: 'missing-picture' }]);
+        expect((await replaceQuestions([{ ...old, undo: true }], U)).skipped).toEqual([]);
+        expect((await prisma.question.findUnique({ where: { id: Q(10) } })).text).toBe(row.text);
     });
 
     it('updates a question in place, keeps its attempts, records what it was, stamps it checked', async () => {

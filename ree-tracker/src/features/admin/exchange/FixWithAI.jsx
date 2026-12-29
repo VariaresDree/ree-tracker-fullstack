@@ -8,10 +8,12 @@
 // learners actually see is what to fix first.
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { MD_IMAGE } from '@ree/shared/figures';
 import { replacePlan } from '@ree/shared/questionReplace';
 import { useStore } from '../../../store/useStore';
 import { Badge, Button, Card, FormField, Grid, Input, ProgressIndicator, SegmentedControl, Select, StatusPill, Textarea } from '../../../components/ui';
 import { Check, Copy, Download, ExternalLink, TriangleAlert, Wrench } from '../../../components/ui/icons';
+import FileDrop from '../../../components/FileDrop';
 import LatexRenderer from '../../../components/LatexRenderer';
 import { fetchQuestionsForChecking, previewReplacements, replaceQuestions } from '../../../services/dbQueries';
 import { buildFixPrompt } from '../../../services/externalPrompts';
@@ -43,6 +45,7 @@ const REFUSALS = {
   'needs-key-confirmation': 'A changed key has to be ticked on purpose.',
   'missing-explanation': 'It has no explanation.',
   'missing-picture': 'The reply dropped its picture. Put the ![…](/figures/…) line back.',
+  'bad-picture': 'A picture needs a description, and has to be a PNG, WebP or JPEG of at most 300 KB.',
   'unbalanced-math': 'Unbalanced $ in the math.',
 };
 // Wrong in a new question; one that has been answered for months keeps it.
@@ -52,8 +55,10 @@ const refusalWords = (reason) => REFUSALS[reason] || 'It could not be applied.';
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 // Did the numbers move, not just their formatting? An option's slot can stay the
-// same while its value changes, which no key check would notice.
-const sameNumbers = (a, b) => numbersIn(a).join() === numbersIn(b).join();
+// same while its value changes, which no key check would notice. A picture's own
+// address and description aren't values of the question.
+const valuesIn = (s) => numbersIn(String(s ?? '').replace(MD_IMAGE, '')).join();
+const sameNumbers = (a, b) => valuesIn(a) === valuesIn(b);
 const numbersChanged = (before, after) => !sameNumbers(before.text, after.text)
   || after.options.some((o, i) => !sameNumbers(before.options[i], o));
 
@@ -220,6 +225,7 @@ export default function FixWithAI({ onSaved }) {
         const res = await replaceQuestions(chunk.map(({ after, plan }) => ({
           id: after.id, hash: after.hash, text: after.text, options: after.options, answer: after.answer, fixedExplanation: after.fixedExplanation,
           ...(plan.keyChanged ? { confirmKeyChange: true } : {}),
+          ...(after.verdict ? {} : { undo: true }),
         })));
         done += res.applied.length;
         for (const a of res.applied) {
@@ -327,6 +333,7 @@ export default function FixWithAI({ onSaved }) {
         <FormField label="The AI's corrected questions" hint="Use the copy button on its code block, so the LaTeX comes across as written.">
           <Textarea value={reply} onChange={(e) => setReply(e.target.value)} className="!min-h-28 font-mono text-xs" placeholder="===QUESTION===" />
         </FormField>
+        <FileDrop label="Open a file with the reply" title="Or open a file" hint=".txt, with its pictures inside" accept=".txt,text/plain" compact onFiles={async ([file]) => setReply(await file.text())} />
         <Button variant="secondary" onClick={readReply} loading={reading} disabled={reading || !reply.trim()} className="self-start">Compare with the live questions</Button>
         {problems.map((p) => <p key={p} role="alert" className="text-xs" style={{ color: 'var(--accent-danger)' }}>{p}</p>)}
       </section>

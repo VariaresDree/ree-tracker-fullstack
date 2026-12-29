@@ -50,8 +50,8 @@ export function runAccuracy(seeds) {
         return;
       }
       seen.rotations.add(res.rotation);
-      // Upright or upside down in a portrait frame; a quarter turn in a landscape one.
-      const expected = portrait ? [c.flip ? 180 : 0] : [90, 270];
+      // A quarter turn to a phone held upright; as it is read, or upside down, to one held sideways.
+      const expected = portrait ? [c.flip ? 270 : 90, c.flip ? 90 : 270] : [c.flip ? 180 : 0];
       if (res.page.index !== index || !expected.includes(res.rotation)) {
         failures.push({ seed, page: index, reason: 'orientation', got: { page: res.page.index, rotation: res.rotation } });
       }

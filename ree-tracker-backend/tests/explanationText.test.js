@@ -65,6 +65,20 @@ describe('structureExplanation', () => {
         expect(s('Use 2) then 1) in that order.')).toBe('Use 2) then 1) in that order.');
     });
 
+    it('drops a stray "Calculation:" above the labels, and the indent of a bulleted one', () => {
+        expect(s('Calculation:\n\n**Key idea:** Use $W=QV$.\n\n**Answer:** 5 J')).toBe('**Key idea:** Use $W=QV$.\n\n**Answer:** 5 J');
+        expect(s('- Conceptual:\n  **Key idea:** A beam needs $w>0$.\n\n  **Why the others are wrong:**\n  - One.\n  - Two.'))
+            .toBe('**Key idea:** A beam needs $w>0$.\n\n**Why the others are wrong:**\n\n- One.\n- Two.');
+        expect(s('**Conceptual:**\n\n**Key idea:** x')).toBe('**Key idea:** x');
+        const real = 'Calculation: 5 times 3 is 15, so the answer is 15.';
+        expect(s(real)).toBe(real);
+    });
+
+    it('drops a backslash typed as a line break, never one in math', () => {
+        expect(s('**Key idea:** $\\beta = I_C/I_B$.\\\n**Given:** $I_C = 12$')).toBe('**Key idea:** $\\beta = I_C/I_B$.\n\n**Given:** $I_C = 12$');
+        expect(s('$$\na \\\\\nb\n$$')).toBe('$$\na \\\\\nb\n$$');
+    });
+
     it('keeps the answer apart when the last step ends in the next step number', () => {
         const text = '**Solution:**\n\n1. **Solve.** 4y = 8, so y = 2.\n\n**Answer:** 2';
         expect(s(text)).toBe(text);

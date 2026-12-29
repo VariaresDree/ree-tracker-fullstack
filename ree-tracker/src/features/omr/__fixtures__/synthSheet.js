@@ -16,6 +16,7 @@
 
 // Explicit extension: e2e (Playwright, plain Node ESM) imports this file too.
 import { invertHomography, solveHomography } from '../homography.js';
+import { OMR_SPEC, SHEET_INK, boxStrokes } from '../../exam-export/sheetLayout.js';
 
 /** A small, fast, seeded PRNG: () => [0, 1). */
 export function mulberry32(seed) {
@@ -36,6 +37,12 @@ export function gaussian(rng) {
 }
 
 const PT = 25.4 / 72; // mm per point
+
+// How dark each of the sheet's inks is to the scanner (its grey), 0 = paper, 1 = black.
+const INK = Object.fromEntries(Object.entries(SHEET_INK).map(([name, hex]) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return [name, 1 - (77 * r + 150 * g + 29 * b) / 256 / 255];
+}));
 
 // ---------------------------------------------------------------------------
 // A tiny stroke font: polylines in a unit box (x 0..1 across, y 0..1 down).
@@ -100,6 +107,31 @@ class Ink {
     };
   }
 
+  // Bare paper again, over whatever is there (a white panel over its shadow).
+  clearRect(x0, y0, x1, y1) {
+    const { i0, j0, i1, j1 } = this.span(x0, y0, x1, y1, 0);
+    for (let j = j0; j <= j1; j += 1) this.ink.fill(0, j * this.width + i0, j * this.width + i1 + 1);
+  }
+
+  // A filled polygon (even-odd), a pixel in or out.
+  fillPoly(pts, v = 1) {
+    const p = this.ppm;
+    const ys = pts.map((q) => q[1]);
+    const xs = pts.map((q) => q[0]);
+    const { i0, j0, i1, j1 } = this.span(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 0);
+    for (let j = j0; j <= j1; j += 1) {
+      const y = (j + 0.5) / p;
+      for (let i = i0; i <= i1; i += 1) {
+        const x = (i + 0.5) / p;
+        let inside = false;
+        for (let a = 0, b = pts.length - 1; a < pts.length; b = a, a += 1) {
+          if ((pts[a][1] > y) !== (pts[b][1] > y) && x < ((pts[b][0] - pts[a][0]) * (y - pts[a][1])) / (pts[b][1] - pts[a][1]) + pts[a][0]) inside = !inside;
+        }
+        if (inside) this.add(j * this.width + i, v);
+      }
+    }
+  }
+
   fillRect(x0, y0, x1, y1, v = 1) {
     const p = this.ppm;
     const { i0, j0, i1, j1 } = this.span(x0, y0, x1, y1, 1);
@@ -154,6 +186,19 @@ class Ink {
         const x = (i + 0.5) / p;
         const c = Ink.band(Math.abs(Math.hypot(x - cx, y - cy) - r) * p, width * p);
         if (c > 0) this.add(j * this.width + i, v * c);
+      }
+    }
+  }
+
+  // A filled block, centred; `texture(i, j)` scales the ink per pixel (pencil grain).
+  fillBlock(cx, cy, w, h, v = 1, texture = null) {
+    const p = this.ppm;
+    const { i0, j0, i1, j1 } = this.span(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+    for (let j = j0; j <= j1; j += 1) {
+      for (let i = i0; i <= i1; i += 1) {
+        const inX = Math.max(0, Math.min(1, 0.5 + (w / 2 - Math.abs((i + 0.5) / p - cx)) * p));
+        const inY = Math.max(0, Math.min(1, 0.5 + (h / 2 - Math.abs((j + 0.5) / p - cy)) * p));
+        if (inX * inY > 0) this.add(j * this.width + i, v * inX * inY * (texture ? texture(i, j) : 1));
       }
     }
   }
@@ -218,6 +263,14 @@ export function renderSheet(page, opts = {}) {
   const { wMm, hMm } = pageSizeOf(page);
   const c = new Ink(wMm, hMm, ppm);
   const fs = page.fiducialSize;
+  page.shapes.forEach((s) => {
+    if (s.t === 'line') { c.strokeSegment(s.x1, s.y1, s.x2, s.y2, s.sw * PT, INK[s.stroke]); return; }
+    const pts = s.t === 'rect' ? [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]] : s.pts;
+    if (s.fill === 'white') c.clearRect(s.x, s.y, s.x + s.w, s.y + s.h);
+    else if (s.fill && s.t === 'rect') c.fillRect(s.x, s.y, s.x + s.w, s.y + s.h, INK[s.fill]);
+    else if (s.fill) c.fillPoly(pts, INK[s.fill]);
+    if (s.stroke) c.strokePolyline([...pts, pts[0]], s.sw * PT, INK[s.stroke]);
+  });
   page.fiducials.forEach((f) => c.fillRect(f.x - fs / 2, f.y - fs / 2, f.x + fs / 2, f.y + fs / 2, 1));
   page.idCells.forEach((cell) => { if (cell.filled) c.fillRect(cell.x, cell.y, cell.x + cell.size, cell.y + cell.size, 1); });
 
@@ -242,19 +295,12 @@ export function renderSheet(page, opts = {}) {
     }
   });
 
-  [page.nameBox, page.dateBox].filter(Boolean).forEach((b) => {
-    c.strokeRect(b.x, b.y, b.w, b.h, 0.25, 1);
-    c.text(b.label, b.x + 1.5, b.y + 2.6, 5.5, { v: 1 });
-  });
-  page.text.forEach((t) => {
-    if (t.box) c.strokeRect(t.box.x, t.box.y, t.box.w, t.box.h, 0.35, 1);
-    c.text(t.str, t.x, t.y, t.size, { weight: t.weight, anchor: t.anchor, v: 1 });
-  });
-  page.labels.forEach((l) => c.text(String(l.n), l.x, l.y + 1.2, 7, { weight: 'bold', anchor: 'end', v: 1 }));
-  const stroke = 0.3 * PT;
-  page.bubbles.forEach((b) => {
-    c.strokeCircle(b.cx, b.cy, b.r, stroke, 1);
-    c.text(b.letter, b.cx, b.cy + 5 * PT * 0.35, 5, { anchor: 'middle', v: 0.45 });
+  // White words on a blue panel make no difference to the scanner: they are left out.
+  page.text.forEach((t) => { if (t.color !== 'white') c.text(t.str, t.x, t.y, t.size, { weight: t.weight, anchor: t.anchor, v: INK[t.color] }); });
+  page.labels.forEach((l) => c.text(String(l.n), l.x, l.y + 1, 8, { weight: 'bold', anchor: 'end', v: l.pale ? INK.pale : INK.ink }));
+  [...page.boxes, ...page.bubbles].forEach((b) => {
+    boxStrokes(OMR_SPEC.box).forEach(([x1, y1, x2, y2]) => c.strokeSegment(b.cx + x1, b.cy + y1, b.cx + x2, b.cy + y2, 0.7 * PT, b.pale ? INK.pale : INK.ink));
+    c.text(b.letter, b.cx, b.cy + 6 * PT * 0.35, 6, { anchor: 'middle', v: b.pale ? INK.pale : INK.soft });
   });
 
   if (name && page.nameBox) {
@@ -269,10 +315,12 @@ export function renderSheet(page, opts = {}) {
 
   const grain = (cov) => () => (rng() < cov ? 1 : 0.35);
   const mark = (b, dark) => {
-    const r = b.r * (0.8 + 0.2 * rng());
+    // A box shaded top to bottom: a block of pencil, a little short or off to a side.
+    const w = b.w * (0.8 + 0.25 * rng());
+    const h = b.h * (0.8 + 0.2 * rng());
     const a = rng() * 2 * Math.PI;
     const d = jitterMm * Math.sqrt(rng());
-    c.fillDisc(b.cx + d * Math.cos(a), b.cy + d * Math.sin(a), r, dark, grain(coverage));
+    c.fillBlock(b.cx + d * Math.cos(a), b.cy + d * Math.sin(a), w, h, dark, grain(coverage));
   };
   const bubbleAt = (n, k) => page.bubbles.find((b) => b.n === n && b.k === k);
   Object.entries(marks).forEach(([n, ks]) => (ks || []).forEach((k) => {

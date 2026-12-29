@@ -88,6 +88,14 @@ describe('routes', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('limits the words of a question, not the picture typed into them', async () => {
+    vi.spyOn(prisma.question, 'findMany').mockResolvedValue([]);
+    vi.spyOn(prisma.battle, 'findMany').mockResolvedValue([]);
+    const send = (text) => request(app()).post('/api/questions/replace-bulk').set(as(ADMIN)).send({ items: [{ ...item, text }] });
+    expect((await send('x'.repeat(20001))).status).toBe(400);
+    expect((await send(`Stem? ![Circuit](data:image/png;base64,${'A'.repeat(30000)})`)).status).toBe(200);
+  });
+
   it('takes at most 25 at a time', async () => {
     const res = await request(app()).post('/api/questions/replace-bulk').set(as(ADMIN)).send({ items: Array.from({ length: 26 }, (_, i) => ({ ...item, id: `q${i}` })) });
     expect(res.status).toBe(400);

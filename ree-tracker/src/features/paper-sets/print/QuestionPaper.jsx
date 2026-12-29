@@ -8,7 +8,7 @@ import { PaperSheet, SheetColumn } from './PaperSheet';
 import { ITEM_GAP_MM, MASTHEAD_GAP_MM, practiceText } from './layout';
 
 const APPLICANT_FIELDS = ['Name', 'Application no.', 'Seat no.', 'Signature'];
-const INSTRUCTIONS = 'Choose the one best answer to each question. Shade its circle completely on the answer sheet with a No. 2 pencil or a dark pen. Erase cleanly if you change an answer.';
+const INSTRUCTIONS = 'Choose the one best answer to each question. Shade its box completely on the answer sheet with a No. 2 pencil. Two shaded boxes for one number are marked wrong.';
 
 export function Masthead({ draw }) {
   const { plan } = draw;

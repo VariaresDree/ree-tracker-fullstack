@@ -23,7 +23,7 @@ export const REASON_HINTS = Object.freeze({
   blurry: 'Hold steady.',
   'unreadable-code': 'Keep the row of small squares along the bottom edge clean and in view.',
   'wrong-set': 'This sheet belongs to another paper set.',
-  'layout-changed': 'This sheet was printed before the options changed. Print the answer sheet again.',
+  'layout-changed': 'This sheet has an older layout than this set’s. Print the answer sheet again.',
   'wrong-page': 'This is another page of the answer sheet.',
   'duplicate-page': 'This page is already read.',
 });

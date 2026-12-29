@@ -27,8 +27,8 @@ describe('inline Markdown', () => {
   it('handles code spans, links, images and simple HTML', () => {
     expect(md('use `a_b{}`')).toBe('use \\texttt{a\\_b\\{\\}}');
     expect(md('[the text](https://x.y) here')).toBe('the text here');
-    expect(md('see ![net](n.png)')).toBe('see \\examfigure{}');
-    expect(md('see ![net](n.png)', 'inline')).toBe('see [figure]');
+    expect(md('see ![net](n.png)')).toBe('see \\examfigure{Picture: net}');
+    expect(md('see ![net](n.png)', 'inline')).toBe('see [picture: net]');
     expect(md('a<br>b, V<sup>2</sup>, H<sub>2</sub>O, <b>bold</b>')).toBe('a\\newline{}b, V\\textsuperscript{2}, H\\textsubscript{2}O, bold');
   });
 });
@@ -106,12 +106,14 @@ describe('inline mode (options)', () => {
 
 describe('mentionsFigure', () => {
   it('spots a stem that leans on a figure', () => {
-    ['In the circuit shown below, find I.', 'Refer to Fig. 3.', 'See the diagram.', 'as shown', 'the network shown', 'Use the figure']
+    ['In the circuit shown below, find I.', 'Refer to Fig. 3.', 'See the diagram.', 'as shown', 'the network shown', 'Use the figure', 'Referring to the conceptual diagram of a DC motor', 'In the figure, AB = 5 cm.']
       .forEach((s) => expect(mentionsFigure(s), s).toBe(true));
   });
 
   it('ignores words that only contain one', () => {
-    ['Configure the relay.', 'A transfiguration', 'figurehead', 'shown in red'].forEach((s) => expect(mentionsFigure(s), s).toBe(false));
+    ['Configure the relay.', 'A transfiguration', 'figurehead', 'shown in red', 'In a phasor diagram, how is time shown?', 'The noise figure is 3 dB.',
+      'What is the figure of merit Q?', 'Referring to the figure of merit, what is Q?', 'The worth of property as shown in the records', 'What does the Mollier diagram plot?',
+      'The circuit shown by experiment to be stable'].forEach((s) => expect(mentionsFigure(s), s).toBe(false));
     expect(mentionsFigure(null)).toBe(false);
   });
 });

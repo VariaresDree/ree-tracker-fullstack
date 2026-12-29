@@ -48,7 +48,8 @@ export function makeSet(seed, { options, count, paper, blankRate = 0.1, doubleRa
  * @param {number} pageIndex
  * @param {{ seed: number, ppm?, outLong?, flip?, curlMm?, faint?, camera?: object, photo?: object, pencil?: object }} opts
  * @returns {{ img, page, H, sheet, portrait }} H: rendered-sheet px -> photo px;
- *   portrait: false for a landscape frame with the sheet turned a quarter
+ *   portrait: a phone held upright, which sees the sheet (long edge across) a
+ *   quarter turn round; false for one held sideways, which sees it as it is read
  */
 export function photoOfPage(set, pageIndex, opts) {
   const { seed, ppm = 5, outLong = 1600, flip, curlMm = 0, faint = {}, camera = {}, photo = {}, pencil = {} } = opts;
@@ -68,7 +69,7 @@ export function photoOfPage(set, pageIndex, opts) {
     outH,
     rng,
     fill: between(rng, 0.78, 0.94),
-    angleDeg: portrait ? between(rng, -7, 7) : 90 + between(rng, -7, 7),
+    angleDeg: (portrait ? 90 : 0) + between(rng, -7, 7),
     flip: flip ?? rng() < 0.5,
     tilt: 0.035,
     ...camera,

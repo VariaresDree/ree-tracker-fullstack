@@ -4,7 +4,7 @@
 // its homography, so they mean the same at 640 px and at 2400 px:
 //
 // - verifySquares: is there really a solid 7 mm square with clean paper
-//   round it at each corner? (A shaded bubble is a 4.6 mm disc.)
+//   round it at each corner? (A shaded box is 3 by 4 mm.)
 // - edgeBlurMm: how blurred the photo is, from the edges of those squares.
 //
 // The brief's blur test was the variance of the Laplacian over the

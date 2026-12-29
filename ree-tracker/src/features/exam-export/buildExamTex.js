@@ -21,6 +21,7 @@ import {
   prcHeader, solutionBlock,
 } from './texTemplates';
 import { SHORT_LABEL } from './drawExamPaper';
+import { solutionParts } from './solutionParts';
 
 export { loadQrEncoder, loadQrModules } from './paperFormat';
 
@@ -73,7 +74,7 @@ function questionPaperPart(draw, ctx) {
       });
       return [
         `\\item ${stem}`,
-        ...(it.figure ? ['\\examfigure'] : []),
+        ...(it.figure ? ['\\examfigure{Figure not in the question bank.}'] : []),
         '\\par\\nopagebreak[4]\\smallskip',
         optionsBlock(options, chooseOptionLayout(it.options, measured)),
       ].join('\n');
@@ -98,7 +99,7 @@ const qrEncoderOf = (qr) => {
 /** The answer sheet: one TikZ overlay per geometry page. */
 function answerSheetPart(geometry, encode, ctx) {
   return geometry.pages
-    .map((page) => answerSheetPage(page, geometry, { modules: encode(page.qr.payload), ctx }))
+    .map((page) => answerSheetPage(page, { modules: encode(page.qr.payload), ctx }))
     .join('\n\\newpage\n');
 }
 
@@ -119,21 +120,26 @@ function answerKeyPart(draw, ctx, { includeSolutions, setCode }) {
     parts.push(`\\par\\smallskip{\\small ${sections
       .map((s, i) => `${partLabel(i)} -- ${escapeText(s.title)}: items ${s.from}--${s.to}`).join('\\\\\n')}}\\par`);
   }
-  parts.push('\\section*{Answer key}', keyTable(draw.items));
+  parts.push('\\par\\medskip', keyTable(draw.items));
   if (draw.items.some((it) => !(it.answerIndex >= 0))) {
     parts.push('\\par\\smallskip{\\footnotesize\\textsuperscript{*}The stored answer matches none of the options. '
       + 'Check the item in the question bank.}\\par');
   }
   if (includeSolutions) {
-    parts.push('\\section*{Worked solutions}');
+    parts.push(
+      '\\examsection{Worked solutions}',
+      '\\setlength{\\columnsep}{6mm}\\setlength{\\columnseprule}{0.2pt}\\raggedcolumns\\renewcommand{\\fitside}{l}',
+      '\\begin{multicols}{2}\\small',
+    );
     for (const it of draw.items) {
       parts.push(solutionBlock(it, {
         subjectLabel: SHORT_LABEL[it.subject] || it.subject,
         optionLatex: it.answerIndex >= 0 ? optionLatex(it.options[it.answerIndex], ctx) : '',
         answerLatex: optionLatex(it.answer, ctx) || '\\emph{none}',
-        explanationLatex: it.explanation ? markdownToLatex(it.explanation, { mode: 'block', ctx }) : '',
+        parts: solutionParts(it).map((p) => ({ ...p, latex: markdownToLatex(p.md, { mode: 'block', ctx }) })),
       }));
     }
+    parts.push('\\end{multicols}');
   }
   return parts.join('\n');
 }

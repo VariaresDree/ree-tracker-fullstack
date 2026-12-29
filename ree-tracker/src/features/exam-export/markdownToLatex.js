@@ -22,10 +22,17 @@ const INLINE_PH = (i) => `\uE000${i}\uE001`;
 const DISPLAY_PH = (i) => `\uE002${i}\uE003`;
 const DISPLAY_LINE = /^\s*\uE002(\d+)\uE003\s*$/;
 
-// Words that say the item leans on a picture the bank doesn't store.
-export const FIGURE_RE = /\b(?:figure|fig\.|diagram|the circuit shown|shown (?:below|above)|as shown|see (?:the )?(?:figure|diagram)|network shown|graph shown)(?!\w)/i;
+// Words that point at a picture. "Figure" or "diagram" alone doesn't: a phasor diagram, a noise
+// figure and a figure of merit are things a question asks about (174 of the 183 that once matched).
+const PICTURE = '(?:figure|sketch|drawing|illustration|diagram)';
+export const FIGURE_RE = new RegExp([
+  '\\b(?:circuit|network|graph|truss|beam|waveform|figure|sketch|drawing|illustration|diagram) (?:shown|below|above)(?! (?:by|how|that)\\b)',
+  `\\b(?:see|use|using|from|in|refer(?:ring)? to) (?:the |this |its )?(?:accompanying |adjacent |conceptual )?${PICTURE}(?!\\w| of merit)`,
+  '\\bfig(?:ure|\\.) ?\\d',
+  '\\bas shown(?=\\s*(?:[.,:;]|$))',
+].join('|'), 'i');
 
-/** True when a stem refers to a figure (none are stored, so a box is drawn). */
+/** True when a stem points at a picture. With none in its text, the paper leaves a marked space for it. */
 export function mentionsFigure(text) {
   return typeof text === 'string' && FIGURE_RE.test(text);
 }
@@ -234,7 +241,10 @@ export function inlineToLatex(src, env) {
       const m = /^!\[([^\]]*)\]\(([^)\s]*)(?:\s+"[^"]*")?\)/.exec(rest);
       if (m) {
         flush();
-        out += env.display === 'block' && env.figures !== 'text' ? '\\examfigure{}' : '[figure]';
+        // A .tex file can't carry the picture, so the box says what it shows.
+        const shows = escapeText(m[1].trim(), env.ctx);
+        if (env.display === 'block' && env.figures !== 'text') out += `\\examfigure{${shows ? `Picture: ${shows}` : 'Picture'}}`;
+        else out += shows ? `[picture: ${shows}]` : '[picture]';
         i += m[0].length;
         continue;
       }

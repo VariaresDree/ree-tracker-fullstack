@@ -22,8 +22,12 @@ export function stripCells(paper) {
 
 export const STRIP = Object.freeze({
   // A cell is on when its centre is darker than this fraction of the paper
-  // right next to it (solid black reads ~0.1-0.3, blank paper ~1).
-  onBelow: 0.55,
+  // right next to it (solid black reads ~0.1-0.3, blank paper ~1), off when it is as
+  // good as paper. Anything between is no strip: the sheet has print along its other
+  // edges too, and read the wrong way round it can pass the guard and parity by chance
+  // (5 of 60 photos did, always with cells at 0.52-0.67).
+  onBelow: 0.45,
+  offAbove: 0.75,
 });
 
 /**
@@ -32,14 +36,14 @@ export const STRIP = Object.freeze({
  * below it and in the gaps either side (the 75th percentile of 8 samples),
  * so a lighting gradient along the strip doesn't matter.
  * @param {{ x, y, size }[]} cells top-left corners in page mm
- * @returns {number[]} 0/1 per cell
+ * @returns {number[]|null} 0/1 per cell, or null when a cell is neither
  */
 export function readIdStrip(gray, w, h, H, cells) {
   const at = (x, y) => {
     const p = applyHomography(H, x, y);
     return sampleBilinear(gray, w, h, p.x, p.y);
   };
-  return cells.map(({ x, y, size }) => {
+  const ratios = cells.map(({ x, y, size }) => {
     let sum = 0;
     for (let i = 0; i < 3; i += 1) {
       for (let j = 0; j < 3; j += 1) sum += at(x + size * (0.25 + 0.25 * i), y + size * (0.25 + 0.25 * j));
@@ -53,6 +57,8 @@ export function readIdStrip(gray, w, h, H, cells) {
       at(x + size + gap, y + size * 0.3), at(x + size + gap, y + size * 0.7),
     ].sort((a, b) => a - b);
     const white = Math.max(1, paper[5]);
-    return mean < white * STRIP.onBelow ? 1 : 0;
+    return mean / white;
   });
+  if (ratios.some((v) => v > STRIP.onBelow && v < STRIP.offAbove)) return null;
+  return ratios.map((v) => (v <= STRIP.onBelow ? 1 : 0));
 }

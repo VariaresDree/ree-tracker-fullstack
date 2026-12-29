@@ -357,8 +357,8 @@ every feature add, change, or removal, not on a schedule.
       - **In a module pack:** the pack's `figures` (docs/module-packs.md › Pictures). The import preview shows them, and the checker and server refuse an unreadable, missing, undescribed or linked one.
       - **Served** at `/figures/…` on the app's own address, which Vercel passes to `GET /api/figures/:file` and keeps for a year. No sign-in (an image can't send one); the address can't be guessed. Saving one (`POST /api/figures`) is admin only: PNG, WebP or JPEG, 300 KB at most, read from the file's own bytes.
       - **Only the app's own pictures load.** An image from another site shows its description instead.
-      - **Fix questions with another AI** refuses a reply that dropped a question's picture.
-      - **Limits:** formula cards and lessons don't take pictures yet, and the `.tex` file leaves a box where one goes.
+      - **Many at once (2026-12-29):** Admin › Question bank › Fix › Another AI takes pictures typed into the corrected text (`![what it shows](data:image/webp;base64,…)`), pasted or from a file (**Or open a file**). The comparison shows them before anything is saved; applying stores each as one of ours (`placeTypedFigures`). It refuses a picture with no description, over 300 KB or of another kind, and a reply that dropped a question's picture, except when Undo puts the old version back.
+      - **Limits:** formula cards and lessons don't take pictures yet, and the `.tex` file prints a box that says what the picture shows.
     - **Same text, different question (2026-12-17):** a pack item is a repeat, or a question already in the bank, only when its text, choices and key all match (`choicesKey`, `schemas/modulePackSchemas.js`); the import looks at every bank copy of a text. Questions that share a stem used to be dropped from the set (4 ESAS sets lost 9 items). The preview shows "145 of 149 items" when any are left out, names them first, and says each routine note once for all its items (`groupWarnings`). An item marked `inBank` must be reused: the import is refused when the bank has no such question or corrected its key since the pack was made.
   - **AI models** (2026-11, `features/admin/ai/AiStatusPanel.jsx`): one row a feature, with who answers now and how it's doing, who's next, and any model in trouble with its reason. Providers are a short list under them. It was a card a feature and a row a model, about 3,500 px.
   - **Syllabus** (Admin › Syllabus, `features/admin/syllabus/SyllabusAdmin.jsx`, 2026-11): one screen per subject for its topics, the board's items per topic, and each topic's subtopics. It replaces Admin › Subtopics, the Bank vs board panel and the question bank's syllabus editor.
@@ -854,11 +854,20 @@ every feature add, change, or removal, not on a schedule.
     - Then the date, the time allotment, the set box, the applicant's fields (name, application no., seat no., signature) and the instructions.
     - The items run in two columns, numbered continuously, with "Part I/II/III" headings on the mixed paper.
     - Options sit in 4, 3, 2 or 1 columns by their length.
-    - A placeholder box marks where a figure goes whenever a stem mentions one, since items carry no figure data.
+    - A question's own picture prints with it. One that points at a picture the bank doesn't have ("the circuit shown") gets a marked space. A question that only talks about a diagram gets nothing (2026-12-29): the rule used to match any "diagram" or "figure", so 183 questions printed an empty "Figure not in the question bank" box, and 9 needed one.
     - A display formula too wide for its column breaks after its operators, as LaTeX does, and shrinks only if a piece still doesn't fit.
     - A formula in the bank that doesn't render prints its source in black (dark red on screen), and a notice names the items so they can be fixed.
-  - **Answer sheet:** the scannable sheet, drawn from `answerSheetGeometry`, the same geometry the LaTeX sheet and the scanner use. It has four corner squares, one bubble per option (2–6) in rows like the PRC sheet, an ID strip along the bottom and a QR code per page. It runs onto more pages as needed. Printed through Chromium, the squares measure 7.0 mm and sit within 0.05 mm of where the scanner expects them.
-  - **Answer key and solutions:** the letters in the printed order, then each item's subject and topic, the answer, and its worked solution, typeset. Where no solution is stored it says so.
+  - **Answer sheet, as on board day** (`print/AnswerSheet.jsx`, redrawn 2026-12-29 after the PRC-style practice sheet the owner sent): it lies on its side, in blue, with letter boxes instead of circles.
+    - **What is on it:** the logo and "Examination answer sheet"; instructions A (name, subject, set) and B (the letter boxes); NAME, DATE and SUBJECT; the test question set box and an examinee number to practise shading; how to mark and how not to; 100 numbers in five blocks of twenty with a break at ten, each with boxes A to E (F when a question has six choices). Numbers past the paper's last question are pale, and nothing marked there is read. Over 100 questions, a second sheet.
+    - **What is ours:** the set code strip on the left, the four black squares, the code strip along the bottom and the QR code, which the phone reads the sheet by. "REE.ai practice answer sheet" and "not an official PRC document" are on every one; it never carries PRC's seal or name as its maker.
+    - **One drawing, three users:** `answerSheetGeometry` (`exam-export/sheetLayout.js`) gives every shape, word and box in millimetres; the preview, the `.tex` file and the scanner all use it. It prints a quarter turn round on the same upright page as the rest, since browsers don't agree on pages of two shapes in one print.
+    - **A sheet printed before this has to be printed again:** the layout's code changed, so the scanner asks for a new print rather than misread one.
+  - **Answer key and solutions** (`print/AnswerKey.jsx`, `exam-export/solutionParts.js`, redone 2026-12-29):
+    - **The letters** stand in blocks of ten, five across, so each block lies against its own ten on an answer sheet.
+    - **Worked solutions** run in two columns under them. Each starts with its number, the answer's letter in a box and the answer in full, then its topic in small type, then its parts with run-in labels (Key idea, Given, Find, numbered steps, Why the others are wrong, Remember). Formulas start where the words do. Thirty solutions take 4 pages; they took 10.
+    - **They flow:** a solution is cut at its parts and steps, so it carries on in the next column instead of leaving half a page empty.
+    - **No repeats:** the "Answer:" line is left out when it only says what the heading says, and stays when it works out another choice, so a disagreement still shows. ", matching the 7.5 V option" is dropped.
+    - Where no solution is stored it says so.
   - **Pagination happens in the app:** each item is measured once the fonts have loaded, then packed into the columns, so the preview is exactly what prints and every page numbers itself in every browser.
   - **Editing in the preview:** **Edit questions** turns each item into a button. **Edit item N** opens the question, its options (2–6, add or remove), the correct answer and the worked solution, each with a live typeset preview.
     - Edits change this printed set only, never the question bank. **Use the question bank's wording** puts an item back.
@@ -874,7 +883,7 @@ every feature add, change, or removal, not on a schedule.
   - **In the Android app**, which can't print, the button is **Print in your browser**. It opens the same set at `ree-tracker.vercel.app/print/<id>` in the phone's browser. It waits until the set and its latest changes have reached the account, so the browser never prints an older copy than the one on screen.
   - **On a phone** the sheets scale to the screen width, and the toolbar scrolls away with the page.
   - **Tables print as tables:** a Markdown pipe table in a stem or solution is a ruled black-on-white table on the sheet and in the editor's preview, as in the `.tex` file (see LaTeX rendering).
-  - **One LaTeX file** (`buildExamTexDocument`): the chosen parts in one self-contained `.tex`, with one preamble. Each part has its own "Page X of Y". The answer sheet is TikZ drawn from `answerSheetGeometry`, so its corner squares, bubbles, ID strip and per-page QR sit exactly where the scanner looks. `check:tex` compiles it on every paper size, then rasterises each sheet page and checks the squares are within 0.5 mm and the bubbles within 0.15 mm of the geometry.
+  - **One LaTeX file** (`buildExamTexDocument`): the chosen parts in one self-contained `.tex`, with one preamble. Each part has its own "Page X of Y". The answer sheet is TikZ drawn from `answerSheetGeometry` (its name in place of the logo), so its corner squares, letter boxes, code strip and per-page QR sit exactly where the scanner looks; the key and solutions have the same layout as the preview. A picture can't travel in the file, so its box says what it shows. `check:tex` compiles it on every paper size, then rasterises each sheet page and checks the squares are within 0.5 mm and the boxes within 0.15 mm of the geometry.
   - **LaTeX that compiles** with pdflatex or latexmk, with `-no-shell-escape`:
     - Text is escaped in one pass, and Unicode (Ω, °, µ, ₱, “ ”, ñ…) maps to LaTeX.
     - A math sanitiser rewrites what KaTeX accepts and pdflatex doesn't.
@@ -910,14 +919,14 @@ every feature add, change, or removal, not on a schedule.
 - [x] **Answer-sheet scanner engine (OMR)** (`features/omr/`). It reads a photo of a printed answer sheet and returns the taker's answers. It runs entirely on the device, in pure JavaScript with no libraries, so **photos never leave the phone**. It runs in a module Web Worker (`omr.worker.js`) and falls back to the main thread if a worker can't start (`createOmrClient`).
   - **Finding the sheet:**
     - an adaptive threshold copes with uneven light;
-    - connected components find the four 7 mm corner squares, rejecting filled bubbles, the QR code's finder rings and text by size, solidity and square-not-disc shape;
+    - connected components find the four 7 mm corner squares, rejecting shaded boxes, the QR code's finder rings and text by size, solidity and shape;
     - the best convex quadrilateral is chosen by matching sizes, a skew limit and a paper's proportions.
   - **Straightening:** a 4-point homography maps the photo onto the sheet's own geometry (`answerSheetGeometry`, the same one the printed HTML and LaTeX sheets are drawn from).
-  - **Which page and which way up:** the ID strip along the bottom edge is decoded in each orientation (0°, 90°, 180°, 270°) until its guard and parity bits check. It gives the paper size, the page number and a layout hash, so a sheet from another set, or one printed before the options changed, is refused.
-  - **Paper curl:** each group of rows is re-centred on its printed bubble rings, within ±1.2 mm.
-  - **Reading the bubbles:**
-    - each bubble's fill is its inner disc against the white around it;
-    - fills are normalised per page against the empty and the marked bubbles, so pencil, pen and dim light all read;
+  - **Which page and which way up:** the code strip along the bottom edge is decoded in each orientation (0°, 90°, 180°, 270°) until its guard and parity bits check. A cell that is neither clearly black nor clearly paper makes it no strip at all: the sheet has print along its other edges too, which could pass those checks by chance. It gives the paper size, the page number and a layout hash, so a sheet from another set, or one printed before the options changed, is refused.
+  - **Paper curl:** each group of ten rows is re-centred on its printed brackets, within ±1.2 mm (±2.4 mm for the first).
+  - **Reading the boxes:**
+    - each box's fill is a disc inside it against the paper around it;
+    - fills are normalised per page against the empty and the marked boxes, so pencil, pen and dim light all read;
     - each row is a **single** mark (with a confidence), **blank**, **two marks** (invalid and scored wrong, as on the PRC sheet), or **unsure** (faint, or a possible erasure), which is flagged for a person to check.
   - **When it can't read, it says why**, with a hint for the person holding the phone:
     - no sheet ("Fit all four black squares inside the frame");
@@ -925,7 +934,7 @@ every feature add, change, or removal, not on a schedule.
     - unreadable ID strip;
     - wrong set, layout changed, wrong page, page already read.
   - **Live use:** a fast corner check on a 640 px frame (about 10 ms) drives the viewfinder. The full read at up to 2,400 px takes about 0.1 s.
-  - **Tests (87):** a pure-JS synthetic sheet renderer "photographs" real sheet layouts with perspective, blur, noise, a lighting gradient, a hard shadow, vignette, paper curl and rotation.
+  - **Tests:** a pure-JS synthetic sheet renderer "photographs" real sheet layouts with perspective, blur, noise, a lighting gradient, a hard shadow, vignette, paper curl and rotation. Against the round-bubble sheet before it, over 168 photos of each, it reads the same: every plain, dim, small or curled photo, exactly.
     - On 40 seeded sheets (4, 5 and 6 options; one and two pages; A4, Letter and long bond), the test requires 99.5% of rows read exactly; the current run reads all 3,880. Every double mark must be caught, and no blank may be read as a mark.
     - A faint mark reads as unsure or blank, never as a confident wrong answer. A hard shadow edge flags the rows it crosses instead of misreading them.
     - With 2 or 3 mm of curl, 99% of rows or more still read exactly with refinement on. Without it, 3 mm of curl drops the read below 90%.
@@ -1010,6 +1019,8 @@ every feature add, change, or removal, not on a schedule.
   - **Saved on the device** per account and per question (the newest 200), so an explanation opens offline and isn't generated twice. It is never written over the question's official solution; admins curate those in Admin › Explanation review.
   - **Kept with its own question.** Practice and the mock review held one "current explanation" and wrote the reply into whichever question was showing when it arrived, so moving on while it loaded attached it to the next question.
   - **No apology saved as an explanation.** A failed request returned "Explanations are busy right now…" as if it were the explanation, which was then shown and saved; it now reports the failure.
+  - **Solutions start at the key idea** (2026-12-29, `@ree/shared` `explanation.js`): 15,461 of 53,519 stored solutions open with a stray "Calculation:" or "Conceptual:", some inside a bullet that indented everything under it. The reader drops it, and a backslash typed as a line break, as it lays a solution out; the stored text doesn't change.
+  - **A full stop stays with its formula** (2026-12-29, `gluePunctuation` in `utils/mathDelimiters.js`, everywhere formulas show): a browser could break the line after a formula and start the next one with the full stop or comma.
   - Bookmarks used its own prompt and labelled the official solution "Deep AI Analysis" when no AI explanation existed; it now uses the shared one.
 - [x] **Exam-focus layout** — collapsible high-alert header, distraction-free chrome for any active exam surface (`layouts/ExamLayout.jsx`)
 - [x] **Isolated exam clock** — one countdown component shared by Board Simulator and Gauntlet, driven by an absolute deadline so it cannot drift and self-corrects after a throttled background tab. It owns its own interval and re-renders only itself, so a tick no longer reconciles the question, its LaTeX subtree, or the per-question navigator (`components/exam/ExamClock.jsx`)

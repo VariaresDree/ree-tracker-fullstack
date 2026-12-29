@@ -21,9 +21,9 @@ const marksOf = (pg) => Object.fromEntries(Object.entries(set.truth).filter(([n,
 const sheet = renderSheet(page, { ppm: 5, marks: marksOf(page), rng: mulberry32(500) });
 
 // Photograph a (possibly painted-over) sheet with a plain, upright camera.
-function shoot(s, { outW = 1200, outH = 1600, fill = 0.88, blurPx = 0.8, H } = {}) {
+function shoot(s, { outW = 1600, outH = 1200, fill = 0.88, blurPx = 0.8, H } = {}) {
   const rng = mulberry32(77);
-  const scale = (fill * outH) / s.height;
+  const scale = (fill * outW) / s.width;
   const camera = H || [scale, 0, (outW - s.width * scale) / 2, 0, scale, (outH - s.height * scale) / 2, 0, 0, 1];
   return { img: photograph(s, { H: camera, outW, outH, blurPx, noiseSigma: 3, rng }), H: camera };
 }
@@ -51,7 +51,7 @@ describe('a good read', () => {
     expect(score.exact).toBe(100);
     const row = res.rows[0];
     expect(Object.keys(row)).toEqual(expect.arrayContaining(['n', 'status', 'choice', 'marked', 'fills', 'levels', 'confidence', 'offset', 'bubbles']));
-    expect(row.bubbles).toHaveLength(4);
+    expect(row.bubbles).toHaveLength(5); // A to E, as printed, for a question of four
     expect(row.bubbles[0]).toEqual(expect.objectContaining({ k: 0, letter: 'A', r: page.bubbles[0].r }));
   });
 
@@ -74,10 +74,10 @@ describe('a good read', () => {
     expect(res.quality.blurMm).toBeLessThan(OMR_LIMITS.maxBlurMm);
     expect(res.quality.sharpness).toBeCloseTo(1 / res.quality.blurMm, 9);
     expect(res.quality.marked).toBeGreaterThan(res.quality.empty + 0.3);
-    expect(res.review).toMatchObject({ width: 420, height: 594, ppm: 2 });
+    expect(res.review).toMatchObject({ width: 594, height: 420, ppm: 2 });
     expect(res.review.data).toHaveLength(420 * 594 * 4);
     // The straightened sheet is upright: its top-left square is dark.
-    const tl = (Math.round(11.5 * 2) * 420 + Math.round(11.5 * 2)) * 4;
+    const tl = (Math.round(11.5 * 2) * 594 + Math.round(11.5 * 2)) * 4;
     expect(res.review.data[tl]).toBeLessThan(100);
   });
 
@@ -111,7 +111,7 @@ describe('readSheet refuses', () => {
 
   it('too-skewed: a phone tilted well off flat', () => {
     const src = [[-0.5, -0.5], [sheet.width - 0.5, -0.5], [sheet.width - 0.5, sheet.height - 0.5], [-0.5, sheet.height - 0.5]];
-    const H = solveHomography(src, [[290, 150], [910, 150], [1050, 1450], [150, 1450]]);
+    const H = solveHomography(src, [[360, 150], [1240, 150], [1450, 1050], [150, 1050]]);
     const res = readSheet(shoot(sheet, { H }).img, opts);
     rejected(res, 'too-skewed');
     expect(res.quality.skew).toBeGreaterThan(OMR_LIMITS.maxSkew);
@@ -127,7 +127,7 @@ describe('readSheet refuses', () => {
     const empty = page.idCells.find((c, i) => i >= 2 && i < 18 && !c.filled);
     const scribbled = paintRect(sheet, empty.x, empty.y, empty.x + empty.size, empty.y + empty.size, 0.8);
     rejected(readSheet(shoot(scribbled).img, opts), 'unreadable-code');
-    const covered = paintRect(sheet, 20, 280, 125, 288, 0);
+    const covered = paintRect(sheet, 20, 194, 122, 203, 0);
     rejected(readSheet(shoot(covered).img, opts), 'unreadable-code');
   });
 
@@ -164,12 +164,12 @@ describe('readSheet refuses', () => {
 
 describe('detectFiducials on live frames', () => {
   const frame = (s, { fill = 0.85, blurPx = 0.6, H } = {}) => {
-    const scale = (fill * 640) / s.height;
-    const camera = H || [scale, 0, (480 - s.width * scale) / 2, 0, scale, (640 - s.height * scale) / 2, 0, 0, 1];
-    return { img: photograph(s, { H: camera, outW: 480, outH: 640, blurPx, noiseSigma: 3, rng: mulberry32(3) }), camera };
+    const scale = (fill * 640) / s.width;
+    const camera = H || [scale, 0, (640 - s.width * scale) / 2, 0, scale, (480 - s.height * scale) / 2, 0, 0, 1];
+    return { img: photograph(s, { H: camera, outW: 640, outH: 480, blurPx, noiseSigma: 3, rng: mulberry32(3) }), camera };
   };
 
-  it('finds the four squares in a 480 x 640 frame, where they are, ready to capture', () => {
+  it('finds the four squares in a 640 x 480 frame, where they are, ready to capture', () => {
     const { img, camera } = frame(sheet);
     const got = detectFiducials(img);
     expect(got).toMatchObject({ found: true, reason: null, hint: null });
@@ -187,9 +187,9 @@ describe('detectFiducials on live frames', () => {
   });
 
   it('works on a bigger frame by scaling it down first, answering in its pixels', () => {
-    const scale = (0.85 * 1280) / sheet.height;
-    const camera = [scale, 0, (960 - sheet.width * scale) / 2, 0, scale, (1280 - sheet.height * scale) / 2, 0, 0, 1];
-    const img = photograph(sheet, { H: camera, outW: 960, outH: 1280, blurPx: 1, noiseSigma: 3, rng: mulberry32(4) });
+    const scale = (0.85 * 1280) / sheet.width;
+    const camera = [scale, 0, (1280 - sheet.width * scale) / 2, 0, scale, (960 - sheet.height * scale) / 2, 0, 0, 1];
+    const img = photograph(sheet, { H: camera, outW: 1280, outH: 960, blurPx: 1, noiseSigma: 3, rng: mulberry32(4) });
     const got = detectFiducials(img);
     expect(got.found).toBe(true);
     const t = applyHomography(composeHomography(camera, mmToSheetPx(5)), page.fiducials[2].x, page.fiducials[2].y);
@@ -201,10 +201,10 @@ describe('detectFiducials on live frames', () => {
     expect(detectFiducials(frame(paintRect(sheet, f.x - 5, f.y - 5, f.x + 5, f.y + 5, 0)).img)).toMatchObject({ found: false, reason: 'no-sheet', quad: null });
     expect(detectFiducials(frame(sheet, { fill: 0.46 }).img)).toMatchObject({ found: false, reason: 'too-small', hint: 'Move closer.' });
     const src = [[-0.5, -0.5], [sheet.width - 0.5, -0.5], [sheet.width - 0.5, sheet.height - 0.5], [-0.5, sheet.height - 0.5]];
-    const tilted = solveHomography(src, [[118, 60], [362, 60], [420, 580], [60, 580]]);
+    const tilted = solveHomography(src, [[150, 60], [490, 60], [570, 420], [70, 420]]);
     expect(detectFiducials(frame(sheet, { H: tilted }).img)).toMatchObject({ found: false, reason: 'too-skewed' });
     expect(detectFiducials(frame(sheet, { blurPx: 2.4 }).img)).toMatchObject({ found: false, reason: 'blurry', hint: 'Hold steady.' });
-    const covered = paintRect(sheet, 20, 280, 125, 288, 0);
+    const covered = paintRect(sheet, 20, 194, 122, 203, 0);
     expect(detectFiducials(frame(covered).img)).toMatchObject({ found: false, reason: 'unreadable-code', page: null });
   });
 

@@ -3,7 +3,7 @@ import React, { memo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-import { normalizeMathDelimiters, pesoInMath, PESO_MACRO } from '../utils/mathDelimiters';
+import { gluePunctuation, normalizeMathDelimiters, pesoInMath, PESO_MACRO } from '../utils/mathDelimiters';
 import remarkPipeTables from '../utils/remarkPipeTables';
 import Figure, { isFigureSrc } from './Figure';
 import 'katex/dist/katex.min.css'; // CRITICAL: The stylesheet that makes the math render beautifully
@@ -96,7 +96,7 @@ const LatexRenderer = ({ content, className = "", compact = false, inline = fals
                     urlTransform={keepFigures}
                     components={{ p: inline ? InlineP : BlockP, table: Table, img: inline || still ? StillPicture : Picture, ...components }}
                 >
-                    {pesoInMath(normalizeMathDelimiters(content))}
+                    {gluePunctuation(pesoInMath(normalizeMathDelimiters(content)))}
                 </ReactMarkdown>
             </LatexErrorBoundary>
         </Tag>
