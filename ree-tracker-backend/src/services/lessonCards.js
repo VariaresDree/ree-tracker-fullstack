@@ -13,7 +13,7 @@ const { Prisma } = require('@prisma/client');
 const prisma = require('../config/db');
 const { manilaDueInstant } = require('../engine/srs');
 const { lockedQuestionIds } = require('./answerGate');
-const { saveReviewCards } = require('./telemetrySteps');
+const { readSaved, saveReviewCards } = require('./telemetrySteps');
 
 // Where SM-2 would be after a few good reviews: seen again, but not soon.
 const RIGHT_CARD = { easeFactor: 2.5, interval: 30, repetitions: 2 };
@@ -41,7 +41,10 @@ async function startLessonCards(userId, answers) {
     await prisma.$transaction(async (db) => {
         // The lock every other card writer takes, so none is moved twice at once.
         await db.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-        if (missed.length > 0) await saveReviewCards(db, { userId, rows: missed });
+        if (missed.length > 0) {
+            const { cards } = await readSaved(db, { userId, rows: missed });
+            await saveReviewCards(db, { userId, rows: missed, cards });
+        }
         if (right.length > 0) {
             const due = manilaDueInstant(now, RIGHT_CARD.interval);
             const rows = right.map((id) => Prisma.sql`(${randomUUID()}, ${userId}, ${id}, ${RIGHT_CARD.easeFactor}, ${RIGHT_CARD.interval}, ${RIGHT_CARD.repetitions}, ${due}, ${now})`);
