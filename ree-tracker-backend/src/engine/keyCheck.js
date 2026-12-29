@@ -157,6 +157,16 @@ const DOUBT_RE = '(.{0,80}(?:' + [
     'listed in the answer key',
     'closest (?:matching )?option (?:provided|due to)',
     'none of the (?:choices|options) is right',
+    // The result worked out, then the key put in its place (2026-12-29: 19 live hits, all real).
+    '(?:adopt|align with|match) the (?:keyed|exam-keyed|intended|specific|standard)[^.]{0,40}(?:value|option|key)',
+    'standard (?:problem|listed) value',
+    'nearest (?:standard|review) (?:choice|option)',
+    'multiple-choice treatment',
+    '(?:corresponding|matching) listed',
+    'scaled in options',
+    'tabulated rounded value',
+    '(?:board exam key|exam conditions|see NOTES)',
+    '[(]as printed',
     // Missed until 2026-12-28: 8 live hits, all real.
     '(?:option typo|print shift)',
     'keyed options? (?:corresponds? to|is the)',

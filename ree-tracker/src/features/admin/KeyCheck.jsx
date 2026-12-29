@@ -153,6 +153,12 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             <span className="text-sm text-textMain break-words">“…{detail.line}…”</span>
           </p>
         )}
+        {byAi && detail?.value && (
+          <p className="text-xs text-muted2 min-w-0">
+            <span className="text-eyebrow block mb-0.5">The AI works out</span>
+            <span className="text-sm text-textMain break-words"><LatexRenderer inline content={detail.value} /></span>
+          </p>
+        )}
         {byAi && detail?.issue && (
           <p className="text-xs text-muted2 min-w-0">
             <span className="text-eyebrow block mb-0.5">The AI says</span>

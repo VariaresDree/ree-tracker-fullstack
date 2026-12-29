@@ -158,12 +158,12 @@ async function checkBatch(items, { run = runTask, task = TASK } = {}) {
     if (doubted.length) {
         try {
             const second = await ask(judgePrompt(doubted), doubted.length, { run, task });
-            doubted.forEach(({ q, issue }, i) => {
+            doubted.forEach(({ q, issue, value }, i) => {
                 const a = second.get(i + 1);
                 if (!a || a.choice === null) return;
                 const option = argued(q, a);
                 if (option === q.answer) agreed.push(q);
-                else listed.push({ q, detail: { option, explanation: usable(a.explanation, option), ...(issue && { issue }) } });
+                else listed.push({ q, detail: { option, explanation: usable(a.explanation, option), ...(issue && { issue }), ...(!option && value && { value }) } });
             });
         } catch (error) { stopped = error; } // what the first ask settled is still kept
     }
