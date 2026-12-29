@@ -69,7 +69,6 @@ export default function StudyWeek({ activityCalendar, streak = 0, target = 50, t
         <dl className="flex flex-wrap gap-x-8 gap-y-3">
           <Figure term="Streak now">{plural(streak, 'day')}</Figure>
           <Figure term="Best streak">{plural(Math.max(streak, longestStreak(activityCalendar)), 'day')}</Figure>
-          <Figure term="Daily target">{plural(target, 'question')}</Figure>
         </dl>
         {!met && (
           <Button as={Link} to="/practice" state={{ preset: quickReviewPreset(10) }}>

@@ -1,7 +1,7 @@
 // src/features/analytics/sections/FocusTime.jsx
 //
 // Progress › Habits › Focus time: the Pomodoro's focus blocks (deep/focus-time)
-// — minutes per day for two weeks, and how the last 30 days split across the
+// — the last two weeks in a line, and how the last 30 days split across the
 // board's subjects beside their PRC weights, so "EE is 45% of the board but
 // 20% of my focus" is visible. This week runs against a weekly goal the
 // learner sets (FocusGoal). Pick what a block is for on the timer; fix or
@@ -11,15 +11,13 @@ import { ProgressIndicator } from '../../../components/ui';
 import { useDeepAnalytics } from '../useDeepAnalytics';
 import { DeepStatus, SectionCard } from './shared';
 import { formatMinutes } from '../../../utils/time';
-import { shortDay } from '../../../utils/manilaDate';
 import { focusGapLine, pct } from './focusGap';
 import RecentFocusBlocks from './RecentFocusBlocks';
 import FocusGoal from './FocusGoal';
-import { DayColumns } from './StudyTime';
 
 export default function FocusTime() {
   const { data, status, retry } = useDeepAnalytics('focus-time');
-  const days = (data?.days || []).map((d) => ({ ...d, shortDate: shortDay(d.date) }));
+  const days = data?.days || [];
   const total14 = days.reduce((a, d) => a + d.minutes, 0);
   const activeDays = days.filter((d) => d.minutes > 0).length;
   const last30 = data?.last30 || { minutes: 0, blocks: 0 };
@@ -40,17 +38,12 @@ export default function FocusTime() {
           <div className="flex flex-col gap-6">
             <FocusGoal week={data?.week} goal={data?.goal} shares={shares} onSaved={retry} />
 
-            {total14 === 0 ? (
-              <p className="text-sm text-muted2">No focus blocks in the last 14 days. In the last 30: {formatMinutes(last30.minutes)}.</p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <p className="text-sm text-muted2">
-                  <strong className="font-semibold text-textMain">{formatMinutes(total14)}</strong> of focus on <strong className="font-semibold text-textMain">{activeDays} of the last 14 days</strong>.
-                </p>
-                <h3 className="text-sm font-semibold text-muted2">Focus minutes per day, last 14 days</h3>
-                <DayColumns days={days} average={Math.round(total14 / activeDays)} />
-              </div>
-            )}
+            {/* A line, not a second chart of the same fortnight: Study time above has each day. */}
+            <p className="text-sm text-muted2">
+              {total14 === 0
+                ? <>No focus blocks in the last 14 days. In the last 30: {formatMinutes(last30.minutes)}.</>
+                : <><strong className="font-semibold text-textMain">{formatMinutes(total14)}</strong> of focus on <strong className="font-semibold text-textMain">{activeDays} of the last 14 days</strong>.</>}
+            </p>
 
             {data?.boardMinutes > 0 && (
               <div className="flex flex-col gap-3">

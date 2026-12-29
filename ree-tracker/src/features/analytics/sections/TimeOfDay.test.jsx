@@ -23,10 +23,10 @@ describe('TimeOfDay', () => {
     expect(screen.getByText(/You’re 20 points more accurate in the evening \(80%\) than in board hours \(60%\)/)).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Accuracy by time of day, last 90 days' });
     const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(5);
-    expect(rows[1]).toHaveTextContent('8 AM–12 PM · board hours');
-    expect(rows[1]).toHaveTextContent('40 answers · 95s each');
-    expect(rows[4]).toHaveTextContent('10 PM–5 AM');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('8 AM–12 PM · board hours');
+    expect(rows[0]).toHaveTextContent('40 answers · 95s each');
+    expect(rows[1]).toHaveTextContent('5 PM–10 PM');
   });
 
   it('a time of day answered in seconds is called guessing, not a finding', () => {
@@ -37,13 +37,18 @@ describe('TimeOfDay', () => {
     expect(screen.queryByText(/more accurate/)).toBeNull();
   });
 
-  it('gives no figure to a time with only a few answers', () => {
+  it('puts the times with only a few answers in one line, with no figure', () => {
     deep = { data: { bands: BANDS, total: 93, headline: null }, status: 'ready', retry: vi.fn() };
     render(<TimeOfDay />);
-    const rows = screen.getAllByRole('listitem');
-    expect(rows[4]).toHaveTextContent('3 answers, too few to say');
-    expect(rows[4]).not.toHaveTextContent('100%');
-    expect(rows[0]).toHaveTextContent('no answers');
+    expect(screen.getByText('Too few answers to say: early morning (5 AM–8 AM), afternoon (12 PM–5 PM) and late night (10 PM–5 AM).')).toBeInTheDocument();
+    expect(screen.queryByText('100%')).toBeNull();
+  });
+
+  it('draws no empty list while every time has only a few', () => {
+    deep = { data: { bands: BANDS.map((b) => ({ ...b, answers: 2 })), total: 10, headline: null }, status: 'ready', retry: vi.fn() };
+    render(<TimeOfDay />);
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByText(/^Too few answers to say: early morning/)).toBeInTheDocument();
   });
 
   it('says so when board hours are the better time', () => {
