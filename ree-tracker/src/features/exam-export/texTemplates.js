@@ -5,12 +5,13 @@
 // standard packages: pdflatex on TeX Live 2020 or later, or Overleaf,
 // compiles the file as it is.
 //
-// The answer sheet is not laid out by TeX: every square, bubble, letter, box
-// and line of text is placed at absolute page millimetres from
+// The answer sheet is not laid out by TeX: every square, box, letter, panel
+// and line of text is placed at absolute sheet millimetres from
 // answerSheetGeometry (sheetLayout.js), the same geometry the print preview
-// draws and the scanner reads, in a TikZ overlay on an otherwise empty page.
+// draws and the scanner reads, in a TikZ overlay on an otherwise empty page. The
+// sheet lies on its side, so it is drawn a quarter turn round on the upright page.
 import { escapeText } from './latexEscape';
-import { OMR_SPEC, paperSize } from './sheetLayout';
+import { OMR_SPEC, SHEET_INK, boxStrokes, paperSize } from './sheetLayout';
 import { PRACTICE_LINE, letterOf } from './paperFormat';
 
 export { PRACTICE_LINE, chooseOptionLayout } from './paperFormat';
@@ -69,22 +70,24 @@ export function preamble({ paper, footer, shims = [], comments = [] }) {
     PESO,
     ...(shims.length ? ['% Macros the question bank uses that this file has no definition for', ...shims] : []),
     '\\newsavebox{\\fitbox}',
-    // A display formula: centred when it fits, scaled down when it is a little
+    // A display formula: centred (beside the words, in a solution) when it fits, scaled down when it is a little
     // too wide, and set as a breakable line (it can wrap after + and =) when
     // scaling would make it unreadable.
+    '\\newcommand{\\fitside}{c}',
     '\\newcommand{\\fitdisplay}[1]{\\par\\smallskip\\noindent\\sbox{\\fitbox}{$\\displaystyle #1$}%',
     '  \\ifdim\\wd\\fitbox>1.6\\linewidth{\\raggedright$\\displaystyle #1$\\par}%',
     '  \\else\\ifdim\\wd\\fitbox>\\linewidth\\resizebox{\\linewidth}{!}{\\usebox{\\fitbox}}%',
-    '  \\else\\makebox[\\linewidth][c]{\\usebox{\\fitbox}}\\fi\\fi\\par\\smallskip}',
+    '  \\else\\makebox[\\linewidth][\\fitside]{\\usebox{\\fitbox}}\\fi\\fi\\par\\smallskip}',
     // The figure box stays with its stem and options (no column break).
-    '\\newcommand{\\examfigure}{\\par\\nopagebreak[4]\\smallskip\\noindent\\fbox{\\parbox[c][2.6cm][c]{\\dimexpr\\linewidth-2\\fboxsep-2\\fboxrule\\relax}'
-      + '{\\centering\\footnotesize Figure not in the question bank.}}\\par\\nopagebreak[4]\\smallskip}',
+    '\\newcommand{\\examfigure}[1]{\\par\\nopagebreak[4]\\smallskip\\noindent\\fbox{\\parbox[c][2.6cm][c]{\\dimexpr\\linewidth-2\\fboxsep-2\\fboxrule\\relax}'
+      + '{\\centering\\footnotesize #1\\par}}\\par\\nopagebreak[4]\\smallskip}',
     '\\newcommand{\\examsection}[1]{\\par\\medskip\\noindent{\\large\\bfseries #1}\\par\\nopagebreak\\smallskip}',
     // An option: its letter in a fixed box, wrapped lines hang under the text.
     '\\newcommand{\\opt}[2]{\\hangindent=1.85em\\hangafter=1\\noindent\\makebox[1.85em][l]{(#1)}\\ignorespaces#2}',
-    // Sheet text at most #1 wide: scaled down, never wrapped, if it is wider.
-    '\\newsavebox{\\reefitbox}',
-    '\\newcommand{\\reefit}[2]{\\sbox{\\reefitbox}{#2}\\ifdim\\wd\\reefitbox>#1\\relax\\resizebox{#1}{!}{\\usebox{\\reefitbox}}\\else\\usebox{\\reefitbox}\\fi}',
+    '% A solution: its heading and its body',
+    ...SOLUTION_MACROS,
+    '% The answer sheet: its colours and its letter box',
+    ...SHEET_PREAMBLE,
     ...PART_MACROS,
     '\\pagestyle{fancy}\\fancyhf{}\\renewcommand{\\headrulewidth}{0pt}',
     `\\fancyfoot[L]{\\scriptsize\\color{black!60}${footer}}`,
@@ -138,7 +141,7 @@ export function applicantFields(fields = [['Name', 'Application no.'], ['Seat no
   ].join('\n');
 }
 
-export function instructionsBox(text = 'Choose the one best answer. Shade the circle of your answer on the answer sheet with a No. 2 pencil. Strictly no erasures.') {
+export function instructionsBox(text = 'Choose the one best answer to each question. Shade its box completely on the answer sheet with a No. 2 pencil. Two shaded boxes for one number are marked wrong.') {
   return [
     '\\par\\medskip\\noindent\\fbox{\\parbox{\\dimexpr\\linewidth-2\\fboxsep-2\\fboxrule\\relax}{\\small\\textbf{INSTRUCTIONS.} '
       + `${escapeText(text)}}}`,
@@ -195,39 +198,51 @@ export function qrModuleRuns(modules) {
 }
 
 const ANCHOR = { start: 'base west', middle: 'base', end: 'base east' };
-const fontOf = (pt, extra = '') => `\\fontsize{${pt}}{${Number((pt * 1.2).toFixed(2))}}\\selectfont${extra}`;
+const fontOf = (pt, extra = '') => `\\sffamily\\fontsize{${pt}}{${Number((pt * 1.2).toFixed(2))}}\\selectfont${extra}`;
+const inkName = (name) => `ree${name}`;
 
-// How wide a line of sheet text may run before it is scaled down: up to the
-// QR beside it, the ID strip below it, its own box, or the content margin.
-function textRoom(t, page, geo, margin) {
-  const { qr } = page;
-  if (t.box) return t.box.w - 2;
-  if (t.anchor === 'end') {
-    const strip = page.idCells.length ? page.idCells[page.idCells.length - 1] : null;
-    const besideStrip = strip && t.y >= strip.y - 1 && t.y <= strip.y + strip.size + 3;
-    return t.x - (besideStrip ? strip.x + strip.size + 3 : margin);
-  }
-  if (t.anchor === 'middle') return 2 * Math.min(t.x - margin, geo.w - margin - t.x);
-  const besideQr = t.y >= qr.y - 1 && t.y <= qr.y + qr.size + 3;
-  return (besideQr ? qr.x - 2 : geo.w - margin) - t.x;
+/** The sheet's colours, for the preamble. */
+export const SHEET_COLORS = Object.entries(SHEET_INK).map(([name, hex]) => `\\definecolor{${inkName(name)}}{HTML}{${hex.slice(1).toUpperCase()}}`);
+
+const pathOf = (s) => {
+  if (s.t === 'rect') return `(${mm(s.x)},${mm(s.y)}) rectangle (${mm(s.x + s.w)},${mm(s.y + s.h)})`;
+  if (s.t === 'poly') return `${s.pts.map(([x, y]) => `(${mm(x)},${mm(y)})`).join(' -- ')} -- cycle`;
+  return `(${mm(s.x1)},${mm(s.y1)}) -- (${mm(s.x2)},${mm(s.y2)})`;
+};
+
+function shapeTikz(s) {
+  const opts = [];
+  if (s.fill) opts.push(`fill=${inkName(s.fill)}`);
+  if (s.stroke) opts.push(`draw=${inkName(s.stroke)}`, `line width=${s.sw}bp`);
+  return `\\path[${opts.join(',')}] ${pathOf(s)};`;
 }
 
+/** Every box's brackets, relative to its centre: one macro, so a sheet of 500 stays small. */
+const BOX_MACRO = `\\newcommand{\\reebox}[4]{\\draw[#1,line width=.7bp] ${boxStrokes(OMR_SPEC.box)
+  .map(([x1, y1, x2, y2]) => `($(#2)+(${mm(x1)},${mm(y1)})$) -- ($(#2)+(${mm(x2)},${mm(y2)})$)`).join(' ')};`
+  + `\\node[inner sep=0pt,text=#4,font=${fontOf(6)}] at (#2) {#3};}`;
+export const SHEET_PREAMBLE = ['\\usetikzlibrary{calc}', ...SHEET_COLORS, BOX_MACRO];
+
+const boxTikz = (b, ctx) => (b.pale
+  ? `\\reebox{reepale}{${mm(b.cx)},${mm(b.cy)}}{${escapeText(b.letter, ctx)}}{reepale}`
+  : `\\reebox{reeink}{${mm(b.cx)},${mm(b.cy)}}{${escapeText(b.letter, ctx)}}{reesoft}`);
+
 /**
- * One answer-sheet page as a TikZ overlay at absolute page mm (x right, y
- * down from the top-left corner), drawn from the geometry and nothing else:
- * corner squares, QR, header and footer text, the name and date boxes, item
- * numbers, bubbles with their letters, and the ID strip. The page has no
- * header or footer of its own (\thispagestyle{empty}).
+ * One answer-sheet page as a TikZ overlay at absolute sheet mm, drawn from the
+ * geometry and nothing else. x runs down the upright page and y from its right edge
+ * leftwards, so the sheet's top lies along the page's right side; every node turns
+ * with it. The page has no header or footer of its own (\thispagestyle{empty}).
  * @param {object} page  one of answerSheetGeometry(...).pages
- * @param {object} geo   the geometry (for w, h)
- * @param {{ modules?: object|null, ctx?: object, margin?: number }} [opts]
+ * @param {{ modules?: object|null, ctx?: object }} [opts]
  *   modules: the QR matrix for this page's payload; without one the payload prints as text
  */
-export function answerSheetPage(page, geo, { modules = null, ctx, margin = OMR_SPEC.content } = {}) {
+export function answerSheetPage(page, { modules = null, ctx } = {}) {
   const lines = [
-    `% Answer sheet, page ${page.index + 1} of ${page.count}: page mm from the top-left corner`,
+    `% Answer sheet, page ${page.index + 1} of ${page.count}: sheet mm from its top-left corner, a quarter turn round`,
     '\\thispagestyle{empty}%',
-    '\\noindent\\begin{tikzpicture}[remember picture,overlay,x=1mm,y=-1mm,shift={(current page.north west)}]',
+    '\\noindent\\begin{tikzpicture}[remember picture,overlay,x={(0mm,-1mm)},y={(-1mm,0mm)},shift={(current page.north east)},every node/.style={rotate=-90}]',
+    '% panels, rules and frames',
+    ...page.shapes.map(shapeTikz),
     '% corner squares',
   ];
   const half = page.fiducialSize / 2;
@@ -246,36 +261,27 @@ export function answerSheetPage(page, geo, { modules = null, ctx, margin = OMR_S
   } else {
     const text = String(qr.payload).split(':').map((s) => escapeText(s, ctx)).join(':\\allowbreak{}');
     lines.push(`\\draw[line width=.4pt] (${mm(qr.x)},${mm(qr.y)}) rectangle (${mm(qr.x + qr.size)},${mm(qr.y + qr.size)});`);
-    lines.push(`\\node[align=center,text width=${mm(qr.size - 2)}mm,inner sep=0pt,font=${fontOf(5, '\\ttfamily')}] at (${mm(qr.x + qr.size / 2)},${mm(qr.y + qr.size / 2)}) {${text}};`);
+    lines.push(`\\node[align=center,text width=${mm(qr.size - 2)}mm,inner sep=0pt,font=\\fontsize{5}{6}\\selectfont\\ttfamily] at (${mm(qr.x + qr.size / 2)},${mm(qr.y + qr.size / 2)}) {${text}};`);
   }
 
-  lines.push('% header and footer');
+  lines.push('% words');
   for (const t of page.text) {
-    if (t.box) lines.push(`\\draw[line width=.6pt] (${mm(t.box.x)},${mm(t.box.y)}) rectangle (${mm(t.box.x + t.box.w)},${mm(t.box.y + t.box.h)});`);
-    if (!t.str) continue;
     const style = `${t.weight === 'bold' ? '\\bfseries' : ''}${t.italic ? '\\itshape' : ''}`;
-    const room = Math.max(5, textRoom(t, page, geo, margin));
-    lines.push(`\\node[anchor=${ANCHOR[t.anchor] || ANCHOR.start},inner sep=0pt,font=${fontOf(t.size, style)}] at (${mm(t.x)},${mm(t.y)}) {\\reefit{${mm(room)}mm}{${escapeText(t.str, ctx)}}};`);
+    // A line that starts with spaces hangs under the one above it.
+    const indent = /^ */.exec(t.str)[0].length;
+    const text = `${indent ? `\\hspace*{${Number((indent * 0.278 * t.size).toFixed(2))}bp}` : ''}${escapeText(t.str.trim(), ctx)}`;
+    lines.push(`\\node[anchor=${ANCHOR[t.alone ? 'middle' : t.anchor] || ANCHOR.start},inner sep=0pt,text=${inkName(t.color)},font=${fontOf(t.size, style)}] at (${mm(t.alone ?? t.x)},${mm(t.y)}) {${text}};`);
   }
 
-  lines.push('% name and date boxes');
-  for (const box of [page.nameBox, page.dateBox].filter(Boolean)) {
-    lines.push(`\\draw[line width=.5pt] (${mm(box.x)},${mm(box.y)}) rectangle (${mm(box.x + box.w)},${mm(box.y + box.h)});`);
-    lines.push(`\\node[anchor=north west,inner sep=0pt,text=black!70,font=${fontOf(6)}] at (${mm(box.x + 1.2)},${mm(box.y + 1)}) {${escapeText(box.label, ctx)}};`);
-  }
-
-  lines.push('% item numbers');
+  lines.push('% numbers');
   for (const l of page.labels) {
-    lines.push(`\\node[anchor=east,inner sep=0pt,font=${fontOf(8, '\\bfseries')}] at (${mm(l.x)},${mm(l.y)}) {${l.n}};`);
+    lines.push(`\\node[anchor=east,inner sep=0pt,text=${l.pale ? 'reepale' : 'reeink'},font=${fontOf(8, '\\bfseries')}] at (${mm(l.x)},${mm(l.y)}) {${l.n}};`);
   }
 
-  lines.push('% bubbles and their letters');
-  for (const b of page.bubbles) {
-    lines.push(`\\draw[line width=.3pt] (${mm(b.cx)},${mm(b.cy)}) circle[radius=${mm(b.r)}];`);
-    lines.push(`\\node[inner sep=0pt,text=black!45,font=${fontOf(5)}] at (${mm(b.cx)},${mm(b.cy)}) {${b.letter}};`);
-  }
+  lines.push('% boxes and their letters');
+  for (const b of [...page.boxes, ...page.bubbles]) lines.push(boxTikz(b, ctx));
 
-  lines.push('% ID strip');
+  lines.push('% code strip');
   for (const c of page.idCells) {
     if (c.filled) lines.push(`\\fill (${mm(c.x)},${mm(c.y)}) rectangle (${mm(c.x + c.size)},${mm(c.y + c.size)});`);
   }
@@ -284,47 +290,62 @@ export function answerSheetPage(page, geo, { modules = null, ctx, margin = OMR_S
 }
 
 /**
- * The answer key: 5 column pairs ("12. B"), column-major, in blocks of at
- * most `maxRows` rows. An unmatched answer prints "--" with a star.
+ * The answer key in blocks of ten, five across, as the answer sheet has them; an item
+ * whose stored answer matches no option prints "--*" (keyed in the note below the table).
  */
-export function keyTable(items, { cols = 5, maxRows = 40 } = {}) {
-  const blocks = [];
-  for (let start = 0; start < items.length; start += cols * maxRows) {
-    const chunk = items.slice(start, start + cols * maxRows);
-    const rows = Math.ceil(chunk.length / cols);
-    const spec = Array.from({ length: cols }, (_, c) => `r@{\\hspace{1.5mm}}l${c < cols - 1 ? '@{\\hspace{11mm}}' : ''}`).join('');
-    const lines = [`\\begin{tabular}{@{}${spec}@{}}`];
-    for (let r = 0; r < rows; r += 1) {
-      const cells = [];
-      for (let c = 0; c < cols; c += 1) {
-        const it = chunk[c * rows + r];
-        if (!it) { cells.push(' & '); continue; }
-        cells.push(it.answerIndex >= 0
-          ? `${it.n}. & \\textbf{${it.answerLetter}}`
-          : `${it.n}. & \\textbf{--}\\textsuperscript{*}`);
-      }
-      lines.push(`${cells.join(' & ')} \\\\`);
-    }
-    lines.push('\\end{tabular}');
-    blocks.push(`{\\renewcommand{\\arraystretch}{1.3}\\noindent${lines.join('\n')}\\par}`);
-  }
-  return blocks.join('\n\\medskip\n');
+export function keyTable(items) {
+  const tens = Array.from({ length: Math.ceil(items.length / 10) }, (_, i) => items.slice(i * 10, (i + 1) * 10));
+  const blocks = tens.map((ten) => [
+    '\\begin{tabular}[t]{|@{}>{\\raggedleft\\arraybackslash}p{12mm}@{\\hspace{3mm}}p{12mm}@{}|}\\hline',
+    '\\rule{0pt}{2.7ex}%',
+    ...ten.map((it) => (it.answerIndex >= 0
+      ? `${it.n}. & \\textbf{${it.answerLetter}} \\\\`
+      : `${it.n}. & \\textbf{--}\\textsuperscript{*} \\\\`)),
+    '\\hline\\end{tabular}',
+  ].join('\n'));
+  const bands = Array.from({ length: Math.ceil(blocks.length / 5) }, (_, i) => blocks.slice(i * 5, (i + 1) * 5));
+  return bands.map((band) => `\\noindent ${band.join('\\hspace{8mm}%\n')}\\par`).join('\n\\medskip\n');
 }
 
+/** What the worked solutions are set with, for the preamble. */
+export const SOLUTION_MACROS = [
+  // number, answer letter, the option, what it is about; the rule and the heading stay with what follows
+  '\\newcommand{\\solhead}[4]{\\par\\addvspace{7pt}\\noindent\\rule{\\linewidth}{.4pt}\\par\\nopagebreak\\noindent\\makebox[1.9em][l]{\\normalsize\\bfseries #1}%',
+  '  \\parbox[t]{\\dimexpr\\linewidth-1.9em\\relax}{\\raggedright\\setlength{\\fboxsep}{1.5pt}#2#3\\\\[2pt]{\\scriptsize\\color{black!70}#4}}\\par\\nopagebreak}',
+  '\\newcommand{\\solletter}[1]{\\fbox{\\makebox[.9em]{\\strut\\bfseries #1}}~~}',
+  // No page break between a heading and its body (a list allows one there).
+  '\\newenvironment{solbody}{\\csname @beginparpenalty\\endcsname=10000\\begin{list}{}{\\setlength{\\leftmargin}{1.9em}\\setlength{\\topsep}{2pt}\\setlength{\\partopsep}{0pt}'
+    + '\\setlength{\\itemsep}{0pt}\\setlength{\\parsep}{2pt}\\setlength{\\listparindent}{0pt}}\\item\\relax\\raggedright}{\\end{list}}',
+];
+
 /**
- * One worked solution: number, subject and topic, the answer letter and its
- * option, then the explanation (already LaTeX) or a note that none is stored.
+ * One worked solution: its number, the answer in full, what it is about, then its parts
+ * ({ label, n, latex }: a labelled part, or a numbered step), or a note that none is stored.
  */
-export function solutionBlock(item, { subjectLabel, optionLatex, explanationLatex, answerLatex }) {
+export function solutionBlock(item, { subjectLabel, optionLatex, answerLatex, parts }) {
   const topic = [subjectLabel, item.subtopic].filter(Boolean).map((s) => escapeText(s)).join(' -- ');
-  const answer = item.answerIndex >= 0 ? `\\textbf{${item.answerLetter}}` : '\\textbf{--}';
-  const lines = [
-    `\\par\\medskip\\noindent\\textbf{${item.n}.}~\\textsc{${topic}}\\hfill Answer: ${answer}\\par\\nopagebreak`,
-  ];
-  if (item.answerIndex >= 0) lines.push(`\\noindent\\textit{(${item.answerLetter})}~${optionLatex}\\par`);
-  else lines.push(`\\noindent\\emph{The stored answer matches none of the options:} ${answerLatex}\\par`);
-  lines.push(explanationLatex && explanationLatex.trim()
-    ? explanationLatex
-    : '\\emph{No worked solution is stored for this item yet.}');
+  const head = item.answerIndex >= 0
+    ? `{\\solletter{${item.answerLetter}}}{\\textbf{${optionLatex}}}`
+    : `{\\emph{The stored answer matches none of the options:} }{${answerLatex}}`;
+  const lines = [`\\solhead{${item.n}}${head}{${topic}}`, '\\begin{solbody}'];
+  let open = false;
+  const close = () => {
+    if (open) lines.push('\\end{enumerate}');
+    open = false;
+  };
+  for (const part of parts) {
+    if (part.n) {
+      if (!open) lines.push(`\\begin{enumerate}[label=\\textbf{\\arabic*},leftmargin=1.3em,labelsep=.5em,start=${part.n},nosep]`);
+      open = true;
+      lines.push(`\\item ${part.latex}`);
+      continue;
+    }
+    close();
+    const label = part.label ? `\\textbf{${part.label}.} ` : '';
+    lines.push(part.label === 'Why the others are wrong' ? `{\\footnotesize ${label}${part.latex}\\par}` : `${label}${part.latex}\\par`);
+  }
+  close();
+  if (!parts.length) lines.push('\\emph{No worked solution is stored for this item yet.}');
+  lines.push('\\end{solbody}');
   return lines.join('\n');
 }

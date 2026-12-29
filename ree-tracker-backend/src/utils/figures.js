@@ -90,4 +90,22 @@ function placeFigures(pack) {
     return { pack: { ...pack, questions }, files: [...files.values()], linked, problems, warnings };
 }
 
-module.exports = { MAX_FIGURE_BYTES, imageInfo, readFigure, placeFigures };
+/**
+ * Pure: a corrected question with each picture typed into it (a data: address, as
+ * the review screen shows it) kept as one of ours. `files` are the pictures to
+ * save; `bad` when one can't be read or has no description.
+ */
+function placeTypedFigures(item) {
+    const files = [];
+    let bad = false;
+    const fix = (text) => (typeof text === 'string' && text.includes('](data:') ? text.replace(MD_IMAGE, (whole, alt, src) => {
+        if (!src.startsWith('data:')) return whole;
+        const figure = readFigure(src);
+        if (figure.error || !cleanAlt(alt)) { bad = true; return whole; }
+        files.push(figure);
+        return figureMarkdown(alt, figure.path);
+    }) : text);
+    return { item: { ...item, text: fix(item.text), options: item.options.map(fix), answer: fix(item.answer), fixedExplanation: fix(item.fixedExplanation) }, files, bad };
+}
+
+module.exports = { MAX_FIGURE_BYTES, imageInfo, readFigure, placeFigures, placeTypedFigures };

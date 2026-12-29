@@ -3,9 +3,13 @@
 // Reading a bubble: the darkness of its centre against the paper just
 // outside it, sampled through H (page mm -> image px). Positions come from
 // the sheet geometry, nudged per group of rows by `refineOffsets`, which
-// finds the printed rings when a curled sheet has moved them off the plane
+// finds the printed boxes when a curled sheet has moved them off the plane
 // the corner squares define.
+//
+// A box is 3 x 4 mm; what is sampled is a disc of 0.55 r inside it and the paper from
+// 1.35 r out, which falls between a box and its neighbours (r = 1.85 mm).
 
+import { boxStrokes, OMR_SPEC } from '../exam-export/sheetLayout';
 import { localJacobian } from './homography';
 
 /** Bilinear grey value at (x, y); pixel centres on integers, clamped at the edges. */
@@ -42,23 +46,38 @@ export const SAMPLING = Object.freeze({
   whitePercentile: 0.85, // fallback white when the plane can't be fitted
   inkBelow: 0.65, // annulus samples under this share of the fitted paper are ink (0.65-0.9 all keep
   // overflowing neighbours out; 0.65 flags the fewest rows along a hard shadow edge)
-  ringBand: 0.15, // mm either side of the printed ring
-  background: 1.5, // x r, for the ring contrast
+  strokeBand: 0.15, // mm either side of a box's printed strokes
+  outside: 0.8, // mm out from a box, half way to the next one: the paper its strokes are held against
   searchMm: 1.2,
+  firstSearchMm: 2.4, // the first group has no neighbour to start from, and sits where a curl moves most
   stepMm: 0.3,
   fineStepMm: 0.1,
-  rowsPerGroup: 8,
+  rowsPerGroup: 10, // half a block, as printed
   maxOffsetMm: 2.6,
-  // A group whose best ring contrast is under this (grey levels) shows no
-  // rings (heavy blur, a smudge): keep the predicted offset.
-  minRingContrast: 2,
+  // A group whose best contrast is under this (grey levels) shows no boxes
+  // (heavy blur, a smudge): keep the predicted offset.
+  minContrast: 2,
 });
 
 // 37 points on the unit disc (1 + 6 + 12 + 18 on rings 0, 1/3, 2/3, 1) and
 // 24 on the annulus (12 + 12, staggered).
 const INNER = rings([[0, 1, 0], [1 / 3, 6, 0], [2 / 3, 12, Math.PI / 12], [1, 18, 0]]);
 const OUTER = rings([[1.4, 12, 0], [1.65, 12, Math.PI / 12]]);
-const ANGLES12 = rings([[1, 12, 0]]);
+
+// Points along a box's printed strokes, and on the paper just outside it, in mm from its centre.
+const STROKE_POINTS = boxStrokes(OMR_SPEC.box).flatMap(([x1, y1, x2, y2]) => {
+  const across = y1 === y2;
+  const n = across ? 5 : 2;
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.5) / n;
+    return { x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t, nx: across ? 0 : 1, ny: across ? 1 : 0 };
+  });
+});
+const OUTSIDE_POINTS = (() => {
+  const x = OMR_SPEC.box.w / 2 + SAMPLING.outside;
+  const y = OMR_SPEC.box.h / 2 + SAMPLING.outside;
+  return [-1, 0, 1].flatMap((t) => [[t, -y], [t, y], [-x, t], [x, t]]);
+})();
 
 // Least-squares plane v = a + b x + c y through the points with keep[i].
 function fitPlane(xs, ys, vs, keep) {
@@ -134,7 +153,7 @@ export function bubbleFill(gray, w, h, H, cx, cy, r) {
   return { fill: 1 - ratio / INNER.length, white: Math.max(1, plane.a), mean: sum / INNER.length };
 }
 
-/** Column, row and group (8 rows of one column) of item n on a geometry page. */
+/** Column, row and group (ten rows of one column) of item n on a geometry page. */
 export function cellOf(page, n) {
   const k0 = n - page.from;
   const rows = Math.max(1, page.rows);
@@ -144,9 +163,9 @@ export function cellOf(page, n) {
 }
 
 /**
- * Per group of 8 rows in a column, the (dx, dy) in page mm that best lines the
- * geometry's bubbles up with the printed rings: the mean, over the group's
- * bubbles, of (paper at 1.5 r) - (the ring band r +- 0.15 mm). Searched over
+ * Per group of ten rows in a column, the (dx, dy) in page mm that best lines the
+ * geometry's boxes up with the printed ones: the mean, over the group's
+ * boxes, of (paper just outside) - (the strokes, +- 0.15 mm). Searched over
  * +-1.2 mm in 0.3 mm steps, then +-0.2 mm in 0.1 mm steps around the best.
  *
  * The search is centred on a prediction, not on zero: the group above in the
@@ -164,46 +183,41 @@ export function refineOffsets(gray, w, h, H, page) {
     if (!groups.has(group)) groups.set(group, { col, band: Math.floor(row / SAMPLING.rowsPerGroup), bubbles: [] });
     groups.get(group).bubbles.push(b);
   }
-  // Per bubble: the local linear map, and every sample's offset in px.
-  const band = SAMPLING.ringBand;
+  // Per box: the local linear map, and every sample's offset in px.
+  const band = SAMPLING.strokeBand;
   const prepared = new Map();
   for (const [key, g] of groups) {
     prepared.set(key, g.bubbles.map((b) => {
       const J = localJacobian(H, b.cx, b.cy);
-      const ring = [];
-      for (const [ux, uy] of ANGLES12) {
-        for (const rr of [b.r - band, b.r, b.r + band]) {
-          ring.push(J.a * ux * rr + J.b * uy * rr, J.c * ux * rr + J.d * uy * rr);
-        }
-      }
-      const bg = [];
-      for (const [ux, uy] of ANGLES12) {
-        const rr = b.r * SAMPLING.background;
-        bg.push(J.a * ux * rr + J.b * uy * rr, J.c * ux * rr + J.d * uy * rr);
-      }
-      return { J, ring, bg };
+      const at = (list, x, y) => list.push(J.a * x + J.b * y, J.c * x + J.d * y);
+      const strokes = [];
+      for (const p of STROKE_POINTS) for (const e of [-band, 0, band]) at(strokes, p.x + p.nx * e, p.y + p.ny * e);
+      const paper = [];
+      for (const [x, y] of OUTSIDE_POINTS) at(paper, x, y);
+      return { J, strokes, paper };
     }));
   }
   const score = (list, dx, dy) => {
     let total = 0;
-    for (const { J, ring, bg } of list) {
+    for (const { J, strokes, paper } of list) {
       const x0 = J.x + J.a * dx + J.b * dy;
       const y0 = J.y + J.c * dx + J.d * dy;
-      let rs = 0;
-      for (let i = 0; i < ring.length; i += 2) rs += sampleBilinear(gray, w, h, x0 + ring[i], y0 + ring[i + 1]);
-      let bs = 0;
-      for (let i = 0; i < bg.length; i += 2) bs += sampleBilinear(gray, w, h, x0 + bg[i], y0 + bg[i + 1]);
-      total += bs / (bg.length / 2) - rs / (ring.length / 2);
+      let ink = 0;
+      for (let i = 0; i < strokes.length; i += 2) ink += sampleBilinear(gray, w, h, x0 + strokes[i], y0 + strokes[i + 1]);
+      let white = 0;
+      for (let i = 0; i < paper.length; i += 2) white += sampleBilinear(gray, w, h, x0 + paper[i], y0 + paper[i + 1]);
+      total += white / (paper.length / 2) - ink / (strokes.length / 2);
     }
     return total / list.length;
   };
   const out = new Map();
   const ordered = [...groups.entries()].sort((a, b) => a[1].col - b[1].col || a[1].band - b[1].band);
-  const { searchMm, stepMm, fineStepMm, maxOffsetMm, minRingContrast } = SAMPLING;
-  const steps = Math.round(searchMm / stepMm);
+  const { searchMm, firstSearchMm, stepMm, fineStepMm, maxOffsetMm, minContrast } = SAMPLING;
   const clampMm = (v) => Math.max(-maxOffsetMm, Math.min(maxOffsetMm, v));
   for (const [key, g] of ordered) {
-    const pred = out.get(`${g.col}:${g.band - 1}`) || out.get(`${g.col - 1}:0`) || { dx: 0, dy: 0 };
+    const near = out.get(`${g.col}:${g.band - 1}`) || out.get(`${g.col - 1}:0`);
+    const pred = near || { dx: 0, dy: 0 };
+    const steps = Math.round((near ? searchMm : firstSearchMm) / stepMm);
     const list = prepared.get(key);
     let best = { dx: pred.dx, dy: pred.dy, s: -Infinity };
     for (let i = -steps; i <= steps; i += 1) {
@@ -224,7 +238,7 @@ export function refineOffsets(gray, w, h, H, page) {
         if (s > best.s) best = { dx, dy, s };
       }
     }
-    if (best.s < minRingContrast) best = { dx: pred.dx, dy: pred.dy, s: best.s };
+    if (best.s < minContrast) best = { dx: pred.dx, dy: pred.dy, s: best.s };
     out.set(key, { dx: best.dx, dy: best.dy, contrast: best.s });
   }
   return out;

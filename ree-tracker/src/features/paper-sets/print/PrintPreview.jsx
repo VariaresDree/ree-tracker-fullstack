@@ -22,7 +22,7 @@ import { sheetGeometryFor } from '../paperText';
 import { DOCUMENT_KEYS, PAPERS, isUnusedSet } from '../printedSetModel';
 import { createPrintedSetFromConfig, deletePrintedSet } from '../printedSetsApi';
 import { usePrintedSet } from '../usePrintedSet';
-import { packColumns, mmToPx, pageBox } from './paginate';
+import { packColumns, packKey, mmToPx, pageBox } from './paginate';
 import { useMeasuredPages } from './useMeasuredPages';
 import { Masthead, QuestionPaperPages } from './QuestionPaper';
 import { AnswerKeyPages } from './AnswerKey';
@@ -139,6 +139,7 @@ function Preview({ ps, onBack }) {
   const [message, setMessage] = useState('');
   const [hideNotice, setHideNotice] = useState(false);
   const scale = useSheetScale(size.w);
+  const turnedScale = useSheetScale(size.h); // the answer sheet, long edge across
   usePageSizeRule(size);
 
   // The blocks: once for the sheets (items are edit buttons in edit mode),
@@ -156,7 +157,10 @@ function Preview({ ps, onBack }) {
     groups.push({ id: 'mast', widthMm: box.contentW, blocks: [{ key: MASTHEAD_KEY, node: <Masthead draw={draw} /> }] });
     groups.push({ id: 'items', widthMm: box.colW, blocks: plainPaperBlocks });
   }
-  if (docs.key) groups.push({ id: 'key', widthMm: box.contentW, blocks: keyBlocks });
+  if (docs.key) {
+    groups.push({ id: 'key', widthMm: box.contentW, blocks: keyBlocks.top });
+    groups.push({ id: 'solutions', widthMm: box.colW, blocks: keyBlocks.solutions });
+  }
   const version = [prefs.paper, docs.paper, docs.key, prefs.solutions, draw.keyVersion, JSON.stringify(set.edits || {})].join('|');
   const { heights, current, layer } = useMeasuredPages(groups, version);
 
@@ -176,14 +180,15 @@ function Preview({ ps, onBack }) {
 
   const keyLayout = useMemo(() => {
     if (!heights || !docs.key) return null;
-    const { pages, oversize } = packColumns(
-      keyBlocks.map((b) => ({ key: b.key, h: heights[b.key] || 0, keepWithNext: b.keepWithNext })),
-      { firstColH: mmToPx(box.contentH), colH: mmToPx(box.contentH), cols: 1, gap: mmToPx(KEY_GAP_MM) },
+    const sized = (b) => ({ key: b.key, h: heights[b.key] || 0, gap: b.gapMm == null ? undefined : mmToPx(b.gapMm) });
+    const { pages, oversize } = packKey(
+      { top: keyBlocks.top.map(sized), solutions: keyBlocks.solutions.map(sized) },
+      { colH: mmToPx(box.contentH), gap: mmToPx(KEY_GAP_MM), minH: mmToPx(40) },
     );
-    return { pages, oversize, heights };
+    return { pages, oversize, heights, gaps: Object.fromEntries(keyBlocks.solutions.map((b) => [b.key, b.gapMm])) };
   }, [heights, docs.key, keyBlocks, box.contentH]);
 
-  const nodes = useMemo(() => new Map([...paperBlocks, ...keyBlocks].map((b) => [b.key, b.node])), [paperBlocks, keyBlocks]);
+  const nodes = useMemo(() => new Map([...paperBlocks, ...keyBlocks.top, ...keyBlocks.solutions].map((b) => [b.key, b.node])), [paperBlocks, keyBlocks]);
   const render = useCallback((key) => nodes.get(key) ?? null, [nodes]);
 
   // The one geometry the LaTeX sheet and the scanner use too, text included.
@@ -366,7 +371,7 @@ function Preview({ ps, onBack }) {
         {docs.paper && paperLayout && (
           <QuestionPaperPages draw={draw} layout={paperLayout} size={size} scale={scale} footerLeft={footerLeft} render={render} />
         )}
-        {docs.sheet && <AnswerSheetPages geometry={geometry} scale={scale} modules={qr.modules} />}
+        {docs.sheet && <AnswerSheetPages geometry={geometry} scale={turnedScale} modules={qr.modules} />}
         {docs.key && keyLayout && (
           <AnswerKeyPages layout={keyLayout} size={size} scale={scale} footerLeft={footerLeft} render={render} />
         )}

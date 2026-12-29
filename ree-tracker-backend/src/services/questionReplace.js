@@ -18,6 +18,8 @@ const { buildVersionSnapshot } = require('./reviewService');
 const { HISTORY_SELECT, writePlan } = require('./masteryRollups');
 const { planRollupMerge } = require('./topicRelabel');
 const { TX_OPTS } = require('../utils/txOpts');
+const { placeTypedFigures } = require('../utils/figures');
+const { saveFigures } = require('./figures');
 const { getSubjectFilter } = require('../utils/subject');
 const dashboardCache = require('./dashboardCache');
 const readinessCache = require('./readinessCache');
@@ -81,7 +83,8 @@ function refusalFor(row, item, plan, open) {
     // One that isn't there (rejected in review) isn't asked for.
     if (String(row.fixedExplanation ?? '').trim() && !String(item.fixedExplanation ?? '').trim()) return 'missing-explanation';
     if ([item.text, ...item.options, item.fixedExplanation].some(hasUnbalancedMath)) return 'unbalanced-math';
-    if (picturesIn(row).some((src) => !picturesIn(item).includes(src))) return 'missing-picture';
+    // An AI's reply that lost a picture is refused; Undo puts back a version that never had it.
+    if (!item.undo && picturesIn(row).some((src) => !picturesIn(item).includes(src))) return 'missing-picture';
     return null;
 }
 
@@ -131,17 +134,20 @@ async function replaceQuestions(items, editor) {
     const skipped = [];
     const changed = [];
     const unchanged = [];
-    for (const item of items) {
+    const figures = [];
+    for (const typed of items) {
+        const { item, files, bad } = placeTypedFigures(typed);
         const row = byId.get(item.id);
         const plan = row ? replacePlan(row, item) : null;
-        const reason = refusalFor(row, item, plan, open);
+        const reason = refusalFor(row, item, plan, open) || (bad ? 'bad-picture' : null);
         if (reason) skipped.push({ id: item.id, reason });
         else if (plan.unchanged) unchanged.push(row);
-        else changed.push({ row, item, plan });
+        else { changed.push({ row, item, plan }); figures.push(...files); }
     }
 
     const now = new Date();
     const ops = [];
+    if (figures.length) ops.push(saveFigures(figures));
     if (changed.length) {
         ops.push(prisma.questionVersion.createMany({
             data: changed.map(({ row }) => ({ questionId: row.id, action: EXTERNAL_FIX, editor, snapshot: buildVersionSnapshot(row) })),

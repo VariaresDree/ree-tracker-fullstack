@@ -1,8 +1,8 @@
 // Reading a worked explanation: the one format the AI prompts ask for, and the
 // structure older rows carry only in words ("Given: ... Solution: 1) ... 2) ...",
 // all on one line). This runs when an explanation is shown, so the whole bank
-// reads better with no data change. It only moves line breaks and marks labels;
-// it never changes a word, and never looks inside math.
+// reads better with no data change. It only moves line breaks, marks labels and drops
+// a stray note above them; it never changes a word, and never looks inside math.
 
 'use strict';
 
@@ -17,6 +17,9 @@ const MATH = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g;
 const STEP = /(^|\s)(\d{1,2})[.)](?!\s*\n\s*\n)\s+(?=\S)/g;
 const LIST_LINE = /^\s*(?:\d+[.)]|[-*+])\s|^\s+\S/;
 const TABLE_LINE = /^\s*\|/;
+// "Calculation:", "**Conceptual:**" or "- Conceptual:" on its own before the first label: a note on the kind of
+// question, left in by the prompt that wrote it. In a bullet, it indents everything under it.
+const KIND_LINE = /^\s*(?:[-*]\s+)?(?:\*\*)?(?:Calculation|Computation|Conceptual|Concept|Theory|Setting)[^\n:*]{0,40}:(?:\*\*)?\s*(?=\*\*[A-Z])/;
 
 /** Runs of 1, 2, 3… in order; anything else is a decimal or a value, not a step. */
 function stepsToMark(text) {
@@ -48,7 +51,13 @@ function spaceLines(text) {
 function structureExplanation(text) {
     if (typeof text !== 'string' || !text.trim()) return text;
     const math = [];
-    let out = text.replace(MATH, (span) => `${math.push(span) - 1}`);
+    let body = text;
+    if (KIND_LINE.test(text)) {
+        body = text.replace(KIND_LINE, '');
+        if (/^\s*[-*]\s/.test(text)) body = body.replace(/^ {2}(?=\S| )/gm, '');
+    }
+    let out = body.replace(MATH, (span) => `${math.push(span) - 1}`);
+    out = out.replace(/\\+[ \t]*$/gm, ''); // a line break typed as a backslash, which prints as one
     out = out.replace(LABEL_IN_TEXT, (_, before, label) => `${before}\n\n**${label}:** `);
     for (const match of stepsToMark(out).reverse()) {
         const end = match.index + match[0].length;

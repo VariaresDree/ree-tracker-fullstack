@@ -4,11 +4,14 @@
 // app's theme. On a narrow screen it is scaled down to fit (a transform, so
 // its layout, and so its pagination, stay exactly the printed one); printing
 // drops the scale. Every sheet carries its own footer, numbered per document.
+// `turned`: a sheet read on its side (the answer sheet). It shows upright here, and
+// prints a quarter turn round on the same upright page as the rest: browsers
+// don't agree on pages of two shapes in one print.
 import { useLayoutEffect, useRef } from 'react';
 import { mmToPx } from './paginate';
 import { fitDisplays } from './useMeasuredPages';
 
-export function PaperSheet({ size, scale = 1, label, footer, children, fit = true }) {
+export function PaperSheet({ size, scale = 1, label, footer, children, fit = true, turned = false }) {
   const ref = useRef(null);
   // The display formulas that are too wide for their column, shrunk as in
   // the measuring pass (the same widths, so the same result).
@@ -17,8 +20,8 @@ export function PaperSheet({ size, scale = 1, label, footer, children, fit = tru
   });
   return (
     <div
-      className="ree-sheet-frame"
-      style={{ width: `${mmToPx(size.w) * scale}px`, height: `${mmToPx(size.h) * scale}px` }}
+      className={turned ? 'ree-sheet-frame ree-sheet-turned' : 'ree-sheet-frame'}
+      style={{ width: `${mmToPx(size.w) * scale}px`, height: `${mmToPx(size.h) * scale}px`, ...(turned ? { '--page-w': `${size.h}mm`, '--page-h': `${size.w}mm` } : {}) }}
       role="group"
       aria-label={label}
     >
@@ -39,16 +42,20 @@ export function PaperSheet({ size, scale = 1, label, footer, children, fit = tru
   );
 }
 
-/** A column of blocks; a block too tall for it is scaled down to fit. */
-export function SheetColumn({ keys, oversize, heights, render, gapMm = 0 }) {
+/**
+ * A column of blocks; a block too tall for it is scaled down to fit. `gapMm` is the space
+ * between them, or `gaps[key]` the space above each (none above the first).
+ */
+export function SheetColumn({ keys, oversize, heights, render, gapMm = 0, gaps }) {
   return (
     <div className="ree-col" style={{ gap: `${gapMm}mm` }}>
-      {keys.map((key) => {
+      {keys.map((key, i) => {
         const scale = oversize?.[key];
-        if (!scale) return <div key={key} className="ree-block">{render(key)}</div>;
+        const marginTop = gaps && i > 0 ? `${gaps[key]}mm` : undefined;
+        if (!scale) return <div key={key} className="ree-block" style={{ marginTop }}>{render(key)}</div>;
         const h = heights?.[key] || 0;
         return (
-          <div key={key} className="ree-block ree-block-scaled" style={{ height: `${h * scale}px` }}>
+          <div key={key} className="ree-block ree-block-scaled" style={{ height: `${h * scale}px`, marginTop }}>
             <div style={{ transform: `scale(${scale})` }}>{render(key)}</div>
           </div>
         );

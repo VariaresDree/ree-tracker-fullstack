@@ -7,8 +7,8 @@
 // \documentclass, no undefined reference, each part's page count, and the
 // answer sheet's page count against answerSheetGeometry. With pdftoppm on
 // PATH it also rasterises every sheet page and measures it: the four
-// corner squares sit where fiducialCentres says, and the printed rings sit on
-// the geometry's bubbles. Dev only: TeX is not a dependency of the repo.
+// corner squares sit where fiducialCentres says, and the printed brackets sit on
+// the geometry's boxes. (The sheet is printed a quarter turn round: it is turned back first.) Dev only: TeX is not a dependency of the repo.
 //
 //   npm run check:tex                      (skipped without pdflatex on PATH)
 //   TEX_OUT=/some/dir npm run check:tex    keep the .tex/.pdf files there
@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildExamTexDocument } from './buildExamTex';
-import { fiducialCentres } from './sheetLayout';
+import { OMR_SPEC, fiducialCentres } from './sheetLayout';
 import { CONFIGS, allTrickyDraw, fixtureDraw } from './__fixtures__/fixtureDraws';
 import { countOf } from './__fixtures__/texAssert';
 
@@ -90,16 +90,29 @@ function blobNear(img, ppm, cx, cy, half) {
   return { x: n ? sx / n / ppm : NaN, y: n ? sy / n / ppm : NaN, area: n / ppm / ppm };
 }
 
-/** Mean darkness on circles of radius r (mm) around every bubble, shifted by (dx, dy) mm. */
-function ringDarkness(img, ppm, bubbles, dx, dy, dr = 0) {
+/** The page turned back a quarter: the sheet with its long edge across. */
+function turnBack(img) {
+  const w = img.h;
+  const h = img.w;
+  const data = new Uint8Array(w * h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) data[y * w + x] = img.data[x * img.w + (img.w - 1 - y)];
+  return { w, h, data };
+}
+
+/** Mean darkness along every box's top and bottom strokes, shifted by (dx, dy) mm; `out` mm further from its middle. */
+function strokeDarkness(img, ppm, bubbles, dx, dy, out = 0) {
   let sum = 0;
   let count = 0;
   for (const b of bubbles) {
-    const r = b.r + dr;
-    for (let a = 0; a < 48; a += 1) {
-      const t = (a / 48) * 2 * Math.PI;
-      sum += darkAt(img, (b.cx + dx + r * Math.cos(t)) * ppm, (b.cy + dy + r * Math.sin(t)) * ppm);
-      count += 1;
+    for (const side of [-1, 1]) {
+      for (let i = -4; i <= 4; i += 1) {
+        sum += darkAt(img, (b.cx + dx + (i / 4) * (b.w / 2)) * ppm, (b.cy + dy + side * (b.h / 2 + out)) * ppm);
+        count += 1;
+      }
+      for (const across of [-1, 1]) {
+        sum += darkAt(img, (b.cx + dx + across * (b.w / 2 + out)) * ppm, (b.cy + dy + side * (b.h / 2 - OMR_SPEC.box.tick / 2)) * ppm);
+        count += 1;
+      }
     }
   }
   return sum / count;
@@ -162,7 +175,7 @@ describe.skipIf(!enabled)('pdflatex compiles the one-file export', () => {
           const prefix = path.join(dir, `sheet-${p + 1}`);
           const ras = run('pdftoppm', ['-f', String(pdfPage), '-l', String(pdfPage), '-r', String(dpi), '-gray', '-singlefile', pdf, prefix], dir);
           expect(ras.status, ras.stderr).toBe(0);
-          const img = readPgm(`${prefix}.pgm`);
+          const img = turnBack(readPgm(`${prefix}.pgm`));
           fs.rmSync(`${prefix}.pgm`);
           expect(img.w / ppm).toBeCloseTo(doc.geometry.w, 0);
           expect(img.h / ppm).toBeCloseTo(doc.geometry.h, 0);
@@ -174,20 +187,18 @@ describe.skipIf(!enabled)('pdflatex compiles the one-file export', () => {
             expect(blob.area, `${at}, square ${i} area`).toBeGreaterThan(45);
             expect(blob.area, `${at}, square ${i} area`).toBeLessThan(53);
           }
-          // The rings: darkest exactly on the geometry's circles, not shifted.
+          // The brackets: darkest exactly where the geometry has them, not shifted.
           const { bubbles } = page;
           let best = { d: -1, dx: 0, dy: 0 };
           for (let dx = -1; dx <= 1.001; dx += 0.1) {
             for (let dy = -1; dy <= 1.001; dy += 0.1) {
-              const d = ringDarkness(img, ppm, bubbles, dx, dy);
+              const d = strokeDarkness(img, ppm, bubbles, dx, dy);
               if (d > best.d) best = { d, dx, dy };
             }
           }
-          expect(Math.abs(best.dx), `${at}: rings shifted ${best.dx.toFixed(2)} mm across`).toBeLessThanOrEqual(0.15);
-          expect(Math.abs(best.dy), `${at}: rings shifted ${best.dy.toFixed(2)} mm down`).toBeLessThanOrEqual(0.15);
-          const onRing = ringDarkness(img, ppm, bubbles, 0, 0);
-          expect(onRing, at).toBeGreaterThan(3 * ringDarkness(img, ppm, bubbles, 0, 0, 0.5));
-          expect(onRing, at).toBeGreaterThan(3 * ringDarkness(img, ppm, bubbles, 0, 0, -0.5));
+          expect(Math.abs(best.dx), `${at}: boxes shifted ${best.dx.toFixed(2)} mm across`).toBeLessThanOrEqual(0.15);
+          expect(Math.abs(best.dy), `${at}: boxes shifted ${best.dy.toFixed(2)} mm down`).toBeLessThanOrEqual(0.15);
+          expect(strokeDarkness(img, ppm, bubbles, 0, 0), at).toBeGreaterThan(3 * strokeDarkness(img, ppm, bubbles, 0, 0, 0.5));
         });
       }, 600000);
     }

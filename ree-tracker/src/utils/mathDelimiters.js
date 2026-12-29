@@ -29,3 +29,14 @@ export function pesoInMath(content) {
     if (!s.includes('\u20B1')) return s;
     return s.replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, (math) => math.replace(/\u20B1/g, String.raw`\peso{}`));
 }
+
+// KaTeX sets a formula in boxes, and a browser may break a line after a box even when a full
+// stop or comma follows, which leaves it alone at the start of the next line. Inside the
+// formula it can't be parted from it, and prints the same.
+export function gluePunctuation(content) {
+    const s = String(content);
+    if (!/\$[.,;)]/.test(s)) return s;
+    return s.replace(/\$\$[\s\S]+?\$\$|\\\$|\$[^$\n]+?\$([.,;)]+(?=\s|$))?/g, (math, after) => (
+        after ? `${math.slice(0, -1 - after.length)}${after}$` : math
+    ));
+}

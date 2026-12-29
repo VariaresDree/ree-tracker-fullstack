@@ -239,6 +239,30 @@ describe('applying', () => {
     expect(parseExchange(undo).questions[0].answer).toBe('2 A');
   });
 
+  it('adds a picture from a file: ticked, though its description has numbers, and Undo is sent as Undo', async () => {
+    const q = live('q1');
+    db.replaceQuestions.mockResolvedValue({ applied: [{ id: 'q1', hash: 'newhash' }], skipped: [] });
+    const { container } = show();
+    const stem = `${q.text}\n\n![A 12 V source and 3 ohms](data:image/png;base64,iVBORw0KGgo=)`;
+    const file = new File([reply(q, { stem, explanation: q.fixedExplanation })], 'pictures.txt', { type: 'text/plain' });
+    file.text = async () => reply(q, { stem, explanation: q.fixedExplanation });
+    db.previewReplacements.mockResolvedValue({ items: [q] });
+    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByLabelText(/corrected questions/).value).toContain('data:image/png'));
+    fireEvent.click(screen.getByRole('button', { name: /Compare with the live/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply 1' }));
+    await waitFor(() => expect(db.replaceQuestions).toHaveBeenCalledTimes(1));
+    expect(db.replaceQuestions.mock.calls[0][0][0]).toMatchObject({ text: stem });
+    expect(db.replaceQuestions.mock.calls[0][0][0]).not.toHaveProperty('undo');
+    fireEvent.click(await screen.findByRole('button', { name: /Copy the old versions/ }));
+    await waitFor(() => expect(copyText).toHaveBeenCalled());
+    await compare(copyText.mock.calls.at(-1)[0], [{ ...q, text: `${q.text}\n\n![A](/figures/x.png)`, hash: 'newhash' }]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Apply question 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1' }));
+    await waitFor(() => expect(db.replaceQuestions).toHaveBeenCalledTimes(2));
+    expect(db.replaceQuestions.mock.calls[1][0][0]).toMatchObject({ text: q.text, undo: true });
+  });
+
   it('keeps a row the server skipped, with the reason', async () => {
     const q = live('q1');
     db.replaceQuestions.mockResolvedValue({ applied: [], skipped: [{ id: 'q1', reason: 'in-battle' }] });

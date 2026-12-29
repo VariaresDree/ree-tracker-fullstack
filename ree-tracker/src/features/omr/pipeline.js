@@ -10,7 +10,7 @@
 // in the worker (omr.worker.js), on the main thread and in node tests.
 
 import {
-  OMR_SPEC, answerSheetGeometry, decodeIdBits, fiducialCentres, layoutHash, paperSize,
+  OMR_SPEC, answerSheetGeometry, decodeIdBits, fiducialCentres, layoutHash, sheetSize,
 } from '../exam-export/sheetLayout';
 import { downscaleGray, toGray, upscalePoint } from './gray';
 import { adaptiveThreshold, integralImage } from './threshold';
@@ -28,13 +28,13 @@ export { REASON_HINTS, OMR_REASONS, hintFor } from './reasons';
 
 export const PAPERS = Object.freeze(['a4', 'letter', 'long']);
 
-/** Each paper's corner-centre rectangle in mm, (w - 23) x (h - 23). */
+/** Each paper's corner-centre rectangle in mm, short side first: (210 - 23) x (297 - 23) on A4. */
 const PAPER_RECTS = PAPERS.map((p) => {
   const f = fiducialCentres(p);
-  return { paper: p, w: f[1].x - f[0].x, h: f[3].y - f[0].y };
+  return { paper: p, w: f[3].y - f[0].y, h: f[1].x - f[0].x };
 });
 
-/** Each paper's corner-square aspect, (h - 23) / (w - 23): a4 1.465, letter 1.329, long 1.593. */
+/** Each paper's corner-square aspect, long side over short: a4 1.465, letter 1.329, long 1.593. */
 export const PAPER_ASPECTS = Object.freeze(Object.fromEntries(PAPER_RECTS.map((r) => [r.paper, r.h / r.w])));
 
 export const OMR_LIMITS = Object.freeze({
@@ -89,8 +89,8 @@ function provisionalH(quad) {
   const paper = papersFor(quad)[0];
   const centres = fiducialCentres(paper);
   const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const landscape = d(quad[0], quad[1]) + d(quad[3], quad[2]) > d(quad[0], quad[3]) + d(quad[1], quad[2]);
-  const H = solveHomography(centres, landscape ? [quad[1], quad[2], quad[3], quad[0]] : quad);
+  const upright = d(quad[0], quad[1]) + d(quad[3], quad[2]) < d(quad[0], quad[3]) + d(quad[1], quad[2]);
+  const H = solveHomography(centres, upright ? [quad[1], quad[2], quad[3], quad[0]] : quad);
   return H ? { paper, centres, H } : null;
 }
 
@@ -218,7 +218,8 @@ export function refineCentre(gray, w, h, p, size) {
 }
 
 // Rotations of the quad as seen, against the page's TL, TR, BR, BL: 0 and 180
-// degrees first (the brief's two), then 90 and 270 for a phone held sideways.
+// degrees first, then 90 and 270: the sheet lies on its side, so a phone held
+// upright sees it a quarter turn round.
 const ROTATIONS = [0, 2, 1, 3];
 const rotate = (q, r) => [0, 1, 2, 3].map((i) => q[(i + r) % 4]);
 
@@ -363,7 +364,7 @@ export function readSheet(img, opts = {}) {
     quality,
   };
   if (reviewPpm > 0) {
-    const { w: wMm, h: hMm } = paperSize(id.paper);
+    const { w: wMm, h: hMm } = sheetSize(id.paper);
     out.review = rectifyRGBA(img, Horig, { wMm, hMm, ppm: reviewPpm });
   }
   out.ms = now() - t0;

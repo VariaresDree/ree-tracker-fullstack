@@ -5,7 +5,7 @@ import {
   buildExamTexDocument, buildExamTexDocumentSync, loadQrEncoder, mergeWarnings,
   texDocumentName, texWarningLines,
 } from './buildExamTex';
-import { PART_MACROS, PRACTICE_LINE, answerSheetPage, mm, qrModuleRuns } from './texTemplates';
+import { PART_MACROS, PRACTICE_LINE, mm, qrModuleRuns } from './texTemplates';
 import { escapeText } from './latexEscape';
 import { answerSheetGeometry, fiducialCentres } from './sheetLayout';
 import { sheetGeometryFor } from './paperFormat';
@@ -153,7 +153,7 @@ describe('the question paper part', () => {
 
   it('draws the figure box only on the item that mentions a figure', () => {
     const items = partOf(doc.content, 'paper').split(/^\\item /m).slice(1);
-    const withBox = items.map((body, i) => [i + 1, /^\\examfigure$/m.test(body)]).filter(([, has]) => has).map(([n]) => n);
+    const withBox = items.map((body, i) => [i + 1, /^\\examfigure\{Figure not in the question bank\.\}$/m.test(body)]).filter(([, has]) => has).map(([n]) => n);
     expect(withBox).toEqual(draw.items.filter((it) => it.figure).map((it) => it.n));
   });
 
@@ -169,7 +169,7 @@ describe('the question paper part', () => {
     const key = new Map([...partOf(content, 'key').matchAll(/(\d+)\. & \\textbf\{([A-Z]|--)\}/g)].map((m) => [Number(m[1]), m[2]]));
     expect(key.get(1)).toBe('C');
     expect(key.get(2)).toBe('A');
-    expect(geometry.pages[0].bubbles.filter((b) => b.n === 1)).toHaveLength(3);
+    expect(geometry.hash).toBe(sheetGeometryFor(edited, {}).hash); // the sheet knows the edited options
     expect(geometry.pages[0].qr.payload.endsWith(`:K${edited.keyVersion.toUpperCase()}`)).toBe(true);
     expect(partOf(content, 'sheet')).toContain(`:\\allowbreak{}K${edited.keyVersion.toUpperCase()}`);
   });
@@ -178,8 +178,8 @@ describe('the question paper part', () => {
 // --- the answer sheet ------------------------------------------------------
 
 const NUM = '(-?\\d+(?:\\.\\d+)?)';
-const RECT = new RegExp(`^\\\\(?:fill|draw\\[[^\\]]*\\]) \\(${NUM},${NUM}\\) rectangle \\(${NUM},${NUM}\\);$`);
-const CIRCLE = new RegExp(`^\\\\draw\\[line width=\\.3pt\\] \\(${NUM},${NUM}\\) circle\\[radius=${NUM}\\];$`);
+const RECT = new RegExp(`^\\\\(?:fill|draw\\[[^\\]]*\\]|path\\[[^\\]]*\\]) \\(${NUM},${NUM}\\) rectangle \\(${NUM},${NUM}\\);$`);
+const BOX = new RegExp(`^\\\\reebox\\{(\\w+)\\}\\{${NUM},${NUM}\\}\\{(.)\\}\\{(\\w+)\\};?$`);
 const NODE = new RegExp(`^\\\\node\\[([^\\]]*)\\] at \\(${NUM},${NUM}\\) \\{(.*)\\};$`);
 
 /** The sheet's TikZ, page by page and section by section ("% corner squares"...), as parsed shapes. */
@@ -191,12 +191,12 @@ function parseSheet(content) {
     let current = null;
     for (const line of picture.split('\n')) {
       const head = /^% (.+)$/.exec(line);
-      if (head) { current = head[1]; sections[current] = { rects: [], circles: [], nodes: [] }; continue; }
+      if (head) { current = head[1]; sections[current] = { rects: [], boxes: [], nodes: [] }; continue; }
       if (!current) continue;
       let m = RECT.exec(line);
       if (m) { sections[current].rects.push({ x1: +m[1], y1: +m[2], x2: +m[3], y2: +m[4], line }); continue; }
-      m = CIRCLE.exec(line);
-      if (m) { sections[current].circles.push({ cx: +m[1], cy: +m[2], r: +m[3] }); continue; }
+      m = BOX.exec(line);
+      if (m) { sections[current].boxes.push({ ink: m[1], cx: +m[2], cy: +m[3], letter: m[4], text: m[5] }); continue; }
       m = NODE.exec(line);
       if (m) { sections[current].nodes.push({ opts: m[1], x: +m[2], y: +m[3], body: m[4] }); continue; }
       if (line.trim()) sections[current].other = [...(sections[current].other || []), line];
@@ -231,7 +231,7 @@ describe('the answer sheet part: a TikZ overlay from answerSheetGeometry', () =>
     const pages = parseSheet(content);
     expect(pages).toHaveLength(geometry.pages.length);
     expect(countOf(content, /\\thispagestyle\{empty\}/g)).toBe(geometry.pages.length);
-    expect(countOf(content, /\\begin\{tikzpicture\}\[remember picture,overlay,x=1mm,y=-1mm,shift=\{\(current page\.north west\)\}\]/g))
+    expect(countOf(content, /\\begin\{tikzpicture\}\[remember picture,overlay,x=\{\(0mm,-1mm\)\},y=\{\(-1mm,0mm\)\},shift=\{\(current page\.north east\)\},every node\/\.style=\{rotate=-90\}\]/g))
       .toBe(geometry.pages.length);
 
     geometry.pages.forEach((page, p) => {
@@ -254,23 +254,19 @@ describe('the answer sheet part: a TikZ overlay from answerSheetGeometry', () =>
       expectNear(geometry.w - squares[2].x2, 8, `${at} right edge`);
       expectNear(geometry.h - squares[2].y2, 8, `${at} bottom edge`);
 
-      // Bubbles: the circles and their letters, in order, at the geometry's centres and radius.
-      const { circles, nodes: letters } = sections['bubbles and their letters'];
-      expect(circles).toHaveLength(page.bubbles.length);
-      expect(letters).toHaveLength(page.bubbles.length);
-      page.bubbles.forEach((b, i) => {
-        expectNear(circles[i].cx, b.cx, `${at} bubble ${b.n}${b.letter} cx`);
-        expectNear(circles[i].cy, b.cy, `${at} bubble ${b.n}${b.letter} cy`);
-        expectNear(circles[i].r, b.r, `${at} bubble ${b.n}${b.letter} r`);
-        expectNear(letters[i].x, b.cx, `${at} letter ${b.n}${b.letter} x`);
-        expectNear(letters[i].y, b.cy, `${at} letter ${b.n}${b.letter} y`);
-        expect(letters[i].body).toBe(b.letter);
-        expect(letters[i].opts).toContain('text=black!45');
-        expect(letters[i].opts).toContain('\\fontsize{5}');
+      // The boxes with their letters, at the geometry's centres: the unread and pale ones first.
+      const { boxes } = sections['boxes and their letters'];
+      const expected = [...page.boxes, ...page.bubbles];
+      expect(boxes).toHaveLength(expected.length);
+      expected.forEach((b, i) => {
+        expectNear(boxes[i].cx, b.cx, `${at} box ${i} cx`);
+        expectNear(boxes[i].cy, b.cy, `${at} box ${i} cy`);
+        expect(boxes[i].letter).toBe(b.letter);
+        expect(boxes[i].ink).toBe(b.pale ? 'reepale' : 'reeink');
       });
 
       // Item numbers, right-aligned at the label point.
-      const numbers = sections['item numbers'].nodes;
+      const numbers = sections.numbers.nodes;
       expect(numbers.map((n) => Number(n.body))).toEqual(page.labels.map((l) => l.n));
       page.labels.forEach((l, i) => {
         expect(numbers[i].opts).toContain('anchor=east');
@@ -279,7 +275,7 @@ describe('the answer sheet part: a TikZ overlay from answerSheetGeometry', () =>
       });
 
       // The ID strip: a solid square per filled cell, nothing for an empty one.
-      const cells = sections['ID strip'].rects;
+      const cells = sections['code strip'].rects;
       const filled = page.idCells.filter((c) => c.filled);
       expect(cells).toHaveLength(filled.length);
       filled.forEach((c, i) => {
@@ -289,38 +285,30 @@ describe('the answer sheet part: a TikZ overlay from answerSheetGeometry', () =>
         expectNear(cells[i].y2 - cells[i].y1, c.size, `${at} id cell size`);
       });
 
-      // Name and date boxes, with their labels inside.
-      const boxes = [page.nameBox, page.dateBox].filter(Boolean);
-      const drawn = sections['name and date boxes'];
-      expect(drawn.rects).toHaveLength(boxes.length);
-      boxes.forEach((box, i) => {
-        expectNear(drawn.rects[i].x1, box.x, `${at} box x`);
-        expectNear(drawn.rects[i].y1, box.y, `${at} box y`);
-        expectNear(drawn.rects[i].x2, box.x + box.w, `${at} box right`);
-        expectNear(drawn.rects[i].y2, box.y + box.h, `${at} box bottom`);
-        expect(drawn.nodes[i].body).toBe(escapeText(box.label));
-        expect(drawn.nodes[i].x).toBeGreaterThan(box.x);
-        expect(drawn.nodes[i].y).toBeGreaterThan(box.y);
+      // Panels and frames: every rectangle of the geometry, in its own ink.
+      const rects = page.shapes.filter((q) => q.t === 'rect');
+      const panels = sections['panels, rules and frames'].rects;
+      expect(panels).toHaveLength(rects.length);
+      rects.forEach((q, i) => {
+        expectNear(panels[i].x1, q.x, `${at} panel ${i} x`);
+        expectNear(panels[i].y1, q.y, `${at} panel ${i} y`);
+        expectNear(panels[i].x2, q.x + q.w, `${at} panel ${i} right`);
+        expectNear(panels[i].y2, q.y + q.h, `${at} panel ${i} bottom`);
+        expect(panels[i].line.includes(`fill=ree${q.fill}`)).toBe(Boolean(q.fill));
       });
 
-      // Header and footer: each string at its point, anchored as the geometry says.
-      const texts = sections['header and footer'];
-      const strings = page.text.filter((t) => t.str);
-      expect(texts.nodes).toHaveLength(strings.length);
-      strings.forEach((t, i) => {
+      // Every line of text at its point, anchored as the geometry says.
+      const texts = sections.words;
+      expect(texts.nodes).toHaveLength(page.text.length);
+      page.text.forEach((t, i) => {
         const node = texts.nodes[i];
-        expectNear(node.x, t.x, `${at} "${t.str}" x`);
+        expectNear(node.x, t.alone ?? t.x, `${at} "${t.str}" x`);
         expectNear(node.y, t.y, `${at} "${t.str}" y`);
-        expect(node.opts).toContain(`anchor=${{ start: 'base west', middle: 'base', end: 'base east' }[t.anchor]}`);
+        expect(node.opts).toContain(`anchor=${{ start: 'base west', middle: 'base', end: 'base east' }[t.alone ? 'middle' : t.anchor]}`);
         expect(node.opts).toContain(`\\fontsize{${t.size}}`);
+        expect(node.opts).toContain(`text=ree${t.color}`);
         expect(node.opts.includes('\\bfseries')).toBe(t.weight === 'bold');
-        expect(node.body).toMatch(new RegExp(`^\\\\reefit\\{[\\d.]+mm\\}\\{${escapeText(t.str).replace(/[\\{}.$^*+?()[\]|]/g, '\\$&')}\\}$`));
-      });
-      const boxed = page.text.filter((t) => t.box);
-      expect(texts.rects).toHaveLength(boxed.length);
-      boxed.forEach((t, i) => {
-        expectNear(texts.rects[i].x1, t.box.x, `${at} set box x`);
-        expectNear(texts.rects[i].y2, t.box.y + t.box.h, `${at} set box bottom`);
+        expect(node.body.endsWith(escapeText(t.str.trim()))).toBe(true);
       });
       expect(page.text.some((t) => /Page \d+ of \d+/.test(t.str))).toBe(true);
 
@@ -374,14 +362,14 @@ describe('the answer sheet part: a TikZ overlay from answerSheetGeometry', () =>
     expect(mm(12)).toBe('12');
   });
 
-  it('keeps long header text off the QR by scaling it, never wrapping it', () => {
-    const geo = answerSheetGeometry({ optionCounts: [4, 4], printId: PRINT_ID, meta: { title: 'X'.repeat(120), setLabel: 'SET A' } });
-    const tex = answerSheetPage(geo.pages[0], geo, { modules: null });
-    const title = tex.split('\n').find((l) => l.includes('XXXX'));
-    const room = Number(/\\reefit\{([\d.]+)mm\}/.exec(title)[1]);
-    const t = geo.pages[0].text.find((x) => x.str.startsWith('XXX'));
-    expect(t.x + room).toBeLessThanOrEqual(geo.pages[0].qr.x);
-    expect(title).not.toContain('text width=');
+  it('a long title shrinks, then is cut, and never leaves its box', () => {
+    const titleOf = (title) => answerSheetGeometry({ optionCounts: [4, 4], printId: PRINT_ID, meta: { title } }).pages[0].text.find((t) => t.y === 25.8);
+    expect(titleOf('Mathematics, ESAS and EE')).toMatchObject({ str: 'Mathematics, ESAS and EE', size: 6.4 });
+    expect(titleOf('Mathematics, Engineering Sciences and EE, set 2')).toMatchObject({ str: 'Mathematics, Engineering Sciences and EE, set 2', size: 5.4 });
+    const long = titleOf('X'.repeat(120));
+    expect(long.size).toBe(5);
+    expect(long.str).toMatch(/^X{40,}…$/);
+    expect(long.str.length * long.size * 0.215).toBeLessThanOrEqual(55);
   });
 });
 
@@ -404,7 +392,9 @@ describe('the answer key part', () => {
 
   it('adds a worked solution per item, or says none is stored', () => {
     const tex = partOf(doc.content, 'key');
-    expect(countOf(tex, /^\\par\\medskip\\noindent\\textbf\{\d+\.\}~\\textsc\{/gm)).toBe(12);
+    expect([...tex.matchAll(/^\\solhead\{(\d+)\}/gm)].map((m) => Number(m[1]))).toEqual(draw.items.map((it) => it.n));
+    expect(countOf(tex, /\\begin\{solbody\}/g)).toBe(countOf(tex, /\\end\{solbody\}/g));
+    expect(countOf(tex, /\\begin\{enumerate\}/g)).toBe(countOf(tex, /\\end\{enumerate\}/g));
     const missing = draw.items.filter((it) => !it.explanation).length;
     expect(missing).toBeGreaterThan(0);
     expect(countOf(tex, /No worked solution is stored for this item yet\./g)).toBe(missing);

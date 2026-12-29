@@ -282,16 +282,16 @@ export const QUAD_RULES = Object.freeze({
   // not a sheet. Wide bounds (0.5x-2x) leave room for perspective.
   squareToQuad: [0.015, 0.065],
   // With `rects`: each square's size against the size the quad's own
-  // homography predicts at that corner (7 mm x local scale). A shaded bubble
-  // is ~0.6 of that (a 4.6 mm disc), an ID cell 0.43, a corner square ~1
+  // homography predicts at that corner (7 mm x local scale). A shaded box
+  // is ~0.5 of that (3 by 4 mm), an ID cell 0.43, a corner square ~1
   // (slightly more after thresholding a blurred edge). At live resolution
-  // (~2 px/mm) a shaded bubble looks as square as a corner square does, and
-  // the near side of a tilted sheet makes its bubbles as big as the far
-  // side's squares, so this per-corner check is what keeps bubbles out.
+  // (~2 px/mm) a shaded box looks as square as a corner square does, and
+  // the near side of a tilted sheet makes its boxes as big as the far
+  // side's squares, so this per-corner check is what keeps them out.
   cornerScale: [0.75, 1.5],
   // The corner squares are the outermost squares on a sheet. With one of
-  // them covered, four shaded bubbles can pose as the corners of a sheet half
-  // the size (at ~2 px/mm a 4.6 mm disc passes for a 3.5 mm square, and
+  // them covered, four shaded boxes can pose as the corners of a sheet half
+  // the size (at ~2 px/mm a shaded box passes for a 3.5 mm square, and
   // their sizes agree with that smaller quad), but the real squares then lie
   // outside it. Two or more square-like blobs at least 0.8x the quad's
   // smallest square, outside it, and it is refused.

@@ -32,7 +32,8 @@ export function pageBox({ w, h }, cols = 2) {
  * - A block taller than a whole column goes alone in a column, scaled to fit,
  *   but not below MIN_BLOCK_SCALE (`oversize[key]` is its scale).
  *
- * @param {{ key: string, h: number, keepWithNext?: boolean }[]} blocks  heights in any one unit
+ * @param {{ key: string, h: number, gap?: number, keepWithNext?: boolean }[]} blocks  heights in any one
+ *   unit; a block's own `gap` is the space above it, in place of the common one
  * @param {{ firstColH: number, colH: number, cols?: number, gap?: number }} opts
  *   firstColH: a column's height on the first page (below its masthead)
  * @returns {{ pages: { cols: string[][] }[], oversize: Record<string, number> }}
@@ -61,8 +62,9 @@ export function packColumns(blocks, { firstColH, colH, cols = 2, gap = 0 }) {
   (blocks || []).forEach((block, i) => {
     const h = Math.max(0, Number(block.h) || 0);
     const next = block.keepWithNext ? blocks[i + 1] : null;
-    const need = h + (next ? gap + Math.max(0, Number(next.h) || 0) : 0);
-    if (used > 0 && used + gap + Math.min(need, capacity()) > capacity()) nextColumn();
+    const above = block.gap ?? gap;
+    const need = h + (next ? (next.gap ?? gap) + Math.max(0, Number(next.h) || 0) : 0);
+    if (used > 0 && used + above + Math.min(need, capacity()) > capacity()) nextColumn();
     // Shorter than a full column but taller than the first page's: start it
     // on a later page rather than shrink it.
     if (h > capacity() && h <= colH) {
@@ -76,10 +78,31 @@ export function packColumns(blocks, { firstColH, colH, cols = 2, gap = 0 }) {
       placed = h * scale;
     }
     page.cols[col].push(block.key);
-    used += (used > 0 ? gap : 0) + placed;
+    used += (used > 0 ? above : 0) + placed;
     if (oversize[block.key]) nextColumn();
   });
 
   while (pages.length > 1 && pages[pages.length - 1].cols.every((c) => c.length === 0)) pages.pop();
   return { pages, oversize };
+}
+
+/**
+ * The answer key: `top` blocks across the page, then `solutions` in two columns from
+ * under the last of them (from the next page when under `minH` is left there).
+ * @returns {{ pages: { top: string[], cols: string[][] }[], oversize: Record<string, number> }}
+ */
+export function packKey({ top, solutions }, { colH, gap, minH }) {
+  const across = packColumns(top, { firstColH: colH, colH, cols: 1, gap });
+  const pages = across.pages.map((p) => ({ top: p.cols[0], cols: [] }));
+  if (!solutions.length) return { pages, oversize: across.oversize };
+  const h = new Map(top.map((b) => [b.key, b.h]));
+  const last = pages[pages.length - 1];
+  const taken = last.top.reduce((sum, key) => sum + h.get(key) + gap, 0);
+  const shares = colH - taken >= minH;
+  const cols = packColumns(solutions, { firstColH: shares ? colH - taken : colH, colH, cols: 2 });
+  cols.pages.forEach((p, i) => {
+    if (i === 0 && shares) last.cols = p.cols;
+    else pages.push({ top: [], cols: p.cols });
+  });
+  return { pages, oversize: { ...across.oversize, ...cols.oversize } };
 }

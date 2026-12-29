@@ -63,16 +63,16 @@ describe('bubbleFill', () => {
 });
 
 describe('cellOf', () => {
-  it('gives column, row and the 8-row group, column-major', () => {
+  it('gives column, row and the group of ten rows, column-major', () => {
     expect(cellOf(page, 1)).toEqual({ col: 0, row: 0, group: '0:0' });
-    expect(cellOf(page, 9)).toEqual({ col: 0, row: 8, group: '0:1' });
+    expect(cellOf(page, 11)).toEqual({ col: 0, row: 10, group: '0:1' });
     expect(cellOf(page, page.rows + 1)).toEqual({ col: 1, row: 0, group: '1:0' });
   });
 });
 
 describe('refineOffsets', () => {
-  it('finds where the printed rings really are: a known 0.9 mm / -0.6 mm error comes back', () => {
-    // Give it an H that is off by (+0.9, -0.6) mm: the rings sit at
+  it('finds where the printed boxes really are: a known 0.9 mm / -0.6 mm error comes back', () => {
+    // Give it an H that is off by (+0.9, -0.6) mm: the boxes sit at
     // geometry - (0.9, -0.6) in its frame.
     const off = composeHomography(H, [1, 0, 0.9, 0, 1, -0.6, 0, 0, 1]);
     const got = refineOffsets(gray, w, h, off, page);
@@ -91,7 +91,7 @@ describe('refineOffsets', () => {
     const { wMm, hMm } = curled;
     for (const [key, o] of got) {
       const [col, band] = key.split(':').map(Number);
-      const inGroup = page.bubbles.filter((b) => { const c = cellOf(page, b.n); return c.col === col && Math.floor(c.row / 8) === band; });
+      const inGroup = page.bubbles.filter((b) => { const c = cellOf(page, b.n); return c.col === col && Math.floor(c.row / 10) === band; });
       const mean = inGroup.reduce((s, b) => s + 2 * Math.sin((Math.PI * b.cx) / wMm) * Math.sin((Math.PI * b.cy) / hMm), 0) / inGroup.length;
       expect(Math.abs(o.dx)).toBeLessThan(0.2);
       expect(Math.abs(o.dy - mean)).toBeLessThan(0.3);
@@ -107,11 +107,10 @@ describe('readIdStrip', () => {
     expect(decodeIdBits(bits)).toEqual({ paper: 'letter', pageIndex: 0, hash: layoutHash('K7P29QXAM3TD', optionCounts) });
   });
 
-  it('reads blank paper (the wrong way up) as all zeros, which never decodes', () => {
-    const upside = composeHomography(H, [-1, 0, 215.9, 0, -1, 279.4, 0, 0, 1]);
-    const bits = readIdStrip(gray, w, h, upside, stripCells('letter'));
-    expect(bits.every((b) => b === 0)).toBe(true);
-    expect(decodeIdBits(bits)).toBeNull();
+  it('the wrong way round, where other print is, never decodes', () => {
+    for (const turn of [[-1, 0, 279.4, 0, -1, 215.9, 0, 0, 1], [0, -1, 279.4, 1, 0, 0, 0, 0, 1], [0, 1, 0, -1, 0, 215.9, 0, 0, 1]]) {
+      expect(decodeIdBits(readIdStrip(gray, w, h, composeHomography(H, turn), stripCells('letter')))).toBeNull();
+    }
   });
 
   it('stripCells is the printed geometry for each paper', () => {

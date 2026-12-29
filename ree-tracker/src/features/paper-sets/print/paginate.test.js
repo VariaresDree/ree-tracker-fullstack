@@ -2,7 +2,7 @@
 // Pagination from measured heights: greedy columns, Part headings kept with
 // their first item, and a block too tall for a column scaled to fit.
 import { describe, it, expect } from 'vitest';
-import { MIN_BLOCK_SCALE, mmToPx, packColumns, pageBox } from './paginate';
+import { MIN_BLOCK_SCALE, mmToPx, packColumns, packKey, pageBox } from './paginate';
 
 const blocks = (...hs) => hs.map((h, i) => (typeof h === 'object' ? { key: `b${i}`, ...h } : { key: `b${i}`, h }));
 
@@ -44,6 +44,32 @@ describe('packColumns', () => {
   it('unmeasured blocks (height 0) all fit, and nothing gives one empty page', () => {
     expect(packColumns(blocks(0, 0, 0), { firstColH: 100, colH: 100 }).pages).toEqual([{ cols: [['b0', 'b1', 'b2'], []] }]);
     expect(packColumns([], { firstColH: 100, colH: 100 }).pages).toEqual([{ cols: [[], []] }]);
+  });
+});
+
+describe('packKey', () => {
+  const opts = { colH: 100, gap: 10, minH: 30 };
+  const top = (...hs) => hs.map((h, i) => ({ key: `t${i}`, h }));
+
+  it('starts the solutions in two columns under the letters, each piece with its own space above', () => {
+    const { pages } = packKey({ top: top(20, 20), solutions: blocks({ h: 20, gap: 5 }, { h: 14, gap: 2 }, { h: 20, gap: 5 }, { h: 90, gap: 5 }) }, opts);
+    // 100 - (20 + 10 + 20 + 10) = 40 left: 20 + 2 + 14 fits, 5 + 20 more does not.
+    expect(pages).toEqual([
+      { top: ['t0', 't1'], cols: [['b0', 'b1'], ['b2']] },
+      { top: [], cols: [['b3'], []] },
+    ]);
+  });
+
+  it('starts them on a new page when little is left there', () => {
+    const { pages } = packKey({ top: top(75), solutions: blocks(10) }, opts);
+    expect(pages).toEqual([{ top: ['t0'], cols: [] }, { top: [], cols: [['b0'], []] }]);
+  });
+
+  it('a key with no solutions, and one whose letters take two pages', () => {
+    expect(packKey({ top: top(20), solutions: [] }, opts).pages).toEqual([{ top: ['t0'], cols: [] }]);
+    expect(packKey({ top: top(60, 60), solutions: blocks(20) }, opts).pages).toEqual([
+      { top: ['t0'], cols: [] }, { top: ['t1'], cols: [['b0'], []] },
+    ]);
   });
 });
 

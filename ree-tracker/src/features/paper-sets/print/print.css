@@ -215,11 +215,12 @@
   left: 50%;
   border-left: 0.3pt solid #000;
 }
-.ree-columns-one { grid-template-columns: 1fr; }
-.ree-columns-one::before { content: none; }
 .ree-col { display: flex; flex-direction: column; min-width: 0; }
 .ree-block-scaled { overflow: hidden; }
 .ree-block-scaled > div { transform-origin: 0 0; }
+
+/* The answer sheet's words: plain and even, as on the board's. */
+.ree-answer-svg text { font-family: Arial, Helvetica, 'Liberation Sans', sans-serif; }
 
 /* Items */
 .ree-part { font-size: 11pt; font-weight: 700; }
@@ -277,19 +278,57 @@
 .ree-key-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1mm; }
 .ree-key-title { font-size: 16pt; font-weight: 700; }
 .ree-key-parts { margin-top: 1mm; }
+/* The letters in blocks of ten, five across: laid beside an answer sheet, each ten
+   reads against its own ten. */
 .ree-key-table {
   display: grid;
-  grid-auto-flow: column;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  column-gap: 6mm;
-  font-size: 10pt;
-  line-height: 1.55;
+  gap: 2.5mm 4mm;
 }
-.ree-key-row { display: flex; gap: 2mm; }
-.ree-key-n { display: inline-block; min-width: 8mm; text-align: right; }
-.ree-solution { display: flex; flex-direction: column; gap: 1mm; }
-.ree-sol-head { display: flex; justify-content: space-between; gap: 4mm; }
-.ree-sol-topic { font-variant: small-caps; }
+.ree-key-ten { border: 0.6pt solid #000; padding: 0.8mm 0; }
+.ree-key-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 3mm;
+  font-size: 9.5pt;
+  line-height: 4.3mm;
+}
+.ree-key-row > b { font-size: 10.5pt; }
+.ree-key-n { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Worked solutions: two columns, a rule above each solution, its number and answer first. */
+.ree-body-key { gap: 4mm; }
+.ree-solution { border-top: 0.5pt solid #000; padding-top: 1.4mm; display: flex; flex-direction: column; gap: 0.7mm; }
+.ree-col > .ree-block:first-child .ree-solution { border-top-color: transparent; }
+.ree-sol-head { display: grid; grid-template-columns: 7mm minmax(0, 1fr); line-height: 1.25; }
+.ree-sol-num { font-size: 11pt; font-weight: 700; }
+.ree-sol-answer { font-size: 9.5pt; font-weight: 700; padding-top: 0.2mm; }
+.ree-sol-letter {
+  display: inline-block;
+  min-width: 4.4mm;
+  margin-right: 1.6mm;
+  border: 0.7pt solid #000;
+  text-align: center;
+  line-height: 4mm;
+}
+.ree-sol-topic { margin-top: 0.4mm; font-size: 7pt; line-height: 1.3; color: #444; }
+.ree-sol-part, .ree-sol-step { margin-left: 7mm; font-size: 8.8pt; line-height: 1.28; }
+.ree-sol-step { display: grid; grid-template-columns: 4mm minmax(0, 1fr); }
+.ree-sol-others { font-size: 8.2pt; }
+/* The label runs into the first line of its part. */
+.ree-sol-label { float: left; margin-right: 1.2mm; }
+.ree-sheet-type .ree-sol-text p { line-height: 1.28; margin-bottom: 0.7mm; }
+.ree-sheet-type .ree-sol-text ul,
+.ree-sheet-type .ree-sol-text ol { clear: left; margin: 0; padding: 0.4mm 0 0 3.4mm; list-style-position: outside; }
+.ree-sheet-type .ree-sol-text ul { list-style-type: disc; }
+.ree-sheet-type .ree-sol-text ol { list-style-type: decimal; padding-left: 4.4mm; }
+.ree-sheet-type .ree-sol-text li { margin: 0 0 0.3mm; line-height: 1.28; }
+.ree-sheet-type .ree-sol-text li::marker { color: #000; }
+/* Formulas start where the words do: a centred one in a narrow column leaves holes on both sides. */
+.ree-sheet-type .ree-sol-text .katex-display { margin: 0.5mm 0; padding: 0.3mm 0; text-align: left; }
+.ree-sheet-type .ree-sol-text .katex-display > .katex { text-align: left; font-size: 1.05em; }
+.ree-sheet-type .ree-sol-text .figure { max-height: 45mm; }
+.ree-sheet-type .ree-sol-text .figure img { max-height: 45mm; }
 
 /* Hidden measuring layer: the same type, at the widths the blocks print at */
 .ree-measure {
@@ -348,6 +387,13 @@
   }
   .ree-sheet-frame:last-child { break-after: auto; page-break-after: auto; }
   .ree-sheet { transform: none !important; }
+  /* A sheet read on its side: a quarter turn, on a page the shape of the others. */
+  .ree-sheet-turned {
+    width: var(--page-w) !important;
+    height: var(--page-h) !important;
+    overflow: hidden;
+  }
+  .ree-sheet-turned > .ree-sheet { transform: rotate(90deg) translateY(-100%) !important; }
   .ree-sheet-type { --accent-danger: #000; }
   .ree-sheet-type .katex-error { color: #000 !important; }
 }

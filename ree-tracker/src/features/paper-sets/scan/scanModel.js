@@ -166,8 +166,11 @@ export function cornerLocks(guideCorners, points, radius) {
   return guideCorners.map((c) => (points || []).some((p) => Math.hypot(p.x - c.x, p.y - c.y) <= radius));
 }
 
-/** The guide rectangle in a w x h frame: a sheet's shape (A4), centred, 86% of the room. */
-export function guideRect(w, h, aspect = 297 / 210) {
+/**
+ * The guide rectangle in a w x h frame: a sheet's shape (A4), centred, 86% of the room, its
+ * long side along the frame's. (The sheet is read on its side; the scanner takes it any way round.)
+ */
+export function guideRect(w, h, aspect = w > h ? 210 / 297 : 297 / 210) {
   let gh = h * 0.86;
   let gw = gh / aspect;
   if (gw > w * 0.86) {

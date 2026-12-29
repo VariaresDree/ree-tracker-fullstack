@@ -1,8 +1,9 @@
 // src/features/paper-sets/print/AnswerKey.jsx
 //
-// The answer key: the key table (column-major, five columns, "--*" for an
-// item whose stored answer matches none of its options), then, when chosen,
-// a worked solution per item, typeset like the paper (blocks.jsx orders them).
+// The answer key: the letters in blocks of ten, five across, as the answer sheet has them
+// ("--*" for an item whose stored answer matches none of its options). Then, when chosen,
+// a worked solution per item in two columns, in pieces that flow from one column to the
+// next (exam-export/solutionParts; blocks.jsx orders them).
 import { stripChoicePrefix } from '@ree/shared';
 import LatexRenderer from '../../../components/LatexRenderer';
 import { SHORT_LABEL } from '../../exam-export/drawExamPaper';
@@ -10,7 +11,7 @@ import { partLabel } from '../paperText';
 import { PaperSheet, SheetColumn } from './PaperSheet';
 import { KEY_GAP_MM, practiceText, showsParts } from './layout';
 
-const KEY_COLS = 5;
+const TEN = 10;
 const DASH = '\u2013';
 const optionText = (o) => stripChoicePrefix(String(o ?? ''));
 
@@ -38,43 +39,60 @@ export function KeyHead({ draw, setCode }) {
 }
 
 export function KeyTable({ items }) {
-  const rows = Math.max(1, Math.ceil(items.length / KEY_COLS));
+  const tens = Array.from({ length: Math.ceil(items.length / TEN) }, (_, i) => items.slice(i * TEN, (i + 1) * TEN));
   return (
-    <div className="ree-key-table" style={{ gridTemplateRows: `repeat(${rows}, auto)` }}>
-      {items.map((it) => {
-        const matched = it.answerIndex >= 0;
-        return (
-          <div key={it.n} className="ree-key-row" data-n={it.n} data-letter={matched ? it.answerLetter : '-'}>
-            <span className="ree-key-n">{it.n}.</span>
-            {matched ? <b>{it.answerLetter}</b> : <b>--<sup>*</sup></b>}
-          </div>
-        );
-      })}
+    <div className="ree-key-table">
+      {tens.map((ten) => (
+        <div key={ten[0].n} className="ree-key-ten">
+          {ten.map((it) => {
+            const matched = it.answerIndex >= 0;
+            return (
+              <div key={it.n} className="ree-key-row" data-n={it.n} data-letter={matched ? it.answerLetter : '-'}>
+                <span className="ree-key-n">{it.n}</span>
+                {matched ? <b>{it.answerLetter}</b> : <b>--<sup>*</sup></b>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
 
-export function Solution({ item }) {
+/** One labelled part, one step, or the paragraph that carries one on. */
+export function SolutionPart({ part }) {
+  if (part.n) {
+    return (
+      <div className="ree-sol-step">
+        <b className="ree-sol-n">{part.n}</b>
+        <LatexRenderer content={part.md} className="ree-sol-text" />
+      </div>
+    );
+  }
+  return (
+    <div className={part.label === 'Why the others are wrong' ? 'ree-sol-part ree-sol-others' : 'ree-sol-part'}>
+      {part.label && <b className="ree-sol-label">{part.label}.</b>}
+      <LatexRenderer content={part.md} className="ree-sol-text" />
+    </div>
+  );
+}
+
+/** A solution's heading: its number, the answer in full and what it is about. `first`: its first part, kept with it. */
+export function SolutionHead({ item, first }) {
   const matched = item.answerIndex >= 0;
   const topic = [SHORT_LABEL[item.subject] || item.subject, item.subtopic].filter(Boolean).join(` ${DASH} `);
   return (
-    <div className="ree-solution" data-item={item.n}>
+    <div className="ree-solution">
       <div className="ree-sol-head">
-        <span><b>{item.n}.</b> <span className="ree-sol-topic">{topic}</span></span>
-        <span>Answer: <b>{matched ? item.answerLetter : '--'}</b></span>
+        <span className="ree-sol-num">{item.n}</span>
+        <div>
+          {matched
+            ? <div className="ree-sol-answer"><b className="ree-sol-letter">{item.answerLetter}</b><LatexRenderer inline content={optionText(item.options[item.answerIndex]) || '\u00A0'} /></div>
+            : <div className="ree-sol-answer"><em>The stored answer matches none of the options:</em> <LatexRenderer inline content={optionText(item.answer) || 'none'} /></div>}
+          {topic && <div className="ree-sol-topic">{topic}</div>}
+        </div>
       </div>
-      {matched ? (
-        <div className="ree-sol-answer">
-          <i>({item.answerLetter})</i> <LatexRenderer inline content={optionText(item.options[item.answerIndex]) || '\u00A0'} />
-        </div>
-      ) : (
-        <div className="ree-sol-answer">
-          <em>The stored answer matches none of the options:</em> <LatexRenderer inline content={optionText(item.answer) || 'none'} />
-        </div>
-      )}
-      {item.explanation && String(item.explanation).trim()
-        ? <LatexRenderer content={item.explanation} className="ree-sol-text" />
-        : <div className="ree-sol-text"><em>No worked solution is stored for this item yet.</em></div>}
+      {first ? <SolutionPart part={first} /> : <div className="ree-sol-part"><em>No worked solution is stored for this item yet.</em></div>}
     </div>
   );
 }
@@ -89,10 +107,13 @@ export function AnswerKeyPages({ layout, size, scale, footerLeft, render }) {
       label={`Answer key, page ${i + 1} of ${pages.length}`}
       footer={{ left: footerLeft, right: `Page ${i + 1} of ${pages.length}` }}
     >
-      <div className="ree-body">
-        <div className="ree-columns ree-columns-one">
-          <SheetColumn keys={page.cols[0]} oversize={oversize} heights={heights} render={render} gapMm={KEY_GAP_MM} />
-        </div>
+      <div className="ree-body ree-body-key">
+        {page.top.length > 0 && <SheetColumn keys={page.top} oversize={oversize} heights={heights} render={render} gapMm={KEY_GAP_MM} />}
+        {page.cols.length > 0 && (
+          <div className="ree-columns">
+            {page.cols.map((keys, c) => <SheetColumn key={c} keys={keys} oversize={oversize} heights={heights} render={render} gaps={layout.gaps} />)}
+          </div>
+        )}
       </div>
     </PaperSheet>
   ));

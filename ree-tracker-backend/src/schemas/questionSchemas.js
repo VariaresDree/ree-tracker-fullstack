@@ -79,15 +79,20 @@ const questionImportSchema = z.object({
 
 // A corrected copy of a live question (services/questionReplace). Subject, topic
 // and type aren't here: a fix never moves a question.
+// 20,000 characters of words. A picture typed into them (services/questionReplace keeps
+// it as one of ours) has its own limit, 300 KB (utils/figures).
+const TYPED_PICTURE = /\]\(data:[^)\s]*\)/g;
+const withPictures = (string) => string.refine((s) => s.replace(TYPED_PICTURE, '').length <= 20000, 'Too long: 20,000 characters at most');
 const questionReplaceSchema = z.object({
     items: z.array(z.object({
         id: z.string().min(1).max(100),
         hash: z.string().min(1).max(64),
-        text: z.string().min(1).max(20000),
+        text: withPictures(z.string().min(1)),
         options: z.array(z.string().min(1)).min(2).max(6),
         answer: z.string().min(1),
-        fixedExplanation: z.string().max(20000).nullable().optional(),
+        fixedExplanation: withPictures(z.string()).nullable().optional(),
         confirmKeyChange: z.boolean().optional(),
+        undo: z.boolean().optional(),
     }).transform(sanitizeQuestionShape)).min(1).max(25),
 });
 const replacePreviewSchema = z.object({ ids: z.array(z.string().min(1).max(100)).min(1).max(200) });

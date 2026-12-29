@@ -217,17 +217,17 @@ describe('sheetGeometryFor', () => {
     }));
     expect(parseQrPayload(geo.pages[0].qr.payload)).toMatchObject({ printId: 'K7P29QXAM3TD', paper: 'letter', keyVersion: 'abc12' });
     const strings = geo.pages[0].text.map((t) => t.str);
-    expect(strings).toEqual(expect.arrayContaining(['ANSWER SHEET', draw.plan.title, 'SET B', 'Set code K7P2-9QXA-M3TD']));
+    expect(strings).toEqual(expect.arrayContaining(['ANSWER SHEET', draw.plan.title, 'SET CODE', 'K7P2', '9QXA', 'M3TD', 'REE.ai PRACTICE ANSWER SHEET  ·  SET B  ·  Page 1 of 1']));
   });
 
   it('takes the paper, set and code it is given over the draw\'s', () => {
     const geo = sheetGeometryFor(draw, { paper: 'long', printId: 'A7P29QXAM3TD', setCode: 'X' });
     expect(geo.paper).toBe('long');
     expect(parseQrPayload(geo.pages[0].qr.payload).printId).toBe('A7P29QXAM3TD');
-    expect(geo.pages[0].text.map((t) => t.str)).toContain('Set code X');
+    expect(geo.pages[0].text.map((t) => t.str)).toEqual(expect.arrayContaining(['SET CODE', 'X']));
     const unsaved = sheetGeometryFor({ ...draw, printId: undefined, paper: undefined });
     expect(unsaved.paper).toBe('a4');
-    expect(unsaved.pages[0].text.some((t) => /Set code/.test(t.str))).toBe(false);
+    expect(unsaved.pages[0].text.some((t) => /SET CODE/.test(t.str))).toBe(false);
   });
 });
 

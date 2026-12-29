@@ -9,6 +9,10 @@ export const MASTHEAD_GAP_MM = 4;
 export const ITEM_GAP_MM = 3.5;
 export const KEY_GAP_MM = 4;
 
+/** Above a worked solution, and between its parts. */
+export const SOLUTION_GAP_MM = 2.8;
+export const PART_GAP_MM = 0.7;
+
 export const MASTHEAD_KEY = 'qp:masthead';
 
 /** The LaTeX line's "--" as the dash it typesets to. */

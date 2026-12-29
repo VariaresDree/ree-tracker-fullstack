@@ -5,8 +5,9 @@
 // renders, so a re-measure after an edit moves only what changed.
 import { partLabel } from '../paperText';
 import ItemBlock from './ItemBlock';
-import { KeyHead, KeyTable, Solution } from './AnswerKey';
-import { showsParts } from './layout';
+import { solutionParts } from '../../exam-export/solutionParts';
+import { KeyHead, KeyTable, SolutionHead, SolutionPart } from './AnswerKey';
+import { PART_GAP_MM, SOLUTION_GAP_MM, showsParts } from './layout';
 
 const DASH = '\u2013';
 
@@ -34,21 +35,34 @@ export function questionPaperBlocks(draw, { onEdit } = {}) {
   return blocks;
 }
 
-/** The answer key's blocks, one column: head, table, note, solutions. */
+// 100 letters are two bands of ten, half a page: a longer key takes a table for each hundred.
+const KEY_TABLE_ITEMS = 100;
+
+/**
+ * The answer key's blocks. `top` goes across the page: heading, letters, note.
+ * `solutions` fill two columns under it: each solution in pieces, `gapMm` the
+ * space above each, its first piece holding the heading.
+ */
 export function answerKeyBlocks(draw, { solutions, setCode }) {
-  const blocks = [
-    { key: 'key:head', node: <KeyHead draw={draw} setCode={setCode} /> },
-    { key: 'key:table', node: <KeyTable items={draw.items} /> },
-  ];
+  const top = [{ key: 'key:head', node: <KeyHead draw={draw} setCode={setCode} /> }];
+  for (let i = 0; i < draw.items.length; i += KEY_TABLE_ITEMS) {
+    top.push({ key: `key:table:${i}`, node: <KeyTable items={draw.items.slice(i, i + KEY_TABLE_ITEMS)} /> });
+  }
   if (draw.items.some((it) => !(it.answerIndex >= 0))) {
-    blocks.push({
+    top.push({
       key: 'key:note',
       node: <div className="ree-small"><sup>*</sup>The stored answer matches none of the options. Check the item in the question bank, or edit it here.</div>,
     });
   }
-  if (solutions) {
-    blocks.push({ key: 'key:solhead', keepWithNext: true, node: <div className="ree-part">Worked solutions</div> });
-    draw.items.forEach((item) => blocks.push({ key: `key:sol:${item.n}`, node: <Solution item={item} /> }));
-  }
-  return blocks;
+  if (!solutions) return { top, solutions: [] };
+  top.push({ key: 'key:solhead', node: <div className="ree-part">Worked solutions</div> });
+  const pieces = draw.items.flatMap((item) => {
+    const [first, ...rest] = solutionParts(item);
+    // data-item: how the preview names the item a formula that doesn't render is in.
+    return [
+      { key: `key:sol:${item.n}`, gapMm: SOLUTION_GAP_MM, node: <div data-item={item.n}><SolutionHead item={item} first={first} /></div> },
+      ...rest.map((part, i) => ({ key: `key:sol:${item.n}:${i + 1}`, gapMm: PART_GAP_MM, node: <div data-item={item.n}><SolutionPart part={part} /></div> })),
+    ];
+  });
+  return { top, solutions: pieces };
 }

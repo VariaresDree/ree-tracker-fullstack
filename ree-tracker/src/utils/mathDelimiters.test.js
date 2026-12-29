@@ -4,7 +4,7 @@
 // delimiters, so the reference vault rendered `\rho_{\text{Cu}} = \frac{R \cdot A}{l}`
 // as literal source text — a wrong formula, in an exam app.
 import { describe, it, expect } from 'vitest';
-import { withMathDelimiters } from './mathDelimiters';
+import { gluePunctuation, withMathDelimiters } from './mathDelimiters';
 
 describe('withMathDelimiters', () => {
   it('wraps bare LaTeX that has no delimiters (the AI formulaLatex shape)', () => {
@@ -29,5 +29,18 @@ describe('withMathDelimiters', () => {
     expect(withMathDelimiters('')).toBe('');
     expect(withMathDelimiters(null)).toBe(null);
     expect(withMathDelimiters(undefined)).toBe(undefined);
+  });
+});
+
+describe('gluePunctuation', () => {
+  it('takes the punctuation after an inline formula inside it, so a line never starts with a full stop', () => {
+    expect(gluePunctuation('not $x^2$.')).toBe('not $x^2.$');
+    expect(gluePunctuation('$P_1 = 2$, then ($k=1.4$). Next $T_2$; done')).toBe('$P_1 = 2,$ then ($k=1.4).$ Next $T_2;$ done');
+  });
+
+  it('leaves display formulas, money and everything else as typed', () => {
+    for (const s of ['$$x$$.', '$$\nx, y\n$$\n. a', 'nets \\$475. Also \\$20, then', '$x$ and $y$', '$2$.5', 'no maths.']) {
+      expect(gluePunctuation(s)).toBe(s);
+    }
   });
 });

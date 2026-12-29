@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, FormField, Input, Modal } from '../../../components/ui';
 import { ChevronDown, Pencil, RotateCcw } from '../../../components/ui/icons';
-import { answerSheetGeometry, paperSize } from '../../exam-export/sheetLayout';
+import { answerSheetGeometry, sheetSize } from '../../exam-export/sheetLayout';
 import { cropToDataUrl, paintImageData } from './imageInput';
 import {
   answerLabel, correctionChoices, flagOf, flagSentence, flaggedRows, nearestRow, rowAnswer,
@@ -44,7 +44,7 @@ function SheetImage({ read, rows, corrections, onPick }) {
   useEffect(() => {
     if (review) paintImageData(canvasRef.current, review);
   }, [review]);
-  const { w: wMm, h: hMm } = paperSize(read.page.paper);
+  const { w: wMm, h: hMm } = sheetSize(read.page.paper);
   const onPage = rows.filter((r) => r.page === read.page.index);
 
   const pick = (e) => {

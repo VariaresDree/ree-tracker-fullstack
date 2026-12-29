@@ -142,11 +142,11 @@ describe('Print preview', () => {
     expect(s.getByText('Figure not in the question bank.')).toBeInTheDocument();
     expect(s.getAllByText('REE Pre-board \u00B7 EE \u00B7 SET A \u00B7 Set code K7P2-9QXA-M3TD')).toHaveLength(2);
     expect(s.getAllByText('Page 1 of 1')).toHaveLength(2);
-    // The answer sheet: an SVG page with a bubble per option.
+    // The answer sheet: an SVG page with boxes A to E for each question.
     const svg = sheets().querySelector('svg[data-sheet-page="1"]');
-    expect(svg.getAttribute('viewBox')).toBe('0 0 210 297');
-    expect(svg.querySelectorAll('circle[data-n][data-k]')).toHaveLength(12);
-    // The key, column-major, with "--*" for the unmatched item.
+    expect(svg.getAttribute('viewBox')).toBe('0 0 297 210'); // it lies on its side
+    expect(svg.querySelectorAll('rect[data-n][data-k]')).toHaveLength(15);
+    // The key, in blocks of ten, with "--*" for the unmatched item.
     expect([...sheets().querySelectorAll('.ree-key-row')].map((r) => `${r.dataset.n}${r.dataset.letter}`)).toEqual(['1B', '2B', '3-']);
     expect(s.getByText('Worked solutions')).toBeInTheDocument();
     expect(screen.getByText(/matches none of the options, so the key shows/)).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe('Print preview', () => {
     await ready();
     await user.click(screen.getByRole('radio', { name: 'Letter' }));
     expect(document.getElementById('ree-page-size').textContent).toBe('@page { size: 215.9mm 279.4mm; margin: 0 }');
-    expect(sheets().querySelector('svg[data-sheet-page="1"]').getAttribute('viewBox')).toBe('0 0 215.9 279.4');
+    expect(sheets().querySelector('svg[data-sheet-page="1"]').getAttribute('viewBox')).toBe('0 0 279.4 215.9');
     await user.click(screen.getByRole('radio', { name: 'Long 8.5 \u00D7 13 in' }));
     expect(screen.getByText(/some printers call it Folio/)).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Answer key' }));

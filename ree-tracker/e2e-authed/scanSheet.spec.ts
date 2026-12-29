@@ -49,8 +49,8 @@ test('a taker’s sheet: shaded, photographed, read, reviewed, scored and listed
   const shade = [[1, right], [2, wrong], [3, k3], [3, (k3 + 2) % 4]];
   await page.evaluate((marks) => {
     for (const [n, k] of marks) {
-      const c = document.querySelector(`svg[data-sheet-page="1"] circle[data-n="${n}"][data-k="${k}"]`);
-      if (!c) throw new Error(`no bubble ${n}/${k}`);
+      const c = document.querySelector(`svg[data-sheet-page="1"] rect[data-n="${n}"][data-k="${k}"]`);
+      if (!c) throw new Error(`no box ${n}/${k}`);
       c.setAttribute('fill', '#222');
     }
   }, shade);
@@ -58,8 +58,8 @@ test('a taker’s sheet: shaded, photographed, read, reviewed, scored and listed
   // Screenshot, then a phone's photo of it, made in Node.
   const shot = decodePng(await svg.screenshot());
   const rng = mulberry32(11);
-  const outW = 1500;
-  const outH = 2000;
+  const outW = 2000;
+  const outH = 1500;
   const H = cameraH({ srcW: shot.width, srcH: shot.height, outW, outH, rng, fill: 0.86, angleDeg: 4, tilt: 0.03 });
   const photo = photograph(shot, {
     H, outW, outH, rng, blurPx: 0.9, noiseSigma: 3, light: { gradient: 0.25, vignette: 0.12 }, background: 60,
