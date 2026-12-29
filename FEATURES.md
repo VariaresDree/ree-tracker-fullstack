@@ -162,10 +162,10 @@ every feature add, change, or removal, not on a schedule.
       - A dashed line marks the average active day, named in a legend under the chart.
       - On a narrow card, only today's and the best day's minutes are printed, and weekdays shorten to one letter. Every day's figure is in a screen-reader list.
     - **Study plan:**
-      - **Setup card:** a two-line description, and one line, "Plans the next N days across M topics", in place of three figure tiles. The "Days left" tile repeated the badge beside the exam date.
+      - **Three steps** (2026-12-29, `StudyPlanGenerator.jsx`, `RestDays.jsx`): **When is your board exam?** (PRC's two dates as buttons, saved on the tap; **Another date** goes to Settings › You), **Which subjects?** and **Which days do you rest?**, then **Make my plan**. While something is missing a line says what. It was "Not set", a link away to Settings and a button that did nothing: 5 of 34 learners had a date, 4 a plan, nobody a rest day. Once there is a plan the card is what it holds, with **Re-plan**, **Change** (the same steps) and **Clear plan**; a changed date, key date or rest day asks for a re-plan.
       - **Grouped task list:** sections read Overdue, Today, Next 7 days and No due date. Later and Done fold behind "Show N later tasks" and "Show N done tasks" (`groupTasks` in `features/profile/plannerTasks.js`). A six-week plan used to put 40-odd rows in one list that ran far past the calendar.
-      - **Layout:** on a wide page the calendar sits beside the plan setup card, the two the same height, and **Your tasks** runs the full width below them. The calendar used to sit beside the list, which a six-week plan stretched far past it. On a phone they stack: plan, calendar, tasks.
-      - **Calendar:** a legend for the open-task dots, with the Overdue, Today and Next 7 days counts at its foot.
+      - **Layout** (2026-12-29): the plan, then **Your tasks**, then the calendar and Key dates; on a wide page those two sit in a column beside both. On a phone today's first task was 1,948 px down, under the calendar, the key dates and an empty form, and is now at 690. **Add a task** opens the form.
+      - **Calendar:** a legend for the open-task dots. The counts are on the task list's headings.
       - **"N/50 today" only on today's task.** A drill due on a later day used to read "0/50 today" all week.
       - **Calendar day:** picking a day still shows only that day's tasks.
       - **Task rows:** each row lays out by the list's own width. On a phone, Start sits under the task's name and the name wraps whole; it used to be squeezed to two clipped lines.

@@ -1,7 +1,13 @@
 // src/features/study-plan/StudyPlanGenerator.jsx
 //
 // Progress › Study plan: builds the next six weeks of tasks from mastery and
-// the PRC weights. The exam date is read here and set in Settings › You.
+// the PRC weights.
+//
+// Three steps (2026-12-29): the board date, the subjects, the days off. A new
+// learner met "Not set", a link away to Settings and a button that did nothing;
+// 5 of 34 had a date, 4 a plan, and nobody a rest day. The date is one tap, the
+// board's own two; any other is typed in Settings › You. Once there is a plan the
+// card is what it holds, and the steps open from Change.
 //
 // "Clear plan" asks first (it deletes every generated task, ticked or not, in
 // one tap), the subject chips say whether they're on, and it is built from the
@@ -30,6 +36,9 @@ import { TOS_WEIGHTS } from '../../utils/tosWeights';
 import { manilaDateOf, todayManila } from '../../utils/manilaDate';
 import { daysToExam } from '../today/todayActions';
 import { planSummary } from '../profile/plannerTasks';
+import BoardDatePicks from '../account/BoardDatePicks';
+import { upcomingBoards } from '../account/boardDates';
+import RestDays from './RestDays';
 import { dayLabel, fullDate } from './keyDateLabels';
 import { Badge, Button, Card, CardTitle, Modal, cn } from '../../components/ui';
 import { CalendarDays, Check, TriangleAlert } from '../../components/ui/icons';
@@ -39,6 +48,18 @@ const PLAN_DAYS = 42;
 const NO_TOS = {};
 const NO_TASKS = [];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function Step({ n, title, children }) {
+  return (
+    <li className="flex flex-col gap-2">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden="true" className="shrink-0 size-7 rounded-full border border-border2 grid place-items-center text-sm font-semibold text-textMain tabular-nums">{n}</span>
+        <h3 className="text-h3 text-textMain">{title}</h3>
+      </div>
+      {children}
+    </li>
+  );
+}
 
 function PlanStatus({ summary, topicCount }) {
   const parts = [
@@ -58,22 +79,22 @@ function PlanStatus({ summary, topicCount }) {
   );
 }
 
-// `calendarChanged`: key dates or rest days changed since the plan was made,
-// so the plan offers to re-plan (a plan doesn't follow them on its own).
+// `calendar`: usePlanCalendar's, for the rest days. `onCalendarChanged`: the date
+// or a rest day changed here. `calendarChanged`: one did, or a key date, since the
+// plan was made, so the plan offers to re-plan (it doesn't follow on its own).
 // `tasks`: the planner's tasks (StrategicPlannerTab loads them).
-export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = false, tasks = NO_TASKS, className }) {
-  const { dynamicTOS, stats } = useStore(
-    useShallow((s) => ({ dynamicTOS: s.dynamicTOS, stats: s.stats })),
+export default function StudyPlanGenerator({ onPlanGenerated, calendar, onCalendarChanged, calendarChanged = false, tasks = NO_TASKS, className }) {
+  const { dynamicTOS, stats, saveExamConfig } = useStore(
+    useShallow((s) => ({ dynamicTOS: s.dynamicTOS, stats: s.stats, saveExamConfig: s.saveExamConfig })),
   );
   const safeTOS = dynamicTOS || NO_TOS;
 
-  // The exam date is set in one place, Settings › You; the planner reads
-  // it (it used to keep its own editable copy, a third editor for one field).
   const examDate = stats?.examDate || '';
   const [selectedSubjects, setSelectedSubjects] = useState(['Mathematics', 'ESAS', 'EE']);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [changing, setChanging] = useState(false); // the steps, open over a plan
   // What the last plan was built from (the generate response).
   const [builtFrom, setBuiltFrom] = useState(null);
   const { data: focus } = useDeepAnalytics('focus-time');
@@ -90,8 +111,19 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
   const summary = useMemo(() => planSummary(tasks, today, examDate, manilaDateOf), [tasks, today, examDate]);
   const hasPlan = !!summary && !summary.over;
 
+  const pickDate = async (date) => {
+    if (date === examDate) return;
+    try {
+      const saved = await saveExamConfig({ examDate: date });
+      if (saved?.queued) toast.success('Saved on this device. It syncs when you reconnect.');
+      onCalendarChanged?.();
+    } catch {
+      toast.error('Couldn’t save your exam date. Try again.');
+    }
+  };
+
   const handleGenerate = async () => {
-    if (!examDate) return toast.error('Set your exam date in Settings first.');
+    if (!examDate) return toast.error('Pick your exam date first.');
     if (topicsToGenerate.length === 0) return toast.error('Pick at least one subject.');
     if (daysUntilExam <= 0) return toast.error('The exam date has to be in the future.');
 
@@ -108,6 +140,7 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
       const kept = result.kept ? ` Kept ${plural(result.kept, 'task')} you'd done.` : '';
       const from = result.startsOn && result.startsOn !== today ? ' Today’s is done, so it starts tomorrow.' : '';
       toast.success(`Planned ${plural(result.tasksCreated, 'task')}.${kept}${from}`);
+      setChanging(false);
       onPlanGenerated?.();
     } catch (error) {
       toast.error(error?.message?.includes('[OFFLINE]') ? 'Generating a plan needs a connection.' : "Couldn't generate the plan. Try again.");
@@ -135,48 +168,31 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
 
   const daysTone = daysUntilExam === null ? null : daysUntilExam <= 30 ? 'danger' : daysUntilExam <= 90 ? 'amber' : 'success';
   // Why to re-plan now, the most pressing first.
-  const nudge = calendarChanged
-    ? 'Your key dates or rest days changed. Re-plan so the plan works around them.'
-    : hasPlan && summary.runsOut
+  const nudge = !hasPlan ? null : calendarChanged
+    ? 'Your exam date, key dates or rest days changed. Re-plan so the plan follows them.'
+    : summary.runsOut
       ? `It runs out ${dayLabel(summary.endsOn)}, before your exam. Re-plan to set the next weeks.`
-      : hasPlan && summary.stale
+      : summary.stale
         ? `Made ${summary.ageDays} days ago. Re-plan so it follows how you’ve done since.`
         : null;
   const canGenerate = !isGenerating && !!examDate && daysUntilExam > 0 && topicsToGenerate.length > 0;
 
-  return (
-    <Card padding="md" className={cn('flex flex-col gap-4', className)}>
-      <div className="min-w-0">
-        <CardTitle size="lg">{hasPlan ? 'Your study plan' : 'Study plan'}</CardTitle>
-        {!hasPlan && (
-          <p className="text-sm text-muted2 mt-1 max-w-prose">
-            Six weeks of tasks from your mastery and the PRC weights: a drill most days (two topics a day when there are more topics than days),
-            a timed sitting each week, and formula cards when they’re due. Tasks tick themselves off as you answer.
-          </p>
-        )}
-      </div>
-
-      {summary && <PlanStatus summary={summary} topicCount={topicsToGenerate.length} />}
-
-      <div>
-        <p className="text-eyebrow mb-2">Board exam date</p>
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-sm font-semibold text-textMain tabular-nums">{examDate ? fullDate(examDate) : 'Not set'}</span>
-          {daysTone && <Badge tone={daysTone} className="tabular-nums">{daysUntilExam === 1 ? '1 day' : `${daysUntilExam} days`}</Badge>}
-          <Link to="/account#exam-plan" className="text-sm text-[var(--accent-text)] hover:underline touch-target inline-flex items-center">
-            {examDate ? 'Change' : 'Set your exam date'}
-          </Link>
-        </div>
-      </div>
-
-      <fieldset>
-        <legend className="text-eyebrow mb-2">Subjects to include</legend>
+  const steps = (
+    <ol className="flex flex-col gap-5">
+      <Step n={1} title="When is your board exam?">
+        <BoardDatePicks value={examDate} onPick={pickDate} />
+        <p className="text-sm text-muted2 flex flex-wrap items-center gap-x-3">
+          {/* In words only when no button above shows it. */}
+          {examDate && !upcomingBoards(today).some((b) => b.date === examDate) && <span className="font-semibold text-textMain">{fullDate(examDate)}</span>}
+          <Link to="/account#exam-plan" className="text-[var(--accent-text)] hover:underline touch-target inline-flex items-center">Another date</Link>
+        </p>
+      </Step>
+      <Step n={2} title="Which subjects?">
         {/* Three across, even on a phone (one per row there took 300px). */}
-        <div className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Subjects to include" className="grid grid-cols-3 gap-2">
           {Object.keys(safeTOS).map((subject) => {
             const weight = TOS_WEIGHTS[normalizeSubject(subject)];
             const on = selectedSubjects.includes(subject);
-            const topicCount = (safeTOS[subject] || []).length;
             return (
               <Button
                 key={subject}
@@ -190,12 +206,38 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
                   {on && <Check size={14} strokeWidth={2} aria-hidden="true" />}
                   {toDisplaySubject(subject)}
                 </span>
-                <span className="text-muted2 font-normal text-xs">{Math.round((weight || 0) * 100)}% · {topicCount} topics</span>
+                <span className="text-muted2 font-normal text-xs">{Math.round((weight || 0) * 100)}%</span>
               </Button>
             );
           })}
         </div>
-      </fieldset>
+        <p className="text-xs text-muted2">With each one’s share of the board.</p>
+      </Step>
+      {calendar && (
+        <Step n={3} title="Which days do you rest?">
+          <RestDays calendar={calendar} onChanged={onCalendarChanged} />
+        </Step>
+      )}
+    </ol>
+  );
+
+  return (
+    <Card padding="md" className={cn('flex flex-col gap-4', className)}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <CardTitle size="lg">{hasPlan ? 'Your study plan' : 'Make your study plan'}</CardTitle>
+          {!hasPlan && (
+            <p className="text-sm text-muted2 mt-1 max-w-prose">
+              Three taps, then six weeks of tasks: a drill most days, a timed sitting each week, and formula cards when they’re due. Tasks tick themselves off as you answer.
+            </p>
+          )}
+        </div>
+        {hasPlan && daysTone && <Badge tone={daysTone} className="tabular-nums">{daysUntilExam === 1 ? '1 day' : `${daysUntilExam} days`} to the exam</Badge>}
+      </div>
+
+      {summary && <PlanStatus summary={summary} topicCount={topicsToGenerate.length} />}
+
+      {(!hasPlan || changing) && steps}
 
       {(builtFrom || focusLine) && (
         <div className="flex flex-col gap-1 text-sm">
@@ -217,12 +259,12 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
         </div>
       )}
 
-      {/* One line instead of three tiles: "Days left" repeated the badge
-          beside the exam date. */}
-      {!hasPlan && daysUntilExam > 0 && topicsToGenerate.length > 0 && (
+      {!hasPlan && (
         <p className="text-sm text-muted2 tabular-nums" data-plan-scope>
-          Plans the next <span className="font-semibold text-textMain">{Math.min(daysUntilExam, PLAN_DAYS)} days</span> across{' '}
-          <span className="font-semibold text-textMain">{topicsToGenerate.length} topics</span>.
+          {!examDate ? 'Pick your exam date to make the plan.'
+            : daysUntilExam <= 0 ? 'That date has passed. Pick the next one.'
+              : topicsToGenerate.length === 0 ? 'Pick at least one subject.'
+                : <>Plans the next <span className="font-semibold text-textMain">{Math.min(daysUntilExam, PLAN_DAYS)} days</span> across <span className="font-semibold text-textMain">{topicsToGenerate.length} topics</span>.</>}
         </p>
       )}
 
@@ -230,27 +272,22 @@ export default function StudyPlanGenerator({ onPlanGenerated, calendarChanged = 
         <p role="status" className="text-sm text-[var(--color-reeAmber-text)]">{nudge}</p>
       )}
 
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
-          fullWidth
-          size="lg"
+          size={hasPlan ? 'md' : 'lg'}
+          className={hasPlan ? undefined : 'w-full sm:w-auto'}
           variant={hasPlan && !nudge ? 'secondary' : 'primary'}
           onClick={handleGenerate}
           loading={isGenerating}
           disabled={!canGenerate}
         >
           {!isGenerating && <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />}
-          {isGenerating ? 'Planning…' : hasPlan || calendarChanged ? 'Re-plan' : 'Generate study plan'}
+          {isGenerating ? 'Planning…' : hasPlan ? 'Re-plan' : 'Make my plan'}
         </Button>
+        {hasPlan && <Button variant="ghost" aria-expanded={changing} onClick={() => setChanging((v) => !v)}>{changing ? 'Hide the steps' : 'Change'}</Button>}
+        {summary && <Button variant="ghost" tone="danger" className="ml-auto" onClick={() => setConfirmClear(true)} loading={isClearing}>Clear plan</Button>}
       </div>
-      {summary && (
-        <div className="flex items-center justify-between gap-3 -mt-2">
-          <p className="text-xs text-muted2">{hasPlan ? 'Re-planning keeps what you’ve done and plans the rest from your mastery now.' : ''}</p>
-          <Button size="sm" variant="ghost" tone="danger" className="shrink-0" onClick={() => setConfirmClear(true)} loading={isClearing}>
-            Clear plan
-          </Button>
-        </div>
-      )}
+      {hasPlan && <p className="text-xs text-muted2">Re-planning keeps what you’ve done and plans the rest from your mastery now.</p>}
 
       <Modal
         open={confirmClear}

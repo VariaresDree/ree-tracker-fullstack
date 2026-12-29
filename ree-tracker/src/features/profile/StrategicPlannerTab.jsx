@@ -9,14 +9,15 @@
 // labels, and the list grows with its content instead of a fixed 600px box.
 //
 // The list is grouped the way it's read: Overdue, Today, Next 7 days and No
-// due date, with Later and Done folded behind a "Show" button. On a wide page
-// the calendar sits beside the plan, the two one height, and the list runs
-// the full width below them; it sat beside the list, which a six-week plan
-// stretched far past it.
+// due date, with Later and Done folded behind a "Show" button.
 //
-// Key dates and rest days (CELE round, 2026-10) sit between the two: the
-// calendar marks them, a picked day lists its key dates, and a change offers
-// to re-plan, since the plan already made doesn't follow on its own.
+// The plan, then the tasks (2026-12-29): the calendar, the key dates and an empty
+// form stood between them, and on a phone today's first task was 2,000px down. The
+// calendar and the key dates come after, or beside both on a wide page.
+//
+// Key dates and rest days (CELE round, 2026-10): the calendar marks them, a picked
+// day lists its key dates, and a change offers to re-plan, since the plan already
+// made doesn't follow on its own.
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -112,6 +113,7 @@ export default function StrategicPlannerTab({ currentUser }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [writing, setWriting] = useState(false); // the new-task form
   const [month, setMonth] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(null);
   // Folded sections the learner opened ('later', 'done').
@@ -152,6 +154,7 @@ export default function StrategicPlannerTab({ currentUser }) {
       if (data?.task) setTasks((prev) => [data.task, ...prev]);
       setNewTask('');
       setNewDueDate('');
+      setWriting(false);
     } catch {
       toast.error("Couldn't add the task. Try again.");
     } finally {
@@ -230,7 +233,7 @@ export default function StrategicPlannerTab({ currentUser }) {
       </div>
     );
   } else if (tasks.length === 0) {
-    list = <EmptyState compact icon={ListChecks} title="No tasks yet" description="Generate a study plan above, or add your own task here." />;
+    list = <EmptyState compact icon={ListChecks} title="No tasks yet" description="Make a study plan above, or add your own task." />;
   } else {
     list = (
       <div className="flex flex-col gap-5">
@@ -257,13 +260,50 @@ export default function StrategicPlannerTab({ currentUser }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* The setup row: the plan and the calendar side by side, one height,
-          on a wide page; stacked on a phone. The task list runs the full
-          width below, so a long list no longer leaves a short calendar
-          stranded beside it. */}
-      <Grid kind="split" data-plan-setup>
-        <StudyPlanGenerator onPlanGenerated={planGenerated} calendarChanged={calendarChanged} tasks={tasks} className="@4xl:col-span-2" />
+    <Grid kind="split" data-plan>
+      <div className="@4xl:col-span-2 flex flex-col gap-6 min-w-0">
+        {/* Until the tasks arrive it isn't known whether there is a plan. */}
+        {isLoading
+          ? <Skeleton className="h-48" />
+          : <StudyPlanGenerator onPlanGenerated={planGenerated} calendar={calendar} onCalendarChanged={() => setCalendarChanged(true)} calendarChanged={calendarChanged} tasks={tasks} />}
+
+        <Card padding="md" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle size="lg">Your tasks</CardTitle>
+              <p className="text-sm text-muted2 mt-1">Start one, or tick it off when it's done.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {selectedDay && (
+                <Button size="sm" variant="secondary" onClick={() => setSelectedDay(null)}>
+                  {dayLabel(selectedDay)} <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="sr-only">— show every task</span>
+                </Button>
+              )}
+              <Button size="sm" variant="secondary" aria-expanded={writing} onClick={() => setWriting((v) => !v)}>
+                <Plus size={14} strokeWidth={2} aria-hidden="true" /> Add a task
+              </Button>
+            </div>
+          </div>
+
+          {writing && (
+            <form onSubmit={handleAddTask} className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <FormField label="New task" className="flex-1">
+                <Input type="text" value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="e.g. Redo the transformer problems" maxLength={200} />
+              </FormField>
+              <FormField label="Due (optional)">
+                <Input type="date" value={newDueDate} onChange={(e) => setNewDueDate(e.target.value)} />
+              </FormField>
+              <Button type="submit" variant="secondary" disabled={!newTask.trim()} loading={adding}>Add</Button>
+            </form>
+          )}
+
+          {/* The rows lay out by the list's own width. */}
+          <div className="@container">{list}</div>
+        </Card>
+      </div>
+
+      <div className="flex flex-col gap-6 min-w-0">
         <PlanCalendar
           month={month}
           onMonth={setMonth}
@@ -272,41 +312,9 @@ export default function StrategicPlannerTab({ currentUser }) {
           restWeekdays={calendar.prefs.restWeekdays}
           selectedDay={selectedDay}
           onSelectDay={setSelectedDay}
-          counts={{ overdue: groups.overdue.length, today: groups.today.length, week: groups.week.length }}
         />
-      </Grid>
-
-      <KeyDatesCard calendar={calendar} onChanged={() => setCalendarChanged(true)} />
-
-      <Card padding="md" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle size="lg">Your tasks</CardTitle>
-            <p className="text-sm text-muted2 mt-1">Your plan's tasks and your own. Start one, or tick it off when it's done.</p>
-          </div>
-          {selectedDay && (
-            <Button size="sm" variant="secondary" onClick={() => setSelectedDay(null)}>
-              {dayLabel(selectedDay)} <X size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span className="sr-only">— show every task</span>
-            </Button>
-          )}
-        </div>
-
-        <form onSubmit={handleAddTask} className="flex flex-col sm:flex-row sm:items-end gap-3">
-          <FormField label="New task" className="flex-1">
-            <Input type="text" value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="e.g. Redo the transformer problems" maxLength={200} />
-          </FormField>
-          <FormField label="Due (optional)">
-            <Input type="date" value={newDueDate} onChange={(e) => setNewDueDate(e.target.value)} />
-          </FormField>
-          <Button type="submit" disabled={!newTask.trim()} loading={adding}>
-            <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add
-          </Button>
-        </form>
-
-        {/* The rows lay out by the list's own width. */}
-        <div className="@container">{list}</div>
-      </Card>
-    </div>
+        <KeyDatesCard calendar={calendar} onChanged={() => setCalendarChanged(true)} />
+      </div>
+    </Grid>
   );
 }

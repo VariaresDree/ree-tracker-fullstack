@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const generateStudyPlan = vi.fn();
@@ -7,19 +7,21 @@ vi.mock('../../services/dbQueries', () => ({ generateStudyPlan: (...a) => genera
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 let focus = null;
 vi.mock('../analytics/useDeepAnalytics', () => ({ useDeepAnalytics: () => ({ data: focus }) }));
-const state = { dynamicTOS: { EE: ['Machines'], Mathematics: ['Calculus'] }, stats: { examDate: '2099-01-01' } };
+const state = { dynamicTOS: { EE: ['Machines'], Mathematics: ['Calculus'] }, stats: { examDate: '2099-01-01' }, saveExamConfig: vi.fn() };
 vi.mock('../../store/useStore', () => ({ useStore: (sel) => sel(state) }));
 
 const { default: StudyPlanGenerator } = await import('./StudyPlanGenerator');
 const { todayManila } = await import('../../utils/manilaDate');
 
-beforeEach(() => { generateStudyPlan.mockReset(); focus = null; });
+const calendar = { prefs: { restWeekdays: [], reviewMode: 'self' }, savePrefs: vi.fn(async () => 'sent') };
+
+beforeEach(() => { generateStudyPlan.mockReset(); state.saveExamConfig.mockReset(); state.saveExamConfig.mockResolvedValue({ queued: false }); state.stats = { examDate: '2099-01-01' }; focus = null; });
 
 describe('StudyPlanGenerator', () => {
   it('says what the plan was built from: open mistakes and the formula cards due', async () => {
     generateStudyPlan.mockResolvedValue({ tasksCreated: 44, openMistakes: 2, cardsDue: 6 });
     render(<MemoryRouter><StudyPlanGenerator /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Generate study plan/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Make my plan/ }));
     expect(await screen.findByText('Built from your mastery, 2 open mistakes and 6 formula cards due in the next two weeks.')).toBeInTheDocument();
     // heaviest subject first
     expect(generateStudyPlan.mock.calls[0][1][0]).toMatchObject({ subject: 'EE', subtopic: 'Machines' });
@@ -52,7 +54,7 @@ describe('with a plan (2026-11-12)', () => {
     expect(screen.getByRole('button', { name: /Re-plan/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear plan' })).toBeInTheDocument();
     // The pitch is for making a plan, not for one already made.
-    expect(screen.queryByText(/Six weeks of tasks/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/six weeks of tasks/)).not.toBeInTheDocument();
   });
 
   it('a week old: asks for a re-plan', () => {
@@ -66,11 +68,11 @@ describe('with a plan (2026-11-12)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/runs out .*before your exam/);
   });
 
-  it('no plan: the pitch, Generate, and no Clear', () => {
+  it('no plan: the pitch, the steps, and no Clear', () => {
     render(<MemoryRouter><StudyPlanGenerator tasks={[]} /></MemoryRouter>);
-    expect(screen.getByRole('heading', { name: 'Study plan' })).toBeInTheDocument();
-    expect(screen.getByText(/Six weeks of tasks/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Generate study plan/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Make your study plan' })).toBeInTheDocument();
+    expect(screen.getByText(/six weeks of tasks/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Make my plan/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear plan' })).not.toBeInTheDocument();
   });
 
@@ -80,5 +82,48 @@ describe('with a plan (2026-11-12)', () => {
     render(<MemoryRouter><StudyPlanGenerator tasks={[task(1)]} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: /Re-plan/ }));
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('Planned 40 tasks. Kept 3 tasks you\'d done. Today’s is done, so it starts tomorrow.'));
+  });
+});
+
+// 2026-12-29: without a date the page was "Not set", a link to Settings and a dead button.
+describe('three steps', () => {
+  const show = (props) => render(<MemoryRouter><StudyPlanGenerator calendar={calendar} {...props} /></MemoryRouter>);
+
+  it('with no date: a tap on the board’s own date saves it, and says what is missing until then', async () => {
+    state.stats = {};
+    const onCalendarChanged = vi.fn();
+    show({ onCalendarChanged });
+    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('h3').textContent)).toEqual(['When is your board exam?', 'Which subjects?', 'Which days do you rest?']);
+    expect(screen.getByText('Pick your exam date to make the plan.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Make my plan' })).toBeDisabled();
+    fireEvent.click(within(screen.getByRole('group', { name: 'REE board dates from PRC' })).getAllByRole('button').at(-1));
+    await vi.waitFor(() => expect(onCalendarChanged).toHaveBeenCalled());
+    expect(state.saveExamConfig).toHaveBeenCalledWith({ examDate: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+  });
+
+  it('a rest day is saved as it is tapped, but not all seven', async () => {
+    const toast = (await import('react-hot-toast')).default;
+    const { unmount } = show();
+    fireEvent.click(screen.getByRole('button', { name: 'Sunday' }));
+    expect(calendar.savePrefs).toHaveBeenLastCalledWith({ restWeekdays: [0] });
+    unmount();
+    calendar.savePrefs.mockClear();
+    show({ calendar: { ...calendar, prefs: { restWeekdays: [0, 1, 2, 3, 4, 5] } } });
+    expect(screen.getByText(/^No plan tasks on Sunday, Monday, .* and Friday\.$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Saturday' }));
+    expect(calendar.savePrefs).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Leave at least one day a week to study.');
+  });
+
+  it('with a plan the steps open from Change, and a change there asks for a re-plan', () => {
+    const today = todayManila();
+    const tasks = [{ id: 't', kind: 'drill', topic: 'Machines', subject: 'EE', dueDate: '2098-12-31', completed: false, createdAt: `${today}T01:00:00Z` }];
+    show({ tasks, calendarChanged: true });
+    expect(screen.getByRole('status')).toHaveTextContent(/Your exam date, key dates or rest days changed/);
+    expect(screen.queryByText('Which subjects?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(screen.getByText('Which subjects?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the steps' }));
+    expect(screen.queryByText('Which subjects?')).toBeNull();
   });
 });
