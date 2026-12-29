@@ -1,10 +1,9 @@
 // src/features/study-plan/KeyDatesCard.jsx
 //
 // Progress › Study plan › Key dates: the learner's own calendar — preboards,
-// coaching, deadlines, rest days, personal events — and the days of the week
-// they rest. The CELE tracker's "Important events" list and the REST cells of
-// its refresher calendar. The study plan works around both; Today shows the
-// next date and a rest day.
+// coaching, deadlines, rest days, personal events. The CELE tracker's "Important
+// events" list. The study plan works around them; Today shows the next date. The
+// days of the week they rest are the plan's third step (RestDays).
 //
 // Review-center mode (step 2b) is a switch here, off by default: it adds the
 // lecture kind and "Add lecture schedule" (the CELE "Topic schedule"), and the
@@ -14,7 +13,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { daysBetween, todayManila } from '@ree/shared';
 import { Button, Card, CardTitle, EmptyState, IconChip, Modal, SegmentedControl, Skeleton } from '../../components/ui';
-import { BookOpen, CalendarDays, CloudOff, Pencil, Plus, ShieldAlert, Trash2, Check } from '../../components/ui/icons';
+import { BookOpen, CalendarDays, CloudOff, Pencil, Plus, ShieldAlert, Trash2 } from '../../components/ui/icons';
 import KeyDateForm from './KeyDateForm';
 import LectureScheduleForm from './LectureScheduleForm';
 import { useSyllabus } from '../syllabus/useSyllabus';
@@ -25,7 +24,7 @@ const REVIEW_MODES = [
 ];
 // The syllabus topics (for lectures) are read at most this often here.
 const SYLLABUS_FRESH_MS = 30 * 60 * 1000;
-import { KIND_ICON, KIND_LABEL, WEEKDAY_LONG, WEEKDAY_SHORT, dateRange, inDaysLabel } from './keyDateLabels';
+import { KIND_ICON, KIND_LABEL, dateRange, inDaysLabel } from './keyDateLabels';
 
 const lastDay = (e) => (e.endsOn && e.endsOn > e.startsOn ? e.endsOn : e.startsOn);
 
@@ -122,24 +121,10 @@ export default function KeyDatesCard({ calendar, onChanged }) {
     }
   };
 
-  const toggleRest = async (day) => {
-    const on = prefs.restWeekdays.includes(day);
-    const next = on ? prefs.restWeekdays.filter((d) => d !== day) : [...prefs.restWeekdays, day].sort((a, b) => a - b);
-    if (next.length > 6) return toast.error('Leave at least one day a week to study.');
-    try {
-      queued(await savePrefs({ restWeekdays: next }));
-      onChanged?.();
-    } catch (err) {
-      explain(err, 'save your rest days');
-    }
-    return undefined;
-  };
-
   const list = items || [];
   const upcoming = list.filter((e) => lastDay(e) >= today);
   const past = list.filter((e) => lastDay(e) < today).reverse();
   const row = (e) => <DateRow key={e.id} entry={e} today={today} onEdit={(x) => setForm((f) => ({ open: true, entry: x, key: f.key + 1 }))} onDelete={setConfirm} />;
-  const restNames = prefs.restWeekdays.map((d) => WEEKDAY_LONG[d]);
 
   return (
     <Card padding="md" className="flex flex-col gap-4" aria-labelledby="key-dates-title">
@@ -147,7 +132,7 @@ export default function KeyDatesCard({ calendar, onChanged }) {
         <div className="min-w-0">
           <CardTitle size="lg" id="key-dates-title">Key dates</CardTitle>
           <p className="text-sm text-muted2 mt-1 max-w-prose">
-            Preboards, coaching, deadlines and days off. Your plan works around them: no task on a rest day, and a preboard counts as that week’s timed sitting.
+            Preboards, coaching, deadlines and days off. Your plan works around them, and a preboard counts as that week’s timed sitting.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -156,7 +141,7 @@ export default function KeyDatesCard({ calendar, onChanged }) {
               <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" /> Add lecture schedule
             </Button>
           )}
-          <Button size="sm" onClick={() => setForm((f) => ({ open: true, entry: null, key: f.key + 1 }))}>
+          <Button size="sm" variant="secondary" onClick={() => setForm((f) => ({ open: true, entry: null, key: f.key + 1 }))}>
             <Plus size={14} strokeWidth={2} aria-hidden="true" /> Add date
           </Button>
         </div>
@@ -171,34 +156,6 @@ export default function KeyDatesCard({ calendar, onChanged }) {
             : 'Reviewing with a review center? Switch to follow its lecture schedule.'}
         </p>
       </div>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-eyebrow mb-2">Rest days each week</legend>
-        <div className="flex flex-wrap gap-1.5">
-          {WEEKDAY_SHORT.map((label, day) => {
-            const on = prefs.restWeekdays.includes(day);
-            return (
-              <Button
-                key={label}
-                type="button"
-                size="sm"
-                variant={on ? 'outline' : 'secondary'}
-                aria-pressed={on}
-                aria-label={WEEKDAY_LONG[day]}
-                onClick={() => toggleRest(day)}
-              >
-                {on && <Check size={14} strokeWidth={2} aria-hidden="true" />}
-                {label}
-              </Button>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted2">
-          {restNames.length === 0
-            ? 'None. Pick the days you don’t study, and the plan leaves them free.'
-            : `No plan tasks on ${restNames.length === 1 ? restNames[0] : `${restNames.slice(0, -1).join(', ')} and ${restNames[restNames.length - 1]}`}.`}
-        </p>
-      </fieldset>
 
       {(queuedCount > 0 || status === 'offline' || status === 'unreachable') && (
         <p role="status" className="flex items-center gap-2 text-xs text-muted2">

@@ -30,6 +30,7 @@ vi.mock('react-hot-toast', () => ({ default: toastFn }));
 
 const { useStore } = await import('../../store/useStore');
 const { default: KeyDatesCard } = await import('./KeyDatesCard');
+const { default: RestDays } = await import('./RestDays');
 const { usePlanCalendar, __resetPlanCalendarMemory, applyCalendarChange, pendingCalendarChanges } = await import('./usePlanCalendar');
 
 const KEY = '/api/user/key-dates';
@@ -53,8 +54,10 @@ function routeApi({ failWrites } = {}) {
   });
 }
 
+// The rest days are the plan's third step now; they share the calendar's saving.
 function Harness({ onChanged }) {
-  return <KeyDatesCard calendar={usePlanCalendar()} onChanged={onChanged} />;
+  const calendar = usePlanCalendar();
+  return <><KeyDatesCard calendar={calendar} onChanged={onChanged} /><RestDays calendar={calendar} onChanged={onChanged} /></>;
 }
 
 const fill = (dialog, label, value) => fireEvent.change(within(dialog).getByLabelText(label, { exact: false }), { target: { value } });

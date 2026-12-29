@@ -15,10 +15,9 @@ const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 /**
  * @param {{ month: Date, onMonth: (d: Date) => void, tasks: object[], keyDates?: object[]|null,
- *   restWeekdays?: number[], selectedDay: string|null, onSelectDay: (d: string|null) => void,
- *   counts: { overdue: number, today: number, week: number } }} props
+ *   restWeekdays?: number[], selectedDay: string|null, onSelectDay: (d: string|null) => void }} props
  */
-export default function PlanCalendar({ month, onMonth, tasks, keyDates = [], restWeekdays = [], selectedDay, onSelectDay, counts }) {
+export default function PlanCalendar({ month, onMonth, tasks, keyDates = [], restWeekdays = [], selectedDay, onSelectDay }) {
   const year = month.getFullYear();
   const m = month.getMonth();
   const daysInMonth = new Date(year, m + 1, 0).getDate();
@@ -33,7 +32,7 @@ export default function PlanCalendar({ month, onMonth, tasks, keyDates = [], res
   const anyRest = restWeekdays.length > 0 || (keyDates || []).some((e) => e.kind === 'rest');
 
   return (
-    <Card padding="sm" className="h-full flex flex-col gap-3">
+    <Card padding="sm" className="flex flex-col gap-3">
       <div className="flex justify-between items-center">
         <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => onMonth(new Date(year, m - 1, 1))}>
           <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -109,15 +108,6 @@ export default function PlanCalendar({ month, onMonth, tasks, keyDates = [], res
           </li>
         )}
       </ul>
-      {/* At the card's foot, level with the plan's Generate button beside it. */}
-      <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-border pt-3 text-center" aria-label="Open tasks">
-        {[['Overdue', counts.overdue], ['Today', counts.today], ['Next 7 days', counts.week]].map(([label, n]) => (
-          <div key={label}>
-            <dt className="text-micro text-muted2">{label}</dt>
-            <dd className={`text-lg font-semibold tabular-nums ${label === 'Overdue' && n > 0 ? 'text-reeRed-text' : 'text-textMain'}`}>{n}</dd>
-          </div>
-        ))}
-      </dl>
     </Card>
   );
 }

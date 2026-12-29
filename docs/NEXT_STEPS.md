@@ -71,7 +71,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 9 | **Assigned sets: one row of filters.** Built 2026-12-29: on a phone, Search and one Filter button; what is picked stays in view as chips. 586 sets are published and learners have ever sat 3 of them, so read again how many are found and sat about 10 January | Five rows of controls stood before the first set | Done |
 | 10 | **Progress › Overview: each figure once.** Built 2026-12-29: 2,577 px to 2,269 on a phone, the streak and time per question left to Habits | Two cards gave this week's answers as 167 and 53 | Done |
 | 11 | **Progress › Habits, shorter.** Built 2026-12-29: 3,705 px to 2,712 on a phone. The calendar stays: Study plan's shows tasks to come, this one questions answered | It was the longest learner screen; the same days showed three ways, and there were two charts of the fortnight | Done |
-| 12 | **Study plan: set it up in three steps** (date, subjects, days), then show the plan | 5 learners have one; everything is asked for on one long page | M |
+| 12 | **Study plan in three steps,** then the tasks first. Built 2026-12-29. Count plans, exam dates and rest days again about 10 January (4, 5 and 0 of 34 learners) | It opened on a disabled button, and today's tasks were 2,000 px down a phone | Done |
 | 13 | **Fewer tabs in Library** (nine) and a way to see the rest on a phone, which shows four | Bookmarks, Notebook and Units sit off screen | M |
 | 14 | **Your profile: what you own first,** the rest behind Still to earn for each kind | 4,406 px of frames to scroll | S |
 

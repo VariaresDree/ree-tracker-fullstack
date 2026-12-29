@@ -102,26 +102,24 @@ describe('StrategicPlannerTab', () => {
     expect(screen.getByRole('button', { name: /Hide later tasks/ })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: /Show 1 done task/ }));
     expect(screen.getByText('Old drill')).toBeInTheDocument();
-    // The counts sit under the calendar.
-    expect(screen.getByLabelText('Open tasks')).toHaveTextContent('Overdue1Today1Next 7 days1');
     // A row lays out by the list's width: Start under the name when narrow.
     const rowEl = screen.getByText('Today drill').closest('[data-task-row]');
     expect(rowEl.className).toMatch(/grid-cols-\[auto_minmax\(0,1fr\)_auto\] @lg:grid-cols-\[auto_minmax\(0,1fr\)_auto_auto\]/);
     expect(rowEl.closest('.\\@container')).not.toBeNull();
   });
 
-  it('puts the calendar beside the plan, and the task list full width below them', async () => {
+  // On a phone today's first task sat 2,000px down, under the calendar, the key dates and an empty form.
+  it('reads the plan, the tasks, then the calendar and the key dates', async () => {
     api.apiRequest.mockResolvedValueOnce({ items: [] });
     renderTab();
     await screen.findByText('No tasks yet');
-    const setup = document.querySelector('[data-plan-setup]');
-    // The plan takes two of three columns on a wide page; the calendar the third.
-    const plan = within(setup).getByRole('heading', { name: 'Study plan' }).closest('.card-edge');
-    expect(plan.className).toMatch(/@4xl:col-span-2/);
-    expect(within(setup).getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
-    // The task list is not in that row.
-    expect(within(setup).queryByRole('heading', { name: 'Your tasks' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Your tasks' })).toBeInTheDocument();
+    const page = document.querySelector('[data-plan]');
+    expect(within(page).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Make your study plan', 'Your tasks', 'Key dates']);
+    const [main, aside] = page.children;
+    // The plan and the tasks take two of three columns on a wide page.
+    expect(main.className).toMatch(/@4xl:col-span-2/);
+    expect(within(main).getByRole('heading', { name: 'Your tasks' })).toBeInTheDocument();
+    expect(within(aside).getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
   });
 
   it("shows the day's count on today's task only", async () => {
@@ -144,6 +142,8 @@ describe('StrategicPlannerTab', () => {
     renderTab();
     expect(await screen.findByText('No tasks yet')).toBeInTheDocument();
     api.apiRequest.mockResolvedValueOnce({ task: { id: 't9', text: 'Statics set', completed: false, dueDate: null } });
+    expect(screen.queryByLabelText('New task')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
     fireEvent.change(screen.getByLabelText('New task'), { target: { value: 'Statics set' } });
     expect(screen.getByLabelText('Due (optional)')).toHaveAttribute('type', 'date');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
