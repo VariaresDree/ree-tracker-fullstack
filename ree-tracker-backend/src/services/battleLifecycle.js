@@ -3,7 +3,7 @@
 // When a battle starts and ends, apart from the socket handlers
 // (sockets/battleSocket.js) that call it. Its parts are in services/battle: the lobbies
 // (lobby), who is connected (presence), saving answers (answers), finishing a player
-// (finish) and the results (results). Callers use this file, which exports them all.
+// (finish), their statistics (sittings) and the results (results). Callers use this file, which exports them all.
 //
 // Players and the answers the server had received used to live only in an
 // in-memory lobby, and the battle completed only when every player in memory
@@ -40,6 +40,7 @@ const {
 } = require('./battle/lobby');
 const { persistAnswers, flushBattleWrites } = require('./battle/answers');
 const { finishParticipant, resultOf } = require('./battle/finish');
+const { recordMissingSittings } = require('./battle/sittings');
 const { completeBattle, completionFor, participantSnapshot } = require('./battle/results');
 
 /**
@@ -113,8 +114,7 @@ async function runSettle(battleId, { ns } = {}) {
     await flushBattleWrites(battleId);
 
     const emitter = emitterFor(ns);
-    // Together: one after another, a room that let the clock run out waited for each (finish.js
-    // records four at a time).
+    // Together: one after another, a room that let the clock run out waited for each.
     await Promise.all(Array.from(lobby.participants.values()).map(async (p) => {
         if (p.finished) return;
         // A submit already finishing them: wait for it instead.
@@ -381,6 +381,7 @@ function startBattleSweeper({ firstDelayMs = 5000, intervalMs = 60 * 1000 } = {}
     const run = () => Promise.all([
         sweepDueBattles(),
         sweepStaleLobbiesHourly(),
+        recordMissingSittings(),
     ]).catch((err) => logger.error('battle sweep failed', { error: err.message }));
     firstSweepTimer = setTimeout(() => { firstSweepTimer = null; run(); }, firstDelayMs);
     firstSweepTimer.unref?.();

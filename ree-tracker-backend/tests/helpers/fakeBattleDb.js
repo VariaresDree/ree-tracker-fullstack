@@ -206,6 +206,8 @@ function installFakeBattleDb(vi, prisma) {
         return clone(state.outcomes.get(key(battleId, userId)) || null);
     });
 
+    // No sitting is owed (services/battle/sittings.js; tested on a real database).
+    vi.spyOn(prisma, '$queryRaw').mockResolvedValue([]);
     // --- User
     vi.spyOn(prisma.user, 'findMany').mockImplementation(async ({ where }) =>
         clone(Array.from(state.users.values()).filter((u) => matchesIn(u.id, where.id))));

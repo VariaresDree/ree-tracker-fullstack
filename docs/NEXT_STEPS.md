@@ -80,7 +80,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | # | Improvement | Why | Size |
 |---|---|---|---|
 | 15 | **Room in the database.** 287 of 500 MB on 2026-12-29, 123 of it edit history. `history:archive` (a yes or no in the owner's list) frees about 32 MB, not all of it: it keeps each question's last two versions and every AI fix, which grading reads | History grew 28 MB in twelve days of imports and fixes, so there is no hurry | S |
-| 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
+| 16 | **Places sooner after a battle, and a wait worth having.** Built 2026-12-29 ([design](superpowers/specs/2026-12-29-battle-while-you-wait-design.md)): the places no longer wait for the statistics, the wait offers Today's loop, and a bar says when the places are ready. On 10 January, read how many answered anything between finishing a battle and its places (0 of 96 plays before) | The first to finish waited 17 minutes or more in 9 of 22 battles, with nothing to do | Done |
 | 17 | **AI writing that waits and tries again** when every free provider is busy. Not now: read 2026-12-29, it last failed on 26 December, once. The hourly answer check's own pace was fixed in #532 and #534 | 13 failed runs in three days before that, from rate limits or timeouts | S |
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
 
@@ -161,7 +161,7 @@ More tools to add later, and how: [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md). Ol
 
 **Battles**
 - **Don't merge or deploy during a battle night** (8:50 to 9:45 PM on Sundays). Nothing is lost if it happens, but everyone is cut off while the server restarts.
-- **After the clock runs out, results wait for every sitting to be recorded:** about 50 s for 36 people who all finish in the last seconds, a few seconds when they finish apart. Recording one takes about 5 s, most of it one query after another per topic (`services/telemetryService.js`): the next thing to speed up if big battles become usual.
+- **A battle's statistics are saved after its places:** about a minute for the last of 36 people who finish together. Recording a sitting takes about 5 s, most of it one query after another per topic (`services/telemetryService.js`). Nobody waits on it now, so it isn't worth speeding up yet.
 - **One instance for live rooms.** There is no socket.io Redis adapter.
   - Completion is already safe across instances (a single DB transaction claims it).
   - Live broadcasts are not: running two backend instances needs `@socket.io/redis-adapter` and sticky sessions.

@@ -22,6 +22,7 @@ import { toDisplaySubject } from '@ree/shared';
 
 import { getAnalyticsProfile } from '../services/dbQueries';
 import { useStore } from '../store/useStore';
+import { useBattleWait } from '../store/battleWait';
 import { normalizeMicroTopics } from '../services/analyticsSync';
 import { loadQuietly, warmUp } from '../services/chunkRecovery';
 import { lazy } from '../utils/lazyWithRetry';
@@ -156,7 +157,7 @@ export default function BoardSimulator() {
   }, [location.state]);
 
   const activeBattleId = engine.config.battleId || searchParams.get('battleId');
-  const { connected: battleConnected, opponentProgress, graded, answerKey, explanationKey, sendAnswer, submitResult, submitPending: battleSubmitPending, rejoin: rejoinBattle } = useBattleSocket(activeBattleId);
+  const { connected: battleConnected, participants, opponentProgress, graded, results, sittingSaved, answerKey, explanationKey, sendAnswer, submitResult, submitPending: battleSubmitPending, rejoin: rejoinBattle } = useBattleSocket(activeBattleId);
 
   // Leaving the review for setup: a clean config (no battle id, board section
   // or retake), and the battle id out of the URL, which otherwise kept the
@@ -213,6 +214,7 @@ export default function BoardSimulator() {
   useEffect(() => {
     if (activeBattleId && engine.session.isFinished && engine.session.diagnostics?.pending) {
       submitResult(engine.session.diagnostics.pendingAttempts || []);
+      useBattleWait.getState().startWait(activeBattleId, currentUser?.uid);
     }
   }, [engine.session.isFinished, activeBattleId]);
 
@@ -233,13 +235,19 @@ export default function BoardSimulator() {
   }, [graded, activeBattleId]);
 
   // battle-complete revealed the answer + explanation keys — unlock the full
-  // per-question review (correct answers, offline solutions, blind spots),
-  // then refetch the canonical analytics so the dashboard is fresh the
-  // moment the user navigates there (mirrors the gauntlet's post-grade
-  // refetch).
+  // per-question review (correct answers, offline solutions, blind spots).
   useEffect(() => {
     if (activeBattleId && answerKey && engine.session.isFinished) {
       engine.applyBattleGrades(answerKey, explanationKey);
+      useBattleWait.getState().endWait(activeBattleId);
+    }
+  }, [answerKey, explanationKey, activeBattleId, engine.session.isFinished]);
+
+  // The statistics are saved a moment after the places: fetch the canonical
+  // analytics then, so the dashboard is fresh the moment the user goes there
+  // (mirrors the gauntlet's post-grade refetch).
+  useEffect(() => {
+    if (activeBattleId && sittingSaved && engine.session.isFinished) {
       if (currentUser?.uid) {
         getAnalyticsProfile(currentUser.uid).then((fresh) => {
           if (fresh?.data) {
@@ -254,7 +262,7 @@ export default function BoardSimulator() {
         }).catch(() => {});
       }
     }
-  }, [answerKey, explanationKey, activeBattleId, engine.session.isFinished]);
+  }, [sittingSaved, activeBattleId, engine.session.isFinished, currentUser?.uid]);
 
   // Layout is chosen HERE, not by the route (App.jsx doesn't wrap this page
   // in either layout). Only a running exam gets the distraction-free
@@ -358,6 +366,7 @@ export default function BoardSimulator() {
             session={engine.session}
             engine={engine}
             isBattle={!!activeBattleId}
+            battle={activeBattleId ? { participants, results, sittingSaved } : null}
             submitPending={!!activeBattleId && battleSubmitPending}
             onCheckResults={activeBattleId ? rejoinBattle : undefined}
         /></Suspense>

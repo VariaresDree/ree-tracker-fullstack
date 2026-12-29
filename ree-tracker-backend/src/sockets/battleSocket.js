@@ -7,6 +7,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 // completed lives in services/battleLifecycle; handlers here stay thin callers.
 const { applyAnswer, battleTiming } = require('../utils/battleLogic');
 const lifecycle = require('../services/battleLifecycle');
+const { ensureSitting } = require('../services/battle/sittings');
 const { looksFor } = require('../services/looks');
 const { battleAnswerSchema, battleSubmitSchema } = require('../schemas/battleSchemas');
 const logger = require('../utils/logger');
@@ -52,6 +53,9 @@ async function replayCompletion(socket, battleId, battle = null) {
     }
     if (done.graded) socket.emit('battle-graded', done.graded);
     socket.emit('battle-complete', done.payload);
+    // They may have missed the word that their statistics are saved, or it may still be owed.
+    ensureSitting(`${battleId}:${socket.userId}`).then(() => socket.emit('sitting-saved', { id: socket.userId }))
+        .catch((err) => logger.warn('battle sitting check failed', { battleId, error: err.message }));
     return true;
 }
 
@@ -407,23 +411,16 @@ function setupBattleSocket(io) {
                 // A second submit (a resend after a reconnect) gets the same
                 // ack and is not announced again.
                 const wasDone = participant.finished || !!participant.finishPromise;
-                // The submitter's authoritative result, sent as soon as their answers are
-                // saved. No answer key yet — opponents may still be mid-battle.
-                let told = null;
-                const tell = ({ score, total, timeTakenSecs, finalAttempts }) => {
-                    if (told === score) return;
-                    told = score;
-                    socket.emit('battle-graded', {
-                        score, total, timeTakenSecs,
-                        perQuestion: finalAttempts.map((a) => ({ questionId: a.questionId, isCorrect: a.isCorrect })),
-                    });
-                };
                 const done = participant.finished
                     ? lifecycle.resultOf(lobby, participant)
-                    : await lifecycle.finishParticipant(battleId, lobby, socket.userId, clientAttempts, { onScored: tell });
+                    : await lifecycle.finishParticipant(battleId, lobby, socket.userId, clientAttempts);
                 if (!done) return socket.emit('error', { message: 'Battle not found' });
-                const { score, total, timeTakenSecs } = done;
-                tell(done); // a resend, or a key corrected since the battle was made
+                const { score, total, timeTakenSecs, finalAttempts } = done;
+                // The submitter's own result. No answer key yet — opponents may still be mid-battle.
+                socket.emit('battle-graded', {
+                    score, total, timeTakenSecs,
+                    perQuestion: finalAttempts.map((a) => ({ questionId: a.questionId, isCorrect: a.isCorrect })),
+                });
 
                 if (!wasDone) {
                     battleNs.to(battleId).emit('participant-finished', {

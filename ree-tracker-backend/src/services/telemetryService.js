@@ -43,6 +43,32 @@ function chunkRows(rows, size) {
 }
 
 /**
+ * A batch graded against the bank, as recordAttempts stores it: one read, nothing written.
+ * A battle takes a player's score from here before their sitting is recorded.
+ */
+async function gradeAttempts({ userId, attempts, sessionId = null, mode = 'LEGACY' }) {
+    const questionIds = attempts.map((a) => a.questionId).filter(Boolean);
+    const masterQuestions = questionIds.length
+        ? await prisma.question.findMany({
+            where: { id: { in: questionIds } },
+            select: { id: true, answer: true, options: true, difficulty: true, subject: true, subtopic: true, irtA: true, irtB: true, irtC: true },
+        })
+        : [];
+    const qMap = Object.create(null);
+    for (const q of masterQuestions) qMap[q.id] = q;
+    // Required here, not at the top: questionReplace pulls in the rollup services.
+    // eslint-disable-next-line global-require
+    const { translateStaleAnswers } = require('./questionReplace');
+
+    // Mapping is a pure helper (telemetryHelpers.mapAttemptRows) so the
+    // server-canonical naming/grading rules are unit-testable: master-question
+    // subject/subtopic win over the client's copy (Phase 3.3 — a stale offline
+    // pack may still send a pre-taxonomy label), and grading discrepancies are
+    // surfaced, not silent.
+    return mapAttemptRows(await translateStaleAnswers(attempts, qMap), qMap, { userId, sessionId, mode });
+}
+
+/**
  * Record a batch of answered questions for a user.
  *
  * The attempt rows, the ActivityLog ledger, the topic rollups, the BKT fold,
@@ -72,26 +98,7 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
         return { written: 0, updatedTheta: null, sessionId: null, graded: [] };
     }
 
-    const questionIds = attempts.map((a) => a.questionId).filter(Boolean);
-    const masterQuestions = questionIds.length
-        ? await prisma.question.findMany({
-            where: { id: { in: questionIds } },
-            select: { id: true, answer: true, options: true, difficulty: true, subject: true, subtopic: true, irtA: true, irtB: true, irtC: true },
-        })
-        : [];
-    const qMap = Object.create(null);
-    for (const q of masterQuestions) qMap[q.id] = q;
-    // Required here, not at the top: questionReplace pulls in the rollup services.
-    // eslint-disable-next-line global-require
-    const { translateStaleAnswers } = require('./questionReplace');
-    attempts = await translateStaleAnswers(attempts, qMap);
-
-    // Mapping is a pure helper (telemetryHelpers.mapAttemptRows) so the
-    // server-canonical naming/grading rules are unit-testable: master-question
-    // subject/subtopic win over the client's copy (Phase 3.3 — a stale offline
-    // pack may still send a pre-taxonomy label), and grading discrepancies are
-    // surfaced, not silent.
-    const { mapped, gradeDiscrepancies } = mapAttemptRows(attempts, qMap, { userId, sessionId, mode });
+    const { mapped, gradeDiscrepancies } = await gradeAttempts({ userId, attempts, sessionId, mode });
 
     if (gradeDiscrepancies.length > 0) {
         logger.warn('telemetry grading discrepancy (server score is canonical)', {
@@ -235,4 +242,4 @@ async function recordAttempts({ userId, attempts, sessionId = null, mode = 'LEGA
     };
 }
 
-module.exports = { recordAttempts, todayManila };
+module.exports = { recordAttempts, gradeAttempts, todayManila };
