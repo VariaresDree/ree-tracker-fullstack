@@ -8,7 +8,7 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { requestRematch } from '../services/dbQueries';
 import { Button, Badge, StatusPill, Card, CardHeader, CardTitle, CardBody, EmptyState, IconChip, Modal, Page, PageHeader } from '../components/ui';
 import { ChevronLeft, Swords, Users, Copy, Trophy, ClipboardList, Clock, RotateCcw, UserMinus, Share2 } from '../components/ui/icons';
-import { formatTimeOfDay } from '../utils/time';
+import { formatDuration, formatTimeOfDay } from '../utils/time';
 import { APP_URL, canShare as shareSheet, shareText } from '../utils/shareText';
 import toast from 'react-hot-toast';
 import NewBadgeCard from '../features/achievements/NewBadgeCard';
@@ -260,6 +260,7 @@ function BattleRoom({ battleId }) {
 
             <PageHeader
                 title="Battle room"
+                subtitle={results && battleConfig?.config ? [battleLabel(battleConfig.config), battleConfig.questionCount && `${battleConfig.questionCount} questions`, battleConfig.timeLimitSecs && `${Math.round(battleConfig.timeLimitSecs / 60)} min`].filter(Boolean).join(' · ') : undefined}
                 meta={(
                     <span aria-live="polite">
                         <StatusPill tone={connected ? 'success' : 'danger'}>
@@ -269,125 +270,131 @@ function BattleRoom({ battleId }) {
                 )}
             />
 
-            <Card elevated grain padding="lg" className="relative overflow-hidden animate-in slide-in-from-bottom-2"
-                style={{ borderColor: 'color-mix(in srgb, var(--accent-danger) 30%, transparent)' }}
-            >
-                <div
-                    className="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"
-                    style={{ background: 'color-mix(in srgb, var(--accent-danger) 10%, transparent)' }}
-                ></div>
-                <div className="relative z-10 text-center flex flex-col items-center">
-                    {night?.startsAt && battleStatus === 'WAITING'
-                        ? <LobbyClock night={night} players={present.length} />
-                        : <IconChip icon={Swords} tone="danger" size="lg" round />}
+            {/* Once it is over, the scores are the page: the code takes no one in any more, and the
+                players were listed twice, their scores below the fold. */}
+            {!results && (
+                <>
+                <Card elevated grain padding="lg" className="relative overflow-hidden animate-in slide-in-from-bottom-2"
+                    style={{ borderColor: 'color-mix(in srgb, var(--accent-danger) 30%, transparent)' }}
+                >
+                    <div
+                        className="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"
+                        style={{ background: 'color-mix(in srgb, var(--accent-danger) 10%, transparent)' }}
+                    ></div>
+                    <div className="relative z-10 text-center flex flex-col items-center">
+                        {night?.startsAt && battleStatus === 'WAITING'
+                            ? <LobbyClock night={night} players={present.length} />
+                            : <IconChip icon={Swords} tone="danger" size="lg" round />}
 
-                    <div className="mt-4 mb-2 max-w-full">
-                        <span className="text-eyebrow block mb-2">Battle code</span>
-                        <span
-                            className="text-4xl font-bold font-mono tracking-[0.2em] px-6 py-2 rounded-[var(--radius-default)] select-all inline-block border max-w-full [overflow-wrap:anywhere]"
-                            style={{
-                                color: 'var(--accent-danger)',
-                                background: 'color-mix(in srgb, var(--accent-danger) 10%, transparent)',
-                                borderColor: 'color-mix(in srgb, var(--accent-danger) 30%, transparent)',
-                            }}
-                        >
-                            {battleId}
-                        </span>
-                    </div>
-
-                    {battleConfig && (
-                        <div className="flex flex-wrap justify-center gap-2 mt-6">
-                            {battleConfig.config?.mode === 'assigned' && battleConfig.config.title && (
-                                <Badge tone="neutral" className="max-w-full !h-auto min-h-6 py-0.5 whitespace-normal text-left">
-                                    <span className="line-clamp-2 break-words">Assigned: {labelText(setLabel(battleConfig.config.title))}</span>
-                                </Badge>
-                            )}
-                            <Badge tone="signal">
-                                Subject: {battleConfig.config?.mode === 'blended' ? battleLabel(battleConfig.config) : battleConfig.config?.subject}
-                            </Badge>
-                            {(battleConfig.config?.subtopicName || pickedTopics(battleConfig.config).length > 0) && (
-                                <Badge tone="neutral">{pickedTopics(battleConfig.config).length > 1 ? 'Topics' : 'Topic'}: {battleConfig.config.subtopicName || topicsLabel(pickedTopics(battleConfig.config), 3)}</Badge>
-                            )}
-                            <Badge tone="neutral">Questions: {battleConfig.questionCount || '?'}</Badge>
-                            {battleConfig.config?.sameOrder && <Badge tone="neutral">Same order for everyone</Badge>}
-                            {DRAW_LABEL[battleConfig.config?.drawMode] && <Badge tone="neutral">{DRAW_LABEL[battleConfig.config.drawMode]}</Badge>}
-                            <Badge tone="velocity">Time: {Math.round((battleConfig.timeLimitSecs || 0) / 60)} min</Badge>
+                        <div className="mt-4 mb-2 max-w-full">
+                            <span className="text-eyebrow block mb-2">Battle code</span>
+                            <span
+                                className="text-4xl font-bold font-mono tracking-[0.2em] px-6 py-2 rounded-[var(--radius-default)] select-all inline-block border max-w-full [overflow-wrap:anywhere]"
+                                style={{
+                                    color: 'var(--accent-danger)',
+                                    background: 'color-mix(in srgb, var(--accent-danger) 10%, transparent)',
+                                    borderColor: 'color-mix(in srgb, var(--accent-danger) 30%, transparent)',
+                                }}
+                            >
+                                {battleId}
+                            </span>
                         </div>
-                    )}
-                </div>
-            </Card>
 
-            {/* Players */}
-            <Card elevated>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Users size={16} strokeWidth={1.75} aria-hidden="true" className="text-[var(--accent-signal)]" /> Players
-                    </CardTitle>
-                    <StatusPill tone={away.length ? 'amber' : 'success'}>
-                        {away.length ? `${present.length} of ${present.length + away.length} online` : `${present.length} online`}
-                    </StatusPill>
-                </CardHeader>
-                <CardBody className="flex flex-col gap-2">
-                    {participants.length === 0 ? (
-                        <EmptyState
-                            compact
-                            icon={Users}
-                            title="Waiting for players"
-                            description="Share your battle code so other reviewers can join."
-                        />
-                    ) : (
-                        listed.map((p) => (
-                            <div key={p.id} className={`flex items-center justify-between gap-3 p-4 rounded-[var(--radius-default)] border transition-[background-color,border-color,opacity] ${
-                                p.id === currentUser?.uid
-                                    ? 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)]'
-                                    : isLive(p) ? 'bg-surface2 border-border2' : 'bg-surface2/50 border-border2'
-                            }`}>
-                                <div className="flex items-center gap-3 min-w-0 flex-1">
-                                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isLive(p) ? 'animate-pulse' : ''}`} style={{ background: isLive(p) ? 'var(--accent-success)' : 'var(--text-muted)' }} aria-hidden="true"></span>
-                                    {/* The tags sit under the name on a phone: beside it they left it no room. */}
-                                    <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-3">
-                                        <PersonButton person={p} onOpen={setOpened} />
-                                        <div className="flex gap-1.5 max-sm:pl-12 max-sm:empty:hidden">
-                                            {p.isHost && <Badge tone="neutral" className="uppercase shrink-0">Host</Badge>}
-                                            {p.id === currentUser?.uid && <Badge tone="velocity" className="uppercase shrink-0">You</Badge>}
+                        {battleConfig && (
+                            <div className="flex flex-wrap justify-center gap-2 mt-6">
+                                {battleConfig.config?.mode === 'assigned' && battleConfig.config.title && (
+                                    <Badge tone="neutral" className="max-w-full !h-auto min-h-6 py-0.5 whitespace-normal text-left">
+                                        <span className="line-clamp-2 break-words">Assigned: {labelText(setLabel(battleConfig.config.title))}</span>
+                                    </Badge>
+                                )}
+                                <Badge tone="signal">
+                                    Subject: {battleConfig.config?.mode === 'blended' ? battleLabel(battleConfig.config) : battleConfig.config?.subject}
+                                </Badge>
+                                {(battleConfig.config?.subtopicName || pickedTopics(battleConfig.config).length > 0) && (
+                                    <Badge tone="neutral">{pickedTopics(battleConfig.config).length > 1 ? 'Topics' : 'Topic'}: {battleConfig.config.subtopicName || topicsLabel(pickedTopics(battleConfig.config), 3)}</Badge>
+                                )}
+                                <Badge tone="neutral">Questions: {battleConfig.questionCount || '?'}</Badge>
+                                {battleConfig.config?.sameOrder && <Badge tone="neutral">Same order for everyone</Badge>}
+                                {DRAW_LABEL[battleConfig.config?.drawMode] && <Badge tone="neutral">{DRAW_LABEL[battleConfig.config.drawMode]}</Badge>}
+                                <Badge tone="velocity">Time: {Math.round((battleConfig.timeLimitSecs || 0) / 60)} min</Badge>
+                            </div>
+                        )}
+                    </div>
+                </Card>
+
+                {/* Players */}
+                <Card elevated>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Users size={16} strokeWidth={1.75} aria-hidden="true" className="text-[var(--accent-signal)]" /> Players
+                        </CardTitle>
+                        <StatusPill tone={away.length ? 'amber' : 'success'}>
+                            {away.length ? `${present.length} of ${present.length + away.length} online` : `${present.length} online`}
+                        </StatusPill>
+                    </CardHeader>
+                    <CardBody className="flex flex-col gap-2">
+                        {participants.length === 0 ? (
+                            <EmptyState
+                                compact
+                                icon={Users}
+                                title="Waiting for players"
+                                description="Share your battle code so other reviewers can join."
+                            />
+                        ) : (
+                            listed.map((p) => (
+                                <div key={p.id} className={`flex items-center justify-between gap-3 p-4 rounded-[var(--radius-default)] border transition-[background-color,border-color,opacity] ${
+                                    p.id === currentUser?.uid
+                                        ? 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)]'
+                                        : isLive(p) ? 'bg-surface2 border-border2' : 'bg-surface2/50 border-border2'
+                                }`}>
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isLive(p) ? 'animate-pulse' : ''}`} style={{ background: isLive(p) ? 'var(--accent-success)' : 'var(--text-muted)' }} aria-hidden="true"></span>
+                                        {/* The tags sit under the name on a phone: beside it they left it no room. */}
+                                        <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-3">
+                                            <PersonButton person={p} onOpen={setOpened} />
+                                            <div className="flex gap-1.5 max-sm:pl-12 max-sm:empty:hidden">
+                                                {p.isHost && <Badge tone="neutral" className="uppercase shrink-0">Host</Badge>}
+                                                {p.id === currentUser?.uid && <Badge tone="velocity" className="uppercase shrink-0">You</Badge>}
+                                            </div>
                                         </div>
                                     </div>
+                                    <div className="flex items-center gap-3 shrink-0">
+                                        {p.finished ? (
+                                            <StatusPill tone="success">Finished ({p.score}/{p.total})</StatusPill>
+                                        ) : battleStatus === 'IN_PROGRESS' ? (
+                                            <span className="text-xs font-mono text-muted tabular-nums">{p.itemsAnswered} answered</span>
+                                        ) : (
+                                            <span className="text-xs text-muted font-mono">{isLive(p) ? 'Ready' : p.id === currentUser?.uid ? 'Reconnecting…' : 'Not connected'}</span>
+                                        )}
+                                        {isHost && battleStatus === 'WAITING' && p.id !== currentUser?.uid && (
+                                            <Button size="sm" variant="ghost" tone="danger" aria-label={`Remove ${p.displayName}`} onClick={() => setRemoving(p)}>
+                                                <UserMinus size={16} strokeWidth={1.75} aria-hidden="true" />
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-3 shrink-0">
-                                    {p.finished ? (
-                                        <StatusPill tone="success">Finished ({p.score}/{p.total})</StatusPill>
-                                    ) : battleStatus === 'IN_PROGRESS' ? (
-                                        <span className="text-xs font-mono text-muted tabular-nums">{p.itemsAnswered} answered</span>
-                                    ) : (
-                                        <span className="text-xs text-muted font-mono">{isLive(p) ? 'Ready' : p.id === currentUser?.uid ? 'Reconnecting…' : 'Not connected'}</span>
-                                    )}
-                                    {isHost && battleStatus === 'WAITING' && p.id !== currentUser?.uid && (
-                                        <Button size="sm" variant="ghost" tone="danger" aria-label={`Remove ${p.displayName}`} onClick={() => setRemoving(p)}>
-                                            <UserMinus size={16} strokeWidth={1.75} aria-hidden="true" />
-                                        </Button>
-                                    )}
+                            ))
+                        )}
+                        {/* Open-seat placeholder: the lobby has no player cap, so this
+                            signals "room for at least one more" rather than a fake N/M
+                            count. Only while genuinely still recruiting — hidden once
+                            the battle has actually started, where a lone player is a
+                            real 1-player match rather than a still-forming lobby. */}
+                        {participants.length === 1 && battleStatus === 'WAITING' && (
+                            <div className="flex items-center justify-between gap-3 p-4 rounded-[var(--radius-default)] border border-dashed border-border2 bg-surface2/20">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-dashed border-muted2 animate-pulse"></span>
+                                    <span className="text-sm font-medium text-muted2">Open seat — send them the code</span>
                                 </div>
+                                <Button size="sm" variant="ghost" onClick={copyInviteLink} className="shrink-0">
+                                    <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy code
+                                </Button>
                             </div>
-                        ))
-                    )}
-                    {/* Open-seat placeholder: the lobby has no player cap, so this
-                        signals "room for at least one more" rather than a fake N/M
-                        count. Only while genuinely still recruiting — hidden once
-                        the battle has actually started, where a lone player is a
-                        real 1-player match rather than a still-forming lobby. */}
-                    {participants.length === 1 && battleStatus === 'WAITING' && (
-                        <div className="flex items-center justify-between gap-3 p-4 rounded-[var(--radius-default)] border border-dashed border-border2 bg-surface2/20">
-                            <div className="flex items-center gap-3 min-w-0">
-                                <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-dashed border-muted2 animate-pulse"></span>
-                                <span className="text-sm font-medium text-muted2">Open seat — send them the code</span>
-                            </div>
-                            <Button size="sm" variant="ghost" onClick={copyInviteLink} className="shrink-0">
-                                <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy code
-                            </Button>
-                        </div>
-                    )}
-                </CardBody>
-            </Card>
+                        )}
+                    </CardBody>
+                </Card>
+                </>
+            )}
 
             {/* Final scores */}
             {results && (
@@ -437,7 +444,7 @@ function BattleRoom({ battleId }) {
                                     <div className="text-right shrink-0">
                                         <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-success)' }}>{r.score}/{r.total ?? battleConfig?.questionCount ?? r.itemsAnswered}</div>
                                         <div className="text-micro text-muted font-mono tabular-nums">
-                                            {Math.round(r.timeTakenSecs / 60)}m
+                                            {formatDuration(r.timeTakenSecs)}
                                             {r.elo && Number.isFinite(r.elo.delta) && <><span className="max-sm:hidden"> · </span><span className="max-sm:block">{r.late ? 'not rated' : `rating ${r.elo.delta >= 0 ? '+' : '−'}${Math.abs(Math.round(r.elo.delta))}`}</span></>}
                                         </div>
                                     </div>
@@ -466,9 +473,6 @@ function BattleRoom({ battleId }) {
                     </CardBody>
                 </Card>
             )}
-
-            {results && myResult && <NewBadgeCard />}
-            {results && night?.id && <NextNight nightId={night.id} />}
 
             {/* Actions. Side by side they share the row; stacked on a phone, flex-1
                 would set their height to 0 and squash them. */}
@@ -545,6 +549,9 @@ function BattleRoom({ battleId }) {
                     </span>
                 )}
             </div>
+
+            {results && myResult && <NewBadgeCard />}
+            {results && night?.id && <NextNight nightId={night.id} />}
             {opened && <ProfileCard uid={opened.id} name={opened.displayName} avatar={opened.avatar} frame={opened.frame} onClose={() => setOpened(null)} />}
             <Modal
                 open={!!removing}

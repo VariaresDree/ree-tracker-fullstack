@@ -95,7 +95,7 @@ test('a battle night, from Today to the next date', async ({ browser }) => {
 
   // The results: the next date for who stayed, and word of them in the middle of Practice.
   await expect(carlo.getByText(/Next battle night:/)).toBeVisible({ timeout: 30_000 });
-  await expect(carlo.getByText(/^You came \d\w\w of 4\.$/)).toBeVisible();
+  await expect(carlo.getByText(/^\d\w\w of 4$/)).toBeVisible();
   await expect(learner.getByText(/^Battle results are in: you came \d\w\w of 4\.$/)).toBeVisible();
   await learner.getByRole('button', { name: 'See places' }).click();
   await expect(learner.getByText(/^Battle results are in/)).toHaveCount(0);

@@ -183,7 +183,6 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         caption={pending ? 'Your score' : oneSubjectSet ? `Score · pass mark ${GENERAL_AVERAGE}%` : `${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
         verdict={!pending && !oneSubjectSet ? diagnostics.verdict : null}
         notes={[
-          !pending && place && `You came ${placeLabel(place.placement, battle.results.length)}.`,
           oneSubjectSet && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
           !pending && !isBattle && engine?.config?.mode === 'blended' && !engine.config.isPrcStandard && diagnostics.totalItems > 0 && `A short mock: one question moves the score about ${Math.max(1, Math.round(100 / diagnostics.totalItems))} points, so go by several, not one.`,
           isPart && 'A part of the exam: it doesn’t set your place or count for your reviewer.',
@@ -225,6 +224,13 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
       >
         {headingLevel > 1 && <Heading className="text-eyebrow mb-2">{title}</Heading>}
         {pending && !scored && <p className="text-display text-3xl text-textMain">Waiting for the other players</p>}
+        {/* What a battle is for: it was only on the room's page, a tap away. */}
+        {isBattle && !pending && place && (
+          <p className="text-sm text-muted2 mb-1">
+            <span className="text-2xl font-semibold text-textMain">{placeLabel(place.placement, battle.results.length)}</span>
+            {place.late ? ' · joined late, not rated' : Number.isFinite(place.elo?.delta) && ` · rating ${place.elo.delta < 0 ? '−' : '+'}${Math.abs(Math.round(place.elo.delta))}`}
+          </p>
+        )}
         {isBattle && !pending && battle && !battle.sittingSaved && (
           <p className="text-xs text-muted2 flex items-center gap-2">
             <Clock size={14} strokeWidth={1.75} aria-hidden="true" /> Your statistics are being saved. That can take a minute after a battle.

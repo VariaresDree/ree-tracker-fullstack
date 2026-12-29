@@ -146,6 +146,15 @@ describe('what comes next', () => {
     expect(screen.queryByRole('button', { name: 'Take another' })).toBeNull();
   });
 
+  it('a battle leads with your place, and says a late one wasn’t rated', () => {
+    const show = (me) => results({ ...engine(), config: { battleId: 'ABC123' } }, { isBattle: true, battle: { participants: [], sittingSaved: true, results: [{ id: 'ana', placement: 1 }, { id: 'me', placement: 2, ...me }] } });
+    show({ elo: { delta: -4.6 } });
+    expect(screen.getByText('2nd of 2').closest('p')).toHaveTextContent('2nd of 2 · rating −5');
+    cleanup();
+    show({ late: true, elo: { delta: 0 } });
+    expect(screen.getByText('2nd of 2').closest('p')).toHaveTextContent('2nd of 2 · joined late, not rated');
+  });
+
   it('the full board’s last section has its own way out', () => {
     results(engine(), { onExit: vi.fn(), headingLevel: 2 });
     expect(screen.queryByRole('button', { name: 'Take another' })).toBeNull();
@@ -285,7 +294,7 @@ describe('SimulatorDiagnostics', () => {
     const results = [{ id: 'x', placement: 1 }, { id: 'me', placement: 2 }];
     const over = { score: 75, generalAverage: 75, verdict: 'PASSED' };
     renderIt(over, { isBattle: true, battle: { results, sittingSaved: false } });
-    expect(screen.getByText('You came 2nd of 2.')).toBeInTheDocument();
+    expect(screen.getByText('2nd of 2')).toBeInTheDocument();
     expect(screen.getByText(/statistics are being saved/)).toBeInTheDocument();
     expect(screen.queryByText('new badges here')).not.toBeInTheDocument();
     cleanup();

@@ -69,6 +69,24 @@ describe('mergeSubmitAttempts — disconnect gap-fill at submit time', () => {
         expect(p.answers.get('q3').isCorrect).toBe(false);       // tampered flag ignored
         expect(p.answers.has('zz')).toBe(false);                 // foreign question dropped
     });
+
+    // An answer is sent as it is picked and rated after, and the app didn't send
+    // the rating: three battle answers in four were saved as never rated.
+    it('takes the rating of an answer it has, and only for that answer', () => {
+        const p = mkParticipant('u1');
+        applyAnswer(p, { questionId: 'q1', userAnswer: 'A', confidenceLevel: 'UNRATED', timeSpentMs: 900 }, KEY);
+        applyAnswer(p, { questionId: 'q2', userAnswer: 'B', confidenceLevel: 'UNRATED' }, KEY);
+        applyAnswer(p, { questionId: 'q3', userAnswer: 'C', confidenceLevel: 'LOW' }, KEY);
+        const merged = mergeSubmitAttempts(p, [
+            { questionId: 'q1', userAnswer: 'A', confidenceLevel: 'HIGH', timeSpentMs: 5000 },
+            { questionId: 'q2', userAnswer: 'A', confidenceLevel: 'HIGH' }, // of another answer
+            { questionId: 'q3', userAnswer: 'C', confidenceLevel: 'UNRATED' }, // no rating to give
+        ], KEY);
+        expect(merged).toBe(0);
+        expect(p.answers.get('q1')).toMatchObject({ userAnswer: 'A', isCorrect: true, confidenceLevel: 'HIGH', timeSpentMs: 900 });
+        expect(p.answers.get('q2').confidenceLevel).toBe('UNRATED');
+        expect(p.answers.get('q3').confidenceLevel).toBe('LOW');
+    });
 });
 
 describe('computeElapsedSecs — server-clock timing', () => {

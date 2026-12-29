@@ -417,7 +417,7 @@ export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {
                 },
             }));
             setCurrentIndex(0);
-            toast.success('Answers locked in. Awaiting server grading…', { id: loadingToastId });
+            toast.dismiss(loadingToastId); // the screen says so, and what it waits for
             return;
         }
 
@@ -562,11 +562,10 @@ export const useSimulatorEngine = (currentUser, isOnline, { screens = null } = {
       setIsSubmitting(false);
       gradesAppliedRef.current = false;
 
+      // Only coming back needs saying: the question count and the clock are on screen.
       const minsLeft = Math.ceil(remainingMs / 60000);
       if (restored > 0 || (timing && remainingMs < timeLimitSecs * 1000 - 60000)) {
         toast.success(`Back in the battle: ${restored} answer${restored === 1 ? '' : 's'} kept, ${minsLeft} min left.`);
-      } else {
-        toast.success(`Battle loaded: ${pool.length} items, ${minsLeft} min`);
       }
       return 'started';
     } catch (err) {
