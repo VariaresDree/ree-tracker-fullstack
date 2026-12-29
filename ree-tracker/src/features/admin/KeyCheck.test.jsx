@@ -77,7 +77,7 @@ describe('Questions to check', () => {
     const onTotal = vi.fn();
     apiRequest.mockResolvedValueOnce({ ...LIST, total: 2, byReason: { 'ai-disagrees': 2 }, items: [
       { id: 'a1', reason: 'ai-disagrees', detail: { option: '0.700 H', explanation: 'Worked again.' }, question: coils, picks: [] },
-      { id: 'a2', reason: 'ai-disagrees', detail: { option: null, issue: 'Two choices are right.' }, question: beam, picks: [] },
+      { id: 'a2', reason: 'ai-disagrees', detail: { option: null, value: '4,061 W', issue: 'Two choices are right.' }, question: beam, picks: [] },
     ] });
     render(<KeyCheck onTotal={onTotal} />);
     expect(await screen.findByText('The AI answered another option, twice')).toBeInTheDocument();
@@ -85,6 +85,7 @@ describe('Questions to check', () => {
     expect(screen.getByText('Worked again.')).toBeInTheDocument();
     expect(screen.getByText('The AI found no right choice, twice')).toBeInTheDocument();
     expect(screen.getByText('Two choices are right.')).toBeInTheDocument();
+    expect(screen.getByText('4,061 W')).toBeInTheDocument();
     await waitFor(() => expect(onTotal).toHaveBeenCalledWith(2));
     fireEvent.click(screen.getByRole('button', { name: 'Make B the key' }));
     await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/a1/resolve'))[2]).toEqual({ action: 'use-option', answer: '0.700 H' }));

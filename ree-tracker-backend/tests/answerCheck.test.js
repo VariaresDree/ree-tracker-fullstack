@@ -89,6 +89,8 @@ describe('one batch', () => {
         const rows = prisma.questionCheck.upsert.mock.calls.map(([a]) => a.create);
         expect(rows.map((r) => [r.questionId, r.reason, r.contentHash, r.detail.option])).toEqual([['q2', 'ai-disagrees', 'h2', null], ['q4', 'ai-disagrees', 'h4', '4 A']]);
         expect(rows[1].detail.explanation).toContain('**Answer:** 4 A');
+        // No choice is right: what the AI got, so the admin can put it in.
+        expect(rows.map((r) => r.detail.value)).toEqual(['9 A', undefined]);
     });
 
     // The first live finding, 2026-12-29: its working ended "the bank's answer is

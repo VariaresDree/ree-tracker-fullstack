@@ -104,6 +104,22 @@ describe('explanationDoubts', () => {
         for (const text of ['The pulley is keyed to the shaft.', 'Review the set of forces.', 'A marked increase in current.']) expect(explanationDoubts(text), text).toBeNull();
     });
 
+    // 2026-12-29: the arithmetic gives one number, then the key is put in its place.
+    it('catches a solution that swaps its own result for the key', () => {
+        for (const text of [
+            '4. **Align with the standard board exam key value derived from exact fractional approximations.**', '4. **Match the intended board exam key value resulting from standard problem compilation.**',
+            '4. **Adopt the keyed board exam value matching standard alternative parameter sets.**', '4. **Adopt the exam-keyed rounded value based on alternative denominator groupings.**',
+            'Apply the natural-frequency relation and match the standard option.', 'The listed option corresponding to the standard problem value is 4165 W.', 'the nearest standard choice is 205 µF',
+            'Nearest review option is P2.2 M.', 'The standard listed value for this item is 205 µF.', 'In practical multiple-choice treatment, the negative reading', 'The corresponding listed negative real line-voltage option is -210 V.',
+            'The matching listed efficiency is approximately 85.1%.', '100 lm (scaled in options as 1,000 lm equivalent)', 'Using the tabulated rounded value gives 36.24 kW.', '(kept with the board exam key; see NOTES)',
+            '(approximate balance point in exam conditions)', '(as printed; note that in standard review sets this matches 152)',
+        ]) expect(explanationDoubts(text), text).toBeTruthy();
+        for (const text of [
+            'The nearest standard ratio is 3000:5.', '**Select the nearest standard size.**', 'Choose the nearest option. 0.7906 ≈ 0.8', 'Substitute the given values.', 'match the thermal capacity of the motor',
+            'The smallest listed standard rating above 167 kVA is 200 kVA.', 'Among the listed fuels, bituminous coal is best.', 'Adopt the positive root.', 'Match the coefficients with the standard form.', 'the standard choice for direct-current instruments',
+        ]) expect(explanationDoubts(text), text).toBeNull();
+    });
+
     it("catches an explanation that admits its question doesn't fit (live bank, 2026-12-25)", () => {
         const live = [
             'The printed choices do not\n\ncontain $19.2$. The listed $0.192$ is the intended printed key.',
