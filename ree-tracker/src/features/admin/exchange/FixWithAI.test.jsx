@@ -173,6 +173,25 @@ describe('comparing', () => {
     expect(screen.queryByText(/Answer line|is missing/)).toBeNull();
   });
 
+  // Two of the owner's 25 on 2026-12-29 were left unticked for an option they had all along, one for R₁ written as $R_1$.
+  it('ticks a question that had "none of the above" already, not one that gains it', async () => {
+    const had = live('q1', { options: ['1 A', '2 A', '3 A', 'None of the above'] });
+    const gains = live('q2');
+    show();
+    await compare(`${reply(had)}\n${reply(gains, { options: ['1 A', '2 A', '3 A', 'None of the above'] })}`, [had, gains]);
+    expect(screen.getByRole('checkbox', { name: 'Apply question 1' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Apply question 2' })).not.toBeChecked();
+    expect(screen.getAllByText('Uses "all/none of the above"')).toHaveLength(1);
+  });
+
+  it('a subscript put into math is formatting, not a changed number', async () => {
+    const q = live('q1', { text: 'What is the current in R₂ if R₂ = 2R₁?' });
+    show();
+    await compare(reply(q, { stem: 'What is the current in $R_2$ if $R_2 = 2R_1$?' }), [q]);
+    expect(screen.queryByText(/A number changed/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Apply question 1' })).toBeChecked();
+  });
+
   it('flags an explanation that contradicts the key', async () => {
     const q = live('q1');
     show();

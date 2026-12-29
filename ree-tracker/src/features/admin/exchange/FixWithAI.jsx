@@ -45,6 +45,8 @@ const REFUSALS = {
   'missing-picture': 'The reply dropped its picture. Put the ![…](/figures/…) line back.',
   'unbalanced-math': 'Unbalanced $ in the math.',
 };
+// Wrong in a new question; one that has been answered for months keeps it.
+const CLOSING_OPTION = 'Uses "all/none of the above"';
 const refusalWords = (reason) => REFUSALS[reason] || 'It could not be applied.';
 
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
@@ -62,7 +64,7 @@ function reviewRow(before, read) {
   const after = rewritten ? withAnswerLine(read) : read;
   const plan = replacePlan(before, after);
   const typed = { ...normalizeGenerated({ ...after, type: before.type, difficulty: before.difficulty || 2 }), type: before.type || 'conceptual', difficulty: before.difficulty || 2 };
-  const issues = [...questionIssues(typed).filter((i) => !/^Has \d+ options|^Type is|^Difficulty is|^Asked for/.test(i)), ...(rewritten ? layoutIssues(typed) : [])];
+  const issues = [...questionIssues(typed).filter((i) => !/^Has \d+ options|^Type is|^Difficulty is|^Asked for/.test(i) && !(i === CLOSING_OPTION && questionIssues(before).includes(i))), ...(rewritten ? layoutIssues(typed) : [])];
   const refusal = before.inBattle ? 'in-battle' : plan.refusal;
   const unsure = after.verdict === 'unsure';
   const valuesChanged = !refusal && numbersChanged(before, after);

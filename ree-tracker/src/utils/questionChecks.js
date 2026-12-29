@@ -17,7 +17,11 @@ const BANNED_OPTION = /\b(all|none) of the above\b|\bboth [a-d] and [a-d]\b/i;
 // option choices" with a key of 1106 rpm and a worked answer of 1161 rpm.)
 const SELF_CORRECTION = /\b(let'?s (adjust|select|re-?\w+|recalculate|try again|fix)|recalculating|re-?evaluating|adjusting options|correct option:|on second thought)\b/i;
 
+// R₁ and $R_1$, 10³ and $10^3$, ½ and \frac{1}{2} carry the same numbers.
+const SMALL_DIGITS = /[₀-₉]+|[⁰¹²³⁴-⁹]+|[¼-¾]/g;
+
 export const numbersIn = (text) => (String(text ?? '')
+  .replace(SMALL_DIGITS, (run) => ` ${run.normalize('NFKC')} `)
   .replace(/\\[a-zA-Z]+/g, ' ')
   .replace(/\\[,;:! ]/g, '')
   .replace(/(\d),(?=\d{3}\b)/g, '$1')
