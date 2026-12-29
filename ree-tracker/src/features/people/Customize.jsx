@@ -11,7 +11,7 @@ import BadgeArt from '../achievements/BadgeArt';
 import FramedAvatar from './FramedAvatar';
 import { BannerThumb } from './PieceThumb';
 import TitlePlate from './TitlePlate';
-import { isHeld, nameOf, needText } from './pieces';
+import { closestFirst, isHeld, leftText, nameOf, needText } from './pieces';
 
 const KINDS = [
   { value: 'frame', label: 'Frame', icon: ShieldCheck }, { value: 'banner', label: 'Banner', icon: Images }, { value: 'picture', label: 'Picture', icon: User },
@@ -22,12 +22,22 @@ const PICKED = 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] border-[co
 const PLAIN = 'border-transparent hover:bg-surface2';
 const INPUT = 'absolute inset-0 size-full opacity-0 cursor-pointer';
 
-/** One set of radios, yours first. `draw(piece)` is its picture; `cols` how the choices are laid out. */
+const NEAR = 6; // still to earn, before Show all: two rows on a phone
+
+/**
+ * One set of radios: yours, then the ones closest to being yours. The rest open from Show all
+ * (2026-12-29): each frame comes in four levels, and forty not earned were 3,000px down a phone.
+ * `draw(piece)` is its picture; `cols` how the choices are laid out.
+ */
 function Pieces({ legend, pieces, badges, value, onPick, draw, cols }) {
   const group = useId();
+  const [all, setAll] = useState(false);
   // One that needs a badge only a reviewer gives isn't listed until it's given.
   const offered = pieces.filter((p) => !p.needs || badges.some((b) => b.id === p.needs.badge));
-  const [yours, rest] = [offered.filter((p) => isHeld(p, badges)), offered.filter((p) => !isHeld(p, badges))];
+  const yours = offered.filter((p) => isHeld(p, badges));
+  const rest = closestFirst(offered.filter((p) => !isHeld(p, badges)), badges);
+  // One being tried on stays in sight.
+  const listed = all ? rest : rest.filter((p, i) => i < NEAR || p.value === value);
   const choice = (p) => {
     const need = !isHeld(p, badges) && needText(p.needs, badges);
     return (
@@ -39,15 +49,22 @@ function Pieces({ legend, pieces, badges, value, onPick, draw, cols }) {
         </span>
         {legend !== 'Title' && <span className="text-xs font-medium text-textMain">{p.label}</span>}
         {(need || p.level) && <span className="text-xs text-muted2 text-balance first-letter:uppercase">{need || LEVELS[p.level - 1]}</span>}
+        {need && !all && <span aria-hidden="true" className="text-xs text-textMain text-balance">{leftText(p.needs, badges)}</span>}
       </label>
     );
   };
   return (
     <fieldset className="min-w-0 flex flex-col gap-3">
       <legend className="sr-only">{legend}</legend>
-      <p className="text-sm text-muted2">{yours.length} of {offered.length} are yours.{rest.length > 0 && ' The rest can be tried on, and say what earns them.'}</p>
+      <p className="text-sm text-muted2">{yours.length} of {offered.length} are yours.</p>
       <div className={cn('grid gap-2', cols)}>{yours.map(choice)}</div>
-      {rest.length > 0 && <><p className="text-sm font-semibold text-muted2">Still to earn</p><div className={cn('grid gap-2', cols)}>{rest.map(choice)}</div></>}
+      {rest.length > 0 && (
+        <>
+          <p className="text-sm text-muted2"><span className="font-semibold">{all || rest.length <= NEAR ? 'Still to earn.' : 'Closest to earning.'}</span> Try any of them on.</p>
+          <div className={cn('grid gap-2', cols)}>{listed.map(choice)}</div>
+          {rest.length > NEAR && <Button variant="secondary" className="self-start" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? 'Show only the closest' : `Show all ${rest.length} still to earn`}</Button>}
+        </>
+      )}
     </fieldset>
   );
 }

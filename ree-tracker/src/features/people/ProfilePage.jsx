@@ -10,7 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSyncedUserData } from '../../hooks/useSyncedUserData';
 import { updateUserProfile } from '../../services/dbQueries';
 import { lazy } from '../../utils/lazyWithRetry';
-import { Button, Card, EmptyState, Grid, KpiTile, Page, PageHeader, Skeleton, cn } from '../../components/ui';
+import { Button, Card, EmptyState, Grid, Page, PageHeader, Skeleton, cn } from '../../components/ui';
 import { CalendarDays, GraduationCap, Pencil, TriangleAlert } from '../../components/ui/icons';
 import Customize from './Customize';
 import FramedAvatar from './FramedAvatar';
@@ -49,7 +49,7 @@ export default function ProfilePage() {
     );
   }
 
-  const { badges, records } = earned;
+  const { badges } = earned;
   const name = card.displayName; // as others see it, never the email
   const saved = { avatar: card.avatar, frame: card.frame ?? null, banner: card.banner ?? startingBanner(currentUser.uid), title: card.title ?? TITLES[0].id, shownBadges: (card.badges ?? []).map((b) => b.id) };
   const picks = { ...saved, ...draft };
@@ -91,11 +91,6 @@ export default function ProfilePage() {
             </ProfileHeader>
             {card.bio && <p className="px-1 pt-3 text-sm text-textMain text-pretty [overflow-wrap:anywhere]">{card.bio}</p>}
           </Card>
-          <div className="grid grid-cols-2 gap-3">
-            <KpiTile compact label="Best run" value={records.run} hint={records.run === 1 ? 'day' : 'days in a row'} />
-            <KpiTile compact label="Best day" value={records.day} hint="questions right" />
-          </div>
-          <p className="text-xs text-muted2">Only you see your records.</p>
         </div>
         <section aria-labelledby="customize" className="@4xl:col-span-2 min-w-0 flex flex-col gap-4">
           <h2 id="customize" ref={customizeRef} tabIndex={-1} className="text-h2 text-textMain outline-hidden">Customize</h2>

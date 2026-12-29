@@ -73,7 +73,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 11 | **Progress › Habits, shorter.** Built 2026-12-29: 3,705 px to 2,712 on a phone. The calendar stays: Study plan's shows tasks to come, this one questions answered | It was the longest learner screen; the same days showed three ways, and there were two charts of the fortnight | Done |
 | 12 | **Study plan in three steps,** then the tasks first. Built 2026-12-29. Count plans, exam dates and rest days again about 10 January (4, 5 and 0 of 34 learners) | It opened on a disabled button, and today's tasks were 2,000 px down a phone | Done |
 | 13 | **Library: every section in view.** Built 2026-12-29: the front page's tiles are the menu below 1,280 px, with All of Library at the top of a section; a computer's row fits all nine | Bookmarks and Notebook were off the end of the row even on a computer. The Library is hardly used: 4 learners have a bookmark, 1 has read a lesson | Done |
-| 14 | **Your profile: what you own first,** the rest behind Still to earn for each kind | 4,406 px of frames to scroll | S |
+| 14 | **Your profile: the closest to earning, not all of them.** Built 2026-12-29: after what is yours, the six nearest with what is left; Show all opens the rest | Titles were 5,832 px down a phone, frames 4,394 | Done |
 
 **D. Speed, room and accuracy**
 
@@ -81,7 +81,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 |---|---|---|---|
 | 15 | **Room in the database.** 287 of 500 MB on 2026-12-29, 123 of it edit history. `history:archive` (a yes or no in the owner's list) frees about 32 MB, not all of it: it keeps each question's last two versions and every AI fix, which grading reads | History grew 28 MB in twelve days of imports and fixes, so there is no hurry | S |
 | 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
-| 17 | **AI writing and checking that wait and try again** when every free provider is busy | 13 failed runs in three days, all from rate limits or timeouts | S |
+| 17 | **AI writing that waits and tries again** when every free provider is busy. Not now: read 2026-12-29, it last failed on 26 December, once. The hourly answer check's own pace was fixed in #532 and #534 | 13 failed runs in three days before that, from rate limits or timeouts | S |
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
 
 **Later:** moving drawings for Electric Circuits 2, Machinery 1 and Power System Analysis, once usage shows the first two topics' are used;
