@@ -21,13 +21,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Button, EmptyState, SectionHeader, SegmentedControl, Skeleton, StatusPill } from '../../../components/ui';
+import { Button, EmptyState, SectionHeader, Skeleton, StatusPill } from '../../../components/ui';
 import { ClipboardList, Ellipsis, FileUp, Layers, Plus } from '../../../components/ui/icons';
 import { labelText, setLabel } from '../setLabel';
 import { emptyTopics, subjectName, WHOLE } from '../organize';
 import { useAssignedList } from '../useAssignedList';
 import GroupCard, { SetGroups } from '../GroupCard';
-import ListToolbar from '../ListToolbar';
+import ListToolbar, { PHONE } from '../ListToolbar';
+import useMediaQuery from '../../../hooks/useMediaQuery';
 import { plainError } from '../../shared-quizzes/quizFilesApi';
 import { arrangeAdminExams, deleteAdminExam, listAdminExams, setAdminExamLocked, setAdminExamStatus, setAdminExamsStatus } from '../assignedExamsApi';
 import { EXAM_SCREENS } from '../../admin/sections';
@@ -108,6 +109,7 @@ export default function AssignedExamsAdmin() {
   ), []);
   useEffect(() => { if (!elsewhere) load(); }, [elsewhere, load]);
 
+  const phone = useMediaQuery(PHONE);
   const list = useAssignedList(state.data, { filter: STATUS[status] });
   const { items, context: ctx, subject, view, focus, searching, search, shown, blocks, foldable, folds } = list;
 
@@ -192,7 +194,7 @@ export default function AssignedExamsAdmin() {
     </div>
   );
   const filtering = searching || status !== 'all' || focus !== 'all';
-  const clear = () => { list.setSearch(''); setStatus('all'); list.setFocus('all'); list.setCode('all'); };
+  const clear = () => { list.setSearch(''); setStatus('all'); list.clearPicks(); };
   // Every syllabus topic of the subject shows: the ones with no set yet, in a line.
   const gaps = !searching && focus === 'all' && view === 'topic' && status === 'all' && list.code === 'all' ? emptyTopics(list.inSubject, subject, ctx.syllabus) : [];
   const pickLabel = (b) => `${b.kind === WHOLE ? 'Whole subject' : b.name} · ${b.exams.length} ${b.exams.length === 1 ? 'set' : 'sets'}`;
@@ -212,9 +214,7 @@ export default function AssignedExamsAdmin() {
         <EmptyState icon={ClipboardList} title="No exams yet" description="Pick questions from the bank, set the time, and publish it for your learners." />
       ) : (
         <>
-          <ListToolbar list={list} pickLabel={pickLabel} searchLabel="Find an exam">
-            <SegmentedControl label="Show" size="sm" value={status} onChange={setStatus} options={STATUS_FILTERS} />
-          </ListToolbar>
+          <ListToolbar list={list} pickLabel={pickLabel} searchLabel="Find an exam" phone={phone} show={{ value: status, onChange: setStatus, options: STATUS_FILTERS }} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted2" aria-live="polite">
               {searching

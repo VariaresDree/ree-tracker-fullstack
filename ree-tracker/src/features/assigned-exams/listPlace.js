@@ -10,19 +10,24 @@
 // useModuleFolds: which cards are open when a list is long enough to fold
 // them (organize FOLD_ABOVE). Folded cards show one line; Open all opens
 // every one.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 export function useListPlace() {
   const [params, setParams] = useSearchParams();
-  const put = useCallback((changes) => setParams((prev) => {
-    const p = new URLSearchParams(prev);
+  // The address last asked for, which can be ahead of the one drawn: setParams' own `prev` is the
+  // drawn one, so on a slow phone a second pick within half a second undid the first.
+  const latest = useRef(params);
+  useEffect(() => { latest.current = params; }, [params]);
+  const put = useCallback((changes) => {
+    const p = new URLSearchParams(latest.current);
     for (const [key, value] of Object.entries(changes)) {
       if (value) p.set(key, value);
       else p.delete(key);
     }
-    return p;
-  }, { replace: true }), [setParams]);
+    latest.current = p;
+    setParams(p, { replace: true });
+  }, [setParams]);
   const view = params.get('view') === 'section' ? 'section' : 'topic';
   return {
     subject: params.get('subject'),
@@ -35,7 +40,9 @@ export function useListPlace() {
     setFocus: useCallback((value) => put({ [view]: value === 'all' ? null : value }), [put, view]),
     // The review-center code picked ("P2026L", or "own"; null: every set).
     code: params.get('code'),
-    setCode: useCallback((value) => put({ code: value === 'all' ? null : value, topic: null, section: null }), [put]),
+    // Back to every center keeps the topic or section picked: it is still there.
+    setCode: useCallback((value) => put(value === 'all' ? { code: null } : { code: value, topic: null, section: null }), [put]),
+    clearPicks: useCallback(() => put({ code: null, topic: null, section: null }), [put]),
   };
 }
 

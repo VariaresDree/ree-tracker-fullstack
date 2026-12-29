@@ -55,6 +55,7 @@ export function useAssignedList(data, { filter, firstSubject } = {}) {
     pickable,
     focus,
     setFocus: place.setFocus,
+    clearPicks: place.clearPicks,
     search,
     setSearch,
     searching,

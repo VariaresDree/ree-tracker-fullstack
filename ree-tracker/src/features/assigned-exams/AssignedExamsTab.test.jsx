@@ -1,6 +1,7 @@
 // src/features/assigned-exams/AssignedExamsTab.test.jsx
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { axe } from 'vitest-axe';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { apiRequest, createMultiplayerBattle } from '../../services/dbQueries';
 import AssignedExamsTab from './AssignedExamsTab';
@@ -478,6 +479,78 @@ describe('Exams › Assigned, a long list', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'nothing like it' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(6);
+  });
+
+  // Six controls stood before the first set (2026-12-29).
+  describe('on a phone', () => {
+    const media = window.matchMedia;
+    beforeEach(() => { window.matchMedia = (query) => ({ matches: query === '(max-width: 639px)', media: query, addEventListener() {}, removeEventListener() {} }); });
+    afterEach(() => { window.matchMedia = media; });
+    const sheet = () => within(screen.getByRole('dialog', { name: 'Filter sets' }));
+    const where = () => screen.getByTestId('where').textContent;
+
+    it('shows the subjects, Search and Filter; what is picked in the sheet stays in view, and a tap takes it off', async () => {
+      items = [...big(), exam({ id: 'pw', title: 'Electrical Machinery 2 - Review Problems (EE) P2026L', topicId: 'ee3', mine: { attempts: 1, best: 75, first: 75 } })];
+      const { container } = renderAt();
+      const filter = await screen.findByRole('button', { name: 'Filter' });
+      expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(screen.getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label'))).toEqual(['Subject']);
+      expect(screen.getByText('11 sets, 1 taken')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Filters on' })).toBeNull();
+
+      fireEvent.click(filter);
+      fireEvent.click(sheet().getByRole('radio', { name: 'To take · 10' }));
+      fireEvent.change(sheet().getByRole('combobox', { name: 'Review center' }), { target: { value: 'CG2024A' } });
+      fireEvent.change(sheet().getByRole('combobox', { name: 'Topic' }), { target: { value: 'ee3' } });
+      expect((await axe(document.body, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+      fireEvent.click(sheet().getByRole('button', { name: 'Show 2 sets' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(headings(3)).toEqual(['Electrical Machinery 2']);
+      expect(screen.getByRole('button', { name: 'Filter · 3' })).toBeInTheDocument();
+      expect((await axe(container)).violations).toEqual([]);
+
+      // The topic outlives its center: it is still there among every center's.
+      fireEvent.click(screen.getByRole('button', { name: 'Remove filter: CG2024A' }));
+      expect(where()).toContain('topic=ee3');
+      expect(where()).not.toContain('code=');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove filter: To take' }));
+      expect(screen.getAllByRole('article')).toHaveLength(3);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Electrical Machinery 2' }));
+      expect(headings(3)).toEqual(MODS);
+    });
+
+    it('Clear all takes every filter off at once, and a search sets the topic aside', async () => {
+      items = [...big(), exam({ id: 'pw', title: 'Electrical Machinery 2 - Review Problems (EE) P2026L', topicId: 'ee3' })];
+      renderAt('/exams?tab=assigned&subject=EE&code=P2026L&topic=ee3');
+      fireEvent.click(await screen.findByRole('button', { name: 'Filter · 2' }));
+      fireEvent.click(sheet().getByRole('button', { name: 'Clear all' }));
+      expect(where()).not.toMatch(/code=|topic=/);
+      fireEvent.change(sheet().getByRole('combobox', { name: 'Topic' }), { target: { value: 'ee3' } });
+      fireEvent.click(sheet().getByRole('button', { name: 'Show 3 sets' }));
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'circuits 1' } });
+      expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument();
+      expect(headings(3)).toEqual(['Electric Circuits 1EE']);
+    });
+
+    it('two picks made before the screen catches up are both kept', async () => {
+      items = [...big(), exam({ id: 'own', title: 'Electric Circuits 1 drill (EE)', topicId: 'ee0' })];
+      renderAt();
+      fireEvent.click(await screen.findByRole('button', { name: 'Filter' }));
+      act(() => {
+        fireEvent.click(sheet().getByRole('radio', { name: 'By section' }));
+        fireEvent.change(sheet().getByRole('combobox', { name: 'Review center' }), { target: { value: 'own' } });
+      });
+      expect(where()).toContain('view=section');
+      expect(where()).toContain('code=own');
+    });
+
+    it('a short list keeps its few controls in view', async () => {
+      items = big().slice(0, 3);
+      renderAt();
+      expect(await screen.findByRole('radiogroup', { name: 'Show' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
+    });
   });
 
   it('offers an unfinished timed set at the top, wherever it sits', async () => {

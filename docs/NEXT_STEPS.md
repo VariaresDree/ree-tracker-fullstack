@@ -34,7 +34,7 @@ When a round ends, update this page in place and move what is finished to the ar
   | Answers by subject, 14 days | **All 441 were Math.** The board weighs EE 45%, ESAS 30%, Math 25% |
   | Of 19 learners with 30 answers or more | **17 have under 10 in EE, ever, and 17 under 10 in ESAS** |
   | Mock boards ever taken | 27. None had 100 items or more; 16 had under 30; 26 were Math |
-  | Assigned sets taken in 30 days | 14 sittings by 13 learners; 539 sets are published |
+  | Assigned sets taken in 30 days | 14 sittings by 13 learners; 586 sets are published |
   | Devices that can get an alert | 0 |
   | Exam date set | 5 |
   | Notes written | 0 |
@@ -68,7 +68,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 9 | **Assigned sets: one row of filters.** Subject stays; By topic or section, search, centre, topic and status go into one Filter button | Five rows of controls stand before the first set | M |
+| 9 | **Assigned sets: one row of filters.** Built 2026-12-29: on a phone, Search and one Filter button; what is picked stays in view as chips. 586 sets are published and learners have ever sat 3 of them, so read again how many are found and sat about 10 January | Five rows of controls stood before the first set | Done |
 | 10 | **Progress › Overview: each figure once.** Accuracy, readiness and the chance of passing each show two or three times | 2,577 px, most of it repeats | S |
 | 11 | **Progress › Habits: lead with the week, then one card per question it answers.** The month's calendar is here and again in Study plan | 3,730 px, the longest learner screen | M |
 | 12 | **Study plan: set it up in three steps** (date, subjects, days), then show the plan | 5 learners have one; everything is asked for on one long page | M |
