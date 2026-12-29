@@ -6,6 +6,7 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useSimulatorEngine } from '../features/board-simulator/useSimulatorEngine';
 import { useBattleSocket } from '../hooks/useBattleSocket';
 import SimulatorConfig from '../features/board-simulator/SimulatorConfig';
+import BattleRivals from '../features/board-simulator/BattleRivals';
 import { FullBoardBreak, FullBoardResults } from '../features/board-simulator/FullBoardScreens';
 import {
   FULL_BOARD_SECTIONS, loadFullBoard, startFullBoard, clearFullBoard, sectionConfig,
@@ -156,7 +157,14 @@ export default function BoardSimulator() {
   }, [location.state]);
 
   const activeBattleId = engine.config.battleId || searchParams.get('battleId');
-  const { connected: battleConnected, opponentProgress, graded, answerKey, explanationKey, sendAnswer, submitResult, submitPending: battleSubmitPending, rejoin: rejoinBattle } = useBattleSocket(activeBattleId);
+  const { connected: battleConnected, participants = [], opponentProgress, results: battleResults, graded, answerKey, explanationKey, sendAnswer, submitResult, submitPending: battleSubmitPending, rejoin: rejoinBattle } = useBattleSocket(activeBattleId);
+
+  // Everyone else in the battle, from its start: the list, and the counts that arrive as they answer.
+  const rivals = participants.filter((p) => p.id !== currentUser?.uid).map((p) => ({
+    ...p, itemsAnswered: opponentProgress.find((o) => o.id === p.id)?.itemsAnswered ?? p.itemsAnswered ?? 0,
+  }));
+  const placed = battleResults?.findIndex((r) => r.id === currentUser?.uid) ?? -1;
+  const place = placed < 0 ? null : { at: placed + 1, of: battleResults.length, late: !!battleResults[placed].late, rating: battleResults[placed].elo?.delta ?? null };
 
   // Leaving the review for setup: a clean config (no battle id, board section
   // or retake), and the battle id out of the URL, which otherwise kept the
@@ -179,7 +187,7 @@ export default function BoardSimulator() {
     }
   }, [searchParams]);
 
-  // Stream each answered/changed question to the server, which grades it
+  // Stream each answered, changed or rated question to the server, which grades it
   // against its own key and broadcasts opponent progress. Battle questions
   // are sanitized (no `answer` field), so grading can't happen client-side.
   // On every (re)connect everything is sent again: an answer given while the
@@ -191,17 +199,21 @@ export default function BoardSimulator() {
     if (!activeBattleId || !battleConnected || !engine.session.isActive || engine.session.isFinished) return;
 
     for (const [idx, ans] of Object.entries(engine.session.answers)) {
-      if (lastSentAnswersRef.current[idx] === ans) continue;
-      lastSentAnswersRef.current[idx] = ans;
+      // With its rating, which comes after the pick: sent on the answer alone, every
+      // rating given in a battle was lost (three answers in four, 2026-12-29).
+      const rating = engine.session.confidences?.[idx] || 'UNRATED';
+      const sent = `${rating} ${ans}`;
+      if (lastSentAnswersRef.current[idx] === sent) continue;
+      lastSentAnswersRef.current[idx] = sent;
       const q = engine.session.questions[idx];
       // getElapsedMs: every Battle attempt in production recorded
       // timeSpentMs=0 (100%, confirmed against the live DB) — sendAnswer's
       // parameter defaulted to 0 and this call site never passed anything,
       // because the engine's internal timing ref wasn't exposed at all until
       // now. Number(idx) since Object.entries keys are strings.
-      if (q?.id) sendAnswer(q.id, ans, engine.session.confidences?.[idx] || 'UNRATED', engine.getElapsedMs(Number(idx)));
+      if (q?.id) sendAnswer(q.id, ans, rating, engine.getElapsedMs(Number(idx)));
     }
-  }, [engine.session.answers, activeBattleId, battleConnected]);
+  }, [engine.session.answers, engine.session.confidences, activeBattleId, battleConnected]);
 
   // Bookmark persistence lives in the engine's toggleBookmark (it owns the
   // in-exam bookmark Set + draft), so it saves to /api/bookmarks directly —
@@ -289,24 +301,8 @@ export default function BoardSimulator() {
         </div>
       )}
 
-      {activeBattleId && battleConnected && opponentProgress.length > 0 && engine.session.isActive && !engine.session.isFinished && (
-        <Card
-          padding="sm"
-          className="flex flex-col gap-3 shadow-sm animate-in fade-in"
-          style={{ borderColor: 'color-mix(in srgb, var(--color-reeRed) 30%, transparent)' }}
-        >
-          <span className="text-micro font-black uppercase tracking-widest text-reeRed-text flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-reeGreen animate-pulse"></span> Live Opponents
-          </span>
-          <div className="flex flex-wrap gap-3">
-            {opponentProgress.map(op => (
-              <div key={op.id} className="bg-bg border border-border2 rounded-[var(--radius-default)] px-3 py-2 flex items-center gap-3 min-w-0">
-                <span className="text-xs font-bold text-textMain truncate max-w-[120px]">{op.displayName}</span>
-                <span className="text-xs font-mono text-reeCyan-text">{op.itemsAnswered} ans</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+      {activeBattleId && battleConnected && engine.session.isActive && !engine.session.isFinished && (
+        <BattleRivals rivals={rivals} answered={Object.values(engine.session.answers).filter((a) => a != null).length} />
       )}
 
       {showBoardBreak && (
@@ -358,6 +354,7 @@ export default function BoardSimulator() {
             session={engine.session}
             engine={engine}
             isBattle={!!activeBattleId}
+            place={place}
             submitPending={!!activeBattleId && battleSubmitPending}
             onCheckResults={activeBattleId ? rejoinBattle : undefined}
         /></Suspense>

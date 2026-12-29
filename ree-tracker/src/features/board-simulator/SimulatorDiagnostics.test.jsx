@@ -144,6 +144,14 @@ describe('what comes next', () => {
     expect(screen.queryByRole('button', { name: 'Take another' })).toBeNull();
   });
 
+  it('a battle leads with your place, and says a late one wasn’t rated', () => {
+    results({ ...engine(), config: { battleId: 'ABC123' } }, { isBattle: true, place: { at: 2, of: 13, late: false, rating: -4.6 } });
+    expect(screen.getByText('2nd of 13').closest('p')).toHaveTextContent('2nd of 13 · rating −5');
+    cleanup();
+    results({ ...engine(), config: { battleId: 'ABC123' } }, { isBattle: true, place: { at: 1, of: 4, late: true, rating: 0 } });
+    expect(screen.getByText('1st of 4').closest('p')).toHaveTextContent('1st of 4 · joined late, not rated');
+  });
+
   it('the full board’s last section has its own way out', () => {
     results(engine(), { onExit: vi.fn(), headingLevel: 2 });
     expect(screen.queryByRole('button', { name: 'Take another' })).toBeNull();

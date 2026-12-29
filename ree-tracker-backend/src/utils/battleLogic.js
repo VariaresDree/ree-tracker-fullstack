@@ -65,13 +65,21 @@ function recount(participant) {
  * Merge client-carried attempts at submit time — ONLY for questions the
  * server never saw live (covers brief disconnects). Each is graded right here
  * against the server's key; the client's own isCorrect flags are never read.
+ * The one thing taken for an answer it does have is its rating, given after the
+ * pick: apps from before 2026-12-29 never sent it live.
  *
  * @returns {number} how many attempts were merged
  */
 function mergeSubmitAttempts(participant, clientAttempts, answerKey) {
     let merged = 0;
     for (const a of clientAttempts || []) {
-        if (!(a.questionId in answerKey) || participant.answers.has(a.questionId)) continue;
+        if (!(a.questionId in answerKey)) continue;
+        const seen = participant.answers.get(a.questionId);
+        if (seen) {
+            const rated = a.confidenceLevel && a.confidenceLevel !== 'UNRATED';
+            if (rated && a.userAnswer === seen.userAnswer) seen.confidenceLevel = a.confidenceLevel;
+            continue;
+        }
         participant.answers.set(a.questionId, {
             questionId: a.questionId,
             userAnswer: a.userAnswer,

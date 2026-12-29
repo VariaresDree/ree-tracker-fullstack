@@ -10,12 +10,13 @@ vi.mock('../layouts/MainLayout', () => ({ default: ({ children }) => <div data-t
 vi.mock('../layouts/ExamLayout', () => ({ default: ({ children }) => <div data-testid="exam">{children}</div> }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => true }));
-vi.mock('../hooks/useBattleSocket', () => ({ useBattleSocket: () => ({ connected: false, opponentProgress: [] }) }));
+let socket;
+vi.mock('../hooks/useBattleSocket', () => ({ useBattleSocket: () => socket }));
 vi.mock('../services/dbQueries', () => ({ getAnalyticsProfile: vi.fn(), hideExamSession: vi.fn().mockResolvedValue({}) }));
 vi.mock('../features/board-simulator/SimulatorConfig', () => ({ default: () => <div>config-screen</div> }));
 vi.mock('../features/board-simulator/SimulatorActive', () => ({ default: () => <div>exam-review</div> }));
 vi.mock('../features/board-simulator/SimulatorDiagnostics', () => ({
-  default: ({ headingLevel = 1 }) => { const H = `h${headingLevel}`; return <H>section-diagnostics</H>; },
+  default: ({ headingLevel = 1, place }) => { const H = `h${headingLevel}`; return <><H>section-diagnostics</H>{place && <p>{JSON.stringify(place)}</p>}</>; },
 }));
 
 let engine;
@@ -38,7 +39,7 @@ const baseEngine = (over = {}) => ({
 
 const renderPage = (entries = ['/simulator']) => render(<MemoryRouter initialEntries={entries}><BoardSimulator /></MemoryRouter>);
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); socket = { connected: false, opponentProgress: [], participants: [] }; });
 
 describe('Board Simulator — a battle’s connection', () => {
   it('says so when it drops mid-exam, and that the answers are safe', () => {
@@ -48,6 +49,42 @@ describe('Board Simulator — a battle’s connection', () => {
     });
     renderPage();
     expect(screen.getByRole('status')).toHaveTextContent('Reconnecting… your answers are safe');
+  });
+
+  // The rating comes after the pick, which was already sent: it never left the phone.
+  it('sends an answer as it is picked, and again with its rating', () => {
+    socket = { ...socket, connected: true, sendAnswer: vi.fn() };
+    const questions = [{ id: 'q1' }, { id: 'q2' }];
+    const at = (answers, confidences) => {
+      engine = baseEngine({ config: { battleId: 'ABC123' }, getElapsedMs: () => 1200, session: { isActive: true, isFinished: false, answers, confidences, questions, diagnostics: null, loading: false } });
+      return <MemoryRouter initialEntries={['/simulator']}><BoardSimulator /></MemoryRouter>;
+    };
+    const { rerender } = render(at({ 0: 'A' }, {}));
+    rerender(at({ 0: 'A' }, { 0: 'LOW' }));
+    rerender(at({ 0: 'A' }, { 0: 'LOW', 1: 'HIGH' })); // rated before it is answered: nothing to send yet
+    rerender(at({ 0: 'A', 1: 'B' }, { 0: 'LOW', 1: 'HIGH' }));
+    expect(socket.sendAnswer.mock.calls).toEqual([
+      ['q1', 'A', 'UNRATED', 1200], ['q1', 'A', 'LOW', 1200], ['q2', 'B', 'HIGH', 1200],
+    ]);
+  });
+
+  it('lists everyone else from the start, with the counts that arrive as they answer', () => {
+    socket = {
+      ...socket, connected: true, sendAnswer: vi.fn(),
+      participants: [{ id: 'u1', displayName: 'Me' }, { id: 'ana', displayName: 'Ana', itemsAnswered: 0 }, { id: 'ben', displayName: 'Ben', itemsAnswered: 2 }],
+      opponentProgress: [{ id: 'ana', displayName: 'Ana', itemsAnswered: 4 }],
+    };
+    engine = baseEngine({ config: { battleId: 'ABC123' }, getElapsedMs: () => 0, session: { isActive: true, isFinished: false, answers: { 0: 'A', 1: 'B', 2: 'C' }, confidences: {}, questions: [], diagnostics: null, loading: false } });
+    renderPage();
+    expect(screen.getByRole('region', { name: 'Other players' })).toHaveTextContent('1 of 2 ahead');
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ana4', 'Ben2']);
+  });
+
+  it('hands the results the place this player finished in', async () => {
+    socket = { ...socket, connected: true, results: [{ id: 'ana', elo: { delta: 9 } }, { id: 'u1', elo: { delta: -9 } }] };
+    engine = baseEngine({ config: { battleId: 'ABC123' }, session: { isActive: true, isFinished: true, answers: {}, questions: [], diagnostics: { score: 60 }, loading: false } });
+    renderPage();
+    expect(await screen.findByText('{"at":2,"of":2,"late":false,"rating":-9}')).toBeInTheDocument();
   });
 
   it('an ordinary mock has no connection to lose', () => {

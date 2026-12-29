@@ -67,6 +67,17 @@ describe('BattleLobby', () => {
     expect(screen.getByText(/rating \+12/)).toBeInTheDocument();
   });
 
+  it('once it is over, the scores are the page: no code to give out, and nobody listed twice', () => {
+    finished();
+    socketState.participants = [{ id: 'ana', displayName: 'Ana', finished: true, score: 6, total: 20 }, { id: 'me', displayName: 'Rey', finished: true, score: 5, total: 20 }];
+    renderAt();
+    expect(screen.getByText('Final scores')).toBeInTheDocument();
+    expect(screen.queryByText('Battle code')).toBeNull();
+    expect(screen.getAllByText('Ana')).toHaveLength(1);
+    // Equal scores are placed by time, so it is said to the second.
+    expect(screen.getByText(/8m 20s/)).toBeInTheDocument();
+  });
+
   it('a player’s picture and name open their card, while gathering and in the results', async () => {
     socketState.participants = [{ id: 'ana', displayName: 'Ana', avatar: 'pic:owl', connected: true }];
     const { unmount } = renderAt();

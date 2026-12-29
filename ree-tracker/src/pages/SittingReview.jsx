@@ -202,7 +202,9 @@ export default function SittingReview() {
 
   const filterOptions = REVIEW_FILTERS
     .filter((f) => f.id !== 'marked' || session.hasMarks)
-    .map((f) => ({ value: f.id, label: `${f.label} ${counts[f.id]}`, disabled: f.id !== 'all' && counts[f.id] === 0 }));
+    // One with nothing in it is no choice, and five side by side stood four lines tall on a phone.
+    .filter((f) => f.id === 'all' || f.id === filter || counts[f.id] > 0)
+    .map((f) => ({ value: f.id, label: `${f.label} ${counts[f.id]}` }));
 
   return (
     <Page width="reading">

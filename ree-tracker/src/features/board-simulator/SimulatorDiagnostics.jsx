@@ -17,7 +17,7 @@ import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import NewBadgeCard from '../achievements/NewBadgeCard';
 import { Badge, Button, Card, Grid, PageHeader, ProgressIndicator, StatusPill } from '../../components/ui';
-import { ChevronDown, ClipboardList, Clock, RotateCcw, Swords } from '../../components/ui/icons';
+import { ChevronDown, ClipboardList, RotateCcw, Swords } from '../../components/ui/icons';
 import ItemActions from '../../components/exam/ItemActions';
 import ResultsCard from '../../components/exam/ResultsCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,6 +33,7 @@ import { useItemTools } from '../quiz/useItemTools';
 import { formatDuration, formatTimeOfDay } from '../../utils/time';
 import { fetchMockHistory } from '../../services/dbQueries';
 import { changeWords, halvesLine, sittingChange } from '../exams/sittingDelta';
+import { placeLabel } from '../exams/battleModes';
 import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { classLine } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
@@ -119,7 +120,7 @@ function useIsPast(at) {
 //
 // The screen renders into BoardSimulator's <Page>, which owns the frame: the
 // results sit above their item review there (SimulatorActive), on one page.
-export default function SimulatorDiagnostics({ session, engine, isBattle = false, onExit, headingLevel = 1, submitPending = false, onCheckResults }) {
+export default function SimulatorDiagnostics({ session, engine, isBattle = false, place = null, onExit, headingLevel = 1, submitPending = false, onCheckResults }) {
   const Heading = `h${headingLevel}`;
   const Section = `h${headingLevel + 1}`;
   const navigate = useNavigate();
@@ -183,6 +184,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
           isPart && 'A part of the exam: it doesn’t set your place or count for your reviewer.',
           diagnostics.timedOut && 'Time ran out, so your answers were submitted.',
           !pending && halvesLine(session.questions),
+          isBattle && !pending && 'Your progress can take a minute to catch up after a battle.',
         ]}
         tiles={[
           { label: 'Correct', value: pending ? '—' : `${diagnostics.correctItems} / ${diagnostics.totalItems}` },
@@ -227,9 +229,11 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
             {submitPending && <StatusPill tone="amber">Reconnecting to send your answers…</StatusPill>}
           </div>
         )}
-        {isBattle && !pending && (
-          <p className="text-xs text-muted2 flex items-center gap-2">
-            <Clock size={14} strokeWidth={1.75} aria-hidden="true" /> Your progress can take a minute to catch up after a battle.
+        {/* What a battle is for: it was only on the room's page, a tap away. */}
+        {isBattle && !pending && place && (
+          <p className="text-sm text-muted2 mb-1">
+            <span className="text-2xl font-semibold text-textMain">{placeLabel(place.at, place.of)}</span>
+            {place.late ? ' · joined late, not rated' : Number.isFinite(place.rating) && ` · rating ${place.rating < 0 ? '−' : '+'}${Math.abs(Math.round(place.rating))}`}
           </p>
         )}
       </ResultsCard>
