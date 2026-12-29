@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mondayOf } from '@ree/shared';
-import { passPoints, readinessPoints, subjectTrends, trendOf, weekLine, weekRows } from './journey';
+import { balanceLine, changeWords, passPoints, readinessPoints, subjectTrends, trendOf, weekRows } from './journey';
 
 const wk = (week, subject, answered, correct) => ({ week, subject, answered, correct });
 
@@ -42,7 +42,18 @@ describe('subjectTrends', () => {
   });
 });
 
-describe('weekLine', () => {
+describe('changeWords', () => {
+  const at = (change, since = '2026-11-01') => ({ change, since });
+  it('says which way, how far and since when', () => {
+    expect(changeWords(at(7))).toBe('Up 7 points since Nov 1.');
+    expect(changeWords(at(-1))).toBe('Down 1 point since Nov 1.');
+    expect(changeWords(at(0))).toBe('Level since Nov 1.');
+    expect(changeWords(at(null))).toBeNull();
+    expect(changeWords(null)).toBeNull();
+  });
+});
+
+describe('balanceLine', () => {
   // 2026-11-14 is a Saturday; its week began Monday the 9th.
   const today = '2026-11-14';
 
@@ -53,20 +64,16 @@ describe('weekLine', () => {
     expect(mondayOf('2026-11-16')).toBe('2026-11-16');
   });
 
-  it('says how much and how well, and names the subject furthest under its share of the board', () => {
+  it('names the subject furthest under its share of the board', () => {
     const items = [wk('2026-11-09', 'Mathematics', 55, 37), wk('2026-11-09', 'ESAS', 21, 16), wk('2026-11-09', 'EE', 24, 18), wk('2026-11-02', 'EE', 200, 1)];
-    expect(weekLine(items, today)).toBe('This week: 100 answers, 71% right. EE is 45% of the board and 24% of your answers.');
+    expect(balanceLine(items, today)).toBe('EE is 45% of the board and 24% of your answers since Monday.');
   });
 
-  it('a balanced week, or a short one, is only the count', () => {
-    expect(weekLine([wk('2026-11-09', 'Mathematics', 25, 20), wk('2026-11-09', 'ESAS', 30, 20), wk('2026-11-09', 'EE', 45, 30)], today))
-      .toBe('This week: 100 answers, 70% right.');
-    expect(weekLine([wk('2026-11-09', 'Mathematics', 1, 1)], today)).toBe('This week: 1 answer, 100% right.');
-  });
-
-  it('nothing answered this week, no line', () => {
-    expect(weekLine([wk('2026-11-02', 'EE', 30, 20)], today)).toBeNull();
-    expect(weekLine(null, today)).toBeNull();
+  it('a balanced week, a short one, or none, has no line', () => {
+    expect(balanceLine([wk('2026-11-09', 'Mathematics', 25, 20), wk('2026-11-09', 'ESAS', 30, 20), wk('2026-11-09', 'EE', 45, 30)], today)).toBeNull();
+    expect(balanceLine([wk('2026-11-09', 'Mathematics', 19, 1)], today)).toBeNull();
+    expect(balanceLine([wk('2026-11-02', 'EE', 30, 20)], today)).toBeNull();
+    expect(balanceLine(null, today)).toBeNull();
   });
 });
 

@@ -40,7 +40,7 @@ const loaded = (stats = {}, kpi = {}) => ({
   loading: false,
   readiness: null,
   activeStats: { dailyTarget: 50, ...stats },
-  kpi: { answered: 120, accuracy: 64, avgSec: 41, streak: 0, ...kpi },
+  kpi: { answered: 120, accuracy: 64, streak: 0, ...kpi },
 });
 
 let search;

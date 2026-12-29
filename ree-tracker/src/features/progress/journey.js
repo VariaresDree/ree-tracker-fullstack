@@ -1,14 +1,14 @@
 // src/features/progress/journey.js
 //
-// Progress › Overview › Your journey: what changed over time. Pure, so the
-// rules (what counts as a point, what the week line says) are tested without
+// Progress › Overview: what changed over time. Pure, so the
+// rules (what counts as a point, what the balance line says) are tested without
 // rendering. Readiness and pass chance are one point a Manila day; accuracy is
 // one point a Manila week (Monday first) per board subject.
 import { DEFAULT_SYLLABUS_WEIGHTS, manilaDateOf, mondayOf, normalizeSubject, toDisplaySubject } from '@ree/shared';
 
 // Fewer answers than this in a subject in a week is noise, not a point.
 export const MIN_WEEK_ANSWERS = 10;
-// The week line names an off-balance subject only past this many answers, and
+// The balance line names an off-balance subject only past this many answers, and
 // only when its share of them is this far under its share of the board.
 const BALANCE_MIN_ANSWERS = 20;
 const BALANCE_GAP = 0.1;
@@ -50,27 +50,38 @@ export function subjectTrends(items) {
   }));
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 'YYYY-MM-DD' → 'Nov 9', from its parts (no timezone shift). */
+export const shortDay = (ymd) => {
+  const [, m, d] = String(ymd).split('-').map(Number);
+  return m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${d}` : ymd;
+};
+
+/** "Up 7 points since Nov 1."; null while there is one point, with nothing to compare it with. */
+export function changeWords(trend) {
+  if (trend?.change == null) return null;
+  const since = `since ${shortDay(trend.since)}`;
+  if (trend.change === 0) return `Level ${since}.`;
+  const by = Math.abs(trend.change);
+  return `${trend.change > 0 ? 'Up' : 'Down'} ${by} point${by === 1 ? '' : 's'} ${since}.`;
+}
+
 /**
- * One line on the week so far: how much, how well, and the subject furthest
- * under its share of the board (measured 2026-11-14: Mathematics was 55% of
- * answers and 25% of the board). Null before the week's first answer.
+ * The subject furthest under its share of the board since Monday, in a line (measured 2026-11-14:
+ * Mathematics was 55% of answers and 25% of the board). Null for a balanced week, or a short one.
  */
-export function weekLine(items, today, weights = DEFAULT_SYLLABUS_WEIGHTS) {
+export function balanceLine(items, today, weights = DEFAULT_SYLLABUS_WEIGHTS) {
   const rows = (items || []).filter((i) => i.week === mondayOf(today));
   const answered = rows.reduce((n, r) => n + r.answered, 0);
-  if (answered === 0) return null;
-  const correct = rows.reduce((n, r) => n + r.correct, 0);
-  const line = `This week: ${answered} answer${answered === 1 ? '' : 's'}, ${Math.round((correct / answered) * 100)}% right.`;
-  if (answered < BALANCE_MIN_ANSWERS) return line;
+  if (answered < BALANCE_MIN_ANSWERS) return null;
   const behind = SUBJECTS
     .map((subject) => {
       const share = rows.filter((r) => normalizeSubject(r.subject) === subject).reduce((n, r) => n + r.answered, 0) / answered;
       return { subject, share, gap: (weights[subject] || 0) - share };
     })
     .sort((a, b) => b.gap - a.gap)[0];
-  return behind.gap >= BALANCE_GAP
-    ? `${line} ${toDisplaySubject(behind.subject)} is ${Math.round((weights[behind.subject] || 0) * 100)}% of the board and ${Math.round(behind.share * 100)}% of your answers.`
-    : line;
+  if (behind.gap < BALANCE_GAP) return null;
+  return `${toDisplaySubject(behind.subject)} is ${Math.round((weights[behind.subject] || 0) * 100)}% of the board and ${Math.round(behind.share * 100)}% of your answers since Monday.`;
 }
 
 /** Each week's accuracy per subject, newest first, for the table under the tiles. */
