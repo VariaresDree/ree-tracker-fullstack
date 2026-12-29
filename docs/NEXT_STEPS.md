@@ -38,7 +38,7 @@ When a round ends, update this page in place and move what is finished to the ar
   | Devices that can get an alert | 0 |
   | Exam date set | 5 |
   | Notes written | 0 |
-  | Database | 269 MB of 500 |
+  | Database | 287 MB of 500 |
 
   The content is well ahead of the use, and the use is all Math.
 
@@ -72,14 +72,14 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 10 | **Progress › Overview: each figure once.** Built 2026-12-29: 2,577 px to 2,269 on a phone, the streak and time per question left to Habits | Two cards gave this week's answers as 167 and 53 | Done |
 | 11 | **Progress › Habits, shorter.** Built 2026-12-29: 3,705 px to 2,712 on a phone. The calendar stays: Study plan's shows tasks to come, this one questions answered | It was the longest learner screen; the same days showed three ways, and there were two charts of the fortnight | Done |
 | 12 | **Study plan in three steps,** then the tasks first. Built 2026-12-29. Count plans, exam dates and rest days again about 10 January (4, 5 and 0 of 34 learners) | It opened on a disabled button, and today's tasks were 2,000 px down a phone | Done |
-| 13 | **Fewer tabs in Library** (nine) and a way to see the rest on a phone, which shows four | Bookmarks, Notebook and Units sit off screen | M |
+| 13 | **Library: every section in view.** Built 2026-12-29: the front page's tiles are the menu below 1,280 px, with All of Library at the top of a section; a computer's row fits all nine | Bookmarks and Notebook were off the end of the row even on a computer. The Library is hardly used: 4 learners have a bookmark, 1 has read a lesson | Done |
 | 14 | **Your profile: what you own first,** the rest behind Still to earn for each kind | 4,406 px of frames to scroll | S |
 
 **D. Speed, room and accuracy**
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 15 | **Room in the database.** Edit history was 111 MB; `history:archive` clears it (a yes or no in the owner's list) | It grew 32 MB in five days of imports, and 500 MB is the limit | S |
+| 15 | **Room in the database.** 287 of 500 MB on 2026-12-29, 123 of it edit history. `history:archive` (a yes or no in the owner's list) frees about 32 MB, not all of it: it keeps each question's last two versions and every AI fix, which grading reads | History grew 28 MB in twelve days of imports and fixes, so there is no hurry | S |
 | 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
 | 17 | **AI writing and checking that wait and try again** when every free provider is busy | 13 failed runs in three days, all from rate limits or timeouts | S |
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
@@ -125,7 +125,7 @@ Read both figures again with the next measurement.
 - [ ] **A phone check** on a real iPhone and a real Android phone: post a profile photo, open a lesson, start a practice set.
 - [ ] **Copy the history archive to Drive:** `Documents/ree-history/history-2026-11-11.jsonl.gz` and its `.json`.
 - [ ] **Yes or no:** drop the empty `PracticeSet` table (unused since #455).
-- [ ] **Yes or no:** run `history:archive`. Edit history is 111 MB of the 237 MB database (the limit is 500 MB).
+- [ ] **Yes or no:** run `history:archive`. It would remove 21,604 old versions and 4,756 approved review copies, about 32 MB (287 of 500 MB used, 2026-12-29).
 - [ ] **Android push,** if the phone app is still wanted: [`mobile/capacitor-android.md`](mobile/capacitor-android.md).
 
 ## Still to check

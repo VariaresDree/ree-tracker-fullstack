@@ -66,3 +66,25 @@ test('each tab is named by its label alone, and the row keeps its widths as the 
   const after = await widths();
   after.forEach((w, i) => expect(Math.abs(w - before[i]), ORDER[i]).toBeLessThan(0.5));
 });
+
+// Bookmarks and Notebook were off the end of the row at 1,280 px, and a phone showed two to four of nine.
+test('Library: every section is in view, as a row on a computer and as tiles on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/library?tab=notebook');
+  const row = page.getByRole('tablist', { name: 'Library sections' });
+  await expect(row.getByRole('tab')).toHaveCount(9, { timeout: 20_000 });
+  await expect.poll(() => row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/progress');
+  await page.goto('/library');
+  await expect(page.getByRole('link', { name: /^Bookmarks/ })).toBeVisible({ timeout: 20_000 });
+  await expect(row).toHaveCount(0);
+  await page.getByRole('link', { name: /^Bookmarks/ }).click();
+  await expect(page.getByRole('region', { name: 'Library: Bookmarks' })).toBeFocused();
+  await page.getByRole('link', { name: 'All of Library' }).click();
+  await expect(page.getByRole('link', { name: /^Bookmarks/ })).toBeFocused();
+  // The way back was a step back, so one more leaves Library.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/progress$/);
+});

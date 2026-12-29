@@ -8,20 +8,26 @@
 // was "Materials Hub"; the old "Module Library" was the question-bank
 // authoring tool and moved to Admin.) Handouts are read-only here; uploading
 // and organising them is an Admin tab.
+// Nine tabs only fit a wide window, so below that there is no row (2026-12-29): the front
+// page is the menu, and a section has "All of Library" at its top, as Settings does.
 // The tab lives in ?tab=; an old /materials deep link arrives with
 // { search, kind } state for the formula cards (routes/legacyRoutes.js), or
 // { subject, topic } to open them at a topic (features/reference/topicCards.js).
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { lazy } from '../utils/lazyWithRetry';
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import useMediaQuery from '../hooks/useMediaQuery';
 import useTabParam from '../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton, SectionHeader } from '../components/ui';
+import { ChevronLeft } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
 import LibraryHome from '../features/library-home/LibraryHome';
-import { ALL, TABS } from '../features/library-home/sections';
+import { ALL, TABS, tileId } from '../features/library-home/sections';
 
+// Names alone: with their icons the last two were off the end of the row even at 1,280 px.
+const ROW = TABS.map(({ id, label }) => ({ id, label }));
 
 // Each tab loads when it's opened. The formula cards, notebook and bookmarks bring
 // the maths typesetter (116 kB), which reading a handout never needs; the quizzes
@@ -63,6 +69,8 @@ export default function Library() {
     if (id === ALL) { navigate('/library', { replace: true }); return; }
     setParams((prev) => { const p = new URLSearchParams(prev); p.delete('q'); p.set('tab', id); return p; }, { replace: !params.get('q') });
   };
+  const small = useMediaQuery('(max-width: 1279px)');
+  const sectionRef = useRef(null);
   const linksRef = useRef(null);
   useEffect(() => {
     if (!wantsLinks || tab !== 'handouts') return undefined;
@@ -87,15 +95,27 @@ export default function Library() {
     setParams((prev) => { const p = new URLSearchParams(prev); p.delete('material'); p.set('tab', 'handouts'); return p; }, { replace: true });
   };
 
-  // A section opened from the front page starts at its top, with the keyboard on its tab.
+  // A section opened from the front page starts at its top, with the keyboard on it;
+  // coming back, the keyboard returns to its tile.
   const before = useRef(tab);
   useEffect(() => {
     const left = before.current;
     before.current = tab;
-    if (left !== ALL || tab === ALL) return;
+    if (left === tab) return;
+    if (tab === ALL) {
+      if (small) document.getElementById(tileId(left))?.focus({ preventScroll: true });
+      return;
+    }
+    if (left !== ALL) return;
     window.scrollTo?.(0, 0);
-    document.getElementById(`library-tab-${tab}`)?.focus({ preventScroll: true });
-  }, [tab]);
+    (small ? sectionRef.current : document.getElementById(`library-tab-${tab}`))?.focus({ preventScroll: true });
+  }, [tab, small]);
+  // Back to the front page the way it was come by, so Back afterwards leaves Library.
+  const toFront = (e) => {
+    if (!location.state?.fromFront) return;
+    e.preventDefault();
+    navigate(-1);
+  };
 
   // Addresses from when Library opened on Handouts, which name only what's inside it.
   if (!params.get('tab') && (materialId || params.get('folder') || wantsLinks) || params.get('tab') === 'links') {
@@ -105,18 +125,8 @@ export default function Library() {
     return <Navigate to={{ search: `?${p}` }} state={location.state} replace />;
   }
 
-  return (
-    <Page>
-      {/* Over the list, never instead of it: the list keeps its folder and scroll. */}
-      {viewingMaterial && materialId && String(viewingMaterial.id) === materialId && (
-        <ErrorBoundary name="Handout"><Suspense fallback={null}><MaterialViewer material={viewingMaterial} onClose={closeMaterial} /></Suspense></ErrorBoundary>
-      )}
-
-      <PageHeader title="Library" />
-
-      <Tabs id="library" label="Library sections" active={tab} onChange={setTab} tabs={TABS} />
-
-      <TabPanel id="library" active={tab}>
+  const body = (
+    <>
       {tab === ALL && <LibraryHome />}
 
       {tab === 'formulas' && (
@@ -187,7 +197,32 @@ export default function Library() {
           </Suspense>
         </ErrorBoundary>
       )}
-      </TabPanel>
+    </>
+  );
+  const section = TABS.find((t) => t.id === tab);
+
+  return (
+    <Page>
+      {/* Over the list, never instead of it: the list keeps its folder and scroll. */}
+      {viewingMaterial && materialId && String(viewingMaterial.id) === materialId && (
+        <ErrorBoundary name="Handout"><Suspense fallback={null}><MaterialViewer material={viewingMaterial} onClose={closeMaterial} /></Suspense></ErrorBoundary>
+      )}
+
+      {small && tab !== ALL ? <h1 className="sr-only">Library</h1> : <PageHeader title="Library" />}
+
+      {!small ? (
+        <>
+          <Tabs id="library" label="Library sections" active={tab} onChange={setTab} tabs={ROW} />
+          <TabPanel id="library" active={tab}>{body}</TabPanel>
+        </>
+      ) : tab === ALL ? body : (
+        <div>
+          <Link to="/library" replace onClick={toFront} className="inline-flex items-center gap-1 min-h-11 mb-2 text-sm font-medium text-muted2 hover:text-textMain">
+            <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> All of Library
+          </Link>
+          <div ref={sectionRef} role="region" aria-label={`Library: ${section.label}`} tabIndex={-1} className="outline-hidden min-w-0">{body}</div>
+        </div>
+      )}
     </Page>
   );
 }
