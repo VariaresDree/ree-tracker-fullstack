@@ -1,7 +1,7 @@
 // The hub pages of the 2026-10 reorganization: Exams, the learner Library and
 // Admin. Their tabs live in ?tab=; heavy children are mocked so these tests
 // pin the wiring, not the children.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter, useLocation, useSearchParams } from 'react-router-dom';
 import { expectNoSkippedLevels } from '../test/headings';
@@ -40,7 +40,7 @@ vi.mock('../features/quiz-launcher/QuizLauncherTab', () => ({ default: () => <p>
 vi.mock('../features/conversion/ConversionTab', () => ({ default: () => <p>conversion</p> }));
 vi.mock('../features/my-files/MyFilesTab', () => ({ default: () => <p>files</p> }));
 vi.mock('../features/lessons/LessonsTab', () => ({ default: () => <section><h2>Lessons</h2><p>lessons</p></section> }));
-vi.mock('../features/library-home/LibraryHome', async () => { const { Link } = await import('react-router-dom'); return { default: () => <><p>library-home</p><Link to="/library?tab=notebook">section notebook</Link></> }; });
+vi.mock('../features/library-home/LibraryHome', async () => { const { Link } = await import('react-router-dom'); return { default: () => <><p>library-home</p><Link id="library-tile-notebook" to="/library?tab=notebook" state={{ fromFront: true }}>section notebook</Link></> }; });
 vi.mock('../features/links/LinksTab', () => ({ default: ({ embedded }) => <><h2>{embedded ? 'Your links' : 'Links'}</h2><p>links</p></> }));
 vi.mock('./admin/QuestionBank', () => ({ default: () => <p>question-bank</p> }));
 vi.mock('../features/assigned-exams/admin/AssignedExamsAdmin', () => ({ default: function Exams() {
@@ -234,6 +234,35 @@ describe('Library (learner)', () => {
         expect(await screen.findByText(/handouts admin=false/)).toBeInTheDocument();
         const tabs = within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent);
         expect(tabs).toEqual(['All', 'Handouts', 'My files', 'Quizzes', 'Lessons', 'Formula cards', 'Units and tools', 'Notebook', 'Bookmarks']);
+    });
+});
+
+// Nine tabs: a phone showed two to four of them, and a 1,280 px window seven.
+describe('Library in a window too narrow for its row', () => {
+    const media = window.matchMedia;
+    beforeEach(() => { window.matchMedia = (query) => ({ matches: query === '(max-width: 1279px)', media: query, addEventListener() {}, removeEventListener() {} }); });
+    afterEach(() => { window.matchMedia = media; });
+
+    it('has no row: a section opens from the front page, and All of Library goes back to its tile', async () => {
+        const { container } = at('/library', Library);
+        expect(screen.queryByRole('tablist')).toBeNull();
+        expect(screen.queryByRole('link', { name: 'All of Library' })).toBeNull();
+        fireEvent.click(screen.getByRole('link', { name: 'section notebook' }));
+        expect(await screen.findByText('notebook')).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: 'Library: Notebook' })).toHaveFocus();
+        expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toHaveClass('sr-only');
+        expectNoSkippedLevels(container);
+        fireEvent.click(screen.getByRole('link', { name: 'All of Library' }));
+        expect(await screen.findByText('library-home')).toBeInTheDocument();
+        expect(screen.getByTestId('url')).toHaveTextContent(/^\/library$/);
+        expect(screen.getByRole('link', { name: 'section notebook' })).toHaveFocus();
+    });
+
+    it('a link straight to a section has the way to the rest too', async () => {
+        at('/library?tab=bookmarks', Library);
+        expect(await screen.findByText('bookmarks')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: 'All of Library' }));
+        expect(await screen.findByText('library-home')).toBeInTheDocument();
     });
 });
 

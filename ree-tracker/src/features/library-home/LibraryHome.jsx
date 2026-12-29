@@ -18,7 +18,7 @@ import { lastSeen, newSince } from '../materials/handoutsSeen';
 import { lastHandout } from '../materials/recentHandouts';
 import { useMyFiles } from '../my-files/filesStore';
 import { listQuizzes } from '../quiz-launcher/quizStore';
-import { factsOf, GROUPS } from './sections';
+import { factsOf, GROUPS, tileId } from './sections';
 
 const LibraryResults = lazy(() => import('./LibraryResults'));
 const noOverlay = (value) => ({ value, count: 0 });
@@ -36,7 +36,7 @@ function useQuizCount(uid) {
 
 function Tile({ section, tone, fact }) {
   return (
-    <Card as={Link} to={`/library?tab=${section.id}`} variant="interactive" padding="sm" className="h-full flex flex-col gap-2 min-w-0">
+    <Card as={Link} id={tileId(section.id)} to={`/library?tab=${section.id}`} state={{ fromFront: true }} variant="interactive" padding="sm" className="h-full flex flex-col gap-2 min-w-0">
       <IconChip icon={section.icon} tone={tone} size="sm" />
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-textMain">{section.label}</span>{' '}

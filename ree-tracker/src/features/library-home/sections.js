@@ -16,6 +16,8 @@ export const TABS = [
   { id: 'notebook', label: 'Notebook', icon: NotebookPen },
   { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
 ];
+/** A section's tile on the front page, for the keyboard to return to. */
+export const tileId = (id) => `library-tile-${id}`;
 const pick = (...ids) => ids.map((id) => TABS.find((t) => t.id === id));
 
 export const GROUPS = [
