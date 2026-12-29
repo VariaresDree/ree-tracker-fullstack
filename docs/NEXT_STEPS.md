@@ -24,22 +24,23 @@ When a round ends, update this page in place and move what is finished to the ar
   | 6. Moving drawings | The pilot is built: Algebra and Electric Circuits 1 ([design](superpowers/specs/2026-12-26-moving-drawings-design.md)). Then batches |
   | Moved up | Battle nights: merged and live (#466) ([design](superpowers/specs/2026-12-23-battle-nights-design.md)) |
 
-- **How it is used** (totals only, read 2026-12-28; 23 December in brackets):
+- **How it is used** (totals only, read again 2026-12-29). **Learners only:** 34 accounts. Figures before this date counted
+  the two admin accounts as learners, so don't compare them with these. Always filter on `"User"."role" = 'USER'`.
 
   | Measure | Figure |
   |---|---|
-  | Answers a week | 564 from 8 learners (week of 21 Dec). Before it: 195 from 5, 550 from 7, 3,193 from 15 |
-  | Learners who have never answered | 11 of 36 (13) |
-  | Answers by subject, 14 days | **Math 91%, ESAS 7%, EE 2%.** The board weighs EE 45%, ESAS 30%, Math 25% |
-  | Of 21 learners with 30 answers or more | **17 have under 10 in EE, ever, and 17 under 10 in ESAS** |
-  | Mock boards ever taken | 37. One had 100 items or more; 20 had under 30 |
-  | Assigned sets taken in 30 days | 4, of 539 published |
-  | Devices that can get an alert | 0 (0) |
-  | Exam date set | 7 (5) |
+  | Answers a week | 316 from 6 learners (week of 21 Dec). Before it: 125 from 4, 129 from 6, 2,660 from 13. None yet on 28 and 29 Dec |
+  | Learners who have never answered | 11 of 34 |
+  | Answers by subject, 14 days | **All 441 were Math.** The board weighs EE 45%, ESAS 30%, Math 25% |
+  | Of 19 learners with 30 answers or more | **17 have under 10 in EE, ever, and 17 under 10 in ESAS** |
+  | Mock boards ever taken | 27. None had 100 items or more; 16 had under 30; 26 were Math |
+  | Assigned sets taken in 30 days | 14 sittings by 13 learners; 539 sets are published |
+  | Devices that can get an alert | 0 |
+  | Exam date set | 5 |
   | Notes written | 0 |
-  | Database | 269 MB of 500 (237) |
+  | Database | 269 MB of 500 |
 
-  The content is well ahead of the use, and the use is nearly all Math.
+  The content is well ahead of the use, and the use is all Math.
 
 ## What to do next, in order
 
@@ -49,17 +50,17 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 1 | **Every loop holds some of each subject.** Built 2026-12-28: at least 3 EE, 2 ESAS and 1 Math a loop, new ones where there is nothing to review. In its first day and a half, two learners answered 79 EE, 63 ESAS and 40 Math; EE had been 2% of answers. Read the shares again about 10 January | The loop was made only of questions met before, so a Math learner got Math for ever | Done |
-| 2 | **A short mock on the board's weights.** Built 2026-12-29: 20, 30 or 50 questions at the board's pace, leading Exams. Read how many are sat, and finished, about 10 January | Exams led with 300 items; 36 of 37 sittings were under 100, most of them one subject | Done |
+| 1 | **Every loop holds some of each subject.** Built 2026-12-28: at least 3 EE, 2 ESAS and 1 Math a loop, new ones where there is nothing to review. No learner has had one yet: the answers of its first day and a half were the admins' own. Read the shares about 10 January | The loop was made only of questions met before, so a Math learner got Math for ever | Done |
+| 2 | **A short mock on the board's weights.** Built 2026-12-29: 20, 30 or 50 questions at the board's pace, leading Exams. Read how many are sat, and finished, about 10 January | Exams led with 300 items; none of learners' 27 sittings had 100, and 26 were Math | Done |
 | 3 | **Open Problem sets and Topics on the subject most behind,** and list EE first. They open on Math | The first tab decides what gets practised. Ask the owner first: the class may be doing Math first on purpose | S |
-| 4 | **A Mixed set for the Sunday battle.** The owner's setting: Exams › Battles › Change | 2,040 of the month's answers came from battles, all Math | S |
+| 4 | **A Mixed set for the Sunday battle.** The owner's setting: Exams › Battles › Change | 2,000 of the month's answers came from battles, all Math | S |
 
 **B. Bringing people back**
 
 | # | Improvement | Why | Size |
 |---|---|---|---|
-| 5 | **A weekly class note to post,** in Admin › Learners: who joined in (numbers, not names), answers, the week's five, the next battle, one tap to share | The group chat is the only way to reach the class, and it is written by hand | S |
-| 6 | **Measure battle nights and Today's five over January.** First night: 2 signed up, 3 played, the first at 9:04. First five: 2 learners took it. Compare the next three nights, and finishers a day | Says which of the two to build on | S |
+| 5 | **A class note to post,** in Admin › Learners. Built 2026-12-29: written from the last 7 days, to change, then share. See whether it is posted weekly, and whether answers rise the day after | The group chat is the only way to reach the class, and it was written by hand | Done |
+| 6 | **Measure battle nights and Today's five over January.** First night: 3 played, 1 of them a learner, and no learner had signed up. Today's five: no learner in its first three days. Compare the next three nights, and finishers a day | Says which of the two to build on | S |
 | 7 | **The 11 who never answered:** the reviewer can send each a link to Today's five | A first answer is the step they never took | S |
 | 8 | **A push when a scheduled set opens,** and other alerts | Only once someone can be reached: still no device | S |
 
@@ -101,7 +102,7 @@ are phase 5 below.
 **from opening to answering** (#496 to #498): one first step for a new account, Getting started gone after 30 answers, the exam date in
 one tap, a shared link that says what it opens, and AI failures that name their feature. Read just before them, to compare with later
 (totals only): 17 of 36 opened the app in 14 days and 6 answered; the 3 accounts made in 30 days never answered (13 of 36 never have);
-17 of the 20 learners last here still had Getting started; 0 devices with alerts; no battle night set.
+17 of the 20 learners last here still had Getting started; 0 devices with alerts; no battle night set. These counted the two admin accounts.
 
 **Approved, and complete:** [achievements, rewards and the app's look](superpowers/specs/2026-12-24-achievements-rewards-and-look.md),
 with its [art direction](design/rewards/README.md). Phase 1,

@@ -3,22 +3,23 @@
 // Admin › Learners: who answered something this week, who has gone quiet and
 // who never started, and how each one's answers split across the board's
 // subjects. Notifications reach only those who turned them on, so from here the
-// names can be copied, and a message with the app's link shared to a group chat.
-import { useEffect, useMemo, useState } from 'react';
+// names can be copied, and a note on the week posted to the group chat (ClassNote).
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { apiRequest } from '../../../services/dbQueries';
 import { Button, Card, DataTable, EmptyState, FormField, Grid, KpiTile, SectionHeader, SegmentedControl, Select, Skeleton, StatusPill } from '../../../components/ui';
-import { Copy, Share2 } from '../../../components/ui/icons';
-import { APP_URL, canShare, shareText } from '../../../utils/shareText';
+import { Copy, NotebookPen } from '../../../components/ui/icons';
+import { lazy } from '../../../utils/lazyWithRetry';
 import useTabParam from '../../../hooks/useTabParam';
 import ProfileCard from '../../people/ProfileCard';
 import Balance from './Balance';
 import GiveBadges from './GiveBadges';
 import { classSplit, groupOf, lastLine, QUIET_DAYS, rightOf, splitOf } from './learnerGroups';
 
+const ClassNote = lazy(() => import('./ClassNote'));
+
 const GROUPS = [['all', 'All'], ['active', 'Active'], ['quiet', 'Quiet'], ['new', 'New']];
 const EMPTY = { quiet: 'No one has gone quiet.', new: 'Every learner has answered something.', active: 'No one has answered anything in the last 7 days.', all: 'No learners yet.' };
-const MESSAGE = `Review time! Ten minutes on REE.ai today keeps your answers fresh.\n${APP_URL}`;
 
 // A phone has no column headings to tap, so it sorts from here. Each starts with the end
 // worth looking at: the latest, the most, the least EE.
@@ -76,6 +77,7 @@ export default function LearnersPanel() {
   const [group, setGroup] = useTabParam(GROUPS.map(([id]) => id), 'all', 'show');
   const [sort, setSort] = useState('last');
   const [open, setOpen] = useState(null);
+  const [writing, setWriting] = useState(false); // the class note
 
   useEffect(() => {
     let live = true;
@@ -107,20 +109,15 @@ export default function LearnersPanel() {
       toast.error('Couldn’t copy. Select the names in the list instead.');
     }
   };
-  const share = async () => {
-    const done = await shareText({ title: 'REE.ai', text: MESSAGE });
-    if (done === 'copied') toast.success('Message copied. Paste it in your group chat.');
-    if (done === 'failed') toast.error(`Couldn’t copy. The link is ${APP_URL}`);
-  };
 
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
         title="Learners"
-        description={`Who is studying and who has gone quiet. Quiet means no answer in ${QUIET_DAYS} days or more. New-exam alerts reach ${alerts} of ${by.all.length}: the rest need a message from you.`}
+        description={`Who is studying and who has gone quiet. Quiet means no answer in ${QUIET_DAYS} days or more. New-exam alerts reach ${alerts} of ${by.all.length}: the rest need a message in the group chat.`}
         actions={(
-          <Button variant="secondary" onClick={share}>
-            {canShare() ? <Share2 size={16} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" />} {canShare() ? 'Share a reminder' : 'Copy a reminder'}
+          <Button variant="secondary" onClick={() => setWriting(true)}>
+            <NotebookPen size={16} strokeWidth={1.75} aria-hidden="true" /> Write a class note
           </Button>
         )}
       />
@@ -160,6 +157,7 @@ export default function LearnersPanel() {
         />
       </div>
       </Card>
+      {writing && <Suspense fallback={null}><ClassNote week={data.week} onClose={() => setWriting(false)} /></Suspense>}
       {open && <ProfileCard uid={open.userId} name={open.displayName} eyebrow={`Last answered: ${lastLine(open, now).toLowerCase()}`} onClose={() => setOpen(null)} extra={<GiveBadges uid={open.userId} />} />}
     </div>
   );

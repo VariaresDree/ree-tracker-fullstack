@@ -15,7 +15,7 @@
 //
 // Every loop also holds a few questions of each board subject (LOOP_FLOOR), new
 // ones where there is nothing to review. Built only from what was answered before,
-// it kept a Math-only learner on Math: 17 of the 21 learners with 30 answers or more
+// it kept a Math-only learner on Math: 17 of the 19 learners with 30 answers or more
 // had under 10 in EE, 45% of the board, and under 10 in ESAS (2026-12-28).
 
 'use strict';
