@@ -96,6 +96,19 @@ describe('Study calendar', () => {
         expect(said[11]).toHaveTextContent(/^This week: [12] days?$/);
     });
 
+    // A phone: one under the other, they were a screen and a half of the same days.
+    it('a narrow card shows the weeks or the month, a wide one both', () => {
+        cal();
+        const weeks = () => screen.getByRole('heading', { name: 'Days studied each week' }).closest('[class*="hidden"]');
+        const month = () => screen.getByRole('group', { name: /^Questions answered each day/ }).closest('[class*="hidden"]');
+        expect(screen.getByRole('radiogroup', { name: 'Calendar view' })).toHaveClass('@3xl:hidden');
+        expect(weeks()).toBeNull();
+        expect(month()).toHaveClass('@max-3xl:hidden');
+        fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
+        expect(weeks()).toHaveClass('@max-3xl:hidden');
+        expect(month()).toBeNull();
+    });
+
     it('is one tab stop, and the arrow keys move between days', () => {
         cal();
         const days = within(screen.getByRole('group', { name: /^Questions answered each day/ })).getAllByRole('button');

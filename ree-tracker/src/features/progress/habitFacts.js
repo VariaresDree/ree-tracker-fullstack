@@ -53,3 +53,6 @@ export const QUICK_SECS = 15;
 export const looksGuessed = (secs, accuracy) => secs != null && secs < QUICK_SECS && accuracy != null && accuracy < 50;
 /** Times of day that were guesses: their accuracy says nothing about the hour. */
 export const quickBands = (bands) => (bands || []).filter((b) => b.answers >= MIN_BAND && looksGuessed(b.avgSeconds, b.accuracy));
+
+/** "Math", "Math and EE", "Math, ESAS and EE". */
+export const listed = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);

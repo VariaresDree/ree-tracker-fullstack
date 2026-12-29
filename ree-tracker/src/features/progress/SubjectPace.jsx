@@ -9,7 +9,7 @@ import { MarkBar } from '../../components/ui/MarkBar';
 import { ArrowRight } from '../../components/ui/icons';
 import { farFill, goodFill, nearFill } from '../analytics/passBar';
 import { SectionCard } from '../analytics/sections/shared';
-import { looksGuessed, paceBySubject, QUICK_SECS } from './habitFacts';
+import { listed, looksGuessed, paceBySubject, QUICK_SECS } from './habitFacts';
 
 const SLACK = 30; // seconds over that still count as near
 
@@ -18,7 +18,6 @@ const fillOf = ({ secs, pace, accuracy }) => {
   return secs > pace || looksGuessed(secs, accuracy) ? nearFill : goodFill;
 };
 
-const listed = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 const overBy = ({ secs, pace }) => `${secs - pace} second${secs - pace === 1 ? '' : 's'}`;
 
 function finding(rows) {

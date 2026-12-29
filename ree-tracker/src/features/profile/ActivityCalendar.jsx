@@ -1,9 +1,10 @@
 // src/features/profile/ActivityCalendar.jsx
 //
 // Progress › Habits: how many days you studied in each of the last twelve weeks
-// (is it a habit?), beside a month whose days can be read one by one.
+// (is it a habit?), beside a month whose days can be read one by one. A phone shows one of the two
+// at a time (2026-12-29): one under the other they were a screen and a half of the same days.
 import { useRef, useState } from 'react';
-import { Button, Panel } from '../../components/ui';
+import { Button, Panel, SegmentedControl } from '../../components/ui';
 import { CalendarDays, ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { shortDay, todayManila } from '../../utils/manilaDate';
 import { calendarLevel, legendRanges, levelFill } from './calendarLevels';
@@ -57,6 +58,8 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
   // The count used to be a hover-only tooltip: nothing on a phone or from the
   // keyboard.
   const [picked, setPicked] = useState(null);
+  const [view, setView] = useState('weeks'); // on a phone
+  const only = (name) => (view === name ? '' : '@max-3xl:hidden');
   const dayRefs = useRef([]);
 
   const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
@@ -95,25 +98,22 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
     else if (e.key === 'End') { e.preventDefault(); moveTo(daysInMonth); }
   };
 
-  // Grand total across ALL days — this equals the Progress "Questions answered"
-  // KPI and the store's totalAnswered (the backend returns every day uncapped and
-  // analyticsSync reconciles them to one server-authoritative number).
-  const grandTotal = Object.values(activityCalendar).reduce((sum, n) => sum + (Number(n) || 0), 0);
-
   const monthName = `${currentDate.toLocaleString('default', { month: 'long' })} ${currentDate.getFullYear()}`;
 
   return (
     <Panel
       icon={CalendarDays}
       title="Study calendar"
-      bodyClassName="flex flex-col gap-5"
-      action={<span className="text-xs text-muted2 tabular-nums">{grandTotal.toLocaleString()} answered in all</span>}
     >
-      <div className="@container">
+      <div className="@container flex flex-col gap-5">
+      <SegmentedControl
+        className="@3xl:hidden" size="sm" fullWidth label="Calendar view" value={view} onChange={setView}
+        options={[{ value: 'weeks', label: '12 weeks' }, { value: 'month', label: 'Month' }]}
+      />
       <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @3xl:gap-10 items-start">
-      <Weeks activityCalendar={activityCalendar} today={manilaToday} />
+      <div className={only('weeks')}><Weeks activityCalendar={activityCalendar} today={manilaToday} /></div>
 
-      <div className="min-w-0 w-full max-w-sm @3xl:max-w-none">
+      <div className={`min-w-0 w-full max-w-sm @3xl:max-w-none ${only('month')}`}>
         <div className="flex items-center justify-between gap-2 mb-2">
           <Button variant="ghost" size="icon" className="touch-target" onClick={prevMonth} aria-label="Previous month">
             <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
@@ -174,10 +174,9 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
       </p>
       </div>
       </div>
-      </div>
 
-      {/* Labelled on phones too. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs text-muted2">
+      {/* What the month's colours mean, labelled on phones too. */}
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs text-muted2 ${only('month')}`}>
         <span className="text-textMain font-medium">Questions a day, against your target of {targetQuota}</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-4 rounded-[3px] bg-surface2 border border-border2" />0</span>
         {legendRanges(targetQuota).map(({ level: l, label }) => (
@@ -186,6 +185,7 @@ export default function ActivityCalendar({ activityCalendar = {}, targetQuota = 
             <span>{label}</span>
           </span>
         ))}
+      </div>
       </div>
     </Panel>
   );

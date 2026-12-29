@@ -40,9 +40,11 @@ export default function HabitsTab({ stats, streak, today }) {
           <StudyTime />
           <SubjectPace microTopics={stats?.microTopics} />
         </div>
-        <TimeOfDay />
+        <div className="flex flex-col gap-6 min-w-0">
+          <TimeOfDay />
+          <FocusTime />
+        </div>
       </Grid>
-      <FocusTime />
     </div>
   );
 }

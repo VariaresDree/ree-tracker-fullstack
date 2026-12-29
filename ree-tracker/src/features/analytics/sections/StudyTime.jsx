@@ -39,7 +39,7 @@ const range = (from, to) => (from.slice(0, 3) === to.slice(0, 3) ? `${from}–${
 // single letter. Seven columns give every day its figure and its full name.
 // Both weeks share one scale, so they compare. Every day is in the
 // screen-reader list whichever week shows.
-export function DayColumns({ days, average }) {
+function DayColumns({ days, average }) {
   // 1: the latest seven days, today last; 0: the seven before.
   const [week, setWeek] = useState(1);
   const max = Math.max(...days.map((d) => d.minutes), 1);
@@ -75,7 +75,7 @@ export function DayColumns({ days, average }) {
             </span>
           ))}
         </div>
-        <div className="relative h-40 @lg:h-48">
+        <div className="relative h-28 @lg:h-40">
           {average > 0 && (
             <div className="absolute inset-x-0 border-t border-dashed border-muted2/70 z-10 pointer-events-none" style={{ bottom: `${(average / max) * 100}%` }} />
           )}

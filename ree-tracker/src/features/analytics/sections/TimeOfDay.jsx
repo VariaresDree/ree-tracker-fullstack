@@ -10,7 +10,7 @@
 import { useDeepAnalytics } from '../useDeepAnalytics';
 import { GENERAL_AVERAGE } from '@ree/shared';
 import { MarkBar } from '../../../components/ui/MarkBar';
-import { MIN_BAND, quickBands } from '../../progress/habitFacts';
+import { listed, MIN_BAND, quickBands } from '../../progress/habitFacts';
 import { DeepStatus, SectionCard } from './shared';
 
 const hoursLabel = (b) => {
@@ -30,6 +30,9 @@ function headlineText(h, quick) {
 export default function TimeOfDay() {
   const { data, status, retry } = useDeepAnalytics('time-of-day');
   const bands = data?.bands || [];
+  // The rest share a line: a row each for "no answers" was half the card.
+  const judged = bands.filter((b) => b.answers >= MIN_BAND);
+  const few = bands.filter((b) => b.answers < MIN_BAND).map((b) => `${b.label.toLowerCase()} (${hoursLabel(b)})`);
   const headline = headlineText(data?.headline, quickBands(bands)[0]);
 
   return (
@@ -40,25 +43,23 @@ export default function TimeOfDay() {
         ) : (
           <div className="flex flex-col gap-4">
             {headline && <p className="text-sm text-textMain">{headline}</p>}
-            <ul className="flex flex-col divide-y divide-border/60" aria-label="Accuracy by time of day, last 90 days">
-              {bands.map((b) => {
-                const enough = b.answers >= MIN_BAND;
-                return (
+            {judged.length > 0 && (
+              <ul className="flex flex-col divide-y divide-border/60" aria-label="Accuracy by time of day, last 90 days">
+                {judged.map((b) => (
                   <li key={b.id} className="flex flex-col gap-2 py-3 first:pt-0">
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="min-w-0 text-sm font-medium text-textMain">
                         {b.label} <span className="text-xs font-normal text-muted2">{hoursLabel(b)}{b.board ? ' · board hours' : ''}</span>
                       </span>
-                      {enough && <span className="text-sm font-semibold text-textMain tabular-nums">{Math.round(b.accuracy)}%</span>}
+                      <span className="text-sm font-semibold text-textMain tabular-nums">{Math.round(b.accuracy)}%</span>
                     </span>
-                    {enough && <MarkBar value={b.accuracy} mark={GENERAL_AVERAGE} fill={b.board ? 'var(--accent-velocity)' : 'var(--color-reeCyan)'} />}
-                    <span className="text-xs text-muted2 tabular-nums">
-                      {b.answers === 0 ? 'no answers' : `${b.answers} ${b.answers === 1 ? 'answer' : 'answers'}${enough ? '' : ', too few to say'}`}{enough && b.avgSeconds != null ? ` · ${b.avgSeconds}s each` : ''}
-                    </span>
+                    <MarkBar value={b.accuracy} mark={GENERAL_AVERAGE} fill={b.board ? 'var(--accent-velocity)' : 'var(--color-reeCyan)'} />
+                    <span className="text-xs text-muted2 tabular-nums">{b.answers} answers{b.avgSeconds != null ? ` · ${b.avgSeconds}s each` : ''}</span>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
+            {few.length > 0 && <p className="text-sm text-muted2">Too few answers to say: {listed(few)}.</p>}
             <p className="text-xs text-muted2">By when you answered, in Manila time. The line marks the {GENERAL_AVERAGE}% pass mark.</p>
           </div>
         )}
