@@ -49,11 +49,13 @@ const REPEAT = 'repeats-another';
 const TWO_KEYS = 'two-answers';
 const isRepeat = (item) => item.reason === REPEAT;
 const AI_DISAGREES = 'ai-disagrees';
+const NEEDS_CONTEXT = 'needs-context'; // "In Prob. 23, …": edit it so it stands alone
 const KEY_REASONS = ['explanation-names-other', AI_DISAGREES, 'learners-chose-other'];
 const KINDS = [
   { value: 'explanation-names-other', label: 'Explanation disagrees' },
   { value: AI_DISAGREES, label: 'AI disagrees' },
   { value: TWO_KEYS, label: 'Two keys' },
+  { value: NEEDS_CONTEXT, label: 'Something missing' },
   { value: 'explanation-doubts', label: 'Explanation in doubt' },
   { value: 'learners-chose-other', label: 'Learners disagree' },
   { value: 'duplicate-options', label: 'Same options' },
@@ -73,6 +75,7 @@ function headline(item) {
   if (item.reason === 'explanation-names-other') return { tone: 'danger', text: 'Its explanation works out another option' };
   if (item.reason === AI_DISAGREES) return { tone: 'danger', text: d.option ? 'The AI answered another option, twice' : 'The AI found no right choice, twice' };
   if (item.reason === TWO_KEYS) return { tone: 'danger', text: 'In the bank twice, with two different keys' };
+  if (item.reason === NEEDS_CONTEXT) return { tone: 'danger', text: 'It leans on something the learner can’t see' };
   if (item.reason === 'explanation-doubts') return { tone: 'danger', text: 'Its explanation says the numbers or choices don’t fit' };
   if (item.reason === 'learners-chose-other') return { tone: 'amber', text: `${n(d.chose)} of ${n(d.learners)} learners chose another option` };
   if (isRepeat(item)) return { tone: 'neutral', text: d.exact ? 'The same question twice' : 'The same question, reworded' };
@@ -144,9 +147,9 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             <span className="text-sm text-textMain math-scroll-mobile"><LatexRenderer inline content={detail.line} /></span>
           </p>
         )}
-        {reason === 'explanation-doubts' && detail?.line && (
+        {[NEEDS_CONTEXT, 'explanation-doubts'].includes(reason) && detail?.line && (
           <p className="text-xs text-muted2 min-w-0">
-            <span className="text-eyebrow block mb-0.5">Its explanation says</span>
+            <span className="text-eyebrow block mb-0.5">{reason === NEEDS_CONTEXT ? 'It says' : 'Its explanation says'}</span>
             <span className="text-sm text-textMain break-words">“…{detail.line}…”</span>
           </p>
         )}
@@ -183,7 +186,7 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             return <Button key={k} size="sm" onClick={() => onSettle(item, { action: 'use-option', answer: k }, `Both copies now have ${at} as the key.`)} disabled={busy} loading={busy}>{at} is right</Button>;
           })}
           <Button size="sm" variant="secondary" onClick={() => onSettle(item, { action: 'keep' }, 'Kept. It won’t come back unless the question changes.')} disabled={busy}>
-            {twoKeys || reason === 'duplicate-options' ? 'They differ' : reason === 'explanation-doubts' ? 'It’s fine' : 'Key is right'}
+            {twoKeys || reason === 'duplicate-options' ? 'They differ' : [NEEDS_CONTEXT, 'explanation-doubts'].includes(reason) ? 'It’s fine' : 'Key is right'}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => onEdit(item)} disabled={busy}><Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Edit</Button>
           {confirmRemove ? (

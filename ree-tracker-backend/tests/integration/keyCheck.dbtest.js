@@ -24,7 +24,7 @@ beforeAll(async () => {
             { id: Q(1), subject: 'EE', subtopic: 'Magnetic Circuits', text: `${RUN} two coils`, options: opts, answer: '0.853 H', difficulty: 2,
                 fixedExplanation: '**Key idea:** M = k√(L1 L2).\n\n**Answer:** The total inductance is $0.953\\ \\text{H}$.\n\n**Why the others are wrong:** …' },
             // Fine: the line gives the key in another spelling.
-            { id: Q(2), subject: 'Mathematics', subtopic: 'Calculus', text: `${RUN} radius`, options: ['4/3 units', '8/3 units', '16/3 units', '3 units'], answer: '8/3 units', difficulty: 2,
+            { id: Q(2), subject: 'Mathematics', subtopic: 'Calculus', text: `In the preceding\nproblem, ${RUN} radius`, options: ['4/3 units', '8/3 units', '16/3 units', '3 units'], answer: '8/3 units', difficulty: 2,
                 fixedExplanation: '**Answer:** $\\frac{8}{3}$ units.' },
             // Five learners: four chose B.
             { id: Q(3), subject: 'ESAS', subtopic: 'Statics', text: `${RUN} beam`, options: ['A', 'B', 'C', 'D'], answer: 'A', difficulty: 2, fixedExplanation: 'Because.' },
@@ -59,7 +59,7 @@ describe('questions to check', () => {
         expect(q1).toMatchObject({ reason: 'explanation-names-other', resolvedAt: null });
         expect(q1.detail).toMatchObject({ option: '0.953 H' });
         expect(q1.contentHash).toMatch(/^[0-9a-f]{32}$/);
-        expect(await checksFor(Q(2))).toEqual([]);
+        expect((await checksFor(Q(2))).map((c) => [c.reason, c.detail])).toEqual([['needs-context', { line: 'In the preceding problem' }]]);
         const [q4] = await checksFor(Q(4));
         expect(q4).toMatchObject({ reason: 'explanation-doubts', resolvedAt: null });
         expect(q4.detail.line).toContain('Intended printed key');

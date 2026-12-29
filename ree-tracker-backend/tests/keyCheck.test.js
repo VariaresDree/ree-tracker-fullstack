@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-const { normMath, answerLine, containsMath, explanationNamesOther, explanationDoubts, duplicateOptions, learnersChoseOther, findIssues } = require('../src/engine/keyCheck');
+const { normMath, answerLine, containsMath, explanationNamesOther, explanationDoubts, duplicateOptions, learnersChoseOther, findIssues, needsContext } = require('../src/engine/keyCheck');
 
 // Real questions from the live bank, 2026-11-16 (ids shortened). The first two
 // had wrong keys; the rest only spell the same answer another way.
@@ -57,6 +57,28 @@ describe('explanationNamesOther', () => {
     it('needs an answer line, and never guesses between two named options', () => {
         expect(explanationNamesOther({ answer: '1', options: ['1', '2'], fixedExplanation: 'No line.' })).toBeNull();
         expect(explanationNamesOther(q('1', ['1', '2', '3', '4'], 'either 2 or 3'))).toBeNull();
+    });
+});
+
+// "In Prob. 23, what is the maximum power dissipated in this starter?": 20 live
+// questions leaned on a problem or a figure the learner never sees (2026-12-29).
+describe('needsContext', () => {
+    it('finds a question that leans on another problem or an unseen figure', () => {
+        for (const text of [
+            'In Prob. 23, what is the maximum power dissipated in this starter?', 'In Prob # 27, what is the maximum size of KVAR', 'In prob. 6, what load current',
+            'In Prob. No. 32, when the voltages are in phase opposition', 'In problem # 19, calculate the starting torque.', 'If the lamp in the previous problem is placed in a room',
+            'In the preceding\nproblem, the mechanical power developed is', 'A wood beam is loaded as shown in Fig. 2. What is', 'Find the force in figure 3.', 'the object shown below (Fig 3)?', 'the shaded portion of the figure below.',
+        ]) expect(needsContext({ text }), text).toBeTruthy();
+    });
+
+    it('leaves alone one with its picture, and words that only look alike', () => {
+        for (const text of [
+            'Find the current in the circuit shown in the figure below. ![A 10 V source](x)', 'In the circuit shown, a 12 V source is in series with a 4 Ω resistor.',
+            'Bon and John separately solved the same problem, which reduces to a quadratic.', 'Each term is the sum of the two previous numbers.', 'the linear portion of the stress-strain diagram',
+            'No. 14 AWG annealed copper wire', 'The probability of 3 heads', 'A figure 30 cm high is reduced by 19%.', 'In a problem in which 3 men work', 'Write ten million in figures.',
+        ]) expect(needsContext({ text }), text).toBeNull();
+        expect(needsContext({ text: 'Which graph is shown in Fig. 2?', options: ['![a](1)', '![b](2)'] })).toBeNull();
+        expect(findIssues({ text: 'In Prob. 23, find it.', options: ['1', '2'], answer: '1' })).toEqual([{ reason: 'needs-context', detail: { line: 'In Prob. 23' } }]);
     });
 });
 

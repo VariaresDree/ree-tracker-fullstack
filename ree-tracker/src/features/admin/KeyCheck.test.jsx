@@ -65,6 +65,14 @@ describe('Questions to check', () => {
     await waitFor(() => expect(apiRequest.mock.calls.find(([url]) => url.endsWith('/c4/resolve'))[2]).toEqual({ action: 'keep' }));
   });
 
+  it('names what a question leans on that the learner can’t see', async () => {
+    apiRequest.mockResolvedValueOnce({ ...LIST, total: 1, byReason: { 'needs-context': 1 }, items: [{ id: 'c5', reason: 'needs-context', detail: { line: 'In Prob. 23' }, question: { ...beam, id: 'q5' }, picks: [] }] });
+    render(<KeyCheck />);
+    expect(await screen.findByText('It leans on something the learner can’t see')).toBeInTheDocument();
+    expect(screen.getByText('“…In Prob. 23…”')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'It’s fine' })).toBeInTheDocument();
+  });
+
   it('shows what the AI answered twice, with its solution, and can take its answer', async () => {
     const onTotal = vi.fn();
     apiRequest.mockResolvedValueOnce({ ...LIST, total: 2, byReason: { 'ai-disagrees': 2 }, items: [

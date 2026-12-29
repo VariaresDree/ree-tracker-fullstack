@@ -19,7 +19,7 @@
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { questionContentHash } = require('@ree/shared');
-const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, AI_DISAGREES, DOUBT_RE } = require('../engine/keyCheck');
+const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, AI_DISAGREES, DOUBT_RE, CONTEXT_RE } = require('../engine/keyCheck');
 const { HASH_SQL } = require('../utils/questionHash');
 const { withJobRun } = require('./jobRuns');
 const repeats = require('./repeats');
@@ -42,6 +42,8 @@ function scanPage(afterId) {
         SELECT "id", "answer", "options",
                substring("fixedExplanation" from ${LINE_RE}) AS "line",
                btrim(substring(regexp_replace("fixedExplanation", '\\s+', ' ', 'g') from ${`(?i)${DOUBT_RE}`})) AS "doubt",
+               CASE WHEN position('![' IN "text" || array_to_string("options", ' ')) = 0
+                    THEN substring(regexp_replace("text", '\\s+', ' ', 'g') from ${`(?i)(?:^|[^a-z])${CONTEXT_RE}`}) END AS "context",
                ${HASH_SQL('Question')} AS "hash"
         FROM "Question"
         WHERE NOT "isFlagged" AND "id" > ${afterId}
@@ -102,7 +104,7 @@ async function scanBank() {
                 const rows = await scanPage(after);
                 for (const r of rows) {
                     hashOf.set(r.id, r.hash);
-                    const issues = findIssues({ answer: r.answer, options: r.options, fixedExplanation: r.line ? `**Answer:** ${r.line}` : null, doubt: r.doubt ?? null });
+                    const issues = findIssues({ answer: r.answer, options: r.options, fixedExplanation: r.line ? `**Answer:** ${r.line}` : null, doubt: r.doubt ?? null, context: r.context ?? null });
                     for (const i of issues) found.set(`${r.id}|${i.reason}`, { questionId: r.id, ...i, hash: r.hash });
                 }
                 scanned += rows.length;
@@ -146,7 +148,7 @@ async function scanBank() {
                 }
                 // Open and unchanged: nothing to write. Learners' counts move, so those are; and a
                 // duplicate found before 2026-11-16 gets which two options it is.
-                if (!ex.resolvedAt && ex.contentHash === f.hash && (f.reason.startsWith('explanation-') || [repeats.REASON, repeats.TWO_ANSWERS].includes(f.reason))) continue;
+                if (!ex.resolvedAt && ex.contentHash === f.hash && (f.reason.startsWith('explanation-') || ['needs-context', repeats.REASON, repeats.TWO_ANSWERS].includes(f.reason))) continue;
                 if (ex.resolvedAt) reopened += 1;
                 await prisma.questionCheck.update({
                     where: { id: ex.id },

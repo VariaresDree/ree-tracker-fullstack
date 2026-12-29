@@ -170,6 +170,24 @@ function explanationDoubts(explanation) {
     return DOUBT.exec(String(explanation ?? '').replace(/\s+/g, ' '))?.[1].trim() ?? null;
 }
 
+// A question that can't be answered on its own: it leans on another problem, or
+// on a figure nobody attached. For both JS and Postgres, like DOUBT_RE.
+const CONTEXT_RE = `(${[
+    '(?:in|from|of|for|see|to|using) (?:the )?prob(?:lem)?s?\\.? ?(?:no\\.? ?|number )?#? ?[0-9]+',
+    '(?:in |from |of |see )?(?:the )?(?:preceding|previous|foregoing|above) (?:problem|question|example|exercise)',
+    '(?:in |see )?fig\\.? ?[0-9]+',
+    '(?:in|see) figure ?[0-9]+',
+    '(?:shown|given|seen|illustrated) (?:in|on) the (?:accompanying |adjacent )?(?:figure|sketch|illustration)',
+    '(?:figure|sketch|object|circuit|diagram|drawing) (?:shown )?below',
+].join('|')})`;
+const CONTEXT = new RegExp(`(?:^|[^a-z])${CONTEXT_RE}`, 'i');
+
+/** The words by which a question leans on something the learner can't see, or null. */
+function needsContext({ text, options }) {
+    if ([text, ...(options ?? [])].some((s) => String(s ?? '').includes('!['))) return null;
+    return CONTEXT.exec(String(text ?? '').replace(/\s+/g, ' '))?.[1] ?? null;
+}
+
 /**
  * A strict form of an option, to tell duplicates apart (2026-11-16). Unlike
  * normMath (built to find an answer inside an explanation's sentence), case,
@@ -286,7 +304,7 @@ function learnersChoseOther(picks) {
 
 /**
  * Every finding for one question: [{ reason, detail }]. `q.doubt` is
- * explanationDoubts already worked out (the bank scan does it in Postgres).
+ * explanationDoubts already worked out, and `q.context` needsContext (the bank scan does both in Postgres).
  */
 function findIssues(q, picks = null) {
     const out = [];
@@ -294,6 +312,8 @@ function findIssues(q, picks = null) {
     if (named) out.push({ reason: 'explanation-names-other', detail: { option: named, line: answerLine(q.fixedExplanation)?.slice(0, 300) ?? null } });
     const doubt = q.doubt === undefined ? explanationDoubts(q.fixedExplanation) : q.doubt;
     if (doubt) out.push({ reason: 'explanation-doubts', detail: { line: doubt } });
+    const context = q.context === undefined ? needsContext(q) : q.context;
+    if (context) out.push({ reason: 'needs-context', detail: { line: context } });
     const twins = duplicateOptions(q.options, q.answer);
     if (twins) out.push({ reason: 'duplicate-options', detail: { options: twins } });
     const crowd = learnersChoseOther(picks);
@@ -304,9 +324,9 @@ function findIssues(q, picks = null) {
 // 'two-answers' takes two questions to see: engine/repeats.js finds it. AI_DISAGREES
 // takes an AI: services/answerCheck.js lists it, and a scan of the bank never does.
 const AI_DISAGREES = 'ai-disagrees';
-const REASONS = Object.freeze(['explanation-names-other', AI_DISAGREES, 'two-answers', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
+const REASONS = Object.freeze(['explanation-names-other', AI_DISAGREES, 'two-answers', 'needs-context', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
 
 module.exports = {
-    MIN_LEARNERS, LEARNER_MARGIN, REASONS, AI_DISAGREES, DOUBT_RE,
+    MIN_LEARNERS, LEARNER_MARGIN, REASONS, AI_DISAGREES, DOUBT_RE, CONTEXT_RE, needsContext,
     explanationDoubts, normMath, sameOptionForm, constantValue, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
 };
