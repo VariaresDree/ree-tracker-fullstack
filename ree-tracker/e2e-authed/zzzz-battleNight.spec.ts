@@ -79,16 +79,26 @@ test('a battle night, from Today to the next date', async ({ browser }) => {
   await dana.getByRole('button', { name: /Enter exam room/ }).click();
   await inExam(dana);
 
-  // One answer each, then submit. Dana, last in, gets hers right.
+  // One answer each, then submit. Dana, last in, gets hers right. The learner, first out, sees
+  // who is still answering and practises meanwhile, on questions that aren't the battle's.
   for (const page of [learner, admin, carlo, dana]) {
     await page.getByRole('radiogroup', { name: 'Answer choices' }).getByRole('radio', { name: page === dana ? /\bA$/ : /\bB$/ }).first().click();
     await page.getByRole('button', { name: 'Submit exam' }).click();
     await page.getByRole('dialog', { name: 'Submit this exam?' }).getByRole('button', { name: 'Submit exam' }).click();
+    if (page !== learner) continue;
+    await expect(page.getByText('0 / 5')).toBeVisible();
+    await expect(page.getByText('1 of 4 finished')).toBeVisible();
+    await page.getByRole('button', { name: /while you wait$/ }).click({ timeout: 20_000 });
+    await expect(page.getByRole('radiogroup', { name: 'Answer choices' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Night item/)).toHaveCount(0);
   }
 
-  // The results: the next date, and the places with Dana first and not rated.
-  await expect(learner.getByText(/Next battle night:/)).toBeVisible({ timeout: 30_000 });
-  await learner.getByRole('link', { name: 'Places and rematch' }).click();
+  // The results: the next date for who stayed, and word of them in the middle of Practice.
+  await expect(carlo.getByText(/Next battle night:/)).toBeVisible({ timeout: 30_000 });
+  await expect(carlo.getByText(/^You came \d\w\w of 4\.$/)).toBeVisible();
+  await expect(learner.getByText(/^Battle results are in: you came \d\w\w of 4\.$/)).toBeVisible();
+  await learner.getByRole('button', { name: 'See places' }).click();
+  await expect(learner.getByText(/^Battle results are in/)).toHaveCount(0);
   await expect(learner.getByRole('heading', { name: 'Final scores' })).toBeVisible({ timeout: 20_000 });
   await expect(learner.getByText('Joined late')).toHaveCount(1);
   await expect(learner.getByText('not rated')).toHaveCount(1);

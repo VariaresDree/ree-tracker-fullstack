@@ -8,18 +8,23 @@
 //
 // Pages that switch between this and ExamLayout (Simulator, Gauntlet,
 // placement test) render it themselves; the rest get it from App's AppShell.
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import FloatingPomodoro from '../components/FloatingPomodoro';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { useAppearance } from '../hooks/useAppearance';
 import { useOverlays } from '../store/overlays';
+import { useBattleWait } from '../store/battleWait';
+import { useAuth } from '../contexts/AuthContext';
+import { lazy } from '../utils/lazyWithRetry';
 import Sidebar from './Sidebar';
 import PhoneHeader from './PhoneHeader';
 import BottomBar from './BottomBar';
 import { RAIL_QUERY } from './navModel';
 import { applyUpdateIfSafe } from '../services/appUpdate';
 import usePresenceHeartbeat from '../features/rankings/usePresenceHeartbeat';
+
+const BattleReadyBar = lazy(() => import('../components/BattleReadyBar'));
 
 export default function MainLayout({ children }) {
   // The theme and background (hooks/useAppearance; /focus uses it too).
@@ -34,6 +39,12 @@ export default function MainLayout({ children }) {
   // A phone's bars took a third of the screen from a Practice question: with them
   // up, a typical one showed one of its four choices.
   const barsAway = useOverlays((s) => s.sessionOpen) && !hasSidebar;
+
+  // A battle they finished whose places they haven't seen. Its results screen and its room
+  // say so themselves.
+  const uid = useAuth()?.currentUser?.uid;
+  const wait = useBattleWait((s) => s.wait);
+  const waitingElsewhere = wait && wait.uid === uid && location.pathname !== '/simulator' && location.pathname !== `/battle/${wait.battleId}`;
 
   // A new page starts at its top — or at the section a link points to
   // (/account#offline). The router keeps the old scroll position otherwise.
@@ -142,6 +153,7 @@ export default function MainLayout({ children }) {
           screens distraction-free; there PomodoroOwner keeps the block ending
           on time. /focus, outside this layout, owns the clock itself. */}
       <FloatingPomodoro />
+      {waitingElsewhere && <Suspense fallback={null}><BattleReadyBar key={wait.battleId} battleId={wait.battleId} uid={uid} /></Suspense>}
 
       {!hasSidebar && !barsAway && <BottomBar />}
     </div>

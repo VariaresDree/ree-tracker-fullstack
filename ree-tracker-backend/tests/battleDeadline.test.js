@@ -17,6 +17,7 @@ const {
     publicAnswers, fillBlanks, applyAnswer,
 } = require('../src/utils/battleLogic');
 const lifecycle = require('../src/services/battleLifecycle');
+const { pace } = require('../src/services/battle/sittings');
 const { __test } = require('../src/sockets/battleSocket');
 const { installFakeBattleDb } = require('./helpers/fakeBattleDb');
 
@@ -35,6 +36,7 @@ const participant = (id, extra = {}) => ({
 
 let db;
 let recordAttempts;
+let gradeAttempts;
 beforeEach(() => {
     emits.length = 0;
     lifecycle.battleLobbies.clear();
@@ -42,6 +44,15 @@ beforeEach(() => {
     recordAttempts = vi.spyOn(telemetryService, 'recordAttempts')
         .mockImplementation(async ({ attempts }) => ({ graded: attempts.filter((a) => !a.blank).map((a) => ({ isCorrect: a.isCorrect })) }));
     vi.spyOn(examHistory, 'finalizeSession').mockResolvedValue({});
+    // The bank's own key, unless a test changes it.
+    gradeAttempts = vi.spyOn(telemetryService, 'gradeAttempts')
+        .mockImplementation(async ({ attempts }) => ({ mapped: attempts.map((a) => ({ isCorrect: a.isCorrect })) }));
+    pace.quietMs = 0;
+    lifecycle.setBattleNamespace(ns);
+});
+/** The statistics follow the places by themselves: wait for that many players'. */
+const recorded = (id, n) => vi.waitFor(() => {
+    expect(examHistory.finalizeSession.mock.calls.filter(([c]) => c.sessionId.startsWith(`${id}:`))).toHaveLength(n);
 });
 afterEach(() => {
     for (const lobby of lifecycle.battleLobbies.values()) if (lobby.deadlineTimer) clearTimeout(lobby.deadlineTimer);
@@ -131,12 +142,13 @@ describe('settling a battle whose time is up', () => {
 
         expect(await __test.finishAtDeadline(ns, id)).toBe('completed');
 
-        expect(recordAttempts).toHaveBeenCalledTimes(1);
-        const call = recordAttempts.mock.calls[0][0];
+        await recorded(id, 1);
+        const call = recordAttempts.mock.calls.find(([c]) => c.sessionId.startsWith(id))[0];
         expect(call).toMatchObject({ userId: 'dropped', sessionId: `${id}:dropped`, mode: 'BATTLE' });
         // The two items they never reached are recorded as blanks, so the
         // review says "left blank" rather than "not recorded".
         expect(call.attempts.map((a) => [a.questionId, a.blank])).toEqual([['q1', false], ['q2', true], ['q3', true]]);
+        await vi.waitFor(() => expect(emitted('sitting-saved').map((e) => e.data)).toEqual([{ id: 'dropped' }]));
         expect(emitted('participant-finished')[0].data).toMatchObject({ id: 'dropped', score: 1, total: 3, timeTakenSecs: LIMIT, timedOut: true });
 
         expect(db.state.battles.get(id).status).toBe('COMPLETED');
@@ -154,6 +166,7 @@ describe('settling a battle whose time is up', () => {
         runningBattle(id, PAST_DEADLINE, { ana: { answers: answered({ q1: 'A' }) } });
         db.state.battles.get(id).config = { mode: 'assigned', assignedExamId: 'x1', title: 'EE prelim' };
         expect(await __test.finishAtDeadline(ns, id)).toBe('completed');
+        await recorded(id, 1);
         expect(examHistory.finalizeSession).toHaveBeenCalledWith({ userId: 'ana', sessionId: `${id}:ana`, meta: { kind: 'battle', assignedExamId: 'x1' } });
     });
 
@@ -161,6 +174,7 @@ describe('settling a battle whose time is up', () => {
         const id = 'PLAIN1';
         runningBattle(id, PAST_DEADLINE, { ben: { answers: answered({ q1: 'A' }) } });
         await __test.finishAtDeadline(ns, id);
+        await recorded(id, 1);
         expect(examHistory.finalizeSession).toHaveBeenCalledWith({ userId: 'ben', sessionId: `${id}:ben`, meta: { kind: 'battle' } });
     });
 
@@ -200,10 +214,10 @@ describe('settling a battle whose time is up', () => {
         ]);
 
         expect(results[0]).toBe('completed');
-        expect(recordAttempts).toHaveBeenCalledTimes(2); // one per player
         expect(emitted('battle-complete')).toHaveLength(1);
         expect(db.outcomesFor(id)).toHaveLength(2);
         expect(prisma.$executeRaw).toHaveBeenCalledTimes(1); // both ratings, once
+        await recorded(id, 2); // one per player
     });
 
     // 0.55 s a player at the live database's distance: about 22 of them ran past the
@@ -213,11 +227,10 @@ describe('settling a battle whose time is up', () => {
         const names = Array.from({ length: 36 }, (_, i) => `s${String(i).padStart(2, '0')}`);
         runningBattle(id, PAST_DEADLINE, Object.fromEntries(names.map((n, i) => [n, { answers: answered({ q1: 'A', q2: i % 2 ? 'B' : 'C' }) }])));
         let [recording, most] = [0, 0];
-        recordAttempts.mockImplementation(async ({ attempts }) => {
+        recordAttempts.mockImplementation(async () => {
             recording += 1; most = Math.max(most, recording);
             await new Promise((r) => { setImmediate(r); });
             recording -= 1;
-            return { graded: attempts.filter((a) => !a.blank).map((a) => ({ isCorrect: a.isCorrect })) };
         });
 
         expect(await lifecycle.settleBattle(id, { ns })).toBe('completed');
@@ -226,7 +239,7 @@ describe('settling a battle whose time is up', () => {
         const outcomes = db.outcomesFor(id);
         expect(outcomes.map((o) => o.placement).sort((x, y) => x - y)).toEqual(names.map((_, i) => i + 1));
         for (const o of outcomes) expect(db.state.users.get(o.userId)).toMatchObject({ eloRating: o.eloAfter, tier: o.tierAfter });
-        expect(recordAttempts).toHaveBeenCalledTimes(36);
+        await recorded(id, 36);
         expect(most).toBe(4); // the rest of the pool stays free for everyone else
     });
 
@@ -235,13 +248,13 @@ describe('settling a battle whose time is up', () => {
         runningBattle(id, 30_000, { slow: { answers: answered({ q1: 'A' }) }, other: { answers: answered({ q1: 'A', q2: 'B' }), finishedAt: new Date(), score: 2, timeTakenSecs: 20 } });
         const lobby = await lifecycle.hydrateLobby(id);
         let release;
-        recordAttempts.mockImplementationOnce(({ attempts }) => new Promise((resolve) => {
-            release = () => resolve({ graded: attempts.filter((a) => !a.blank).map((a) => ({ isCorrect: a.isCorrect })) });
+        gradeAttempts.mockImplementationOnce(({ attempts }) => new Promise((resolve) => {
+            release = () => resolve({ mapped: attempts.map((a) => ({ isCorrect: a.isCorrect })) });
         }));
         const submit = lifecycle.finishParticipant(id, lobby, 'slow', [{ questionId: 'q2', userAnswer: 'B', confidenceLevel: 'MED', timeSpentMs: 1 }]);
         await vi.waitFor(() => expect(release).toBeTypeOf('function'));
 
-        // Time runs out while the submit is still being recorded.
+        // Time runs out while the submit is still being graded.
         db.state.battles.get(id).startedAt = new Date(Date.now() - PAST_DEADLINE);
         lobby.startedAt = Date.now() - PAST_DEADLINE;
         const settle = lifecycle.settleBattle(id, { ns });
@@ -249,7 +262,7 @@ describe('settling a battle whose time is up', () => {
         await submit;
         expect(await settle).toBe('completed');
 
-        expect(recordAttempts).toHaveBeenCalledTimes(1);
+        await recorded(id, 1);
         expect(emitted('participant-finished')).toHaveLength(0); // the submit announces itself
         expect(db.outcomesFor(id).find((o) => o.userId === 'slow').score).toBe(2);
     });
@@ -295,7 +308,7 @@ describe('settling a battle whose time is up', () => {
 
         expect(await lifecycle.settleBattle(id, { ns })).toBe('completed');
         expect(db.outcomesFor(id)).toHaveLength(2);
-        expect(recordAttempts).toHaveBeenCalledTimes(2); // finishing wasn't repeated
+        await recorded(id, 2);
     });
 
     it('skips a player whose account was deleted', async () => {
@@ -312,8 +325,31 @@ describe('settling a battle whose time is up', () => {
         runningBattle(id, PAST_DEADLINE, { a: { answers: answered({ q1: 'A' }) }, idle: {} });
 
         expect(await lifecycle.settleBattle(id, { ns })).toBe('completed');
-        expect(recordAttempts.mock.calls.map((c) => c[0].userId)).toEqual(['a']);
+        await recorded(id, 1); // a's
+        expect(db.participant(id, 'idle').answers).toEqual({}); // what the sweep reads: nothing to record
         expect(db.outcomesFor(id).map((o) => [o.userId, o.score])).toEqual([['a', 1], ['idle', 0]]);
+    });
+
+    // 6 to 15 s after the last player finished, because everybody's statistics came first.
+    it('gives the places without waiting for anyone’s statistics', async () => {
+        const id = 'DEADLD';
+        runningBattle(id, PAST_DEADLINE, { a: { answers: answered({ q1: 'A' }) }, b: { answers: answered({ q1: 'B' }) } });
+        recordAttempts.mockReturnValue(new Promise(() => {}));
+        expect(await lifecycle.settleBattle(id, { ns })).toBe('completed');
+        expect(emitted('battle-complete')[0].data.results.map((r) => r.id)).toEqual(['a', 'b']);
+    });
+
+    it('scores against the bank’s key as it is now, or the battle’s own when the bank is out of reach', async () => {
+        const id = 'DEADLE';
+        runningBattle(id, PAST_DEADLINE, { a: { answers: answered({ q1: 'B' }) } }); // the key said A, and is B since
+        gradeAttempts.mockImplementationOnce(async ({ attempts }) => ({ mapped: attempts.map((a) => ({ isCorrect: a.userAnswer === 'B' })) }));
+        await lifecycle.settleBattle(id, { ns });
+        expect(db.outcomesFor(id)[0].score).toBe(1);
+
+        runningBattle('DEADLF', PAST_DEADLINE, { a: { answers: answered({ q1: 'A' }) } });
+        gradeAttempts.mockRejectedValueOnce(new Error('no connection'));
+        await lifecycle.settleBattle('DEADLF', { ns });
+        expect(db.outcomesFor('DEADLF')[0].score).toBe(1);
     });
 
     it('closes a battle stuck from before players were saved', async () => {

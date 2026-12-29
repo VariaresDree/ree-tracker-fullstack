@@ -27,6 +27,8 @@ export function useBattleSocket(battleId) {
     const [battleStarted, setBattleStarted] = useState(null);
     const [results, setResults] = useState(null);
     const [graded, setGraded] = useState(null);
+    // This player's statistics and review are saved: a moment after the places.
+    const [sittingSaved, setSittingSaved] = useState(false);
     const [answerKey, setAnswerKey] = useState(null);
     const [explanationKey, setExplanationKey] = useState(null);
     const [opponentProgress, setOpponentProgress] = useState(new Map());
@@ -185,6 +187,10 @@ export function useBattleSocket(battleId) {
                 setGraded(data);
             });
 
+            socket.on('sitting-saved', (data) => {
+                if (data?.id === (auth.currentUser || user).uid) setSittingSaved(true);
+            });
+
             socket.on('battle-complete', (data) => {
                 setBattleStatus('COMPLETED');
                 setResults(data.results);
@@ -283,6 +289,7 @@ export function useBattleSocket(battleId) {
         battleStarted,
         results,
         graded,
+        sittingSaved,
         answerKey,
         explanationKey,
         opponentProgress: Array.from(opponentProgress.values()),
