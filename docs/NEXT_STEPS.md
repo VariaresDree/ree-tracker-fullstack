@@ -81,7 +81,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 |---|---|---|---|
 | 15 | **Room in the database.** 287 of 500 MB on 2026-12-29, 123 of it edit history. `history:archive` (a yes or no in the owner's list) frees about 32 MB, not all of it: it keeps each question's last two versions and every AI fix, which grading reads | History grew 28 MB in twelve days of imports and fixes, so there is no hurry | S |
 | 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
-| 17 | **AI writing and checking that wait and try again** when every free provider is busy | 13 failed runs in three days, all from rate limits or timeouts | S |
+| 17 | **AI writing that waits and tries again** when every free provider is busy. Not now: read 2026-12-29, it last failed on 26 December, once. The hourly answer check's own pace was fixed in #532 and #534 | 13 failed runs in three days before that, from rate limits or timeouts | S |
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
 
 **Later:** moving drawings for Electric Circuits 2, Machinery 1 and Power System Analysis, once usage shows the first two topics' are used;
