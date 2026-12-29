@@ -24,18 +24,16 @@ import {
 /** KPI values, from the same microTopics aggregate the heatmap uses. */
 export function deriveKpi(stats, today) {
   const mt = stats?.microTopics || {};
-  let attempts = 0, correct = 0, timeMs = 0;
+  let attempts = 0, correct = 0;
   Object.values(mt).forEach((t) => {
     attempts += t.attempts || 0;
     correct += t.correct || 0;
-    timeMs += t.totalTime || 0;
   });
   return {
     // Canonical count: the server's `totalAnswered`, reconciled in
     // analyticsSync so it equals the sum of the study-calendar days.
     answered: stats?.totalAnswered || 0,
     accuracy: attempts > 0 ? Math.round((correct / attempts) * 100) : 0,
-    avgSec: attempts > 0 ? timeMs / attempts / 1000 : 0,
     // As it stands today. The stored value is only rewritten by an answer, so
     // stats saved on this device (offline, or open past midnight) can still
     // hold a run that broke days ago; once a whole Manila day passes

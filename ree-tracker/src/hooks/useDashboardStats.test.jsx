@@ -198,8 +198,8 @@ describe('useDashboardStats', () => {
 describe('deriveKpi', () => {
   it('accuracy and average time from the topic aggregate; zeros when empty', () => {
     expect(deriveKpi({ microTopics: { a: { attempts: 4, correct: 3, totalTime: 8000 } }, totalAnswered: 9, globalStreak: 2, activityCalendar: { [TODAY]: 9 } }))
-      .toEqual({ answered: 9, accuracy: 75, avgSec: 2, streak: 2 });
-    expect(deriveKpi(null)).toEqual({ answered: 0, accuracy: 0, avgSec: 0, streak: 0 });
+      .toEqual({ answered: 9, accuracy: 75, streak: 2 });
+    expect(deriveKpi(null)).toEqual({ answered: 0, accuracy: 0, streak: 0 });
   });
 
   it('streak: kept through yesterday, 0 once a whole day passes unanswered', () => {

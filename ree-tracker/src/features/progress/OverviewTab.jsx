@@ -1,10 +1,9 @@
 // src/features/progress/OverviewTab.jsx
 //
 // Progress › Overview: am I on track? The PRC-rule board forecast leads, with
-// the one next step (TrajectoryCard). Then the totals behind it, this week
-// against last under the questions answered, and the AI report. Then the
-// trends: ability, and the journey. The totals used to lead, and the forecast
-// sat below them.
+// the one next step (TrajectoryCard). Then the totals behind it, how they
+// changed (OverTime) and the AI report; then the ability trend. Each figure once
+// (2026-12-29): the streak and the time per question are in Habits.
 //
 // With no answers yet, all of that would read 0%, 0, 0.0s and empty charts, so one
 // card says what will be here and where to begin.
@@ -12,14 +11,14 @@ import { abilityPercent } from '../../utils/ability';
 import { Suspense, useState } from 'react';
 import { lazy } from '../../utils/lazyWithRetry';
 import { Link } from 'react-router-dom';
-import { Badge, Grid, KpiTile, Panel, SegmentedControl } from '../../components/ui';
+import { Badge, KpiTile, Panel, SegmentedControl } from '../../components/ui';
 import { ArrowRight, AudioWaveform } from '../../components/ui/icons';
 import { SkeletonChart } from '../../components/SkeletonLoaders';
 import { TrajectoryCard } from '../analytics/TrajectoryCard';
 import AiBoardReport from './AiBoardReport';
-import JourneyCard from './JourneyCard';
+import OverTime from './OverTime';
 import NothingYet from './NothingYet';
-import { weeklyAnswers } from './weeklyAnswers';
+import { weekFacts } from './habitFacts';
 
 // Recharts is the heaviest dependency here; the KPIs paint before it arrives.
 const ThetaVelocityChart = lazy(() => import('../../components/ThetaVelocityChart'));
@@ -33,7 +32,6 @@ const RANGES = [
 export default function OverviewTab({ stats, kpi, today }) {
   const [range, setRange] = useState('day');
   const theta = Number(stats?.irt?.theta || 0);
-  const week = today ? weeklyAnswers(stats?.activityCalendar, today) : null;
 
   if (stats && !kpi.answered) {
     return (
@@ -51,18 +49,17 @@ export default function OverviewTab({ stats, kpi, today }) {
     <div className="flex flex-col gap-6">
       <TrajectoryCard answered={stats?.totalAnswered} />
 
-      <Panel title="Your review so far" action={<AiBoardReport stats={stats} />}>
-        <Grid kind="kpi" gap="sm">
-          <KpiTile compact label="Accuracy" value={kpi.accuracy} suffix="%" />
+      <Panel title="Your review so far" action={<AiBoardReport stats={stats} />} bodyClassName="flex flex-col gap-5">
+        <div className="grid grid-cols-2 gap-3">
           <KpiTile
             compact
             label="Questions answered"
             value={kpi.answered.toLocaleString()}
-            hint={week ? `${week.thisWeek} this week · ${week.lastWeek} last week` : undefined}
+            hint={today ? `${weekFacts(stats?.activityCalendar, today).answered.toLocaleString()} in the last 7 days` : undefined}
           />
-          <KpiTile compact label="Average time" value={kpi.avgSec} precision={1} suffix="s" hint="per question" />
-          <KpiTile compact label="Day streak" value={kpi.streak} hint={kpi.streak === 1 ? 'day' : 'days'} />
-        </Grid>
+          <KpiTile compact label="Accuracy" value={kpi.accuracy} suffix="%" hint="of all your answers" />
+        </div>
+        <OverTime today={today} />
       </Panel>
 
       <Panel
@@ -82,8 +79,6 @@ export default function OverviewTab({ stats, kpi, today }) {
           <ThetaVelocityChart history={stats?.thetaHistory} range={range} />
         </Suspense>
       </Panel>
-
-      <JourneyCard today={today} />
 
       <Link
         to="/progress?tab=achievements"

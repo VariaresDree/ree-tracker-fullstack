@@ -1,12 +1,15 @@
 // The forecast card shows the PRC-rule projection: strict pass probability,
 // the projected weighted average, each subject against the 50% floor, and the
 // subject with the most leverage.
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 let forecast;
 vi.mock('../../hooks/useForecast', () => ({ useForecast: () => forecast }));
+
+const fetchForecastHistory = vi.fn(async () => null);
+vi.mock('../../services/dbQueries', () => ({ fetchForecastHistory: () => fetchForecastHistory() }));
 
 const { TrajectoryCard } = await import('./TrajectoryCard');
 
@@ -36,6 +39,25 @@ describe('TrajectoryCard', () => {
     expect(screen.getByText('Chance of passing')).toBeInTheDocument();
     expect(screen.getByText('71.4%')).toBeInTheDocument();
     expect(screen.getByText('likely 66–77%')).toBeInTheDocument();
+  });
+
+  describe('how the chance has moved', () => {
+    afterEach(() => vi.useRealTimers());
+    const show = () => { forecast = { snapshot: snapshot(), loading: false, error: null, recompute: vi.fn() }; render(<MemoryRouter><TrajectoryCard /></MemoryRouter>); };
+
+    it('compares the first day kept with the chance shown, not an older reading of today', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-14T04:00:00Z') });
+      fetchForecastHistory.mockResolvedValueOnce({ items: [{ day: '2026-11-01', passProbability: 0.12 }, { day: '2026-11-14', passProbability: 0.02 }] });
+      show();
+      expect(await screen.findByText('Up 6 points since Nov 1.')).toBeInTheDocument();
+    });
+
+    it('says nothing with no earlier day, or when the history won’t load', async () => {
+      fetchForecastHistory.mockRejectedValueOnce(new Error('404'));
+      show();
+      expect(await screen.findByText('Chance of passing')).toBeInTheDocument();
+      expect(screen.queryByText(/points? since|Level since/)).toBeNull();
+    });
   });
 
   it('explains a conditional result — the average met, a subject under the floor', () => {

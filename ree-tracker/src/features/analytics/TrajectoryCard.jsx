@@ -4,12 +4,16 @@
 // (forecastHeadline), then the projected average and the chance of passing,
 // each subject against the floor and the mark, and one button for the subject
 // with the most to gain.
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Gauge } from '../../components/ui/icons';
 import { adaptivePreset } from '../active-recall/presets';
 import { Badge, Button, Card, CardEyebrow, CardWatermark, Skeleton, Stat } from '../../components/ui';
 import { MarkBar } from '../../components/ui/MarkBar';
 import { useForecast } from '../../hooks/useForecast';
+import { fetchForecastHistory } from '../../services/dbQueries';
+import { todayManila } from '../../utils/manilaDate';
+import { changeWords, passPoints, trendOf } from '../progress/journey';
 import { DEFAULT_SYLLABUS_WEIGHTS, GENERAL_AVERAGE, SUBJECT_FLOOR, toDisplaySubject } from '@ree/shared';
 import { chance } from './chance';
 import { isEarlyEstimate } from './earlyEstimate';
@@ -40,9 +44,22 @@ function Lead({ title, badge, children }) {
   );
 }
 
+/** "Up 3 points since Nov 1.", ending on the chance shown; null with no earlier day to compare. */
+function usePassChange(pass) {
+  const [days, setDays] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchForecastHistory().then((r) => { if (live) setDays(r?.items ?? null); }, () => {});
+    return () => { live = false; };
+  }, []);
+  const today = todayManila();
+  return pass == null ? null : changeWords(trendOf([...passPoints(days).filter((p) => p.day < today), { day: today, value: pass * 100 }]));
+}
+
 /** @param {{ answered?: number }} props  answers so far, so "Early estimate" agrees with Today's */
 export function TrajectoryCard({ answered = Infinity } = {}) {
   const { snapshot, loading, error, recompute } = useForecast();
+  const passChange = usePassChange(snapshot?.passProbability);
 
   if (loading && !snapshot) {
     return (
@@ -93,7 +110,10 @@ export function TrajectoryCard({ answered = Infinity } = {}) {
             ) : (
               <Stat label="Topnotcher chance" value={chance(snapshot.topnotcherProbability)} suffix="%" />
             )}
-            <Stat label="Chance of passing" value={chance(pass)} suffix="%" />
+            <div className="flex flex-col gap-1">
+              <Stat label="Chance of passing" value={chance(pass)} suffix="%" />
+              {passChange && <span className="text-xs text-muted2">{passChange}</span>}
+            </div>
           </div>
 
           {conditional >= 0.05 && (

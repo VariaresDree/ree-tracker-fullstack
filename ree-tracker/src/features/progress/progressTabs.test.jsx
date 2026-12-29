@@ -30,7 +30,7 @@ const DEEP = {
 vi.mock('../../services/dbQueries', () => ({
   fetchAnalyticsDeep: (type) => Promise.resolve(DEEP[type]),
   fetchReadinessScore: () => Promise.resolve(null),
-  // Overview › Your journey (its own tests are JourneyCard.test.jsx).
+  // Overview › Over time (its own tests are OverTime.test.jsx).
   fetchReadinessHistory: () => Promise.resolve(null),
   fetchForecastHistory: () => Promise.resolve(null),
 }));
@@ -50,13 +50,13 @@ const stats = {
   activityCalendar: { '2026-10-07': 30 },
   dailyTarget: 50,
 };
-const kpi = { answered: 120, accuracy: 58, avgSec: 50, streak: 4 };
+const kpi = { answered: 120, accuracy: 58, streak: 4 };
 
 const renderTab = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('Progress tabs', () => {
   it('Overview with no answers yet says where to begin, instead of four zeroes and empty charts', () => {
-    renderTab(<OverviewTab stats={{ activityCalendar: {} }} kpi={{ ...kpi, answered: 0, accuracy: 0, avgSec: 0, streak: 0 }} today="2026-10-08" />);
+    renderTab(<OverviewTab stats={{ activityCalendar: {} }} kpi={{ ...kpi, answered: 0, accuracy: 0, streak: 0 }} today="2026-10-08" />);
     expect(screen.getByRole('region', { name: 'Your progress starts with your first answer' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Start practising' })).toHaveAttribute('href', '/practice');
     expect(screen.getByRole('link', { name: 'Take the placement test' })).toHaveAttribute('href', '/diagnostic');
@@ -70,7 +70,9 @@ describe('Progress tabs', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.slice(0, 3)).toEqual(['Forecast unavailable', 'Your review so far', 'Ability trend']);
     expect(screen.getByText('Questions answered')).toBeInTheDocument();
-    expect(screen.getByText('30 this week · 0 last week')).toBeInTheDocument();
+    expect(screen.getByText('30 in the last 7 days')).toBeInTheDocument();
+    // Each figure once: these two are in Habits.
+    expect(screen.queryByText(/streak|average time/i)).toBeNull();
     expect(screen.getByRole('button', { name: /AI board report/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /past mock sittings/ })).toHaveAttribute('href', '/exams?tab=history');
     expect(screen.getByRole('link', { name: /past mock sittings/ }).className).toMatch(/pointer-coarse:min-h-11/);
