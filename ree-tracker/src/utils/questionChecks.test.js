@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutIssues, questionIssues, normalizeGenerated, withAnswerLine } from './questionChecks';
+import { layoutIssues, numbersIn, questionIssues, normalizeGenerated, withAnswerLine } from './questionChecks';
 
 const good = {
   text: 'A 230 V, 60 Hz source feeds a 10 $\\Omega$ resistor. Find the current.',
@@ -65,5 +65,14 @@ describe('the explanation’s layout', () => {
 
   it('keeps a line the AI wrote, even a wrong one, and adds none without a key or an explanation', () => {
     for (const x of [q(CONCEPT), q('**Answer:** 9 A'), q('', {}), q('**Why:** w', { answer: 'E' })]) expect(withAnswerLine(x)).toBe(x);
+  });
+});
+
+describe('numbersIn', () => {
+  it('reads small digits as the LaTeX that replaces them', () => {
+    for (const [plain, latex] of [
+      ['R₁ in series with R₂ = 2R₁', '$R_1$ in series with $R_2 = 2R_1$'], ['C₁₂', '$C_{12}$'], ['4.7 × 10³ Ω', '$4.7 \\times 10^3\\ \\Omega$'], ['½ kW', '$\\frac{1}{2}$ kW'],
+    ]) expect(numbersIn(plain)).toEqual(numbersIn(latex));
+    expect(numbersIn('R₁')).not.toEqual(numbersIn('$R_2$'));
   });
 });
