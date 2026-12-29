@@ -4,6 +4,10 @@
 // recordAttempts runs them. Each takes the open transaction (`db`), which holds
 // the learner's row lock, and `rows`: the batch's answers not recorded before.
 // The order matters: see runChunk.
+//
+// The server is about 200 ms from the database, so a save costs its trips there:
+// readSaved reads all it continues from at once, and each step writes at most once,
+// however many topics, subjects or days the batch covers.
 const { Prisma } = require('@prisma/client');
 const { randomUUID } = require('crypto');
 const { currentRun } = require('@ree/shared');
@@ -42,12 +46,52 @@ function trimBucketsTo(buckets, total) {
 }
 
 /**
+ * What this learner already has that `rows` continue from, in one trip.
+ *
+ * Only ever after the learner's row is locked, in a statement of its own: one that waits
+ * for a lock still reads the other tables as they were before the wait, so read together
+ * with the lock, a batch would miss what the one before it had just saved.
+ */
+async function readSaved(db, { userId, rows, sessionId = null }) {
+    const attemptIds = rows.map((m) => m.clientAttemptId).filter(Boolean);
+    const topics = [...new Set(rows.map((m) => m.subtopic || 'General'))];
+    const questionIds = [...new Set(rows.map((m) => m.questionId).filter(Boolean))];
+    const [saved] = await db.$queryRaw`
+        SELECT
+            EXISTS (SELECT 1 FROM "ExamSession" WHERE "id" = ${sessionId} AND "userId" = ${userId}) AS "hasSession",
+            ARRAY(SELECT "clientAttemptId" FROM "QuestionAttempt"
+                  WHERE "userId" = ${userId} AND "clientAttemptId" = ANY(${attemptIds}::text[])) AS "recorded",
+            ARRAY(SELECT "date" FROM "ActivityLog" WHERE "userId" = ${userId}) AS "calendar",
+            (SELECT json_agg(t) FROM (
+                SELECT "topic", "pMastery", "masteryN" FROM "UserTopicPerformance"
+                WHERE "userId" = ${userId} AND "topic" = ANY(${topics}::text[])) t) AS "mastery",
+            (SELECT json_agg(c) FROM (
+                SELECT "questionId", "easeFactor", "interval", "repetitions", "nextReviewDate" AT TIME ZONE 'UTC' AS "nextReviewDate"
+                FROM "SRSCard" WHERE "userId" = ${userId} AND "questionId" = ANY(${questionIds}::text[])) c) AS "cards",
+            (SELECT json_agg(a) FROM (
+                SELECT "subject", "theta", "se" FROM "UserAbility" WHERE "userId" = ${userId}) a) AS "abilities",
+            (SELECT row_to_json(h) FROM (
+                SELECT "id", "recordedAt" AT TIME ZONE 'UTC' AS "recordedAt" FROM "ThetaHistory"
+                WHERE "userId" = ${userId} ORDER BY "recordedAt" DESC LIMIT 1) h) AS "lastTheta"`;
+    const by = (list, key) => new Map((list || []).map((r) => [r[key], r]));
+    return {
+        hasSession: saved.hasSession,
+        recorded: new Set(saved.recorded),
+        calendar: saved.calendar,
+        mastery: by(saved.mastery, 'topic'),
+        cards: by(saved.cards, 'questionId'),
+        abilities: by(saved.abilities, 'subject'),
+        lastTheta: saved.lastTheta,
+    };
+}
+
+/**
  * ExamSession shell, so the QuestionAttempt FK is satisfied.
  * Increments are computed from the NEW rows only — a replayed batch
  * used to re-increment these counters, which is how a 10-item
  * session showed 20/30+ answered.
  */
-async function saveSession(db, { userId, sessionId, mode, targetSubject, rows }) {
+async function saveSession(db, { userId, sessionId, mode, targetSubject, rows, hasSession }) {
     const batchCorrect = rows.filter((m) => m.isCorrect).length;
     const batchTimeSecs = Math.floor(rows.reduce((s, m) => s + (m.timeSpentMs || 0), 0) / 1000);
     const batchTarget = canonicalSubject(targetSubject || rows[0]?.subject || 'General');
@@ -79,14 +123,19 @@ async function saveSession(db, { userId, sessionId, mode, targetSubject, rows })
     // The two statements cannot race: the enclosing transaction has
     // already taken SELECT … FOR UPDATE on this user, so concurrent
     // batches for the same user are serialized.
-    const { count: sessionUpdated } = await db.examSession.updateMany({
-        where: { id: sessionId, userId },
-        data: {
-            score: { increment: batchCorrect },
-            totalQuestions: { increment: rows.length },
-            timeTakenSecs: { increment: batchTimeSecs },
-        },
-    });
+    //
+    // `hasSession` (readSaved, owner-scoped too) only saves the trip of an
+    // update that would match nothing: most saves are a sitting's first.
+    const { count: sessionUpdated } = hasSession
+        ? await db.examSession.updateMany({
+            where: { id: sessionId, userId },
+            data: {
+                score: { increment: batchCorrect },
+                totalQuestions: { increment: rows.length },
+                timeTakenSecs: { increment: batchTimeSecs },
+            },
+        })
+        : { count: 0 };
 
     if (sessionUpdated === 0) {
         await db.examSession.create({
@@ -109,7 +158,8 @@ async function saveSession(db, { userId, sessionId, mode, targetSubject, rows })
  * the day they synced — an offline batch can legitimately span days.
  *
  * `rows` here are the QuestionAttempt rows as written; `insertedCount` is how
- * many really landed. `addedDay`: a day with no answers before now has some.
+ * many really landed. Returns the days that got any: a day trimmed to zero by
+ * the skipDuplicates race writes no ActivityLog row, so it is no study day.
  */
 async function saveActivity(db, { userId, rows, insertedCount }) {
     const buckets = new Map();
@@ -121,24 +171,16 @@ async function saveActivity(db, { userId, rows, insertedCount }) {
         trimBucketsTo(buckets, insertedCount);
     }
 
-    // Decided INSIDE the user lock — see the ordering note on runChunk. `> 0`,
-    // not mere key presence: a day trimmed to zero by the skipDuplicates race
-    // writes no ActivityLog row, so it adds no study day.
-    const days = [...buckets].filter(([, count]) => count > 0).map(([day]) => day);
-    const known = days.length
-        ? await db.activityLog.findMany({ where: { userId, date: { in: days } }, select: { date: true } })
-        : [];
-    const addedDay = days.length > known.length;
-
-    for (const [day, count] of buckets) {
-        if (count <= 0) continue;
-        await db.activityLog.upsert({
-            where: { userId_date: { userId, date: day } },
-            update: { count: { increment: count } },
-            create: { userId, date: day, count },
-        });
+    const counted = [...buckets].filter(([, count]) => count > 0);
+    if (counted.length > 0) {
+        const values = counted.map(([day, count]) => Prisma.sql`(${randomUUID()}, ${userId}, ${day}, ${count})`);
+        await db.$executeRaw`
+            INSERT INTO "ActivityLog" ("id", "userId", "date", "count")
+            VALUES ${Prisma.join(values)}
+            ON CONFLICT ("userId", "date") DO UPDATE SET "count" = "ActivityLog"."count" + EXCLUDED."count"
+        `;
     }
-    return { addedDay };
+    return counted.map(([day]) => day);
 }
 
 /**
@@ -148,100 +190,78 @@ async function saveActivity(db, { userId, rows, insertedCount }) {
  * "+1 on the first answer of today" left out. A batch that adds no day leaves
  * the streak untouched (but self-heals to >=1 for legacy rows stuck at 0).
  * Whether it is still alive is decided on read (@ree/shared effectiveStreak).
+ *
+ * @param {string[]} calendar the study days before this batch, read under the lock
+ * @param {string[]} days     the days this batch has answers on
  */
-async function nextStreak(db, { userId, user, addedDay }) {
-    if (!addedDay) return Math.max(user?.globalStreak ?? 0, 1);
-    const calendar = await db.activityLog.findMany({ where: { userId }, select: { date: true } });
-    return currentRun(calendar.map((d) => d.date));
+function nextStreak({ user, calendar, days }) {
+    if (days.every((day) => calendar.includes(day))) return Math.max(user?.globalStreak ?? 0, 1);
+    return currentRun([...calendar, ...days]);
 }
 
 /**
- * Per-topic rollups feed the forecast/prescription engine. Batched
- * into ONE upsert statement instead of a serial await-loop.
+ * Per-topic rollups feed the forecast/prescription engine, with the mastery
+ * fold (engine/bkt.js) in the same upsert. BKT is sequential, so it is folded
+ * here from the stored value (`mastery`, read under the user lock, so two
+ * batches on one topic can't both start from the same one).
  */
-async function saveTopics(db, { userId, rows, topicIdByKey }) {
+async function saveTopics(db, { userId, rows, topicIdByKey, mastery }) {
     const rollups = aggregateTopicRollups(rows);
-    if (rollups.length > 0) {
-        const now = new Date();
-        const withTopicIds = rollups.map((r) => ({
-            ...r,
-            topicId: topicIdByKey.get(`${r.subject}\u0000${r.topic}`) ?? null,
-        }));
-        const valueRows = withTopicIds.map((r) => Prisma.sql`(${randomUUID()}, ${userId}, ${r.subject}, ${r.topic}, ${r.topicId}, ${r.attempts}, ${r.correct}, ${r.totalTimeSecs}, ${now}, ${r.lastPracticedAt || now})`);
-        // lastPracticedAt only moves FORWARD (GREATEST ignores NULLs), so an
-        // offline batch synced late cannot rewind it.
-        await db.$executeRaw`
-            INSERT INTO "UserTopicPerformance" ("id", "userId", "subject", "topic", "topicId", "attempts", "correct", "totalTime", "updatedAt", "lastPracticedAt")
-            VALUES ${Prisma.join(valueRows)}
-            ON CONFLICT ("userId", "topic") DO UPDATE SET
-                "attempts"  = "UserTopicPerformance"."attempts"  + EXCLUDED."attempts",
-                "correct"   = "UserTopicPerformance"."correct"   + EXCLUDED."correct",
-                "totalTime" = "UserTopicPerformance"."totalTime" + EXCLUDED."totalTime",
-                "topicId"   = COALESCE(EXCLUDED."topicId", "UserTopicPerformance"."topicId"),
-                "updatedAt" = EXCLUDED."updatedAt",
-                "lastPracticedAt" = GREATEST("UserTopicPerformance"."lastPracticedAt", EXCLUDED."lastPracticedAt")
-        `;
-
-        // Mastery fold (engine/bkt.js). Sequential — can't be an additive
-        // SQL upsert like the counts, so it's a small read->fold->write per
-        // topic. Now under the same user lock, so two concurrent batches
-        // touching one topic can no longer both seed from the same stored
-        // pMastery and lose one batch's observations while both increment
-        // masteryN.
-        const obsByTopic = orderedObservationsByTopic(rows);
-        const topicNames = [...obsByTopic.keys()];
-        const existingMastery = await db.userTopicPerformance.findMany({
-            where: { userId, topic: { in: topicNames } },
-            select: { topic: true, pMastery: true, masteryN: true },
-        });
-        const masteryByTopic = new Map(existingMastery.map((r) => [r.topic, r]));
-        for (const [topic, { observations }] of obsByTopic) {
-            const prev = masteryByTopic.get(topic);
-            const params = paramsForTopic(topic);
-            const seed = prev && prev.pMastery != null ? prev.pMastery : params.pInit;
-            const { pMastery } = masterySequence(observations, params, seed, prev?.pMastery != null ? prev.masteryN : 0);
-            // subject/topicId already persisted by the rollup upsert above.
-            await db.userTopicPerformance.update({
-                where: { userId_topic: { userId, topic } },
-                data: { pMastery, masteryN: { increment: observations.length } },
-            });
-        }
-    }
+    if (rollups.length === 0) return;
+    const obsByTopic = orderedObservationsByTopic(rows);
+    const now = new Date();
+    const valueRows = rollups.map((r) => {
+        const topicId = topicIdByKey.get(`${r.subject}\u0000${r.topic}`) ?? null;
+        // None when every answer was a blank: that says nothing about mastery, so it is left alone.
+        const observations = obsByTopic.get(r.topic)?.observations ?? [];
+        const prev = mastery.get(r.topic);
+        const params = paramsForTopic(r.topic);
+        const pMastery = observations.length
+            ? masterySequence(observations, params, prev?.pMastery ?? params.pInit, prev?.pMastery != null ? prev.masteryN : 0).pMastery
+            : null;
+        return Prisma.sql`(${randomUUID()}, ${userId}, ${r.subject}, ${r.topic}, ${topicId}, ${r.attempts}, ${r.correct}, ${r.totalTimeSecs}, ${pMastery}, ${observations.length}, ${now}, ${r.lastPracticedAt || now})`;
+    });
+    // lastPracticedAt only moves FORWARD (GREATEST ignores NULLs), so an
+    // offline batch synced late cannot rewind it.
+    await db.$executeRaw`
+        INSERT INTO "UserTopicPerformance" ("id", "userId", "subject", "topic", "topicId", "attempts", "correct", "totalTime", "pMastery", "masteryN", "updatedAt", "lastPracticedAt")
+        VALUES ${Prisma.join(valueRows)}
+        ON CONFLICT ("userId", "topic") DO UPDATE SET
+            "attempts"  = "UserTopicPerformance"."attempts"  + EXCLUDED."attempts",
+            "correct"   = "UserTopicPerformance"."correct"   + EXCLUDED."correct",
+            "totalTime" = "UserTopicPerformance"."totalTime" + EXCLUDED."totalTime",
+            "topicId"   = COALESCE(EXCLUDED."topicId", "UserTopicPerformance"."topicId"),
+            "pMastery"  = COALESCE(EXCLUDED."pMastery", "UserTopicPerformance"."pMastery"),
+            "masteryN"  = "UserTopicPerformance"."masteryN" + EXCLUDED."masteryN",
+            "updatedAt" = EXCLUDED."updatedAt",
+            "lastPracticedAt" = GREATEST("UserTopicPerformance"."lastPracticedAt", EXCLUDED."lastPracticedAt")
+    `;
 }
 
 /**
  * Spaced review (engine/srs). Server-authoritative SM-2, folded from
  * the same evidence: a miss or a low-confidence answer starts a
- * card, any answer to a carded question moves it. One read of the
- * cards it continues from and ONE bulk upsert per chunk, in this
+ * card, any answer to a carded question moves it. ONE bulk upsert per
+ * chunk, from the cards it continues from (`cards`, readSaved), in this
  * transaction — so a replayed batch (pure duplicates never reach
  * here) cannot reschedule anything twice. A question left blank wasn't tried,
  * so it neither starts a card nor moves one.
  */
-async function saveReviewCards(db, { userId, rows }) {
-    const answered = rows.filter((m) => !isBlank(m));
-    const questionIds = [...new Set(answered.map((m) => m.questionId).filter(Boolean))];
-    if (questionIds.length > 0) {
-        const storedCards = await db.sRSCard.findMany({
-            where: { userId, questionId: { in: questionIds } },
-            select: { questionId: true, easeFactor: true, interval: true, repetitions: true, nextReviewDate: true },
-        });
-        // Answer order, not arrival order — SM-2 is a sequential fold.
-        const cardUpdates = foldCardUpdates(byAnsweredAt(answered), new Map(storedCards.map((c) => [c.questionId, c])));
-        if (cardUpdates.size > 0) {
-            const cardRows = [...cardUpdates].map(([questionId, c]) => Prisma.sql`(${randomUUID()}, ${userId}, ${questionId}, ${c.easeFactor}, ${c.interval}, ${c.repetitions}, ${c.nextReviewDate}, ${c.lastReviewed})`);
-            await db.$executeRaw`
-                INSERT INTO "SRSCard" ("id", "userId", "questionId", "easeFactor", "interval", "repetitions", "nextReviewDate", "lastReviewed")
-                VALUES ${Prisma.join(cardRows)}
-                ON CONFLICT ("userId", "questionId") DO UPDATE SET
-                    "easeFactor"     = EXCLUDED."easeFactor",
-                    "interval"       = EXCLUDED."interval",
-                    "repetitions"    = EXCLUDED."repetitions",
-                    "nextReviewDate" = EXCLUDED."nextReviewDate",
-                    "lastReviewed"   = EXCLUDED."lastReviewed"
-            `;
-        }
-    }
+async function saveReviewCards(db, { userId, rows, cards }) {
+    // Answer order, not arrival order — SM-2 is a sequential fold.
+    const cardUpdates = foldCardUpdates(byAnsweredAt(rows.filter((m) => !isBlank(m))), cards);
+    if (cardUpdates.size === 0) return;
+    const cardRows = [...cardUpdates].map(([questionId, c]) => Prisma.sql`(${randomUUID()}, ${userId}, ${questionId}, ${c.easeFactor}, ${c.interval}, ${c.repetitions}, ${c.nextReviewDate}, ${c.lastReviewed})`);
+    await db.$executeRaw`
+        INSERT INTO "SRSCard" ("id", "userId", "questionId", "easeFactor", "interval", "repetitions", "nextReviewDate", "lastReviewed")
+        VALUES ${Prisma.join(cardRows)}
+        ON CONFLICT ("userId", "questionId") DO UPDATE SET
+            "easeFactor"     = EXCLUDED."easeFactor",
+            "interval"       = EXCLUDED."interval",
+            "repetitions"    = EXCLUDED."repetitions",
+            "nextReviewDate" = EXCLUDED."nextReviewDate",
+            "lastReviewed"   = EXCLUDED."lastReviewed"
+    `;
 }
 
 /**
@@ -258,7 +278,7 @@ async function saveReviewCards(db, { userId, rows }) {
  * the update is Bayesian, folding a large batch in chunks converges
  * to the same posterior as folding it whole.
  */
-async function saveAbility(db, { userId, user, rows, streak, today }) {
+async function saveAbility(db, { userId, user, rows, streak, today, abilities, lastTheta }) {
     const gradedForTheta = rows.filter((m) => m._serverGraded);
     const pairs = gradedForTheta.map(toEstimatorPair);
     const prior = { theta: user?.thetaRating ?? 0.0, se: user?.standardError ?? PRIOR_SE };
@@ -272,12 +292,7 @@ async function saveAbility(db, { userId, user, rows, streak, today }) {
     // theta-history — one point per Manila day, updated in place within the
     // day so the Readiness Velocity chart gets clean daily samples and the
     // table stays bounded (one row/day instead of one/batch).
-    const lastTheta = await db.thetaHistory.findFirst({
-        where: { userId },
-        orderBy: { recordedAt: 'desc' },
-        select: { id: true, recordedAt: true },
-    });
-    if (lastTheta && manilaDateOf(lastTheta.recordedAt) === today) {
+    if (lastTheta && manilaDateOf(new Date(lastTheta.recordedAt)) === today) {
         await db.thetaHistory.update({ where: { id: lastTheta.id }, data: { theta: est.theta } });
     } else {
         await db.thetaHistory.create({ data: { userId, theta: est.theta } });
@@ -287,24 +302,20 @@ async function saveAbility(db, { userId, user, rows, streak, today }) {
     // canonical subject, so the UserAbility rows practice reads stay fresh
     // between nightly recalibrations (which rewrite them batch-consistently).
     // First-ever row for a subject seeds from the global posterior.
-    const bySubject = groupPairsBySubject(gradedForTheta);
-    for (const [subject, subjectPairs] of Object.entries(bySubject)) {
-        const existingAbility = await db.userAbility.findUnique({
-            where: { userId_subject: { userId, subject } },
-            select: { theta: true, se: true },
-        });
-        const subjectPrior = existingAbility
-            ? { theta: existingAbility.theta, se: existingAbility.se }
-            : { theta: user?.thetaRating ?? 0, se: user?.standardError ?? PRIOR_SE };
-        const subjectEst = updateTheta(subjectPrior, subjectPairs);
-        await db.userAbility.upsert({
-            where: { userId_subject: { userId, subject } },
-            update: { theta: subjectEst.theta, se: subjectEst.se },
-            create: { userId, subject, theta: subjectEst.theta, se: subjectEst.se },
-        });
+    const measured = Object.entries(groupPairsBySubject(gradedForTheta))
+        .map(([subject, subjectPairs]) => ({ subject, ...updateTheta(abilities.get(subject) ?? prior, subjectPairs) }));
+    if (measured.length > 0) {
+        const now = new Date();
+        const values = measured.map((m) => Prisma.sql`(${randomUUID()}, ${userId}, ${m.subject}, ${m.theta}, ${m.se}, ${now})`);
+        await db.$executeRaw`
+            INSERT INTO "UserAbility" ("id", "userId", "subject", "theta", "se", "updatedAt")
+            VALUES ${Prisma.join(values)}
+            ON CONFLICT ("userId", "subject") DO UPDATE SET
+                "theta" = EXCLUDED."theta", "se" = EXCLUDED."se", "updatedAt" = EXCLUDED."updatedAt"
+        `;
     }
 
     return est;
 }
 
-module.exports = { trimBucketsTo, saveSession, saveActivity, nextStreak, saveTopics, saveReviewCards, saveAbility };
+module.exports = { trimBucketsTo, readSaved, saveSession, saveActivity, nextStreak, saveTopics, saveReviewCards, saveAbility };

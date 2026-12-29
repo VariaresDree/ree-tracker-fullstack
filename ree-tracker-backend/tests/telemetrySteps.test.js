@@ -6,25 +6,19 @@ const { saveActivity, nextStreak, saveReviewCards, saveTopics } = require('../sr
 // of "today", so an answer from before midnight, saved after it, was left out.
 function calendar(days) {
     const log = new Map(days.map((d) => [d, 1]));
-    const reads = { calendar: 0 };
+    // One upsert for all the days: (id, userId, date, count) each.
     const db = {
-        activityLog: {
-            findMany: vi.fn(async ({ where }) => {
-                if (!where.date) reads.calendar += 1;
-                return [...log.keys()].filter((d) => !where.date || where.date.in.includes(d)).map((date) => ({ date }));
-            }),
-            upsert: vi.fn(async ({ where, update, create }) => {
-                const { date } = where.userId_date;
-                log.set(date, log.has(date) ? log.get(date) + update.count.increment : create.count);
-            }),
-        },
+        $executeRaw: vi.fn(async (_sql, { values }) => {
+            for (let i = 0; i < values.length; i += 4) log.set(values[i + 2], (log.get(values[i + 2]) || 0) + values[i + 3]);
+        }),
     };
     const save = async (answeredAt, { streak, insertedCount = answeredAt.length } = {}) => {
         const rows = answeredAt.map((at) => ({ answeredAt: new Date(at) }));
-        const { addedDay } = await saveActivity(db, { userId: 'u', rows, insertedCount });
-        return nextStreak(db, { userId: 'u', user: { globalStreak: streak }, addedDay });
+        const before = [...log.keys()];
+        const saved = await saveActivity(db, { userId: 'u', rows, insertedCount });
+        return nextStreak({ user: { globalStreak: streak }, calendar: before, days: saved });
     };
-    return { log, reads, save };
+    return { log, db, save };
 }
 // Manila is UTC+8: 15:50Z is 23:50, 16:10Z is ten past midnight the next day.
 const LATE_21ST = '2026-12-21T15:50:00Z';
@@ -35,6 +29,7 @@ describe('the streak comes from the study calendar', () => {
         const c = calendar(['2026-12-20']);
         expect(await c.save([LATE_21ST, EARLY_22ND], { streak: 1 })).toBe(3);
         expect([...c.log.keys()]).toEqual(['2026-12-20', '2026-12-21', '2026-12-22']);
+        expect(c.db.$executeRaw).toHaveBeenCalledTimes(1); // one trip, however many days
     });
 
     it('answers from before midnight, saved after it, count for their own day', async () => {
@@ -52,11 +47,10 @@ describe('the streak comes from the study calendar', () => {
         expect(await c.save([EARLY_22ND], { streak: 2 })).toBe(1);
     });
 
-    it('more answers on a day already counted leave it alone, without reading the calendar', async () => {
+    it('more answers on a day already counted leave it alone', async () => {
         const c = calendar(['2026-12-21', '2026-12-22']);
         expect(await c.save([EARLY_22ND], { streak: 2 })).toBe(2);
         expect(await c.save([EARLY_22ND], { streak: 0 })).toBe(1); // old rows stuck at 0
-        expect(c.reads.calendar).toBe(0);
         expect(c.log.get('2026-12-22')).toBe(3);
     });
 
@@ -73,11 +67,11 @@ describe('blanks', () => {
     const blank = (questionId, over) => answer(questionId, { selectedAnswer: '', ...over });
 
     it('make no review card and move none', async () => {
-        const db = { sRSCard: { findMany: vi.fn(async () => []) }, $executeRaw: vi.fn() };
-        await saveReviewCards(db, { userId: 'u', rows: [blank('q1'), blank('q2')] });
+        const db = { $executeRaw: vi.fn() };
+        const cards = new Map([['q1', { easeFactor: 2.5, interval: 6, repetitions: 2, nextReviewDate: at }]]);
+        await saveReviewCards(db, { userId: 'u', rows: [blank('q1'), blank('q2')], cards });
         expect(db.$executeRaw).not.toHaveBeenCalled();
-        await saveReviewCards(db, { userId: 'u', rows: [blank('q1'), answer('q3')] });
-        expect(db.sRSCard.findMany.mock.calls.at(-1)[0].where.questionId.in).toEqual(['q3']);
+        await saveReviewCards(db, { userId: 'u', rows: [blank('q1'), answer('q3')], cards });
         expect(db.$executeRaw).toHaveBeenCalledTimes(1);
         const saved = db.$executeRaw.mock.calls[0][1].values;
         expect(saved).toContain('q3');
@@ -85,12 +79,15 @@ describe('blanks', () => {
     });
 
     it('count as answered in the topic, and leave its mastery alone', async () => {
-        const db = { userTopicPerformance: { findMany: vi.fn(async () => []), update: vi.fn() }, $executeRaw: vi.fn() };
-        await saveTopics(db, { userId: 'u', rows: [blank('q1'), answer('q2', { isCorrect: true }), blank('q3', { subtopic: 'Relays' })], topicIdByKey: new Map() });
+        const db = { $executeRaw: vi.fn() };
+        await saveTopics(db, { userId: 'u', rows: [blank('q1'), answer('q2', { isCorrect: true }), blank('q3', { subtopic: 'Relays' })], topicIdByKey: new Map(), mastery: new Map() });
+        expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+        // (id, userId, subject, topic, topicId, attempts, correct, time, pMastery, masteryN, updatedAt, lastPracticedAt) each
         const counted = db.$executeRaw.mock.calls[0][1].values;
         expect(counted.slice(5, 7)).toEqual([2, 1]);   // Machines: 2 answered, 1 right
-        expect(counted.slice(15, 17)).toEqual([1, 0]); // Relays: 1 answered, 0 right
-        expect(db.userTopicPerformance.update).toHaveBeenCalledTimes(1);
-        expect(db.userTopicPerformance.update.mock.calls[0][0]).toMatchObject({ where: { userId_topic: { topic: 'Machines' } }, data: { masteryN: { increment: 1 } } });
+        expect(counted[8]).toBeGreaterThan(0);
+        expect(counted[9]).toBe(1);                    // one of them says something about mastery
+        expect(counted.slice(17, 19)).toEqual([1, 0]); // Relays: 1 answered, 0 right
+        expect(counted.slice(20, 22)).toEqual([null, 0]);
     });
 });

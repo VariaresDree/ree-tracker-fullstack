@@ -80,7 +80,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | # | Improvement | Why | Size |
 |---|---|---|---|
 | 15 | **Room in the database.** 287 of 500 MB on 2026-12-29, 123 of it edit history. `history:archive` (a yes or no in the owner's list) frees about 32 MB, not all of it: it keeps each question's last two versions and every AI fix, which grading reads | History grew 28 MB in twelve days of imports and fixes, so there is no hurry | S |
-| 16 | **Record a sitting faster** (`services/telemetryService.js`): about 5 s, one query after another per topic | Battle results wait for it; it matters once battles are big | M |
+| 16 | **Record a sitting faster.** Built 2026-12-29: 13 trips to the database whatever it covers (one topic took 21, a set across the board 42 to 50), so 2.8 s where it took 5 to 10 | Battle results wait for it, and the short mock and a Mixed battle cover 15 topics or more | Done |
 | 17 | **AI writing that waits and tries again** when every free provider is busy. Not now: read 2026-12-29, it last failed on 26 December, once. The hourly answer check's own pace was fixed in #532 and #534 | 13 failed runs in three days before that, from rate limits or timeouts | S |
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
 
@@ -161,7 +161,7 @@ More tools to add later, and how: [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md). Ol
 
 **Battles**
 - **Don't merge or deploy during a battle night** (8:50 to 9:45 PM on Sundays). Nothing is lost if it happens, but everyone is cut off while the server restarts.
-- **After the clock runs out, results wait for every sitting to be recorded:** about 50 s for 36 people who all finish in the last seconds, a few seconds when they finish apart. Recording one takes about 5 s, most of it one query after another per topic (`services/telemetryService.js`): the next thing to speed up if big battles become usual.
+- **After the clock runs out, results wait for every sitting to be recorded:** about 30 s for 36 people who all finish in the last seconds (measured 2026-12-29 at the live distance, on questions across the board), about 3 s when they finish apart. Four are recorded at a time (`services/battle/finish.js`), so everyone else using the app still gets a database connection. Each table is read once and written once (`services/telemetrySteps.js`); a new step must keep to that: `tests/integration/recordSitting.dbtest.js` counts the trips.
 - **One instance for live rooms.** There is no socket.io Redis adapter.
   - Completion is already safe across instances (a single DB transaction claims it).
   - Live broadcasts are not: running two backend instances needs `@socket.io/redis-adapter` and sticky sessions.
