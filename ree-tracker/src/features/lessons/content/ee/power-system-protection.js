@@ -8,6 +8,8 @@
 // Analysis; PEC overcurrent rules in ESAS › Electrical Standards and Practices.
 // Curve constants: IEC 60255-151 and IEEE C37.112; step and touch: IEEE 80; arc
 // flash: IEEE 1584 (Lee method).
+import * as moves from '../../moves/power-system-protection';
+
 const r = String.raw;
 
 // IEC inverse-time curves: operating time (s) at multiple M of pickup.
@@ -231,6 +233,7 @@ export default {
             { f: (i) => standard(0.1)(i / 400), label: 'downstream, TMS 0.1', dashed: true },
           ],
           marks: [{ x: 4000, label: '4000 A' }],
+          move: moves.grading,
         },
         r`Grade at the MAXIMUM fault current seen by both relays: inverse curves converge as the current rises, so that is where the margin is smallest.`,
       ],

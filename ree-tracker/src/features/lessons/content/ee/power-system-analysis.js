@@ -7,6 +7,8 @@
 // order. Symmetrical-component basics and two-port ABCD algebra are in Electric
 // Circuits 2; machine models in Machinery 2; relays and breakers in Power
 // System Protection.
+import * as moves from '../../moves/power-system-analysis';
+
 const r = String.raw;
 const deg = Math.PI / 180;
 
@@ -688,6 +690,7 @@ export default {
           yLabel: 'P (pu)',
           series: [{ f: (d) => 2 * Math.sin(d * deg), label: 'P_e', area: true }],
           marks: [{ y: 1, label: 'P_m' }, { x: 30, label: 'δ₀' }, { x: 79.56, label: 'δcr' }, { x: 150, label: 'δmax' }],
+          move: moves.clearing,
         },
         r`For a fault that drops the output to zero and is cleared with the network restored, $\cos\delta_{cr} = (\pi - 2\delta_0)\sin\delta_0 - \cos\delta_0$, and with $P_e = 0$ the angle grows as $\delta = \delta_0 + \frac{\omega_sP_m}{4H}t^2$, so $t_{cr} = \sqrt{\frac{4H(\delta_{cr} - \delta_0)}{\omega_sP_m}}$.`,
       ],
@@ -746,6 +749,7 @@ export default {
             { f: (p) => 7.5 + 0.012 * p, label: 'unit 2', dashed: true },
           ],
           marks: [{ y: 10.2, label: 'λ = 10.2' }],
+          move: moves.dispatch,
         },
         r`A unit that would go past its limit is held at the limit, and the others re-share the rest at a new λ. With transmission losses, each unit's incremental cost is multiplied by its **penalty factor** $L_i = \frac{1}{1 - \partial P_L/\partial P_i}$, and generation must cover the losses too.`,
       ],

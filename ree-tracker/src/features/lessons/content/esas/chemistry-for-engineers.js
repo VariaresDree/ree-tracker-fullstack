@@ -8,6 +8,7 @@
 // covers photons, Bohr levels and radioactivity; Basic Thermodynamics the
 // energy balances and cycles.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/chemistry-for-engineers';
 
 const r = String.raw;
 
@@ -496,6 +497,7 @@ export default {
           yLabel: 'E (V)',
           series: [{ f: (q) => 1.1 - (0.05916 / 2) * Math.log10(q), label: 'E' }],
           marks: [{ x: 1, label: 'Q = 1' }],
+          move: moves.daniell,
         },
         r`Driven backwards by an outside source, the same chemistry is **electrolysis**: plating, refining, charging a battery. Faraday's law ties the mass changed to the charge passed, $m = \frac{MIt}{nF}$. A battery's energy is its capacity times its voltage; a lead–acid cell, fully charged, holds PbO₂ and Pb in sulfuric acid at about 2.0 V and discharges both plates to PbSO₄.`,
       ],

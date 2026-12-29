@@ -9,6 +9,7 @@
 // The Philippine Electrical Code's own rules are in Electrical Standards and
 // Practices.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/ee-laws-codes-professional-ethics';
 
 const r = String.raw;
 
@@ -154,6 +155,7 @@ export default {
           yLabel: 'general average',
           series: [{ f: (ee) => generalAverage(65, 70, ee), label: 'average' }],
           marks: [{ y: 70, label: '70%' }, { x: (70 - generalAverage(65, 70, 0)) / WEIGHTS.ee, label: '72.8' }],
+          move: moves.boardRating,
         },
         r`A **Registered Electrical Engineer** passes the written exam. A **Professional Electrical Engineer** is the higher title, earned on credentials (years of documented practice as an REE and an evaluation) rather than another written exam. The Board may suspend or revoke a certificate for unprofessional or dishonest conduct, always after due process.`,
       ],

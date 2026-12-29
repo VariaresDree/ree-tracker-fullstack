@@ -6,6 +6,7 @@
 // written for the Philippine REE board, subtopic by subtopic in the syllabus's
 // order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/probability-statistics';
 
 const r = String.raw;
 
@@ -531,6 +532,7 @@ $$z = \frac{x - \mu}{\sigma}, \qquad P(a < X < b) = \Phi(z_b) - \Phi(z_a), \qqua
             { points: range(60, 85, 50).map((x) => [x, normalPdf(x, 70, 10)]), area: true, colour: colourOf(0) },
           ],
           legend: false,
+          move: moves.scores,
         },
         r`| Reference | Value |
 |---|---|

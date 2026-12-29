@@ -5,6 +5,7 @@
 // handouts; the text, problems and figures are this app's own): written for the
 // Philippine REE board, subtopic by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/differential-equations';
 
 const r = String.raw;
 
@@ -375,6 +376,7 @@ a linear equation in $v$. Solve it with the integrating factor $e^{(1 - n)\int P
           series: [{ f: (t) => 25 + 65 * Math.exp(-COOL_K * t), colour: colourOf(0) }],
           marks: [{ y: 25 }, { at: [5, 70] }],
           legend: false,
+          move: moves.cooling,
         },
         r`| Law | Equation | Solution |
 |---|---|---|

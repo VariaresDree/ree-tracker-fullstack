@@ -5,6 +5,7 @@
 // the text, problems and figures are this app's own): written for the
 // Philippine REE board, subtopic by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/calculus-1';
 
 const r = String.raw;
 
@@ -485,6 +486,7 @@ The **centre of curvature** is $h = x - \frac{y'(1 + y'^2)}{y''}$, $k = y + \fra
           series: [{ f: (x) => x * (12 - 2 * x) ** 2, colour: colourOf(0) }],
           marks: [{ at: [2, 128] }],
           legend: false,
+          move: moves.openBox,
         },
         r`Results worth knowing by heart:
 

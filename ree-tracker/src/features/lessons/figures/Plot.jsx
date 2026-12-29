@@ -121,7 +121,7 @@ export default function Plot({ alt, x: xGiven, y: yGiven, series = [], marks = [
           return (
             <g key={`m${i}`}>
               <line x1={px} x2={px} y1={M.top} y2={H - M.bottom} stroke={SIGNAL} strokeWidth="1.25" strokeDasharray="4 3" />
-              {m.label && <Text x={px + 4} y={M.top + 8} anchor="start" size={11} colour={SIGNAL_TEXT} weight={600}>{m.label}</Text>}
+              {m.label && <Text {...beside(px, m.label)} y={M.top + 8} size={11} colour={SIGNAL_TEXT} weight={600}>{m.label}</Text>}
             </g>
           );
         }

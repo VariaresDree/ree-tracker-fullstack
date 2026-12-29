@@ -5,6 +5,7 @@
 // handouts; the text, problems and figures are this app's own): written for
 // the Philippine REE board, subtopic by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/analytic-geometry';
 
 const r = String.raw;
 
@@ -328,6 +329,7 @@ Two board tools for arches and cables: chords across a parabola satisfy the **sq
             { points: loop((t) => [5 * Math.cos(t), 3 * Math.sin(t)]), label: 'ellipse', colour: colourOf(0) },
             { points: [[-4, 0], ELLIPSE_P, [4, 0]], label: 'to the foci', dashed: true, colour: colourOf(1) },
           ],
+          move: moves.ellipse,
         },
         r`| Quantity | Value |
 |---|---|

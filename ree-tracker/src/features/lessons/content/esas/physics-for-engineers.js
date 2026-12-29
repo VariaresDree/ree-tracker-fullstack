@@ -8,6 +8,7 @@
 // Mechanics, Deformable Bodies and Thermodynamics go deeper on their parts;
 // this lesson is the common ground.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/physics-for-engineers';
 
 const r = String.raw;
 const G = 9.81;
@@ -860,6 +861,7 @@ export default {
           yLabel: 'refraction in air (°)',
           series: [{ f: (a) => (Math.asin(Math.min(1, 1.5 * Math.sin(rad(a)))) * 180) / Math.PI, label: 'θ₂', area: true }],
           marks: [{ y: 90, label: '90°' }],
+          move: moves.refraction,
         },
         r`Mirrors and thin lenses form images by $\frac1f = \frac{1}{d_o} + \frac{1}{d_i}$ with magnification $-\frac{d_i}{d_o}$ (for a mirror, $f = \frac R2$); a lens's focal length follows the **lensmaker's equation** $\frac1f = (n - 1)\left(\frac{1}{R_1} - \frac{1}{R_2}\right)$. Looking straight down into water, an object seems nearer: apparent depth = real depth ÷ n. Two slits make bright fringes at $d\sin\theta = m\lambda$.`,
       ],

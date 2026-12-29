@@ -5,6 +5,8 @@
 // the text, problems and figures are this app's own): written for the
 // Philippine REE board, subtopic by subtopic in the syllabus's order. j is the
 // imaginary unit, as in electrical work.
+import * as moves from '../../moves/complex-numbers';
+
 const r = String.raw;
 
 const deg = (x) => (x * 180) / Math.PI;
@@ -31,6 +33,7 @@ export default {
           caption: '−3 − j4 = 5∠233.13° (or 5∠−126.87°): the arrow is α = 53.13° past the negative real axis, in the third quadrant, so 180° is added to the calculator’s 53.13°.',
           vectors: [{ mag: 5, angle: 180 + deg(Math.atan(4 / 3)), label: 'r = 5' }],
           arcs: [{ from: 180, to: 180 + deg(Math.atan(4 / 3)), label: 'α', r: 60 }],
+          move: moves.plane,
         },
         r`| Form | Written | Notes |
 |---|---|---|
@@ -327,6 +330,7 @@ They lie on a circle of radius $r^{1/n}$, $\frac{360^\circ}{n}$ apart; $k = 0$ g
             { mag: 2, angle: 180, label: '−2', colour: 1 },
             { mag: 2, angle: 300, label: '1 − j1.732', colour: 2 },
           ],
+          move: moves.rootsOfEight,
         },
         r`The $n$th roots of unity add to zero. The cube roots of 1 are $1$, $a = 1\angle120^\circ$ and $a^2 = 1\angle240^\circ$, the three-phase operator of power systems: $1 + a + a^2 = 0$.`,
       ],

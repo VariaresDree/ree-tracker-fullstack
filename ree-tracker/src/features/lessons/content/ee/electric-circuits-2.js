@@ -5,6 +5,8 @@
 // text, problems and figures are this app's own): written for the Philippine REE
 // board, subtopic by subtopic in the syllabus's order. Phasors and impedance are in
 // Electric Circuits 1; per-unit and faults in Power System Analysis.
+import * as moves from '../../moves/electric-circuits-2';
+
 const r = String.raw;
 const deg = Math.PI / 180;
 
@@ -50,6 +52,7 @@ export default {
             { mag: 5, angle: 36.87, label: 'S', colour: 2 },
           ],
           arcs: [{ from: 0, to: 36.87, label: 'θ', r: 40 }],
+          move: moves.powerTriangle,
         },
         r`| | Formula | Unit |
 |---|---|---|
@@ -124,6 +127,7 @@ export default {
             { mag: 142.86, angle: 45.57, label: 'S_1', colour: 1 },
             { mag: 105.26, angle: 18.19, label: 'S_2', colour: 2 },
           ],
+          move: moves.capacitorBank,
         },
         r`The capacitor must supply $Q_C = P(\tan\theta_1 - \tan\theta_2)$. In single phase it is $C = \frac{Q_C}{\omega V^2}$. A three-phase bank supplying $Q_C$ in total needs $C_Y = \frac{Q_C}{\omega V_L^2}$ per phase in wye, or $C_\Delta = \frac{Q_C}{3\omega V_L^2}$ per phase in delta, a third as much, because each delta capacitor sees the full line voltage.`,
         r`Correcting all the way to unity costs far more capacitor than stopping near 0.95, for little gain, and over-correcting makes the load leading and raises the voltage at light load. Banks are often switched in steps to follow the load.`,
@@ -253,6 +257,7 @@ export default {
           yLabel: 'I (A)',
           series: [{ f: (w) => 10 / Math.hypot(10, 0.1 * w - 1 / (1e-5 * w)), label: 'I', area: true }],
           marks: [{ at: [1000, 1], label: '1 A at 1000 rad/s' }, { y: Math.SQRT1_2, label: 'half power' }],
+          move: moves.resonance,
         },
         r`How sharp the peak is sets the **quality factor**, $Q = \frac{\omega_0L}{R} = \frac{1}{R}\sqrt{\frac{L}{C}}$. The half-power points lie where the current falls to $\frac{1}{\sqrt2}$ of its peak; between them is the bandwidth $BW = \omega_2 - \omega_1 = \frac{\omega_0}{Q} = \frac{R}{L}$, with $\omega_0 = \sqrt{\omega_1\omega_2}$. At resonance each reactance carries Q times the source voltage.`,
         r`A parallel (tank) circuit is the dual: at resonance its impedance is largest and the line current smallest, while a large current circulates between L and C. With a coil of resistance R in parallel with C, resonance is at $\omega_0 = \sqrt{\frac{1}{LC} - \frac{R^2}{L^2}}$, where the impedance is $\frac{L}{RC}$.`,

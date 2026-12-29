@@ -9,6 +9,7 @@
 // 4.30…). Long tables (unit loads, ampacities, grounding conductor sizes) are
 // given as data in the examples: read the real values from the code.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/electrical-standards-practices';
 
 const r = String.raw;
 
@@ -135,6 +136,7 @@ export default {
           ],
           legend: false,
           marks: [{ y: 3, label: '3%' }],
+          move: moves.branchDrop,
         },
         r`Overcurrent devices protect conductors; **GFCIs** protect people (bathrooms, kitchen counters near sinks, outdoors); **AFCIs** open on the current signature of an arcing fault. Every breaker needs an interrupting rating above the fault current available where it sits.`,
       ],

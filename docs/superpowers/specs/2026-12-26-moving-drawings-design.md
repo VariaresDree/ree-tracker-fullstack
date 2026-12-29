@@ -50,3 +50,6 @@ lever.
 
 Nothing is recorded, so ask the learners whether they used them. The next batch goes by board weight: Electric Circuits 2, Electrical
 Machinery 1, Power System Analysis.
+
+**2026-12-29:** the owner asked for every topic. Each of the other 48 lessons got one, and five of them more: 54 in all, each on a drawing the
+lesson already had. A test now holds each one to opening on exactly what its lesson drew.

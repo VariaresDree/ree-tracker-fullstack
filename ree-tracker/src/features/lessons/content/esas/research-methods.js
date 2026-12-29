@@ -6,6 +6,7 @@
 // the tests are in Mathematics › Probability & Statistics and Engineering Data
 // Analytics.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/research-methods';
 
 const r = String.raw;
 
@@ -359,6 +360,7 @@ Only probability samples support inference to the population. Slovin's formula $
             { f: slovin(0.05), label: '±5%', colour: colourOf(0) },
           ],
           marks: [{ at: [1000, slovin(0.05)(1000)], label: '286' }],
+          move: moves.sampleSize,
         },
         r`For a proportion at 95% confidence, $n_0 = \frac{z^2p(1 - p)}{e^2}$ with $p = 0.5$ when unknown, corrected for a finite population as $\frac{n_0}{1 + (n_0 - 1)/N}$. The margin shrinks only as $\frac{1}{\sqrt n}$: quadrupling the sample halves it.`,
       ],

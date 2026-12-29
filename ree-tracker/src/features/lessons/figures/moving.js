@@ -10,6 +10,13 @@ export function num(v, places = 2) {
   return s === '−0' ? '0' : s;
 }
 
+/** "₱12,500" and "12,500" */
+export const count = (v) => Math.round(v).toLocaleString('en-US');
+export const peso = (v) => `₱${count(v)}`;
+
+/** n + 1 even steps from a to b, both ends in. */
+export const spread = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+
 /** On the control's own steps, inside its range, with no float noise (0.30000000000000004). */
 export function settle({ min, max, step }, v) {
   const places = (String(step).split('.')[1] || '').length + (String(min).split('.')[1] || '').length;

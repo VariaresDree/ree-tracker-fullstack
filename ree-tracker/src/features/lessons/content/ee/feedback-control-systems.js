@@ -8,6 +8,7 @@
 // also in Electrical Transient Analysis; Ziegler–Nichols tuning and
 // proportional band in Instrumentation & Control.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/feedback-control-systems';
 
 const r = String.raw;
 
@@ -306,6 +307,7 @@ export default {
           yLabel: 'y',
           series: [{ f: step2, label: 'y', area: true }],
           marks: [{ x: Math.PI / WD, label: 'peak' }, { y: 1, label: 'final' }],
+          move: moves.stepResponse,
         },
         r`| Measure | Formula |
 |---|---|

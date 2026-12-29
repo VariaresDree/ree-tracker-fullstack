@@ -8,6 +8,7 @@
 // covers stress, strain and Hooke's law; Chemistry the weight-loss corrosion
 // rate and cell potentials.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/material-science';
 
 const r = String.raw;
 const K_B = 8.62e-5; // eV/K
@@ -550,6 +551,7 @@ export default {
           ],
           legend: false,
           marks: [{ x: 0.4, label: '40%' }],
+          move: moves.composite,
         },
         r`Short fibres only carry full load if they're longer than a **critical length**, $l_c = \frac{\sigma_f^*d}{2\tau_c}$, set by how well the matrix grips them; beyond about $15l_c$ they act as continuous.`,
       ],

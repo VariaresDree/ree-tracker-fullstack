@@ -7,6 +7,7 @@
 // inverting amplifier are in Electric Circuits 1; thyristors and power
 // converters in Industrial Electronics.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/electronics-1-and-2';
 
 const r = String.raw;
 const VT = 0.02585;
@@ -321,6 +322,7 @@ export default {
           ],
           legend: false,
           marks: [{ at: [7.239, 1.805], label: 'Q' }],
+          move: moves.loadLine,
         },
         r`| Bias | $I_C$ depends on β? | Note |
 |---|---|---|

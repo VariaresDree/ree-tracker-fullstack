@@ -7,6 +7,7 @@
 // in the syllabus's order. Physics for Engineers covers density, Pascal's
 // principle, gauge pressure and capillarity.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/fluid-mechanics';
 
 const r = String.raw;
 const G = 9.81;
@@ -385,6 +386,7 @@ export default {
           ],
           legend: false,
           marks: [{ x: 5, label: 'throat' }],
+          move: moves.reducer,
         },
         r`A **pitot tube** turns the velocity head into pressure head, $v = \sqrt{2g\Delta h}$. A jet's power is $\gamma Q\frac{v^2}{2g}$.`,
       ],

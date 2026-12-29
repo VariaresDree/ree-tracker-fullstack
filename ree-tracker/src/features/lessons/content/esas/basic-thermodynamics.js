@@ -7,6 +7,7 @@
 // in the syllabus's order. Physics for Engineers covers heat, temperature
 // scales and heat transfer.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/basic-thermodynamics';
 
 const r = String.raw;
 
@@ -477,6 +478,7 @@ export default {
             { points: [[2, 1000], [2, 300]], label: 'isentropic', colour: colourOf(2) },
           ],
           legend: false,
+          move: moves.carnotCycle,
         },
         r`Run backwards it is the best refrigerator or heat pump. Every Carnot formula is a temperature ratio, in kelvin or rankine:
 

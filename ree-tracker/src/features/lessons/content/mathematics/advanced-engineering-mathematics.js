@@ -6,6 +6,7 @@
 // figures are this app's own): written for the Philippine REE board, subtopic
 // by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/advanced-engineering-mathematics';
 
 const r = String.raw;
 
@@ -391,6 +392,7 @@ $\frac{a_0}{2}$ is the average value. Adding harmonics builds the wave up; at a 
             { f: (t) => squareSum(t, 9), colour: colourOf(0) },
           ],
           legend: false,
+          move: moves.squareWave,
         },
         r`| Symmetry | Consequence |
 |---|---|

@@ -8,6 +8,7 @@
 // Circuits 1, s-domain models in Electric Circuits 2; this lesson works them
 // through and on to switching in power systems.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/electrical-transient-analysis';
 
 const r = String.raw;
 const deg = Math.PI / 180;
@@ -387,6 +388,7 @@ export default {
             { f: stepOf(1), label: 'ζ = 1' },
             { f: stepOf(2), label: 'ζ = 2', dashed: true },
           ],
+          move: moves.damping,
         },
         r`How fast ringing dies can be read off a record: the **logarithmic decrement** is $\delta = \ln\frac{x_n}{x_{n+1}}$ between peaks one full period apart, and $\delta = \alpha T_d = \frac{2\pi\zeta}{\sqrt{1 - \zeta^2}}$, so $\zeta = \frac{\delta}{\sqrt{4\pi^2 + \delta^2}}$.`,
       ],

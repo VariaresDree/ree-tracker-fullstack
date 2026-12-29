@@ -6,6 +6,8 @@
 // this app's own): written for the Philippine REE board, subtopic by subtopic
 // in the syllabus's order. Shapes drawings (`figure: …`) come from Units and
 // tools › Shapes (features/conversion/shapes/ShapeFigure.jsx).
+import * as moves from '../../moves/plane-geometry';
+
 const r = String.raw;
 
 // Area of a rectangle of perimeter 34 against its width.
@@ -571,6 +573,7 @@ For a fixed perimeter the **circle** encloses the most area; among rectangles, t
           series: [{ f: fenced, area: true }],
           marks: [{ x: 8.5, label: 'square' }],
           legend: false,
+          move: moves.rectangle,
         },
       ],
       keyIdeas: [

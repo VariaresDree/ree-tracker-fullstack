@@ -8,6 +8,8 @@
 // order. Grounding and arrester basics are in Power System Protection; the PEC's
 // wiring rules in ESAS › Electrical Standards and Practices. Philippine
 // Distribution Code limits checked against published copies of the 2017 edition.
+import * as moves from '../../moves/distribution-systems-substation-design';
+
 const r = String.raw;
 
 // Aging acceleration factor of transformer insulation at hottest-spot θ (°C).
@@ -281,6 +283,7 @@ export default {
           yLabel: 'saving (per unit of max)',
           series: [{ f: (q) => (2 * 1500 * q - q * q) / 1500 ** 2, label: 'saving', area: true }],
           marks: [{ x: 1500, label: 'Q_C = Q' }],
+          move: moves.bankSize,
         },
         r`For a feeder with its load spread evenly, the **two-thirds rule** places a single bank of $\frac23$ of the feeder's vars at $\frac23$ of its length.`,
       ],

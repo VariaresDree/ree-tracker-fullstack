@@ -5,6 +5,7 @@
 // problems and figures are this app's own): written for the Philippine REE
 // board, subtopic by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/trigonometry';
 
 const r = String.raw;
 
@@ -95,6 +96,7 @@ A **radian** is the angle whose arc equals the radius, which is why the circle f
             { mag: 1, angle: 150, label: 'r = 1', labelAt: 'mid' },
           ],
           arcs: [{ from: 0, to: 150, label: 'θ', r: 26 }],
+          move: moves.unitCircle,
         },
         r`| $\theta$ | $0^\circ$ | $30^\circ$ | $45^\circ$ | $60^\circ$ | $90^\circ$ |
 |---|---|---|---|---|---|

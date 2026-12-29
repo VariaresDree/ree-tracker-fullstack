@@ -8,6 +8,8 @@
 // protection, conduit fill, ampacity correction, voltage-drop limits, dwelling
 // demand factors) are in ESAS › Electrical Standards and Practices; this lesson
 // applies them in a design.
+import * as moves from '../../moves/electrical-system-illumination-design';
+
 const r = String.raw;
 
 export default {
@@ -349,6 +351,7 @@ export default {
           yLabel: 'drop (V)',
           series: [{ f: (x) => 0.004 * (20 * Math.min(x, 30) + 15 * Math.min(x, 60) + 10 * Math.min(x, 100)), label: 'drop', area: true }],
           marks: [{ y: 6.9, label: '3% = 6.9 V' }],
+          move: moves.feederDrop,
         },
         r`A drop over the limit is cured by a larger conductor, a shorter run (move the panel to the load centre), or a higher voltage.`,
       ],
