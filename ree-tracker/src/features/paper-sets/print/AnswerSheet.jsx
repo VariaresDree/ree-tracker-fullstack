@@ -27,11 +27,11 @@ const LOGO = `data:image/svg+xml,${encodeURIComponent(logoSvg({ ink: SHEET_INK.i
 
 const BRACKETS = boxStrokes(OMR_SPEC.box).map(([x1, y1, x2, y2]) => `M${num(x1)} ${num(y1)}L${num(x2)} ${num(y2)}`).join('');
 
-/** One box: its brackets and its letter. `n` only on the ones the scanner reads. */
-function LetterBox({ b }) {
+/** One box: its brackets and its letter. `answer`: a question's own, marked with its number and choice. */
+function LetterBox({ b, answer = false }) {
   return (
     <g transform={`translate(${num(b.cx)} ${num(b.cy)})`}>
-      {b.n != null && <rect x={-b.w / 2} y={-b.h / 2} width={b.w} height={b.h} fill="none" data-n={b.n} data-k={b.k} />}
+      {answer && <rect x={-b.w / 2} y={-b.h / 2} width={b.w} height={b.h} fill="none" data-n={b.n} data-k={b.k} />}
       <path d={BRACKETS} fill="none" stroke={b.pale ? SHEET_INK.pale : SHEET_INK.ink} strokeWidth={num(0.7 * MM_PER_PT)} strokeLinecap="square" />
       <text x="0" y="0" fontSize={num(6 * MM_PER_PT)} fill={b.pale ? SHEET_INK.pale : SHEET_INK.soft} textAnchor="middle" dominantBaseline="central">{b.letter}</text>
     </g>
@@ -91,7 +91,7 @@ export function AnswerSheetSvg({ geometry, page, modules }) {
         </text>
       ))}
       {page.boxes.map((b, i) => <LetterBox key={`x${i}`} b={b} />)}
-      {page.bubbles.map((b) => <LetterBox key={`b${b.n}-${b.k}`} b={b} />)}
+      {page.bubbles.map((b) => <LetterBox key={`b${b.n}-${b.k}`} b={b} answer />)}
     </svg>
   );
 }

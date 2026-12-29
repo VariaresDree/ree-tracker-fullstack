@@ -139,7 +139,7 @@ export function answerIndexFor(question) {
 }
 
 const keyOf = (q) => (q?.id != null ? `id:${q.id}` : `t:${q?.text ?? q?.question ?? ''}`);
-const printable = (q) => q && Array.isArray(q.options) && q.options.length >= 2;
+export const printable = (q) => q && Array.isArray(q.options) && q.options.length >= 2;
 const IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/;
 
 const defaultFetchQuestions = (subject, subtopic, limit, topics) => import('../../services/dbQueries')
@@ -168,6 +168,50 @@ function pickForSet(pool, count, key) {
 }
 
 /**
+ * A question as item n of a paper: its choices in the set's own order, the key's letter
+ * (answerIndex -1 when the stored answer names none of them), and a marked space for a
+ * picture it points at but doesn't carry.
+ */
+export function paperItem(q, n, subject, sittingKey) {
+  const shown = presentOptions(q, sittingKey);
+  const options = [...shown.options];
+  const answerIndex = answerIndexFor({ ...shown, options });
+  const text = String(q.text ?? q.question ?? '');
+  return {
+    n,
+    id: q.id ?? null,
+    subject,
+    subtopic: q.subtopic || null,
+    difficulty: q.difficulty ?? null,
+    type: q.type || q.questionType || null,
+    text,
+    options,
+    answer: shown.answer ?? '',
+    answerIndex,
+    answerLetter: answerIndex >= 0 ? letterOf(answerIndex) : '-',
+    explanation: q.fixedExplanation || q.explanation || null,
+    figure: mentionsFigure(text) && !IMAGE_RE.test(text),
+  };
+}
+
+/** The items as an ExamDraw: its id, SET letter and key version come from its content. */
+export function finishDraw({ plan, sittingKey, now, sections, items, warnings }) {
+  const { setId, keyVersion } = deriveExamIdentity(items, items.map((it) => it.answerLetter));
+  return {
+    plan,
+    sittingKey,
+    generatedAt: now.toISOString(),
+    setId,
+    keyVersion,
+    setLabel: setLabelFor(setId),
+    qrPayload: `REE|${setId}|v${keyVersion}`,
+    sections,
+    items,
+    warnings: { ...warnings, unmatched: items.filter((it) => it.answerIndex < 0).map((it) => it.n) },
+  };
+}
+
+/**
  * Draw a printed set.
  * @param {object} config  the setup screen's config
  * @param {{ sittingKey?: string, now?: Date, fetchQuestions?: Function, fetchWeights?: Function, fetchBoardGroups?: Function }} [deps]
@@ -186,7 +230,7 @@ export async function drawExamPaper(config, {
   }
   const plan = resolveExportPlan(config, weights);
   const drawGroups = await groupsForDraw(config, fetchBoardGroups);
-  const warnings = { unmatched: [], shortfall: [], focusFallback: false };
+  const warnings = { shortfall: [], focusFallback: false };
   const seen = new Set();
   const items = [];
   const sections = [];
@@ -220,29 +264,7 @@ export async function drawExamPaper(config, {
     if (picked.length === 0) continue;
 
     const from = items.length + 1;
-    for (const q of picked) {
-      const shown = presentOptions(q, sittingKey);
-      const options = [...shown.options];
-      const answerIndex = answerIndexFor({ ...shown, options });
-      const n = items.length + 1;
-      if (answerIndex < 0) warnings.unmatched.push(n);
-      const text = String(q.text ?? q.question ?? '');
-      items.push({
-        n,
-        id: q.id ?? null,
-        subject: section.subject,
-        subtopic: q.subtopic || null,
-        difficulty: q.difficulty ?? null,
-        type: q.type || q.questionType || null,
-        text,
-        options,
-        answer: shown.answer ?? '',
-        answerIndex,
-        answerLetter: answerIndex >= 0 ? letterOf(answerIndex) : '-',
-        explanation: q.fixedExplanation || q.explanation || null,
-        figure: mentionsFigure(text) && !IMAGE_RE.test(text),
-      });
-    }
+    for (const q of picked) items.push(paperItem(q, items.length + 1, section.subject, sittingKey));
     sections.push({
       subject: section.subject,
       title: section.title,
@@ -255,19 +277,7 @@ export async function drawExamPaper(config, {
 
   if (items.length === 0) throw new ExportError(EMPTY_MESSAGE, 'empty');
 
-  const { setId, keyVersion } = deriveExamIdentity(items, items.map((it) => it.answerLetter));
-  return {
-    plan,
-    sittingKey,
-    generatedAt: now.toISOString(),
-    setId,
-    keyVersion,
-    setLabel: setLabelFor(setId),
-    qrPayload: `REE|${setId}|v${keyVersion}`,
-    sections,
-    items,
-    warnings,
-  };
+  return finishDraw({ plan, sittingKey, now, sections, items, warnings });
 }
 
 /** The draw's warnings as sentences for the dialog. */

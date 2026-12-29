@@ -22,11 +22,16 @@
 //     exam's items in order, itemsPreset keepOrder). Not in the results.
 //     A set in a practice section (Practice Problems) opens on this.
 //   - Battle: hosts a ranked battle on the exam and opens its lobby.
+//   - Print: the exam as a printed set (Paper sets): the question paper, an answer
+//     sheet a phone can score and the key, in the print preview. Up to 150
+//     questions a set, so a longer exam prints a part at a time. ?how=print opens
+//     the sheet on it (Admin › Assigned exams › More).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { PAPER_SET_LIMITS } from '@ree/shared/paperSets';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Card, EmptyState, FormField, Modal, ProgressIndicator, SegmentedControl, Select, Skeleton } from '../../components/ui';
-import { ClipboardList, Clock, FileText, Layers, Play, RotateCcw, Trophy } from '../../components/ui/icons';
+import { ClipboardList, Clock, FileText, Layers, Play, Printer, RotateCcw, Trophy } from '../../components/ui/icons';
 import { createMultiplayerBattle } from '../../services/dbQueries';
 import { plainError } from '../shared-quizzes/quizFilesApi';
 import { launchPractice, itemsPreset } from '../active-recall/presets';
@@ -117,24 +122,28 @@ const MODES = [
   { value: 'timed', label: 'Timed' },
   { value: 'practice', label: 'Practice' },
   { value: 'battle', label: 'Battle' },
+  { value: 'print', label: 'Print' },
 ];
 
 /**
  * "Before you start": what the set is and where it sits (`place`: "Practice
  * Problems · Power System Analysis"), and how to take it (timed, untimed
- * practice or a battle). `practice`: its section starts it untimed.
+ * practice, a battle or on paper). `practice`: its section starts it untimed.
+ * `how`: the way picked when it opens, over the section's.
  */
-export function StartSheet({ exam, place, practice = exam.kind === 'practice-set', section, onClose }) {
+export function StartSheet({ exam, place, practice = exam.kind === 'practice-set', section, how, onClose }) {
   const navigate = useNavigate();
   const uid = useAuth()?.currentUser?.uid;
-  const [mode, setMode] = useState(practice ? 'practice' : 'timed');
+  const [mode, setMode] = useState(how || (practice ? 'practice' : 'timed'));
   const [state, setState] = useState({ loading: false, error: '' });
   // A long paper can be taken a part at a time; a battle is always on all of it.
   const parts = examParts(exam);
   // Practice on a set already started carries on with the items not answered yet.
   const left = mode === 'practice' ? leftToPractise(exam) : 0;
   const [picked, setPick] = useState(null);
-  const pick = picked === null || (picked === 'left' && !left) ? (left ? 'left' : 'all') : picked;
+  // One printed set holds 150 questions (@ree/shared paperSets): a longer exam prints in parts.
+  const tooLong = mode === 'print' && exam.itemCount > PAPER_SET_LIMITS.items;
+  const pick = picked === null || (picked === 'left' && !left) || (picked === 'all' && tooLong) ? (left ? 'left' : tooLong ? 0 : 'all') : picked;
   const part = mode === 'battle' ? null : parts[pick] || null;
   const length = examLength((part || exam).timeLimitSecs);
   // The simulator holds one timed sitting at a time: starting another replaces it.
@@ -148,6 +157,14 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
         // The server takes the exam's questions and time; the lobby shows the code to share.
         const id = await createMultiplayerBattle({ mode: 'assigned', assignedExamId: exam.id }, exam.timeLimitSecs);
         navigate(`/battle/${id}`);
+        return;
+      }
+      if (mode === 'print') {
+        const [{ createPrintedSetFromConfig }, { assignedPrintConfig }] = await Promise.all([
+          import('../paper-sets/printedSetsApi'), import('../exam-export/drawAssignedPaper'),
+        ]);
+        const { set } = await createPrintedSetFromConfig(assignedPrintConfig(exam, part));
+        navigate(`/print/${set.id}`);
         return;
       }
       const run = await getAssignedExamRun(exam.id, part ? { from: part.from, to: part.to } : pick === 'left' ? { left: LEFT_AT_ONCE } : null);
@@ -179,6 +196,7 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
     timed: part ? `${length} on the clock for these ${part.to - part.from + 1} items. A part is for practice: it doesn’t set your place or count for your reviewer. For those, take all ${exam.itemCount} items, best while they’re still new to you.` : `${length} on the clock; when it runs out, your answers are submitted. Answers and explanations show after you submit. ${exam.mine ? 'Your first timed try is the one that sets your place and your reviewer’s results; this one counts toward your best.' : 'Your first timed try sets your place in this set and counts for your reviewer, so take it when you’re ready. Only your reviewer sees everyone’s places.'}`,
     practice: `${pick === 'left' ? 'Picks up with the items you haven’t answered. ' : ''}No time limit. Each answer and its explanation show as you go, in the same order. It goes into your own review and mistakes, not your reviewer’s results. Stop whenever you like: next time it carries on with what’s left.`,
     battle: `Race friends on the same ${exam.itemCount} items with the same ${length}. Ranked: your rating moves. You get a code to share in the lobby.`,
+    print: `${tooLong ? `One printed set holds up to ${PAPER_SET_LIMITS.items} questions, so this one prints a part at a time. ` : ''}Opens a preview of the question paper, an answer sheet, and the key with solutions. Print it or save it as a PDF, then scan your answer sheet to score it. It doesn’t set your place or count for your reviewer.`,
   }[mode];
 
   return (
@@ -195,7 +213,8 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
             <Button variant="secondary" onClick={() => navigate('/simulator', { state: RESUME })} disabled={state.loading}>Resume that one</Button>
           )}
           <Button onClick={start} loading={state.loading} disabled={state.loading}>
-            {mode === 'battle' ? 'Host battle' : mode === 'practice' ? 'Start practice' : replacing ? 'Start anyway' : 'Start timed'}
+            {mode === 'print' && !state.loading && <Printer size={16} strokeWidth={1.75} aria-hidden="true" />}
+            {mode === 'print' ? 'Print this exam' : mode === 'battle' ? 'Host battle' : mode === 'practice' ? 'Start practice' : replacing ? 'Start anyway' : 'Start timed'}
           </Button>
         </>
       )}
@@ -213,7 +232,7 @@ export function StartSheet({ exam, place, practice = exam.kind === 'practice-set
           <FormField label="How much of it?">
             <Select value={pick} onChange={(e) => setPick(e.target.value)}>
               {left > 0 && <option value="left">{left > LEFT_AT_ONCE ? `What’s left · the next ${LEFT_AT_ONCE} of ${left} items` : `What’s left · ${left} ${left === 1 ? 'item' : 'items'}`}</option>}
-              <option value="all">All {exam.itemCount} items · {examLength(exam.timeLimitSecs)}</option>
+              {!tooLong && <option value="all">All {exam.itemCount} items · {examLength(exam.timeLimitSecs)}</option>}
               {parts.map((p, i) => <option key={p.from} value={i}>{partLabel(p)} · {examLength(p.timeLimitSecs)}</option>)}
             </Select>
           </FormField>
@@ -239,7 +258,7 @@ export default function AssignedExamsTab() {
   const startId = params.get('start');
   const setTaking = (exam) => {
     setPicked(exam);
-    if (startId) setParams((prev) => { const p = new URLSearchParams(prev); p.delete('start'); return p; }, { replace: true });
+    if (startId) setParams((prev) => { const p = new URLSearchParams(prev); p.delete('start'); p.delete('how'); return p; }, { replace: true });
   };
   const [show, setShow] = useState('all');
   const small = useMediaQuery(PHONE);
@@ -342,7 +361,7 @@ export default function AssignedExamsTab() {
           subject={searching && list.tabs.length > 1 && b.kind !== 'section' ? subjectName(b.exams[0]) : null}
         />
       ))}
-      {taking && <StartSheet exam={taking} place={placeLine(taking, ctx)} practice={startsAsPractice(taking, ctx.sectionOf(taking))} section={ctx.sectionOf(taking)} onClose={() => setTaking(null)} />}
+      {taking && <StartSheet exam={taking} place={placeLine(taking, ctx)} practice={startsAsPractice(taking, ctx.sectionOf(taking))} section={ctx.sectionOf(taking)} how={MODES.some((m) => m.value === params.get('how')) ? params.get('how') : undefined} onClose={() => setTaking(null)} />}
     </div>
   );
 }

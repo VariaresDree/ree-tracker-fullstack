@@ -5,18 +5,20 @@
 // marks amber, unsure rows dashed), the rows that need a look as a list of
 // buttons, and every answer behind a disclosure. Any row can be corrected
 // (A-F, Blank, or Two marks). A taker's sheet needs the name, typed beside
-// the name box cropped from the photo; a self-check takes the date.
+// the name box cropped from the photo, or filled in from the examinee number they
+// shaded; a self-check takes the date. A set letter shaded that isn't this sheet's is
+// said first: the answers may belong to another question paper.
 //
 // The picture is for sighted people and is hidden from assistive technology
 // (a tap on it opens the nearest row); the list and the disclosure are the
 // accessible path to every row.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, FormField, Input, Modal } from '../../../components/ui';
-import { ChevronDown, Pencil, RotateCcw } from '../../../components/ui/icons';
+import { Button, Card, FormField, Input, Modal } from '../../../components/ui';
+import { ChevronDown, Pencil, RotateCcw, TriangleAlert } from '../../../components/ui/icons';
 import { answerSheetGeometry, sheetSize } from '../../exam-export/sheetLayout';
 import { cropToDataUrl, paintImageData } from './imageInput';
 import {
-  answerLabel, correctionChoices, flagOf, flagSentence, flaggedRows, nearestRow, rowAnswer,
+  answerLabel, correctionChoices, flagOf, flagSentence, flaggedRows, nearestRow, rowAnswer, wrongSet,
 } from './scanModel';
 
 // Ring strokes on the sheet image (graphics on white paper, not text).
@@ -78,7 +80,7 @@ function SheetImage({ read, rows, corrections, onPick }) {
   );
 }
 
-/** Correct one row: A-F (as many as the item has), Blank, or Two marks. */
+/** Correct one row: A to E as the sheet prints (F where the item has six), Blank, or Two marks. */
 function CorrectionDialog({ row, optionCount, current, onSave, onClose }) {
   const [value, setValue] = useState(current);
   const flag = flagOf(row);
@@ -121,7 +123,7 @@ function CorrectionDialog({ row, optionCount, current, onSave, onClose }) {
 
 /**
  * @param {{
- *   set: object, draw: object, reads: object[], rows: object[],
+ *   set: object, draw: object, reads: object[], rows: object[], taker: object (scanModel takerOf),
  *   corrections: Record<number, string>, onCorrect: (n: number, ch: string) => void,
  *   who: 'self'|'taker', name: string, onName: (v: string) => void, nameError: string|null,
  *   takenOn: string, onTakenOn: (v: string) => void, takenOnError: string|null, today: string,
@@ -129,11 +131,14 @@ function CorrectionDialog({ row, optionCount, current, onSave, onClose }) {
  * }} props
  */
 export default function ReviewSheet({
-  set, draw, reads, rows, corrections, onCorrect, who, name, onName, nameError, nameRef,
+  set, draw, reads, rows, taker, corrections, onCorrect, who, name, onName, nameError, nameRef,
   takenOn, onTakenOn, takenOnError, today, onScore, saving, saveError, onRescan,
 }) {
   const [editing, setEditing] = useState(null);
   const flags = flaggedRows(rows);
+  const other = wrongSet(taker, set.label);
+  const nameHint = taker.number ? `They shaded examinee number ${taker.number}. Type a name once and this device fills it in next time.`
+    : taker.unclear ? 'The examinee number they shaded isn\u2019t clear.' : undefined;
   const optionCounts = useMemo(() => draw.items.map((it) => (it.options || []).length), [draw.items]);
 
   // The name box, cropped from the first page's straightened image.
@@ -158,6 +163,12 @@ export default function ReviewSheet({
 
       <div className="ree-scan-review-side">
         <h2 id="ree-review-title" tabIndex={-1} className="ree-scan-focus text-h2 text-textMain">Check the answers</h2>
+        {other && (
+          <Card padding="sm" role="alert" className="flex items-start gap-2 text-sm text-textMain">
+            <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 mt-0.5" style={{ color: 'var(--color-reeAmber-text)' }} />
+            <span>{`This is ${set.label}\u2019s answer sheet, but ${other} is shaded on it. Check which question paper it goes with: it is scored with ${set.label}\u2019s key.`}</span>
+          </Card>
+        )}
         <p className="text-sm text-muted2">
           {flags.length
             ? `${flags.length === 1 ? '1 item needs' : `${flags.length} items need`} a look. Choose one to correct it.`
@@ -203,7 +214,7 @@ export default function ReviewSheet({
         {who === 'taker' ? (
           <div className="ree-scan-name">
             {nameUrl && <img src={nameUrl} alt="The name written on the sheet" />}
-            <FormField label={'Taker\u2019s name'} required error={nameError}>
+            <FormField label={'Taker\u2019s name'} required error={nameError} hint={nameHint}>
               <Input ref={nameRef} value={name} maxLength={80} autoComplete="off" onChange={(e) => onName(e.target.value)} />
             </FormField>
           </div>

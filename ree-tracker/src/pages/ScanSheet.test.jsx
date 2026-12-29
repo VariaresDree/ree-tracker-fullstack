@@ -67,7 +67,7 @@ const SET_URL = `/api/user/printed-sets/${ID}`;
 const SHEETS_URL = `${SET_URL}/sheets`;
 const OUTSIDE = '/api/user/outside-scores';
 const item = (n, answerIndex) => ({
-  n, subject: 'EE', subtopic: 'Circuits', text: `Question ${n}: find $x^${n}$.`, options: ['10 V', '20 V', '30 V', '40 V'],
+  n, id: `q${n}`, subject: 'EE', subtopic: 'Circuits', text: `Question ${n}: find $x^${n}$.`, options: ['10 V', '20 V', '30 V', '40 V'],
   answer: ['10 V', '20 V', '30 V', '40 V'][answerIndex], answerIndex, explanation: `Because $V = IR$ (${n}).`,
 });
 // Keys: B, C, A.
@@ -82,10 +82,10 @@ const SET = {
 };
 
 /** A phone photo of the sheet: item 1 B (right), item 2 A (wrong), item 3 A and C (two marks). */
-function sheetPhoto(printId = ID) {
+function sheetPhoto(printId = ID, side = {}) {
   const page = answerSheetGeometry({ optionCounts: [4, 4, 4], paper: 'a4', printId }).pages[0];
   const rng = mulberry32(3);
-  const sheet = renderSheet(page, { ppm: 5, marks: { 1: [1], 2: [0], 3: [0, 2] }, rng });
+  const sheet = renderSheet(page, { ppm: 5, marks: { 1: [1], 2: [0], 3: [0, 2] }, side, rng });
   const H = cameraH({ srcW: sheet.width, srcH: sheet.height, outW: 1050, outH: 1400, rng, fill: 0.88, angleDeg: 3, tilt: 0.03 });
   return photograph(sheet, { H, outW: 1050, outH: 1400, rng, blurPx: 0.7, noiseSigma: 2.5, light: { gradient: 0.2, vignette: 0.1 } });
 }
@@ -103,7 +103,7 @@ const calls = (method, endpoint) => apiRequest.mock.calls.filter(([e, m = 'GET']
 
 function Where() {
   const loc = useLocation();
-  return <span data-testid="where">{loc.pathname + loc.search}</span>;
+  return <span data-testid="where" data-state={JSON.stringify(loc.state)}>{loc.pathname + loc.search}</span>;
 }
 const renderAt = (path) => render(
   <MemoryRouter initialEntries={['/exams?tab=paper', path]} initialIndex={1}>
@@ -190,7 +190,7 @@ describe('Scanner: a taker\u2019s sheet from the gallery', () => {
     const dialog = screen.getByRole('dialog', { name: 'Item 3' });
     expect(within(dialog).getByText('The scanner read two marks, A and C.')).toBeInTheDocument();
     expect(within(dialog).getAllByRole('radio').map((r) => r.closest('label').textContent))
-      .toEqual(['A', 'B', 'C', 'D', 'Blank', 'Two marks (invalid)']);
+      .toEqual(['A', 'B', 'C', 'D', 'E', 'Blank', 'Two marks (invalid)']); // E is on the sheet, whatever the question has
     expect(within(dialog).getByRole('radio', { name: 'Two marks (invalid)' })).toBeChecked();
     expect(await axe(document.body, AXE_OPTS)).toHaveNoViolations();
     await user.click(within(dialog).getByRole('radio', { name: 'A' }));
@@ -228,6 +228,28 @@ describe('Scanner: a taker\u2019s sheet from the gallery', () => {
     expect(screen.getByRole('button', { name: 'Choose from gallery' })).toBeInTheDocument();
     expect(screen.getByText(/1 sheet scanned for this set/)).toBeInTheDocument();
   }, 40_000);
+
+  it('a shaded examinee number stands in for the name, and brings the name back once typed', async () => {
+    const { container } = renderAt(`/scan/${ID}?for=taker`);
+    await screen.findByText(/The camera is blocked/);
+    // This set is SET B, and the taker shaded C.
+    photo.img = sheetPhoto(ID, { set: 'C', number: '000012' });
+    choosePhoto(container);
+    const field = await screen.findByLabelText(/Taker.s name/, {}, { timeout: 20_000 });
+    expect(field).toHaveValue('No. 000012');
+    expect(screen.getByRole('alert')).toHaveTextContent('SET B’s answer sheet, but SET C is shaded on it');
+    expect(await axe(container, AXE_OPTS)).toHaveNoViolations();
+    fireEvent.change(field, { target: { value: 'Ana Cruz' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Score this sheet' }));
+    await screen.findByRole('heading', { name: 'Ana Cruz' });
+
+    // The next sheet with that number, on the right set's paper.
+    fireEvent.click(screen.getByRole('button', { name: 'Scan the next sheet' }));
+    photo.img = sheetPhoto(ID, { set: 'B', number: '000012' });
+    choosePhoto(container);
+    expect(await screen.findByLabelText(/Taker.s name/, {}, { timeout: 20_000 })).toHaveValue('Ana Cruz');
+    expect(screen.queryByRole('alert')).toBeNull();
+  }, 60_000);
 
   it('a sheet from another set is refused with the reason', async () => {
     photo.img = sheetPhoto('AAAAAAAAAAAA');
@@ -295,6 +317,8 @@ describe('Scanner: my own sheet', () => {
     const FIRST = '11111111-1111-4111-8111-111111111111';
     sheets = [{ id: 'old', isSelf: true, takerName: null, answers: 'BCA', outsideScoreId: FIRST, scannedAt: '2026-10-20T00:00:00.000Z' }];
     outsideItems = [{ id: FIRST, title: 'EE practice paper, SET B', subject: 'EE', score: 3, total: 3, takenOn: '2026-10-20', retestOfId: null, createdAt: '2026-10-20T00:00:00.000Z' }];
+    // Item 3 was reworded for this printing.
+    routes[`GET ${SET_URL}`] = () => ({ item: { ...SET, edits: { 3: { text: SET.items[2].text } } } });
     const user = userEvent.setup();
     const { container } = renderAt(`/scan/${ID}?for=self`);
     await screen.findByText(/The camera is blocked/);
@@ -332,6 +356,11 @@ describe('Scanner: my own sheet', () => {
     expect(within(missed).getByText('Because $V = IR$ (3).')).toBeInTheDocument();
     expect(within(missed).getByText('Two marks')).toBeInTheDocument();
     expect(await axe(container, AXE_OPTS)).toHaveNoViolations();
+    // Practise them: the bank's questions, not the one reworded for this printing.
+    fireEvent.click(screen.getByRole('button', { name: 'Practise the one you missed' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/practice'));
+    const { preset } = JSON.parse(screen.getByTestId('where').dataset.state);
+    expect(preset).toMatchObject({ source: 'items', count: 1, items: [{ id: 'q2', answer: '30 V', question: 'Question 2: find $x^2$.' }] });
   }, 40_000);
 });
 

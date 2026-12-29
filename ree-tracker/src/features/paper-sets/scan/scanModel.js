@@ -9,6 +9,7 @@
 //   - the self-check's history entry (an OutsideScore, display only).
 import { formatPrintId } from '@ree/shared/paperSets';
 import { normalizeOutsideSubject, OUTSIDE_SCORE_LIMITS } from '@ree/shared/outsideScores';
+import { OMR_SPEC } from '../../exam-export/sheetLayout';
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -115,14 +116,30 @@ export const flaggedRows = (rows) => (rows || []).map((row) => ({ row, flag: fla
 /** "Item 12: two marks, A and C". */
 export const flagSentence = (row, flag = flagOf(row)) => `Item ${row.n}: ${flag ? flag.text : answerLabel(rowAnswer(row))}`;
 
-/** The correction dialog's choices for an item with `optionCount` options. */
+/** The correction dialog's choices for an item with `optionCount` options: at least A to E, which every number on the sheet has. */
 export function correctionChoices(optionCount) {
   return [
-    ...LETTERS.slice(0, Math.max(0, Math.min(6, optionCount))).map((l) => ({ value: l, label: l })),
+    ...LETTERS.slice(0, Math.max(OMR_SPEC.letters, Math.min(6, optionCount))).map((l) => ({ value: l, label: l })),
     { value: '-', label: 'Blank' },
     { value: '*', label: 'Two marks (invalid)' },
   ];
 }
+
+/**
+ * What the taker shaded about themselves (omr/taker.js), from the first page that has it.
+ * @returns {{ set: string|null, number: string|null, unclear: boolean }}
+ */
+export function takerOf(reads) {
+  const on = (reads || []).map((r) => r.taker).filter(Boolean);
+  const number = on.find((t) => t.number)?.number ?? null;
+  return { set: on.find((t) => t.set)?.set ?? null, number, unclear: !number && on.some((t) => t.unclear) };
+}
+
+/** "No. 000012": how a taker goes by until their name is typed once. */
+export const examineeName = (number) => `No. ${number}`;
+
+/** A set letter shaded that isn't this sheet's: they may have answered another question paper. */
+export const wrongSet = (taker, label) => (taker.set && label !== `SET ${taker.set}` ? `SET ${taker.set}` : null);
 
 /** The first page of the sheet not read yet (0-based), or null when all are. */
 export function nextPage(readIndexes, count) {

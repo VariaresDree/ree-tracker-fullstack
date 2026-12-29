@@ -257,7 +257,7 @@ export const pageSizeOf = (page) => ({
  */
 export function renderSheet(page, opts = {}) {
   const {
-    ppm = 5, marks = {}, pencil = {}, faint = {}, faintDarkness = 0.3, name = true, rng = mulberry32(1),
+    ppm = 5, marks = {}, side = {}, pencil = {}, faint = {}, faintDarkness = 0.3, name = true, rng = mulberry32(1),
   } = opts;
   const { darkness = 0.85, coverage = 0.9, jitterMm = 0.4, spread = 0.08 } = pencil;
   const { wMm, hMm } = pageSizeOf(page);
@@ -327,6 +327,9 @@ export function renderSheet(page, opts = {}) {
     const b = bubbleAt(Number(n), k);
     if (b) mark(b, Math.min(1, darkness + spread * (rng() * 2 - 1)));
   }));
+  // side: { set: 'B', number: '204817' }, or places left blank or shaded twice: ['2', '', '01'].
+  const shaded = [...page.setBoxes.filter((b) => b.letter === side.set), ...page.numberBoxes.filter((b) => (side.number?.[b.n - 1] || '').includes(b.letter))];
+  shaded.forEach((b) => mark(b, Math.min(1, darkness + spread * (rng() * 2 - 1))));
   Object.entries(faint).forEach(([n, k]) => {
     const b = bubbleAt(Number(n), k);
     if (b) mark(b, faintDarkness);

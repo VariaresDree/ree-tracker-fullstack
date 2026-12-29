@@ -80,6 +80,8 @@ const configSchema = z.object({
     mode: loose(z.string().max(40)),
     subject: loose(z.string().max(120)),
     subtopic: loose(z.string().max(200)),
+    // Two or more picked topics: without them a redraw took the whole subject.
+    topics: loose(z.array(z.string().max(200)).max(60)),
     count: loose(z.number().int().min(1).max(1000)),
     isPrcStandard: loose(z.boolean()),
     source: loose(z.string().max(40)),
@@ -87,6 +89,10 @@ const configSchema = z.object({
     cognitiveFocus: loose(z.string().max(40)),
     drawMode: loose(z.string().max(12)),
     ownCounts: loose(z.record(z.string().max(20), z.record(z.string().max(200), z.number().int().min(0).max(1000)))),
+    // An assigned exam (mode 'assigned'), and the part of it printed.
+    assignedExamId: loose(z.string().max(100)),
+    from: loose(z.number().int().min(1).max(9999)),
+    to: loose(z.number().int().min(1).max(9999)),
 }).strip().transform((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined)));
 
 const warningsSchema = z.object({

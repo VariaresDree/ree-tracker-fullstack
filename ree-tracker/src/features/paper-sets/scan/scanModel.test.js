@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { scorePaperSheet } from '@ree/shared/paperSets';
 import {
   answerLabel, answersOf, cornerLocks, correctionChoices, firstSelfCheckId, flagSentence, flaggedRows, guideRect,
-  mergePages, nearestRow, nextPage, progressLine, refusalReason, selfCheckEntry, selfCheckSubject, steadyLock,
+  mergePages, nearestRow, nextPage, progressLine, refusalReason, selfCheckEntry, selfCheckSubject, steadyLock, takerOf, wrongSet,
 } from './scanModel';
 
 const row = (n, status, extra = {}) => ({ n, status, choice: null, marked: [], confidence: 1, bubbles: [], ...extra });
@@ -43,6 +43,22 @@ describe('pages', () => {
   });
 });
 
+describe('what the taker shaded about themselves', () => {
+  const none = { set: null, number: null, unclear: false };
+  it('comes from the first page that has it; unclear only when no page is clear', () => {
+    expect(takerOf([{ taker: none }, { taker: { set: 'B', number: '12', unclear: false } }])).toEqual({ set: 'B', number: '12', unclear: false });
+    expect(takerOf([{ taker: { ...none, unclear: true } }, { taker: none }])).toEqual({ ...none, unclear: true });
+    expect(takerOf([{ taker: { ...none, unclear: true } }, { taker: { ...none, number: '7' } }]).unclear).toBe(false);
+    expect(takerOf([])).toEqual(none);
+  });
+
+  it('names another set only when one is shaded and it isn’t this one', () => {
+    expect(wrongSet({ set: 'B' }, 'SET A')).toBe('SET B');
+    expect(wrongSet({ set: 'A' }, 'SET A')).toBeNull();
+    expect(wrongSet({ set: null }, 'SET A')).toBeNull();
+  });
+});
+
 describe('rows to check', () => {
   it('says why each one needs a look', () => {
     const rows = [
@@ -64,7 +80,7 @@ describe('rows to check', () => {
   });
 
   it('offers the item\u2019s own options, Blank and Two marks', () => {
-    expect(correctionChoices(4).map((c) => c.label)).toEqual(['A', 'B', 'C', 'D', 'Blank', 'Two marks (invalid)']);
+    expect(correctionChoices(4).map((c) => c.label)).toEqual(['A', 'B', 'C', 'D', 'E', 'Blank', 'Two marks (invalid)']);
     expect(correctionChoices(6).map((c) => c.value)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', '-', '*']);
     expect(answerLabel('*')).toBe('Two marks');
     expect(answerLabel('-')).toBe('Blank');

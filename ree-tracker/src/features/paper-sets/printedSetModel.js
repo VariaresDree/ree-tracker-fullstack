@@ -22,8 +22,8 @@ export const DOCUMENT_KEYS = ['paper', 'sheet', 'key'];
 export const PAPER_STORAGE_KEY = 'ree-print-paper';
 
 // The setup screen's choices a set keeps, for "Draw a new set" (the server
-// keeps only these too).
-const CONFIG_KEYS = ['mode', 'subject', 'subtopic', 'count', 'isPrcStandard', 'source', 'cognitiveFocus', 'timeLimitMins', 'drawMode', 'ownCounts'];
+// keeps only these too). The last three are an assigned exam's (exam-export/drawAssignedPaper).
+const CONFIG_KEYS = ['mode', 'subject', 'subtopic', 'topics', 'count', 'isPrcStandard', 'source', 'cognitiveFocus', 'timeLimitMins', 'drawMode', 'ownCounts', 'assignedExamId', 'from', 'to'];
 
 const randomBytes = (n) => {
   const bytes = new Uint8Array(n);

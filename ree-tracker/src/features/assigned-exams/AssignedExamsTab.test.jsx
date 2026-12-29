@@ -12,6 +12,8 @@ vi.mock('../../services/dbQueries', () => ({ apiRequest: vi.fn(), createMultipla
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u1' } }) }));
+const printed = vi.hoisted(() => ({ createPrintedSetFromConfig: vi.fn() }));
+vi.mock('../paper-sets/printedSetsApi', () => printed);
 
 const exam = (over = {}) => ({
   id: 'x1', title: 'EE prelim, week 3', description: 'Circuits 1 and Machinery 1.', subject: 'EE', itemCount: 40,
@@ -46,6 +48,7 @@ const renderTab = (at = '/exams?tab=assigned') => render(
       <Route path="/simulator" element={<Simulator />} />
       <Route path="/practice" element={<Simulator />} />
       <Route path="/battle/:id" element={<p>battle lobby</p>} />
+      <Route path="/print/:id" element={<p>print preview</p>} />
       <Route path="/exams/sittings/:id" element={<p>review page</p>} />
     </Routes>
   </MemoryRouter>,
@@ -310,6 +313,36 @@ describe('Exams › Assigned', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Host battle' }));
     expect(await screen.findByText('battle lobby')).toBeInTheDocument();
     expect(createMultiplayerBattle).toHaveBeenCalledWith({ mode: 'assigned', assignedExamId: 'x1' }, 8640);
+  });
+
+  it('prints the exam: a set of it, opened in the print preview', async () => {
+    printed.createPrintedSetFromConfig.mockResolvedValue({ set: { id: 'K7P29QXAM3TD' }, status: 'sent' });
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start: EE prelim, week 3' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Print' }));
+    const sheet = screen.getByRole('dialog');
+    expect(sheet).toHaveTextContent('scan your answer sheet to score it');
+    expect((await axe(sheet)).violations).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Print this exam' }));
+    expect(await screen.findByText('print preview')).toBeInTheDocument();
+    expect(printed.createPrintedSetFromConfig).toHaveBeenCalledWith({ mode: 'assigned', assignedExamId: 'x1', subject: 'EE', timeLimitMins: 144 });
+  });
+
+  it('an exam past one set’s 150 questions prints a part at a time; other ways keep the whole of it', async () => {
+    items = [exam({ itemCount: 200, timeLimitSecs: 200 * 180 })];
+    printed.createPrintedSetFromConfig.mockRejectedValue(Object.assign(new Error('This paper is too large to save. Choose fewer questions.'), { name: 'ExportError' }));
+    renderTab('/exams?tab=assigned&start=x1&how=print');
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByRole('radio', { name: 'Print' })).toBeChecked();
+    const much = within(sheet).getByLabelText('How much of it?');
+    expect([...much.options].map((o) => o.textContent)[0]).toMatch(/^Items 1–50/);
+    expect(sheet).toHaveTextContent('holds up to 150 questions');
+    fireEvent.change(much, { target: { value: '1' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Print this exam' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('too large');
+    expect(printed.createPrintedSetFromConfig).toHaveBeenCalledWith({ mode: 'assigned', assignedExamId: 'x1', subject: 'EE', timeLimitMins: 150, from: 51, to: 100 });
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Timed' }));
+    expect([...within(sheet).getByLabelText('How much of it?').options][0].textContent).toMatch(/^All 200 items/);
   });
 
   it('says why a battle couldn’t be hosted', async () => {

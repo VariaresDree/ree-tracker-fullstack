@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge, Button, FormField, Select, StatusPill } from '../../../components/ui';
-import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Share2, Trash2 } from '../../../components/ui/icons';
+import { BarChart3, Ellipsis, ListChecks, Lock, LockOpen, Pencil, Printer, Share2, Trash2 } from '../../../components/ui/icons';
 import toast from 'react-hot-toast';
 import { shareText } from '../../../utils/shareText';
 import { shareMessage, topicsLine, whenLabel } from '../examMath';
@@ -11,7 +12,7 @@ import { subjectOf, topicChoices, UNSORTED } from '../organize';
 
 // One set in an Admin › Assigned exams card: what it is and how it went, with
 // Proofread, Share, Results and Edit (and Publish, for a draft) on it. More holds
-// the rest: where it sits (its section and syllabus topic), Lock, Unpublish
+// the rest: where it sits (its section and syllabus topic), Print, Lock, Unpublish
 // and Delete.
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -99,6 +100,11 @@ export default function AdminSetRow({ exam, ctx, busy, onEdit, onProof, onResult
               {topicChoices(subjectOf(exam), ctx.syllabus).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Select>
           </FormField>
+          {openNow && (
+            <Button as={Link} size="sm" variant="secondary" to={`/exams?tab=assigned&start=${encodeURIComponent(exam.id)}&how=print`} aria-label={`Print ${exam.title}`}>
+              <Printer size={14} strokeWidth={1.75} aria-hidden="true" /> Print
+            </Button>
+          )}
           {published && (
             <Button size="sm" variant="secondary" onClick={() => onLock(exam, !exam.locked)} disabled={busy}>
               {exam.locked ? <LockOpen size={14} strokeWidth={1.75} aria-hidden="true" /> : <Lock size={14} strokeWidth={1.75} aria-hidden="true" />}
