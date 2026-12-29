@@ -30,7 +30,7 @@ const page = [
     { id: 'q3', answer: '1', options: ['1', '2', '2', '3'], line: null, hash: 'h3' },
     { id: 'q4', answer: 'A', options: ['A', 'B', 'C', 'D'], line: null, hash: 'h4' },
 ];
-const isPage = (strings) => strings.join('').includes('md5(');
+const isPage = (strings) => strings.join('').includes('AS "doubt"');
 
 let existing;
 beforeEach(() => {
@@ -81,6 +81,16 @@ describe('scanBank', () => {
         expect(prisma.questionCheck.update.mock.calls.map(([a]) => a.where.id)).toEqual(['c3']);
         expect(prisma.questionCheck.update.mock.calls[0][0].data).toMatchObject({ resolvedAt: null, contentHash: 'h3' });
         expect(prisma.questionCheck.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: { in: ['c9'] } }, data: { resolution: 'gone' } });
+    });
+
+    it('leaves what the AI disagreed with until its question changes: a scan can’t find it', async () => {
+        existing = [
+            { id: 'a1', questionId: 'q2', reason: 'ai-disagrees', contentHash: 'h2', resolvedAt: null },
+            { id: 'a2', questionId: 'q4', reason: 'ai-disagrees', contentHash: 'before', resolvedAt: null },
+            { id: 'a3', questionId: 'removed', reason: 'ai-disagrees', contentHash: 'h9', resolvedAt: null },
+        ];
+        await keyCheck.scanBank();
+        expect(prisma.questionCheck.updateMany.mock.calls[0][0].where.id.in).toEqual(['a2', 'a3']);
     });
 });
 
@@ -194,13 +204,26 @@ describe('resolveCheck', () => {
         found();
         await keyCheck.resolveCheck('c1', { action: 'keep' }, ADMIN);
         expect(prisma.questionCheck.updateMany.mock.calls[0][0]).toMatchObject({
-            where: { questionId: 'q1', resolvedAt: null, reason: { in: ['explanation-names-other', 'learners-chose-other'] } },
+            where: { questionId: 'q1', resolvedAt: null, reason: { in: ['explanation-names-other', 'ai-disagrees', 'learners-chose-other'] } },
             data: { resolution: 'kept' },
         });
         const flag = vi.spyOn(prisma.question, 'update').mockResolvedValue({});
         await keyCheck.resolveCheck('c1', { action: 'remove' }, ADMIN);
         expect(flag).toHaveBeenCalledWith({ where: { id: 'q1' }, data: { isFlagged: true } });
         expect(prisma.questionCheck.updateMany.mock.calls[1][0].data).toMatchObject({ resolution: 'removed' });
+    });
+
+    it("the AI's answer comes with its explanation; keeping the key marks the question checked", async () => {
+        const detail = { option: '0.700 H', explanation: '**Key idea:** New.\n\n**Answer:** 0.700 H' };
+        found({ reason: 'ai-disagrees', detail });
+        const replace = vi.spyOn(questionReplace, 'replaceQuestions').mockResolvedValue({ applied: [{ id: 'q1' }], skipped: [] });
+        await keyCheck.resolveCheck('c1', { action: 'use-option' }, ADMIN);
+        expect(replace.mock.calls[0][0][0]).toMatchObject({ answer: '0.700 H', fixedExplanation: detail.explanation });
+        await keyCheck.resolveCheck('c1', { action: 'use-option', answer: '0.600 H' }, ADMIN);
+        expect(replace.mock.calls[1][0][0]).toMatchObject({ answer: '0.600 H', fixedExplanation: question.fixedExplanation });
+        const update = vi.spyOn(prisma.question, 'update').mockResolvedValue({});
+        await keyCheck.resolveCheck('c1', { action: 'keep' }, ADMIN);
+        expect(update.mock.calls[0][0]).toMatchObject({ where: { id: 'q1' }, data: { qualityCheckedAt: expect.any(Date) } });
     });
 
     it('a finding already settled, or not there, is not settled again', async () => {

@@ -21,7 +21,6 @@ import { useManualIngestion } from '../../features/library/useManualIngestion';
 import LibraryIngestion from '../../features/library/LibraryIngestion';
 import QuestionGenerator from '../../features/admin/ai/QuestionGenerator';
 import ImportFromAI from '../../features/admin/exchange/ImportFromAI';
-import FixWithAI from '../../features/admin/exchange/FixWithAI';
 import TagSubtopics from '../../features/admin/exchange/TagSubtopics';
 import AutoTagPanel from '../../features/admin/exchange/AutoTagPanel';
 import QuestionReports from '../../features/admin/QuestionReports';
@@ -30,8 +29,7 @@ import LibraryOverview from '../../features/library/LibraryOverview';
 import ManualIngestionForm from '../../features/library/ManualIngestionForm';
 import ReviewQueue from '../../features/library/ReviewQueue';
 import VaultDataGrid from '../../features/library/VaultDataGrid';
-import AnswerPositions from '../../features/admin/AnswerPositions';
-import KeyCheck from '../../features/admin/KeyCheck';
+import FixView from '../../features/admin/fix/FixView';
 import { SegmentedControl } from '../../components/ui';
 
 const VIEWS = [
@@ -181,9 +179,7 @@ export default function QuestionBank() {
       </Pane>
 
       <Pane opened={openedViews} id="fix" current={view}>
-        <KeyCheck />
-        <FixWithAI onSaved={onSaved} />
-        <AnswerPositions />
+        <FixView onSaved={onSaved} />
       </Pane>
 
       <Pane opened={openedViews} id="tag" current={view}>

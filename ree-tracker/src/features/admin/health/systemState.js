@@ -2,7 +2,7 @@
 //
 // System in one glance: AI, the scheduled jobs, the versions and the errors, each as
 // good, worth a look, or broken, with one line saying why. Pure.
-export const JOB_LABEL = { reminders: 'Daily reminders', 'subtopic-tags': 'Subtopic tagging' };
+export const JOB_LABEL = { reminders: 'Daily reminders', 'subtopic-tags': 'Subtopic tagging', 'answer-check': 'Answer check' };
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** How one scheduled job is doing: { tone, text }. */

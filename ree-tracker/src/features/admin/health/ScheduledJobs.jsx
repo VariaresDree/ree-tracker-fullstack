@@ -14,14 +14,16 @@ function runLine(job, s) {
     if (!s.candidates) return 'Nobody’s reminder was due that hour.';
     return `${n(s.candidates)} due that hour: ${n(s.sent)} sent, ${n(s.quiet)} with nothing to say.`;
   }
-  if (s.skipped === 'off') return 'Off: switch it on in Question bank › Subtopics.';
+  if (s.skipped === 'off') return `Off: switch it on in Question bank › ${job === 'answer-check' ? 'Fix' : 'Subtopics'}.`;
   if (s.skipped === 'running') return 'Skipped: the run before was still going.';
+  const stopped = s.stopped && `Stopped early: ${s.error ? s.error.replace(/\.$/, '') : 'the AI was busy'}. It tries again next hour.`;
+  if (job === 'answer-check') return [`${n(s.asked)} answered: ${n(s.checked)} agreed, ${n(s.listed)} to settle.`, s.done && 'Nothing is left to check.', stopped].filter(Boolean).join(' ');
   const parts = [`${n(s.batches)} ${s.batches === 1 ? 'batch' : 'batches'}: ${n(s.saved)} tagged, ${n(s.queued)} to review.`];
   if (s.placed > 0 || s.moves > 0) parts.push(`Looked again: ${n(s.placed)} placed, ${n(s.moves)} in a wrong topic.`);
   if (s.picks > 0) parts.push(`${n(s.picks)} unsure ${s.picks === 1 ? 'pick' : 'picks'} saved to check.`);
   if (s.picksError) parts.push(`Some unsure picks weren’t saved: ${s.picksError}`);
   if (s.done) parts.push('Every question has been looked at.');
-  if (s.stopped) parts.push(`Stopped early: ${s.error ? s.error.replace(/\.$/, '') : 'the AI was busy'}. It tries again next hour.`);
+  if (stopped) parts.push(stopped);
   return parts.join(' ');
 }
 

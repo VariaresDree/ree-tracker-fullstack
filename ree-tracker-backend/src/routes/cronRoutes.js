@@ -10,6 +10,7 @@ const router = express.Router();
 const { sendDueReminders } = require('../services/reminderService');
 const { sendNightReminders } = require('../services/nightReminders');
 const { runAutoTag } = require('../services/subtopicAutoTag');
+const { JOB: ANSWER_CHECK, runAnswerCheck } = require('../services/answerCheck');
 const { withJobRun } = require('../services/jobRuns');
 const logger = require('../utils/logger');
 
@@ -45,9 +46,13 @@ router.post('/reminders', cronSecret, async (req, res) => {
 // (services/subtopicAutoTag.js), when the admin switched it on. It answers at
 // once and runs after: the AI calls take longer than the caller waits. A run
 // the AI cut short counts as failed; one skipped (off, or already running) doesn't.
+// The answer check (services/answerCheck.js) goes after it on the same call, one
+// after the other: both ask the free AI, and the schedule needs no second job.
 router.post('/subtopic-tags', cronSecret, (req, res) => {
     withJobRun('subtopic-tags', () => runAutoTag(), (out) => !out?.stopped)
-        .catch((error) => logger.error('Subtopic auto-tag failed', { error: error.message }));
+        .catch((error) => logger.error('Subtopic auto-tag failed', { error: error.message }))
+        .then(() => withJobRun(ANSWER_CHECK, () => runAnswerCheck(), (out) => !out?.stopped))
+        .catch((error) => logger.error('Answer check failed', { error: error.message }));
     res.status(202).json({ started: true });
 });
 

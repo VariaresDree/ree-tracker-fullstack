@@ -1,0 +1,107 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// The background answer check (services/answerCheck.js, 2026-12-29): the AI
+// answers without being told the key, is asked again when it disagrees, and only
+// what it still disagrees with is listed. It never changes a question.
+
+const prisma = require('../src/config/db');
+const { invalidateFlagCache } = require('../src/services/featureFlags');
+const { AiUnavailableError } = require('../src/services/ai/aiRouter');
+const { runAnswerCheck, __test } = require('../src/services/answerCheck');
+const { askPrompt, judgePrompt, readItems, usable, checkBatch } = __test;
+
+const Q = (n, over = {}) => ({ id: `q${n}`, hash: `h${n}`, text: `Stem ${n}`, options: ['1 A', '2 A', '3 A', '4 A'], answer: '2 A', fixedExplanation: '**Answer:** 2 A', ...over });
+const reply = (...replies) => { const f = vi.fn(); replies.forEach((items) => f.mockResolvedValueOnce({ text: JSON.stringify({ items }) })); return f; };
+
+const saved = {};
+beforeEach(() => {
+    saved.exec = prisma.$executeRaw; saved.query = prisma.$queryRaw; saved.upsert = prisma.questionCheck.upsert; saved.flags = prisma.featureFlag.findMany;
+    prisma.$executeRaw = vi.fn(async () => 1);
+    prisma.questionCheck.upsert = vi.fn(async () => ({}));
+    invalidateFlagCache();
+});
+afterEach(() => {
+    prisma.$executeRaw = saved.exec; prisma.$queryRaw = saved.query; prisma.questionCheck.upsert = saved.upsert; prisma.featureFlag.findMany = saved.flags;
+    invalidateFlagCache();
+});
+
+describe('what the AI is asked', () => {
+    it('gives the choices and never says which is the key', () => {
+        const p = askPrompt([Q(1), Q(2, { answer: '3 A' })]);
+        expect(p).toContain('1. Stem 1\n   A. 1 A\n   B. 2 A');
+        expect(p).toContain('2. Stem 2');
+        expect(p).not.toMatch(/key|bank/i);
+    });
+
+    it('shows the bank’s answer and solution only the second time', () => {
+        const p = judgePrompt([{ q: Q(1), value: '3.1 A', issue: '' }]);
+        expect(p).toContain("The bank's answer: B.");
+        expect(p).toContain('**Answer:** 2 A');
+        expect(p).toContain("The reviewer's answer: 3.1 A");
+    });
+});
+
+describe('reading its reply', () => {
+    it('takes a letter or none, and leaves out what it can’t read', () => {
+        const got = readItems({ items: [{ n: 1, choice: 'b.' }, { n: 2, choice: 'None' }, { n: 3, choice: '2 A' }, { n: 9, choice: 'A' }, { n: 1, choice: 'C' }] }, 3);
+        expect([...got].map(([n, a]) => [n, a.choice])).toEqual([[1, 1], [2, -1], [3, null]]);
+    });
+
+    it('keeps an explanation that ends on its choice, and drops one whose math is broken', () => {
+        expect(usable('**Key idea:** $V = IR$.', '3 A')).toBe('**Key idea:** $V = IR$.\n\n**Answer:** 3 A');
+        expect(usable('**Key idea:** $V = IR.', '3 A')).toBeNull();
+        expect(usable('**Key idea:** x', null)).toBeNull();
+    });
+});
+
+describe('one batch', () => {
+    it('marks the ones it agrees with, and asks once', async () => {
+        const run = reply([{ n: 1, choice: 'B' }, { n: 2, choice: 'B' }]);
+        expect(await checkBatch([Q(1), Q(2)], { run })).toEqual({ asked: 2, checked: 1, listed: 0 });
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(prisma.$executeRaw.mock.calls[0].slice(1).flat()).toEqual(expect.arrayContaining(['q1', 'q2', 'h1', 'h2']));
+        expect(prisma.questionCheck.upsert).not.toHaveBeenCalled();
+    });
+
+    it('asks again when it disagrees, and lists only what it still disagrees with', async () => {
+        const run = reply(
+            [{ n: 1, choice: 'C', value: '3 A' }, { n: 2, choice: 'none', value: '9 A' }, { n: 3, choice: 'B', issue: 'Two choices are right.' }, { n: 4, choice: 'D' }],
+            [{ n: 1, choice: 'B' }, { n: 2, choice: 'none' }, { n: 3, choice: 'B' }, { n: 4, choice: 'D', explanation: '**Key idea:** Double it.' }],
+        );
+        expect(await checkBatch([Q(1), Q(2), Q(3), Q(4)], { run })).toMatchObject({ asked: 4, listed: 2 });
+        expect(prisma.$executeRaw.mock.calls[0].slice(1).flat()).toEqual(expect.arrayContaining(['q1', 'q3']));
+        const rows = prisma.questionCheck.upsert.mock.calls.map(([a]) => a.create);
+        expect(rows.map((r) => [r.questionId, r.reason, r.contentHash, r.detail.option])).toEqual([['q2', 'ai-disagrees', 'h2', null], ['q4', 'ai-disagrees', 'h4', '4 A']]);
+        expect(rows[1].detail.explanation).toContain('**Answer:** 4 A');
+    });
+
+    it('leaves a question it skipped for another run', async () => {
+        const run = reply([{ n: 2, choice: 'C' }], [{ n: 5, choice: 'B' }, { n: 1, choice: '?' }]);
+        expect(await checkBatch([Q(1), Q(2)], { run })).toEqual({ asked: 2, checked: 0, listed: 0 });
+        expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('keeps what the first ask settled when the second fails', async () => {
+        const run = reply([{ n: 1, choice: 'B' }, { n: 2, choice: 'C' }]);
+        run.mockRejectedValueOnce(new AiUnavailableError('busy', [], 'exhausted'));
+        await expect(checkBatch([Q(1), Q(2)], { run })).rejects.toMatchObject({ partial: { checked: 1, listed: 0 } });
+    });
+});
+
+describe('a run', () => {
+    it('does nothing while its switch is off', async () => {
+        prisma.featureFlag.findMany = vi.fn(async () => []);
+        expect(await runAnswerCheck()).toEqual({ skipped: 'off' });
+    });
+
+    it('stops at the first AI failure and says why', async () => {
+        prisma.$queryRaw = vi.fn().mockResolvedValueOnce([{ type: 'conceptual' }]).mockResolvedValueOnce([Q(1)]);
+        const run = vi.fn(async () => { throw new AiUnavailableError('busy', [], 'exhausted'); });
+        expect(await runAnswerCheck({ force: true, run })).toMatchObject({ batches: 0, checked: 0, stopped: 'exhausted' });
+    });
+
+    it('says when nothing is left', async () => {
+        prisma.$queryRaw = vi.fn(async () => []);
+        expect(await runAnswerCheck({ force: true, run: vi.fn() })).toMatchObject({ done: true, asked: 0 });
+    });
+});

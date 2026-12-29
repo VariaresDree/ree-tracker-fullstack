@@ -19,6 +19,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const JOBS = Object.freeze({
     reminders: { every: HOUR_MS, hoursUtc: null },
     'subtopic-tags': { every: HOUR_MS, hoursUtc: [22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
+    // On the same call, after the tagging.
+    'answer-check': { every: HOUR_MS, hoursUtc: [22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
 });
 
 /** Records one run. Never throws: the record is a nicety, the job's work is what matters. */

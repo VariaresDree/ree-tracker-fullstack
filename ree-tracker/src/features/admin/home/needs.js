@@ -5,7 +5,7 @@
 // Only what's waiting is a line. Pure.
 import { BookOpen, ClipboardList, Clock, Flag, Layers, Library, ShieldAlert, Swords, TriangleAlert, UserMinus, Users } from '../../../components/ui/icons';
 
-const JOBS = { reminders: 'Daily reminders', 'subtopic-tags': 'Subtopic tagging' };
+const JOBS = { reminders: 'Daily reminders', 'subtopic-tags': 'Subtopic tagging', 'answer-check': 'Answer check' };
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** @returns {Array<{ id: string, icon: object, title: string, detail: string, to: string, urgent?: boolean }>} */

@@ -14,6 +14,8 @@
 //     others ("Both A and B", "either of the above").
 //   • math that won't render (a stray `$`) and questions with two identical
 //     options.
+// What has to be fixed comes first, then a line for each check that found
+// nothing, then the balance (2026-12-29: the four bars led, above the faults).
 // Every listed id opens that question in the editor (QuestionEditModal), so
 // a row can be fixed here without looking it up elsewhere.
 // Checked on demand: a check reads the whole live bank (about 1 KB a question
@@ -26,11 +28,12 @@ import { fetchOptionAudit, fixOptionKeys, fetchQuestionById, updateQuestionInBan
 import { readUserCache, writeUserCache } from '../../services/userCache';
 import QuestionEditModal from '../library/QuestionEditModal';
 import LatexRenderer from '../../components/LatexRenderer';
-import { Button, Card, ProgressIndicator } from '../../components/ui';
-import { ListChecks } from '../../components/ui/icons';
+import { Button, Card, Grid, ProgressIndicator } from '../../components/ui';
+import { Check, ListChecks } from '../../components/ui/icons';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const CACHE = 'optionAudit';
+const n = (x) => Number(x || 0).toLocaleString();
 // Ids, or key fixes ({ id }), without the ones in `gone`.
 const without = (list, gone) => (list || []).filter((x) => !gone.includes(x.id ?? x));
 
@@ -62,7 +65,7 @@ function Finding({ count, children, ids, onOpen }) {
   return (
     <li className="flex flex-col gap-1.5">
       <p className="text-sm text-textMain">
-        <span className="font-semibold tabular-nums">{count}</span> {children}
+        <span className="font-semibold tabular-nums">{n(count)}</span> {children}
       </p>
       <IdList ids={ids} total={count} onOpen={onOpen} />
     </li>
@@ -173,16 +176,23 @@ export default function AnswerPositions() {
 
   const { status, audit } = state;
   const p = audit?.positions;
+  const findings = !audit ? [] : [
+    { id: 'missing', count: p.missing, fine: 'Every answer is one of its options.', one: 'answer isn’t one of the options, so it can’t be graded. Edit the answer to the exact option text.', many: 'answers aren’t one of the options, so they can’t be graded. Edit the answer to the exact option text.' },
+    { id: 'brokenMath', count: audit.brokenMath, fine: 'All the math is closed, so it renders.', one: 'question has math that may not render: a stray $ leaves the rest as raw LaTeX.', many: 'questions have math that may not render: a stray $ leaves the rest as raw LaTeX.' },
+    { id: 'duplicateOptions', count: audit.duplicateOptions, fine: 'No question has two identical options.', one: 'question has two identical options. Replace one with a real distractor.', many: 'questions have two identical options. Replace one with a real distractor.' },
+    { id: 'letterInExplanation', count: audit.letterInExplanation, fine: 'No explanation names an option by its letter.', one: 'explanation names an option by letter (“option B”). Name the option by its content.', many: 'explanations name an option by letter (“option B”). Name the option by its content.' },
+  ].filter((f) => f.count != null);
+  const toFix = findings.reduce((sum, f) => sum + f.count, 0);
 
   return (
     <Card as="section" elevated padding="md" className="flex flex-col gap-4" aria-labelledby="answer-positions-title">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1 min-w-0">
           <h3 id="answer-positions-title" className="text-h3 text-textMain flex items-center gap-2">
-            <ListChecks size={16} strokeWidth={1.75} aria-hidden="true" /> Answer positions
+            <ListChecks size={18} strokeWidth={1.75} aria-hidden="true" className="text-[var(--accent-text)]" /> How the questions are stored
           </h3>
-          <p className="text-xs text-muted2 max-w-prose">
-            Where the correct answer is stored across the live bank. Learners see the choices in a new order each sitting, and new questions are stored shuffled; this checks the balance and lists the questions to fix.
+          <p className="text-sm text-muted2 max-w-prose">
+            Faults that stop a question from being graded or shown properly. Open a listed one to fix it here.
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={() => { setFixNote(''); check(); }} loading={status === 'loading'} disabled={status === 'loading'}>
@@ -196,27 +206,15 @@ export default function AnswerPositions() {
       <QuestionEditModal question={editing} onChange={setEditing} onClose={closeEditor} onSave={saveEdit} saving={edit.saving} error={edit.error} />
 
       {audit && (
-        <div className="flex flex-col gap-4" aria-live="polite">
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Correct answer by position">
-            {LETTERS.map((l) => (
-              <li key={l} className="flex flex-col gap-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-textMain">{l}</span>
-                  <span className="text-muted2 tabular-nums">{p[l]} · {audit.shares[l]}%</span>
-                </div>
-                <ProgressIndicator value={audit.shares[l]} size="sm" tone={audit.shares[l] > 35 ? 'amber' : 'velocity'} ariaLabel={`Answer at ${l}: ${audit.shares[l]}% of questions`} />
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted2">
-            {audit.total} live questions{p.other > 0 ? `; ${p.other} with the answer past D` : ''}. An even bank sits near 25% each.
-            {audit.checkedAt ? ` Checked ${new Date(audit.checkedAt).toLocaleString()}.` : ''} A fix or an edit updates the lists below straight away; check again for a fresh count.
+        <div className="flex flex-col gap-5" aria-live="polite">
+          <p className="text-sm text-textMain tabular-nums">
+            {toFix ? `${n(toFix)} to fix` : 'Nothing to fix'} in {n(audit.total)} live questions{audit.checkedAt ? ` · checked ${new Date(audit.checkedAt).toLocaleString()}` : ''}
           </p>
-          <ul className="flex flex-col gap-3">
-            <Finding count={p.missing} ids={audit.samples.missing} onOpen={open}>
-              {p.missing === 1 ? 'answer isn’t' : 'answers aren’t'} one of the options, so {p.missing === 1 ? 'it' : 'they'} can’t be graded. Edit the answer to the exact option text.
-            </Finding>
-            {fixNote && <li className="text-xs text-muted2" role="status">{fixNote}</li>}
+          {fixNote && <p className="text-sm text-textMain" role="status">{fixNote}</p>}
+          <ul className="flex flex-col gap-4 empty:hidden">
+            {findings.filter((f) => f.count > 0).map((f) => (
+              <Finding key={f.id} count={f.count} ids={audit.samples[f.id]} onOpen={open}>{f.count === 1 ? f.one : f.many}</Finding>
+            ))}
             <KeyFixes
               key={audit.checkedAt}
               fixes={audit.keyFixes}
@@ -235,23 +233,33 @@ export default function AnswerPositions() {
                 });
               }}
             />
-            {audit.brokenMath != null && (
-              <Finding count={audit.brokenMath} ids={audit.samples.brokenMath} onOpen={open}>
-                {audit.brokenMath === 1 ? 'question has' : 'questions have'} math that may not render: a stray $ in the text, an option or the explanation leaves the rest as raw LaTeX.
-              </Finding>
-            )}
-            {audit.duplicateOptions != null && (
-              <Finding count={audit.duplicateOptions} ids={audit.samples.duplicateOptions} onOpen={open}>
-                {audit.duplicateOptions === 1 ? 'question has' : 'questions have'} two identical options. Replace one with a real distractor.
-              </Finding>
-            )}
-            <Finding count={audit.letterInExplanation} ids={audit.samples.letterInExplanation} onOpen={open}>
-              {audit.letterInExplanation === 1 ? 'explanation names' : 'explanations name'} an option by letter (“option B”). Reword to name the option by its content.
-            </Finding>
-            <Finding count={p.fixedOrder} ids={audit.samples.fixedOrder} onOpen={open}>
-              {p.fixedOrder === 1 ? 'question keeps' : 'questions keep'} the stored order because an option points at others (“Both A and B”, “either of the above”). Nothing to fix.
-            </Finding>
           </ul>
+          <ul className="flex flex-col gap-1.5 text-sm text-muted2 empty:hidden" aria-label="Checked and fine">
+            {findings.filter((f) => f.count === 0).map((f) => (
+              <li key={f.id} className="flex items-start gap-2">
+                <Check size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" style={{ color: 'var(--accent-success)' }} /> {f.fine}
+              </li>
+            ))}
+          </ul>
+
+          <section aria-label="Where the answers are stored" className="flex flex-col gap-3 border-t border-border pt-4">
+            <p className="text-eyebrow">Where the answers are stored</p>
+            <Grid as="ul" kind="kpi" aria-label="Correct answer by position">
+              {LETTERS.map((l) => (
+                <li key={l} className="flex flex-col gap-1">
+                  <div className="flex justify-between text-sm">
+                    <span className="font-semibold text-textMain">{l}</span>
+                    <span className="text-muted2 tabular-nums">{audit.shares[l]}% · {n(p[l])}</span>
+                  </div>
+                  <ProgressIndicator value={audit.shares[l]} size="sm" tone={audit.shares[l] > 35 ? 'amber' : 'velocity'} ariaLabel={`Answer at ${l}: ${audit.shares[l]}% of questions`} />
+                </li>
+              ))}
+            </Grid>
+            <p className="text-sm text-muted2 max-w-prose">
+              Learners see the choices in a new order each sitting, so an uneven split gives nothing away.
+              {p.fixedOrder > 0 && ` ${n(p.fixedOrder)} ${p.fixedOrder === 1 ? 'question keeps' : 'questions keep'} the stored order, because an option points at others (“Both A and B”).`}
+            </p>
+          </section>
         </div>
       )}
     </Card>

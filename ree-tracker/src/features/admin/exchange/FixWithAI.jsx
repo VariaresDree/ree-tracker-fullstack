@@ -249,8 +249,8 @@ export default function FixWithAI({ onSaved }) {
         <h3 id="fix-title" className="text-h3 text-textMain flex items-center gap-2">
           <Wrench size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-reeAmber-text)' }} /> Fix questions with another AI
         </h3>
-        <p className="text-xs text-muted2">
-          Have Claude, ChatGPT or Gemini check live questions, verify the answers and rewrite the explanations. You compare each one before it changes. An AI can be wrong too: for a second opinion, run the same set through another one.
+        <p className="text-sm text-muted2 max-w-prose">
+          The hourly check above works by itself. Use this for a second opinion on a topic, or to have Claude, ChatGPT or Gemini rewrite explanations. You compare each question before it changes.
         </p>
       </header>
 
