@@ -39,8 +39,9 @@ function SheetRow({ card, hidden, onReveal }) {
   const main = isConstant ? card.valueUnit : card.formulaLatex;
   // A formula's unit is its valueUnit; a constant's value already carries it.
   const unit = !isConstant ? card.valueUnit : null;
+  // The formula leads; its name is the question while formulas are hidden.
   const name = (
-    <span className="text-sm font-semibold text-textMain [overflow-wrap:anywhere]">
+    <span className={`text-fluid-sm font-medium pr-6 sm:pr-0 [overflow-wrap:anywhere] ${hidden ? 'text-textMain' : 'text-muted2'}`}>
       {card.name}
       {isConstant && <span className="ml-2 text-xs font-normal text-muted2">constant</span>}
     </span>
@@ -70,20 +71,20 @@ function SheetRow({ card, hidden, onReveal }) {
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen((o) => !o)}
-        className={`w-full py-3 text-left cursor-pointer rounded-[var(--radius-sm)] hover:bg-surface2/50 transition-colors ${grid}`}
+        className={`relative w-full py-3 text-left cursor-pointer rounded-[var(--radius-sm)] hover:bg-surface2/50 transition-colors ${grid}`}
       >
         {name}
         <span className="min-w-0 flex flex-col gap-0.5">
           {main ? (
-            <FitLines lines={formulaLines(withMathDelimiters(main))} className="text-fluid-base text-textMain [&_.katex-display]:!text-left [&_.katex-display>.katex]:!text-left" />
+            <FitLines lines={formulaLines(withMathDelimiters(main))} className="text-lg text-textMain [&_.katex-display]:!text-left [&_.katex-display>.katex]:!text-left" />
           ) : card.dimensionless ? (
             <span className="text-sm text-muted2">Dimensionless</span>
           ) : null}
           {unit && (
-            <span className="text-xs text-muted2">Unit: <CardMath value={unit} inline /></span>
+            <span className="text-sm text-muted2">Unit: <CardMath value={unit} inline /></span>
           )}
         </span>
-        <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" className={`hidden sm:block self-center shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" className={`absolute right-0 top-3.5 sm:static sm:self-center shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div id={detailsId} hidden={!open} className="pb-4 sm:pl-[calc(13rem+1rem)] flex flex-col gap-3 min-w-0">
         {open && (
@@ -118,7 +119,7 @@ function GroupRows({ group, eager, hidden, onReveal }) {
   if (!named(group)) return <Rows cards={group.subgroups[0]?.cards || group.cards} eager={eager} hidden={hidden} onReveal={onReveal} />;
   return group.subgroups.map((sg, i) => (
     <div key={sg.label} className="flex flex-col">
-      <p className="text-eyebrow pt-3">{sg.label} · {sg.cards.length}</p>
+      <p className="text-label font-semibold pt-3">{sg.label} · {sg.cards.length}</p>
       <Rows cards={sg.cards} eager={eager && i === 0} hidden={hidden} onReveal={onReveal} />
     </div>
   ));
@@ -173,7 +174,7 @@ export default function QuickSheet({ cards, scopeLabel, by = 'topic', topicOrder
 
       {jumps && (
         <nav aria-label="On this page" className="flex flex-col gap-1.5 min-w-0">
-          <p className="text-eyebrow">On this page</p>
+          <p className="text-label">On this page</p>
           <ul className="flex gap-1 overflow-x-auto overscroll-x-contain -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {groups.map((g) => (
               <li key={anchorOf(g)} className="shrink-0">

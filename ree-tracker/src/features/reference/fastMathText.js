@@ -34,8 +34,10 @@ export function katexHtml(tex, display = false) {
   return html;
 }
 
-// Markdown that plain splitting can't reproduce: send it to LatexRenderer.
-const NEEDS_MARKDOWN = /\$\$|\\\$|\\\(|\\\[|[*`|#\n[\]]|^\s*[-+>]\s|^\s*\d+\.\s/;
+// Markdown that plain splitting can't reproduce: send it to LatexRenderer. Marks
+// count only outside the math: |a| or P[A] in a formula is part of the formula.
+const BLOCK_OR_ESCAPED = /\$\$|\\\$|\n/;
+const NEEDS_MARKDOWN = /\\\(|\\\[|[*`|#[\]]|^\s*[-+>]\s|^\s*\d+\.\s/;
 
 /**
  * Text with $…$ math split into [{ math: boolean, value }] segments, or null
@@ -43,7 +45,7 @@ const NEEDS_MARKDOWN = /\$\$|\\\$|\\\(|\\\[|[*`|#\n[\]]|^\s*[-+>]\s|^\s*\d+\.\s/
  */
 export function mathSegments(content) {
   const s = pesoInMath(String(content));
-  if (NEEDS_MARKDOWN.test(s)) return null;
+  if (BLOCK_OR_ESCAPED.test(s) || NEEDS_MARKDOWN.test(s.replace(/\$[^$]+\$/g, 'x'))) return null;
   const out = [];
   let last = 0;
   for (const m of s.matchAll(/\$([^$]+)\$/g)) {

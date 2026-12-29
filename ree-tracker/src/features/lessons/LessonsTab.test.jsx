@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { axe } from 'vitest-axe';
 import * as axeMatchers from 'vitest-axe/matchers';
 import { expectNoSkippedLevels } from '../../test/headings';
+import { readingText } from '../../utils/readingText';
 
 const ALGEBRA = 't-alg';
 const rows = [
@@ -134,7 +135,7 @@ describe('Lessons', () => {
     LESSON.subtopics.push({
       name: 'Functions',
       inShort: 'Mappings from a domain to a range.',
-      body: ['A function gives each input one output.', { figure: 'parabola', caption: 'The graph of a quadratic' }, '| x | y |\n|---|---|\n| 1 | 1 |'],
+      body: ['A function gives each input one output.', 'As two results:\n\n$$|a| = 1,\\qquad b = 2$$\n\nand on.', { figure: 'parabola', caption: 'The graph of a quadratic' }, '| x | y |\n|---|---|\n| 1 | 1 |'],
       keyIdeas: ['The vertical line test.'],
       examples: [{ level: 'board', title: 'A composite', problem: 'Find $f(g(2))$.', steps: ['$g(2) = 5$', '$f(5) = 26$'], answer: '$26$' }],
       check: [{ q: 'Is $x^2$ one-to-one?', a: 'No: 2 and -2 give 4.' }],
@@ -143,6 +144,9 @@ describe('Lessons', () => {
       const { container } = at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
       const fns = await screen.findByRole('region', { name: /Functions/ });
       expect(within(fns).getByText('Figure 2.1')).toBeInTheDocument();
+      // A formula on its own line is one result a line, the words around it kept.
+      expect([...fns.querySelectorAll('[data-line] .katex-display annotation')].map((e) => e.textContent)).toEqual(['|a| = 1', 'b = 2']);
+      expect(within(fns).getByText('and on.')).toBeInTheDocument();
       expect(within(fns).getByText('Remember')).toBeInTheDocument();
       expect(within(fns).getByText('Board level')).toBeInTheDocument();
       expect(within(fns).queryByText('$g(2) = 5$')).toBeNull();
@@ -280,10 +284,10 @@ describe('Lessons', () => {
         fireEvent.click(screen.getByRole('button', { name: /^Next: Functions/ }));
         fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
         const end = await region(/The end of Algebra/);
-        expect(within(end).getByText('What is $x^0$?')).toBeInTheDocument();
+        expect(within(end).getByText(readingText('What is $x^0$?'))).toBeInTheDocument();
         fireEvent.click(within(end).getByRole('button', { name: 'Show answer to question 1' }));
         fireEvent.click(within(end).getByRole('button', { name: 'Got it' }));
-        expect(within(end).queryByText('What is $x^0$?')).toBeNull();
+        expect(within(end).queryByText(readingText('What is $x^0$?'))).toBeNull();
         expect(within(end).getByText(/Nothing here/)).toBeInTheDocument();
       } finally {
         delete LESSON.subtopics[0].check;

@@ -201,7 +201,9 @@ describe('Flashcard description', () => {
   it('describes the face on show, so its content reaches a screen reader', () => {
     render(<Flashcard card={CARD} />);
     const button = screen.getByRole('button');
-    expect(button).toHaveAccessibleDescription(/X_c = 1\/\(2\*pi\*f\*C\)/);
+    // By the id it points at: jsdom can't work out a description that holds MathML.
+    const face = document.getElementById(button.getAttribute('aria-describedby'));
+    expect(face.textContent).toContain('X_c = 1/(2*pi*f*C)');
     fireEvent.click(button);
     expect(screen.getByRole('button').getAttribute('aria-describedby')).toMatch(/-back$/);
   });

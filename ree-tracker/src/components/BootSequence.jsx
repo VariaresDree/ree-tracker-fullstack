@@ -77,7 +77,7 @@ export default function BootSequence({ label = 'Preparing your session' }) {
       {/* Reserved height so the tip appearing doesn't shift the mark upward. */}
       <div className="min-h-[3.5rem] max-w-sm flex items-start justify-center">
         {elapsedStage >= 1 && (
-          <p key={tipIndex} className="text-fluid-sm text-muted2 leading-relaxed animate-in fade-in">
+          <p key={tipIndex} className="text-xs text-muted2 leading-relaxed animate-in fade-in">
             {elapsedStage >= 2 && (
               <span className="block text-eyebrow mb-1" style={{ color: 'var(--color-reeAmber-text)' }}>
                 Taking longer than usual

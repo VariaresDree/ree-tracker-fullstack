@@ -133,12 +133,12 @@ function EndPage({ topic, rows, read, checks, toPage, onMark, onPractise }) {
   return (
     <section aria-labelledby="lesson-end" className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <h3 id="lesson-end" className="text-fluid-lg font-bold text-textMain">{unread.length === 0 ? `That’s all of ${topic}` : `The end of ${topic}`}</h3>
+        <h3 id="lesson-end" className="text-h1 text-textMain">{unread.length === 0 ? `That’s all of ${topic}` : `The end of ${topic}`}</h3>
         <ProgressIndicator size="sm" tone="success" value={read} max={rows.length} label={`${read} of ${rows.length} read`} />
       </div>
       {unread.length > 0 && (
         <div className="flex flex-col gap-1">
-          <p className="text-eyebrow">Not ticked yet</p>
+          <p className="text-h3 text-textMain">Not ticked yet</p>
           <ul className="flex flex-col">
             {unread.map((r) => (
               <li key={r.id}><Link {...toPage(r.id)} className="inline-flex items-center py-1.5 pointer-coarse:min-h-11 text-sm text-[var(--accent-text)] hover:underline underline-offset-2">{r.name}</Link></li>
@@ -147,7 +147,7 @@ function EndPage({ topic, rows, read, checks, toPage, onMark, onPractise }) {
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <p className="text-eyebrow">Look at these again</p>
+        <p className="text-h3 text-textMain">Look at these again</p>
         {checks.length === 0 ? (
           <p className="text-sm text-muted2">Nothing here. Questions you mark Missed it in Check yourself wait here until you get them.</p>
         ) : (
@@ -328,7 +328,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
   );
 
   const overview = content === undefined ? <Skeleton className="h-12" /> : content?.overview ? (
-    <Markdown text={content.overview} lead />
+    <Markdown text={content.overview} />
   ) : (
     <p className="text-sm text-muted2">The lesson for this topic is coming. Its subtopics, formula cards and drills are below.</p>
   );
@@ -397,12 +397,12 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
 
   const stepping = page === 'step' || page === 'end';
   const article = (
-    <article aria-labelledby="lesson-title" className="flex flex-col gap-6 min-w-0">
+    <article aria-labelledby="lesson-title" className="reading flex flex-col gap-6 min-w-0">
       {trail}
       <header ref={page === 'step' ? barRef : undefined} className="flex flex-col gap-3">
         <div ref={topRef} tabIndex={-1} className="flex flex-col gap-1 outline-hidden scroll-mt-[calc(var(--sticky-top,0.75rem)+0.75rem)]">
           {!stepping && <p className="text-eyebrow">{subject}</p>}
-          <h2 id="lesson-title" className={stepping ? 'text-sm font-medium text-muted2 [overflow-wrap:anywhere]' : 'text-h2 text-textMain [overflow-wrap:anywhere]'}>{topic}</h2>
+          <h2 id="lesson-title" className={stepping ? 'text-sm font-medium text-muted2 [overflow-wrap:anywhere]' : 'text-h1 text-textMain [overflow-wrap:anywhere]'}>{topic}</h2>
           {/* Focus lands here on a new page: say which one it is. */}
           {page === 'step' && <span className="sr-only">, {index + 1} of {shown.length}: {row.name}</span>}
           {page === 'end' && <span className="sr-only">, the last page</span>}
@@ -432,8 +432,8 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
 
       {page !== 'step' && content?.sources?.length > 0 && (
         <footer className="flex flex-col gap-2 border-t border-border pt-4">
-          <p className="text-eyebrow">Sources</p>
-          <ul className="flex flex-col gap-1 text-xs text-muted2">{content.sources.map((s) => <li key={s}>{s}</li>)}</ul>
+          <p className="text-label">Sources</p>
+          <ul className="flex flex-col gap-1 text-sm text-muted2">{content.sources.map((s) => <li key={s}>{s}</li>)}</ul>
         </footer>
       )}
 

@@ -14,6 +14,7 @@
   --accent-text: #111;
   background: #fff;
   color: #111;
+  width: 100%; /* else the widest formula sets it, past a phone's edge */
   max-width: 210mm;
   margin: 0 auto;
   padding: 12mm;
@@ -33,14 +34,15 @@
 }
 .pf-card h2 { font-size: 11pt; font-weight: 700; margin: 0 0 1mm; }
 .pf-card .pf-topic { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #555; margin: 0 0 2mm; }
+.pf-card .text-sm { font-size: 9pt; }
 .pf-card [data-card-answer] { font-size: 12pt; }
 .pf-card [data-card-where], .pf-card .text-fluid-sm { font-size: 9pt; }
-.pf-card .text-eyebrow { font-size: 7.5pt; color: #555; }
+.pf-card .text-label { font-size: 7.5pt; color: #555; }
 .pf-sheet .katex-error { color: #111 !important; }
 
 @media (max-width: 639px) {
   .pf-sheet { padding: 6mm; }
-  .pf-cards { column-count: 1; }
+  .pf-cards { column-count: auto; } /* not 1: balancing one long column took a phone seconds */
 }
 
 @media print {
