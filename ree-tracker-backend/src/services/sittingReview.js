@@ -31,6 +31,7 @@ const prisma = require('../config/db');
 const { battleOrderKey, battleQuestionOrder, normalizeSubject, optionKey, optionOrder, OPTION_ORDER_VERSION } = require('@ree/shared');
 const { battleTiming } = require('../utils/battleLogic');
 const battleLifecycle = require('./battleLifecycle');
+const { ensureSitting } = require('./battle/sittings');
 
 // How long a review waits for a due battle to finish before answering from
 // the clock.
@@ -147,10 +148,12 @@ const QUESTION_SELECT = { id: true, subject: true, subtopic: true, text: true, o
 
 /** The review for one of the learner's sittings. */
 async function buildSittingReview({ userId, sessionId, now = Date.now() }) {
-    const session = await prisma.examSession.findFirst({
+    const read = () => prisma.examSession.findFirst({
         where: { id: sessionId, userId },
         select: { id: true, mode: true, verdict: true, targetSubject: true, score: true, totalQuestions: true, timeTakenSecs: true, config: true, createdAt: true },
     });
+    // A battle's sitting is recorded just after its places: this one may still be on its way.
+    const session = await read() || (sessionId.endsWith(`:${userId}`) && await ensureSitting(sessionId) ? await read() : null);
     if (!session) throw new SittingReviewError(404, 'Sitting not found.');
     if (!REVIEWABLE_MODES.has(session.mode)) throw new SittingReviewError(422, 'This kind of session has no review.');
 

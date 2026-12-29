@@ -14,6 +14,7 @@ const telemetryService = require('../src/services/telemetryService');
 const examHistory = require('../src/services/examHistory');
 const prisma = require('../src/config/db');
 const lifecycle = require('../src/services/battleLifecycle');
+const { pace } = require('../src/services/battle/sittings');
 const { setupBattleSocket } = require('../src/sockets/battleSocket');
 const { DEADLINE_GRACE_MS } = require('../src/utils/battleLogic');
 const { installFakeBattleDb } = require('./helpers/fakeBattleDb');
@@ -79,6 +80,9 @@ beforeEach(() => {
     recordAttempts = vi.spyOn(telemetryService, 'recordAttempts')
         .mockImplementation(async ({ attempts }) => ({ graded: attempts.filter((a) => !a.blank).map((a) => ({ isCorrect: a.isCorrect })) }));
     vi.spyOn(examHistory, 'finalizeSession').mockResolvedValue({});
+    vi.spyOn(telemetryService, 'gradeAttempts')
+        .mockImplementation(async ({ attempts }) => ({ mapped: attempts.map((a) => ({ isCorrect: a.isCorrect })) }));
+    pace.quietMs = 0;
     const io = fakeIo();
     ns = io.ns;
     setupBattleSocket(io);
@@ -309,26 +313,22 @@ describe('submitting', () => {
         expect(got(a, 'battle-graded')).toHaveLength(2);
         expect(got(a, 'battle-graded')[1]).toMatchObject({ score: 2, total: 3 });
         expect(broadcast('participant-finished')).toHaveLength(1);
-        expect(recordAttempts).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(recordAttempts).toHaveBeenCalledTimes(1));
 
         await host.handlers['battle-submit']({ battleId: 'SOCK12', attempts: [] });
         expect(broadcast('battle-complete')).toHaveLength(1);
         expect(db.state.battles.get('SOCK12').status).toBe('COMPLETED');
     });
 
-    it('gives the submitter their score once their answers are saved, before the statistics are', async () => {
+    it('gives the submitter their score once their answers are saved, without the statistics', async () => {
         running('SOCK18', 30_000, { host: {}, a: {} });
         const a = connect('a');
         await a.handlers['join-battle']({ battleId: 'SOCK18' });
-        let release;
-        recordAttempts.mockImplementationOnce(({ attempts }) => new Promise((resolve) => { release = () => resolve({ graded: attempts.map((x) => ({ isCorrect: x.isCorrect })) }); }));
-        const submit = a.handlers['battle-submit']({ battleId: 'SOCK18', attempts: [{ questionId: 'q1', userAnswer: 'A' }] });
-        await vi.waitFor(() => expect(got(a, 'battle-graded')[0]).toMatchObject({ score: 1, total: 3 }));
+        recordAttempts.mockReturnValue(new Promise(() => {}));
+        await a.handlers['battle-submit']({ battleId: 'SOCK18', attempts: [{ questionId: 'q1', userAnswer: 'A' }] });
+        expect(got(a, 'battle-graded')).toMatchObject([{ score: 1, total: 3 }]);
         expect(db.state.participants.get('SOCK18:a').answers.q1.userAnswer).toBe('A');
-        await vi.waitFor(() => expect(release).toBeTypeOf('function'));
-        release();
-        await submit;
-        expect(got(a, 'battle-graded')).toHaveLength(1); // the same score isn't sent twice
+        expect(broadcast('participant-finished')).toHaveLength(1);
     });
 
     it('settles first, then answers, when the submit arrives after the deadline', async () => {

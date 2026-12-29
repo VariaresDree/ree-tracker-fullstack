@@ -12,7 +12,9 @@ import { expectNoSkippedLevels } from '../../test/headings';
 vi.mock('../../components/LatexRenderer', () => ({ default: ({ content }) => <span>{content}</span> }));
 vi.mock('../../components/NotificationOptIn', () => ({ default: () => null }));
 const fetchMockHistory = vi.fn(() => Promise.resolve([]));
-vi.mock('../../services/dbQueries', async (importOriginal) => ({ ...(await importOriginal()), fetchMockHistory: (...a) => fetchMockHistory(...a) }));
+const fetchTodayLoop = vi.fn(() => Promise.resolve(null));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'me' } }) }));
+vi.mock('../../services/dbQueries', async (importOriginal) => ({ ...(await importOriginal()), fetchMockHistory: (...a) => fetchMockHistory(...a), fetchTodayLoop: () => fetchTodayLoop() }));
 
 const listAssignedExams = vi.fn(() => Promise.resolve([]));
 vi.mock('../assigned-exams/assignedExamsApi', () => ({ listAssignedExams: (...a) => listAssignedExams(...a) }));
@@ -145,11 +147,12 @@ describe('what comes next', () => {
   });
 
   it('a battle leads with your place, and says a late one wasn’t rated', () => {
-    results({ ...engine(), config: { battleId: 'ABC123' } }, { isBattle: true, place: { at: 2, of: 13, late: false, rating: -4.6 } });
-    expect(screen.getByText('2nd of 13').closest('p')).toHaveTextContent('2nd of 13 · rating −5');
+    const show = (me) => results({ ...engine(), config: { battleId: 'ABC123' } }, { isBattle: true, battle: { participants: [], sittingSaved: true, results: [{ id: 'ana', placement: 1 }, { id: 'me', placement: 2, ...me }] } });
+    show({ elo: { delta: -4.6 } });
+    expect(screen.getByText('2nd of 2').closest('p')).toHaveTextContent('2nd of 2 · rating −5');
     cleanup();
-    results({ ...engine(), config: { battleId: 'ABC123' } }, { isBattle: true, place: { at: 1, of: 4, late: true, rating: 0 } });
-    expect(screen.getByText('1st of 4').closest('p')).toHaveTextContent('1st of 4 · joined late, not rated');
+    show({ late: true, elo: { delta: 0 } });
+    expect(screen.getByText('2nd of 2').closest('p')).toHaveTextContent('2nd of 2 · joined late, not rated');
   });
 
   it('the full board’s last section has its own way out', () => {
@@ -232,9 +235,9 @@ describe('SimulatorDiagnostics', () => {
     try {
       const resultsBy = Date.now() + 120_000;
       const onCheckResults = vi.fn();
-      renderIt({ pending: true, score: null, correctItems: null, resultsBy }, { isBattle: true, onCheckResults });
+      renderIt({ pending: true, score: null, correctItems: null, resultsBy }, { isBattle: true, onCheckResults, battle: { participants: [{ id: 'x', displayName: 'Ben' }] } });
       const time = new Date(resultsBy).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-      expect(screen.getByText(`Results by ${time} at the latest, even if someone has left.`)).toBeInTheDocument();
+      expect(screen.getByText(/^Places by/)).toHaveTextContent(`Places by ${time} at the latest, even if someone has left.`);
       expect(screen.queryByRole('button', { name: 'Check for results' })).not.toBeInTheDocument();
 
       await vi.advanceTimersByTimeAsync(121_000);
@@ -251,6 +254,53 @@ describe('SimulatorDiagnostics', () => {
     expect(screen.getByText(/Reconnecting to send your answers/)).toBeInTheDocument();
     expect(screen.queryByText('GRADING')).not.toBeInTheDocument();
     expect(screen.queryByText(/^%$/)).not.toBeInTheDocument();
+  });
+
+  // In 9 of the first 22 battles the first to finish waited 17 minutes or more on a blank screen.
+  it('a battle waiting on the others gives your score, who is still answering, and Today’s loop', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fetchTodayLoop.mockClear().mockResolvedValue({ items: [{ id: 'q' }] });
+      const participants = [
+        { id: 'a', displayName: 'Ana', finished: true }, { id: 'b', displayName: 'Ben', connected: true },
+        { id: 'c', displayName: 'Carla', connected: true }, { id: 'd', displayName: 'Dan', connected: false }, { id: 'e', displayName: 'Eve', finished: true },
+      ];
+      renderIt({ pending: true, score: 75, correctItems: 15, totalItems: 20 }, { isBattle: true, battle: { participants } });
+      expect(screen.getByText('15 / 20')).toBeInTheDocument();
+      expect(screen.getByText('2 of 5 finished')).toBeInTheDocument();
+      expect(screen.getByText('Ben and Carla still answering, Dan offline.')).toBeInTheDocument();
+      expect(screen.queryByText('new badges here')).not.toBeInTheDocument();
+      // Asked for a little later: the places come first.
+      expect(fetchTodayLoop).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(3100);
+      const button = await screen.findByRole('button', { name: 'Do Today’s loop while you wait' });
+      await vi.waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      expect(screen.getByText(/^practice with/)).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('with the loop done, it is ten questions; and not before your answers are sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fetchTodayLoop.mockResolvedValue({ items: [] });
+      renderIt({ pending: true, score: 75, correctItems: 15, totalItems: 20 }, { isBattle: true, submitPending: true });
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(await screen.findByRole('button', { name: 'Do ten questions while you wait' })).toBeDisabled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('with the places out: yours, and badges only once your statistics are saved', () => {
+    const results = [{ id: 'x', placement: 1 }, { id: 'me', placement: 2 }];
+    const over = { score: 75, generalAverage: 75, verdict: 'PASSED' };
+    renderIt(over, { isBattle: true, battle: { results, sittingSaved: false } });
+    expect(screen.getByText('2nd of 2')).toBeInTheDocument();
+    expect(screen.getByText(/statistics are being saved/)).toBeInTheDocument();
+    expect(screen.queryByText('new badges here')).not.toBeInTheDocument();
+    cleanup();
+    renderIt(over, { isBattle: true, battle: { results, sittingSaved: true } });
+    expect(screen.getByText('new badges here')).toBeInTheDocument();
+    expect(screen.queryByText(/statistics are being saved/)).not.toBeInTheDocument();
   });
 
   describe('what to work on', () => {

@@ -17,6 +17,7 @@ import ProfileCard from '../features/people/ProfileCard';
 import LobbyClock from '../features/battle-nights/LobbyClock';
 import NextNight from '../features/battle-nights/NextNight';
 import { battleLabel } from '../features/exams/battleModes';
+import { useBattleWait } from '../store/battleWait';
 
 const REMATCH_NEEDS_CONNECTION = 'Rematch needs a connection. Reconnect and try again.';
 
@@ -154,6 +155,8 @@ function BattleRoom({ battleId }) {
     const iFinished = !!me?.finished;
     const minsLeft = timing ? Math.ceil((timing.endsAt - now) / 60000) : null;
     const myResult = results?.find(r => r.id === currentUser?.uid);
+    // The places are on screen: no other screen needs to say they're ready.
+    useEffect(() => { if (results) useBattleWait.getState().endWait(battleId); }, [results, battleId]);
 
     // Rematch: the same settings in a new lobby. A battle has one; when
     // someone else started it, the room offers to join theirs instead. One

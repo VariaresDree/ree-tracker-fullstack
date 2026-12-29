@@ -16,8 +16,8 @@ import LatexRenderer from '../../components/LatexRenderer';
 import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import NewBadgeCard from '../achievements/NewBadgeCard';
-import { Badge, Button, Card, Grid, PageHeader, ProgressIndicator, StatusPill } from '../../components/ui';
-import { ChevronDown, ClipboardList, RotateCcw, Swords } from '../../components/ui/icons';
+import { Badge, Button, Card, Grid, PageHeader, ProgressIndicator } from '../../components/ui';
+import { ChevronDown, ClipboardList, Clock, RotateCcw, Swords } from '../../components/ui/icons';
 import ItemActions from '../../components/exam/ItemActions';
 import ResultsCard from '../../components/exam/ResultsCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -30,10 +30,9 @@ import { questionTarget } from '../notebook/targets';
 import SolutionPanel from '../quiz/SolutionPanel';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { useItemTools } from '../quiz/useItemTools';
-import { formatDuration, formatTimeOfDay } from '../../utils/time';
+import { formatDuration } from '../../utils/time';
 import { fetchMockHistory } from '../../services/dbQueries';
 import { changeWords, halvesLine, sittingChange } from '../exams/sittingDelta';
-import { placeLabel } from '../exams/battleModes';
 import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { classLine } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
@@ -41,6 +40,8 @@ import { scoreTone } from '../../utils/scoreTone';
 import { bySubtopic, byTopic } from './bySubtopic';
 import WhatToWorkOn, { PractiseWeakest } from './WhatToWorkOn';
 import { lazy } from '../../utils/lazyWithRetry';
+import { placeLabel } from '../exams/battleModes';
+import BattleWait, { WhileYouWait } from './BattleWait';
 
 const NextNight = lazy(() => import('../battle-nights/NextNight'));
 
@@ -120,7 +121,7 @@ function useIsPast(at) {
 //
 // The screen renders into BoardSimulator's <Page>, which owns the frame: the
 // results sit above their item review there (SimulatorActive), on one page.
-export default function SimulatorDiagnostics({ session, engine, isBattle = false, place = null, onExit, headingLevel = 1, submitPending = false, onCheckResults }) {
+export default function SimulatorDiagnostics({ session, engine, isBattle = false, battle = null, onExit, headingLevel = 1, submitPending = false, onCheckResults }) {
   const Heading = `h${headingLevel}`;
   const Section = `h${headingLevel + 1}`;
   const navigate = useNavigate();
@@ -138,6 +139,9 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   if (!diagnostics) return null;
 
   const pending = !!diagnostics.pending;
+  // Our own score is back before the others finish.
+  const scored = pending && diagnostics.correctItems != null;
+  const place = battle?.results?.find((r) => r.id === uid);
   const hasGwa = typeof diagnostics.generalAverage === 'number';
   const tone = VERDICT_TONE[diagnostics.verdict] || 'neutral';
   const title = headingLevel === 1 ? (isBattle ? 'Battle results' : (assigned?.title && labelText(setLabel(assigned.title))) || 'Mock board results') : 'Last section';
@@ -174,9 +178,9 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
     <>
       {headingLevel === 1 && <PageHeader title={title} />}
       <ResultsCard
-        score={pending ? null : oneSubjectSet ? `${diagnostics.score}%` : `${hasGwa ? diagnostics.generalAverage.toFixed(1) : diagnostics.score}%`}
-        tone={oneSubjectSet ? (passedSet ? 'success' : 'danger') : tone}
-        caption={oneSubjectSet ? `Score · pass mark ${GENERAL_AVERAGE}%` : `${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
+        score={pending ? (scored ? `${diagnostics.correctItems} / ${diagnostics.totalItems}` : null) : oneSubjectSet ? `${diagnostics.score}%` : `${hasGwa ? diagnostics.generalAverage.toFixed(1) : diagnostics.score}%`}
+        tone={pending ? undefined : oneSubjectSet ? (passedSet ? 'success' : 'danger') : tone}
+        caption={pending ? 'Your score' : oneSubjectSet ? `Score · pass mark ${GENERAL_AVERAGE}%` : `${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
         verdict={!pending && !oneSubjectSet ? diagnostics.verdict : null}
         notes={[
           oneSubjectSet && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
@@ -184,16 +188,19 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
           isPart && 'A part of the exam: it doesn’t set your place or count for your reviewer.',
           diagnostics.timedOut && 'Time ran out, so your answers were submitted.',
           !pending && halvesLine(session.questions),
-          isBattle && !pending && 'Your progress can take a minute to catch up after a battle.',
         ]}
         tiles={[
-          { label: 'Correct', value: pending ? '—' : `${diagnostics.correctItems} / ${diagnostics.totalItems}` },
-          { label: 'Raw score', value: pending || diagnostics.score == null ? '—' : `${diagnostics.score}%` },
+          ...(pending ? [] : [
+            { label: 'Correct', value: `${diagnostics.correctItems} / ${diagnostics.totalItems}` },
+            { label: 'Raw score', value: diagnostics.score == null ? '—' : `${diagnostics.score}%` },
+          ]),
           { label: 'Left blank', value: diagnostics.unansweredItems ?? '—' },
           { label: 'Time used', value: formatDuration(diagnostics.timeTakenSecs) },
         ]}
+        details={pending && <BattleWait participants={battle?.participants} uid={uid} resultsBy={resultsBy} due={resultsDue} submitPending={submitPending} onCheck={onCheckResults} />}
         actions={(
           <>
+            {pending && <WhileYouWait online={isOnline} disabled={submitPending} />}
             {diagnostics.sessionId && !pending && (
               <Button as={Link} to={`/exams/sittings/${encodeURIComponent(diagnostics.sessionId)}`}>
                 <ClipboardList size={16} strokeWidth={1.75} aria-hidden="true" /> Review every item
@@ -216,29 +223,23 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         )}
       >
         {headingLevel > 1 && <Heading className="text-eyebrow mb-2">{title}</Heading>}
-        {pending && (
-          <div className="flex flex-col gap-2" role="status">
-            <p className="text-display text-3xl text-textMain">Waiting for the other players</p>
-            <p className="text-sm text-muted2">Your answers are locked in. Scores, the answer key and the review open when everyone has finished or the time runs out.</p>
-            {resultsBy && !resultsDue && (
-              <p className="text-sm text-textMain">Results by {formatTimeOfDay(resultsBy)} at the latest, even if someone has left.</p>
-            )}
-            {resultsDue && onCheckResults && (
-              <Button size="sm" variant="secondary" className="self-start" onClick={onCheckResults}>Check for results</Button>
-            )}
-            {submitPending && <StatusPill tone="amber">Reconnecting to send your answers…</StatusPill>}
-          </div>
-        )}
+        {pending && !scored && <p className="text-display text-3xl text-textMain">Waiting for the other players</p>}
         {/* What a battle is for: it was only on the room's page, a tap away. */}
         {isBattle && !pending && place && (
           <p className="text-sm text-muted2 mb-1">
-            <span className="text-2xl font-semibold text-textMain">{placeLabel(place.at, place.of)}</span>
-            {place.late ? ' · joined late, not rated' : Number.isFinite(place.rating) && ` · rating ${place.rating < 0 ? '−' : '+'}${Math.abs(Math.round(place.rating))}`}
+            <span className="text-2xl font-semibold text-textMain">{placeLabel(place.placement, battle.results.length)}</span>
+            {place.late ? ' · joined late, not rated' : Number.isFinite(place.elo?.delta) && ` · rating ${place.elo.delta < 0 ? '−' : '+'}${Math.abs(Math.round(place.elo.delta))}`}
+          </p>
+        )}
+        {isBattle && !pending && battle && !battle.sittingSaved && (
+          <p className="text-xs text-muted2 flex items-center gap-2">
+            <Clock size={14} strokeWidth={1.75} aria-hidden="true" /> Your statistics are being saved. That can take a minute after a battle.
           </p>
         )}
       </ResultsCard>
 
-      {!pending && <NewBadgeCard />}
+      {/* Counted from the saved answers, which follow a battle's places. */}
+      {!pending && (!battle || battle.sittingSaved) && <NewBadgeCard />}
       {isBattle && !pending && engine?.config?.nightId && (
         <Suspense fallback={null}><NextNight nightId={engine.config.nightId} /></Suspense>
       )}

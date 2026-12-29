@@ -16,7 +16,7 @@ vi.mock('../services/dbQueries', () => ({ getAnalyticsProfile: vi.fn(), hideExam
 vi.mock('../features/board-simulator/SimulatorConfig', () => ({ default: () => <div>config-screen</div> }));
 vi.mock('../features/board-simulator/SimulatorActive', () => ({ default: () => <div>exam-review</div> }));
 vi.mock('../features/board-simulator/SimulatorDiagnostics', () => ({
-  default: ({ headingLevel = 1, place }) => { const H = `h${headingLevel}`; return <><H>section-diagnostics</H>{place && <p>{JSON.stringify(place)}</p>}</>; },
+  default: ({ headingLevel = 1 }) => { const H = `h${headingLevel}`; return <H>section-diagnostics</H>; },
 }));
 
 let engine;
@@ -78,13 +78,6 @@ describe('Board Simulator — a battle’s connection', () => {
     renderPage();
     expect(screen.getByRole('region', { name: 'Other players' })).toHaveTextContent('1 of 2 ahead');
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ana4', 'Ben2']);
-  });
-
-  it('hands the results the place this player finished in', async () => {
-    socket = { ...socket, connected: true, results: [{ id: 'ana', elo: { delta: 9 } }, { id: 'u1', elo: { delta: -9 } }] };
-    engine = baseEngine({ config: { battleId: 'ABC123' }, session: { isActive: true, isFinished: true, answers: {}, questions: [], diagnostics: { score: 60 }, loading: false } });
-    renderPage();
-    expect(await screen.findByText('{"at":2,"of":2,"late":false,"rating":-9}')).toBeInTheDocument();
   });
 
   it('an ordinary mock has no connection to lose', () => {
