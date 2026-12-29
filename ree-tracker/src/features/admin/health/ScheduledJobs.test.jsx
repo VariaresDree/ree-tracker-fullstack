@@ -70,6 +70,12 @@ describe('Scheduled jobs', () => {
     expect(screen.getByText('Off: switch it on in Question bank › Subtopics.')).toBeInTheDocument();
   });
 
+  it('says what an answer check did, also when the AI cut it short', () => {
+    const summary = { batches: 0, asked: 5, checked: 0, listed: 0, stopped: 'exhausted' };
+    render(<ScheduledJobs jobs={[{ job: 'answer-check', last: run({ ok: false, summary }), runs24h: 1, failed24h: 1, late: false }]} />);
+    expect(screen.getByText('5 answered: 0 agreed, 0 to settle. Stopped early: the AI was busy. It tries again next hour.')).toBeInTheDocument();
+  });
+
   it('shows nothing before the server sends any jobs (an older server)', () => {
     const { container } = render(<ScheduledJobs jobs={undefined} />);
     expect(container).toBeEmptyDOMElement();

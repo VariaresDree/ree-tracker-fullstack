@@ -42,7 +42,7 @@ export default function ScheduledJobs({ jobs }) {
                 <StatusPill tone={st.tone}>{st.text}</StatusPill>
                 {j.last && <span className="text-xs text-muted2 ml-auto">Last run {time(j.last.startedAt)}</span>}
               </div>
-              {j.last && <p className="text-sm text-muted2 [overflow-wrap:anywhere]">{j.last.ok ? runLine(j.job, j.last.summary) : (j.last.error || 'It failed without a message.')}</p>}
+              {j.last && <p className="text-sm text-muted2 [overflow-wrap:anywhere]">{j.last.error || runLine(j.job, j.last.summary) || 'It failed without a message.'}</p>}
               {j.late && <p className="text-xs text-muted2">It runs every hour; nothing for over two. Check Supabase › Integrations › Cron.</p>}
               {!j.last && <p className="text-xs text-muted2">Runs every hour once the Supabase jobs are set up (docs/ops/scheduled-jobs.sql).</p>}
               <p className="text-xs text-muted2">{n(j.runs24h)} {j.runs24h === 1 ? 'run' : 'runs'} in the last day{j.failed24h ? `, ${n(j.failed24h)} failed` : ''}</p>

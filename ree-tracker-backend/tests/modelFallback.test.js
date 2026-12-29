@@ -33,6 +33,18 @@ describe('AI model chains', () => {
         expect(parseEntry('groq')).toBeNull();
     });
 
+    it('never asks Groq for more than its free tier takes, and lets Gemini write a long answer', async () => {
+        for (const task of ['verify', 'check']) {
+            const asked = {};
+            const callModelImpl = async ({ provider, maxTokens }) => { asked[provider] = maxTokens; throw new Error('503 unavailable'); };
+            await runTask({ task, contents: 'x' }, { env: ALL_KEYS, callModelImpl }).catch(() => {});
+            expect(asked).toMatchObject({ gemini: 24_000, groq: 8_000 });
+            health.reset();
+        }
+        // The hourly check leaves learners' first model for last.
+        expect(chainFor('check', {}).at(-1).provider).toBe('groq');
+    });
+
     it('learner-facing tasks start on a fast open model, not the biggest Gemini', () => {
         for (const id of ['report', 'explain', 'practice']) {
             expect(TASKS[id].tier).toBe('fast');

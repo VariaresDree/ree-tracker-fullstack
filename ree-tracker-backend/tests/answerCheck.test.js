@@ -47,6 +47,22 @@ describe('reading its reply', () => {
         expect([...got].map(([n, a]) => [n, a.choice])).toEqual([[1, 1], [2, -1], [3, null]]);
     });
 
+    it('reads a bare list, another wrapper, and a full list without numbers', () => {
+        const picks = (value, count = 2) => [...readItems(value, count)].map(([n, a]) => [n, a.choice]);
+        expect(picks([{ n: 1, choice: 'A' }, { n: 2, choice: 'C' }])).toEqual([[1, 0], [2, 2]]);
+        expect(picks({ answers: [{ n: 2, choice: 'C' }] })).toEqual([[2, 2]]);
+        expect(picks([{ choice: 'A' }, { choice: 'C' }])).toEqual([[1, 0], [2, 2]]);
+        // Fewer than asked, and unnumbered: no telling which is which.
+        expect(picks([{ choice: 'A' }])).toEqual([]);
+        expect(picks(null)).toEqual([]);
+    });
+
+    it('doesn’t take “empty” or “none” for a doubt', () => {
+        const words = ['empty', 'None.', 'n/a', '-', 'No issue', 'Two choices are right.'];
+        const got = readItems({ items: words.map((issue, i) => ({ n: i + 1, choice: 'B', issue })) }, words.length);
+        expect([...got.values()].map((a) => a.issue)).toEqual(['', '', '', '', '', 'Two choices are right.']);
+    });
+
     it('keeps an explanation that ends on its choice, and drops one whose math is broken', () => {
         expect(usable('**Key idea:** $V = IR$.', '3 A')).toBe('**Key idea:** $V = IR$.\n\n**Answer:** 3 A');
         expect(usable('**Key idea:** $V = IR.', '3 A')).toBeNull();
@@ -94,10 +110,45 @@ describe('a run', () => {
         expect(await runAnswerCheck()).toEqual({ skipped: 'off' });
     });
 
-    it('stops at the first AI failure and says why', async () => {
-        prisma.$queryRaw = vi.fn().mockResolvedValueOnce([{ type: 'conceptual' }]).mockResolvedValueOnce([Q(1)]);
-        const run = vi.fn(async () => { throw new AiUnavailableError('busy', [], 'exhausted'); });
-        expect(await runAnswerCheck({ force: true, run })).toMatchObject({ batches: 0, checked: 0, stopped: 'exhausted' });
+    const waiting = () => { prisma.$queryRaw = vi.fn(async (strings) => (strings.join('').includes('AS "risky"') ? [{ type: 'conceptual' }] : [Q(1)])); };
+    const busy = () => { throw new AiUnavailableError('busy', [], 'exhausted'); };
+
+    it('waits and goes on when the AI is busy, and gives up after three times in a row', async () => {
+        waiting();
+        const pause = vi.fn(async () => {});
+        const good = async () => ({ text: JSON.stringify({ items: [{ n: 1, choice: 'B' }] }) });
+        const answers = [busy, good, busy, busy, busy];
+        const run = vi.fn(async (...a) => answers.shift()(...a));
+        expect(await runAnswerCheck({ force: true, run, pause })).toMatchObject({ batches: 1, checked: 1, stopped: 'exhausted' });
+        expect(run).toHaveBeenCalledTimes(5);
+        expect(pause).toHaveBeenCalledTimes(4);
+        expect(run.mock.calls[0][0].task).toBe('check');
+    });
+
+    it('starts nothing new once its time is up, so the server isn’t asleep before it ends', async () => {
+        waiting();
+        let clock = 0;
+        const run = vi.fn(async () => { clock += 5 * 60_000; return { text: JSON.stringify({ items: [{ n: 1, choice: 'B' }] }) }; });
+        const out = await runAnswerCheck({ force: true, run, pause: async () => {}, now: () => clock });
+        expect(out.batches).toBe(2);
+        expect(out).not.toHaveProperty('stopped');
+    });
+
+    it('says so when its time runs out with the AI still busy', async () => {
+        waiting();
+        let clock = 0;
+        const run = vi.fn(async () => { clock += 9 * 60_000; return busy(); });
+        expect(await runAnswerCheck({ force: true, run, pause: async () => {}, now: () => clock })).toMatchObject({ batches: 0, stopped: 'exhausted' });
+    });
+
+    it('pressed by hand, one batch with the quicker task, and no waiting', async () => {
+        waiting();
+        const pause = vi.fn();
+        const run = vi.fn(async () => busy());
+        expect(await runAnswerCheck({ force: true, batches: 1, task: 'verify', run, pause })).toMatchObject({ batches: 0, stopped: 'exhausted' });
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(run.mock.calls[0][0].task).toBe('verify');
+        expect(pause).not.toHaveBeenCalled();
     });
 
     it('says when nothing is left', async () => {

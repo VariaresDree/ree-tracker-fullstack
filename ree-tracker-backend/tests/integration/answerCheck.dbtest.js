@@ -52,7 +52,7 @@ describe('the answer check', () => {
     });
 
     it('marks what it agrees with, lists what it twice disagrees with, and a scan leaves that alone', async () => {
-        expect(await runAnswerCheck({ force: true, run: ai({ 1: 'B', 2: 'C', 3: 'A' }, { 2: 'C', 3: 'B' }) })).toMatchObject({ checked: 2, listed: 1, done: true });
+        expect(await runAnswerCheck({ force: true, pause: async () => {}, run: ai({ 1: 'B', 2: 'C', 3: 'A' }, { 2: 'C', 3: 'B' }) })).toMatchObject({ checked: 2, listed: 1, done: true });
         expect(await checkedAt(1)).not.toBeNull();
         expect(await checkedAt(3)).not.toBeNull();
         expect(await checkedAt(2)).toBeNull();

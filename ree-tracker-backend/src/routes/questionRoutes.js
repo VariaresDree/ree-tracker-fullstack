@@ -425,7 +425,7 @@ router.get('/answer-check', authMiddleware, requireAdmin, async (req, res) => {
 });
 
 router.post('/answer-check/run', authMiddleware, requireAdmin, async (req, res) => {
-    const out = await answerCheck.runAnswerCheck({ batches: 1, force: true });
+    const out = await answerCheck.runAnswerCheck({ batches: 1, force: true, task: 'verify' });
     if (out.skipped) return res.status(409).json({ error: 'The hourly check is running now. Try again in a few minutes.' });
     if (out.stopped && !out.checked) return res.status(503).json({ error: 'The AI is busy or out of its free quota. It goes on by itself later.' });
     return res.status(200).json(out);
