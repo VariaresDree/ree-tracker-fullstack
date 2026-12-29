@@ -20,7 +20,7 @@ export function byTopic(questions) {
   return topics.map((t) => ({ ...t, subtopics: bySubtopic(questions.filter((q) => topicOf(q) === t.name)) }));
 }
 
-function grouped(questions, nameOf) {
+export function grouped(questions, nameOf) {
   const groups = new Map();
   for (const q of questions || []) {
     const name = nameOf(q);
