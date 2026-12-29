@@ -7,6 +7,7 @@
 // this lesson teaches the system behind them. Electrical units, materials and
 // wire sizes are in Quantities (EE).
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/quantities-units-constants-esas';
 
 const r = String.raw;
 
@@ -275,6 +276,7 @@ export default {
           ],
           legend: false,
           marks: [{ x: -40, label: '−40' }],
+          move: moves.scales,
         },
         r`A temperature **difference** has no offset: a rise of 10 °C is 10 K and 18 °F. Heat is energy: 1 cal = 4.184 J, 1 BTU = 1055 J, 1 kWh = 3.6 MJ = 3412 BTU, and a ton of refrigeration is 12 000 BTU/h = 3.517 kW.`,
       ],

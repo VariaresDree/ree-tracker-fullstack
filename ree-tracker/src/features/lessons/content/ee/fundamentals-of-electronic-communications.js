@@ -9,6 +9,7 @@
 // coefficient in Transients; Snell's law, critical angle and Kepler's law in
 // ESAS Physics; Hamming codes in ESAS Microprocessors.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/fundamentals-of-electronic-communications';
 
 const r = String.raw;
 
@@ -170,6 +171,7 @@ export default {
             { f: (t) => -(1 + 0.8 * Math.cos(2 * Math.PI * t)), label: 'envelope', dashed: true, colour: colourOf(1) },
           ],
           legend: false,
+          move: moves.amWave,
         },
         r`The spectrum is the carrier plus an upper and a lower **sideband**, each $\frac{m}{2}$ of the carrier's amplitude, so the bandwidth is twice the highest audio frequency. The carrier power does not change; the sidebands add $\frac{m^2}{2}$ of it, so $P_t = P_c\left(1 + \frac{m^2}{2}\right)$ and the antenna current rises as the square root.`,
       ],

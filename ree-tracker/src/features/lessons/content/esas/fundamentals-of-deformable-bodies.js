@@ -7,6 +7,7 @@
 // subtopic in the syllabus's order. Engineering Mechanics supplies the
 // reactions, centroids and moments of inertia used here.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/fundamentals-of-deformable-bodies';
 
 const r = String.raw;
 const rad = (d) => (d * Math.PI) / 180;
@@ -495,6 +496,7 @@ export default {
             { points: [[80, 30], [-20, -30]], label: 'element', dashed: true, colour: colourOf(1) },
           ],
           legend: false,
+          move: moves.mohr,
         },
         r`A shaft under bending M and torque T together has $\tau_{max} = \frac{16}{\pi d^3}\sqrt{M^2 + T^2}$ and $\sigma_{max} = \frac{16}{\pi d^3}\left(M + \sqrt{M^2 + T^2}\right)$.`,
       ],

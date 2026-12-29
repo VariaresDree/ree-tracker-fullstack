@@ -89,14 +89,14 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 18 | **The two-key pairs** in Admin › Questions to check, then the reworded repeats | A wrong key teaches the wrong thing | S |
 | 19 | **Places sooner after a battle, and a wait worth having.** Built 2026-12-29 ([design](superpowers/specs/2026-12-29-battle-while-you-wait-design.md)): the places no longer wait for the statistics, the wait offers Today's loop, and a bar says when the places are ready. On 10 January, read how many answered anything between finishing a battle and its places (0 of 96 plays before) | The first to finish waited 17 minutes or more in 9 of 22 battles, with nothing to do | Done |
 
-**Later:** moving drawings for Electric Circuits 2, Machinery 1 and Power System Analysis, once usage shows the first two topics' are used;
+**Later:** a second moving drawing for each EE topic, only if learners say they use the ones there (every lesson has one since 2026-12-29);
 the 2028 board dates in `features/account/boardDates.js`, about October 2027 (without them the buttons disappear after 3 September 2027);
 Classes, when a second review group joins.
 
 **Not worth building on now:** notes (none written), more rewards, more content. They are well ahead of the use.
 
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
-measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete; the moving drawings have their pilot (under Later).
+measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete, and every lesson has a moving drawing.
  Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
 built: [its front page](superpowers/specs/2026-12-24-admin-front-page-design.md) (#471), then the learners' table and System at a
 glance. The owner wants the Question bank overview on top, before the search. Phase 3,

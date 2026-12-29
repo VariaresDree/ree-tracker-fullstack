@@ -7,6 +7,7 @@
 // in the syllabus's order. Shapes drawings (`figure: …`) come from Units and
 // tools › Shapes (features/conversion/shapes/ShapeFigure.jsx).
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/solid-geometry';
 
 const r = String.raw;
 
@@ -255,6 +256,7 @@ For a fixed volume the can with the least metal has its height equal to its diam
           series: [{ f: canArea, colour: colourOf(0) }],
           marks: [{ x: Math.cbrt(CAN / (2 * Math.PI)), label: 'h = 2r' }],
           legend: false,
+          move: moves.can,
         },
       ],
       keyIdeas: [

@@ -8,6 +8,7 @@
 // implementing rules (DO 198-18) were revised in 2025 (DO 252-25), so exact
 // fine amounts and staffing numbers are left to the current rules.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/basic-occupational-safety-health';
 
 const r = String.raw;
 
@@ -432,6 +433,7 @@ export default {
           yLabel: 'hours allowed',
           series: [{ f: permittedHours, label: 'hours', area: true }],
           marks: [{ x: 90, label: '90 dBA' }],
+          move: moves.noise,
         },
         r`Exposures at several levels add up as a **dose**, $D = \sum\frac{C_i}{T_i}$ (over 1 is too much). Airborne chemicals are judged by their 8-hour **time-weighted average** against the threshold limit value, $TWA = \frac{\sum C_it_i}{8}$. Heat stress is judged by the **wet-bulb globe temperature**, outdoors $0.7T_{nwb} + 0.2T_g + 0.1T_{db}$, which sets work–rest cycles.`,
       ],

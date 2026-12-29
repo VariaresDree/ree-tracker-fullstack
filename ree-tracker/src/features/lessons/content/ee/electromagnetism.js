@@ -5,6 +5,8 @@
 // text, problems and figures are this app's own): written for the Philippine REE
 // board, subtopic by subtopic in the syllabus's order. Coupled-circuit analysis is
 // in Electric Circuits 2; machines build on the magnetic circuits here.
+import * as moves from '../../moves/electromagnetism';
+
 const r = String.raw;
 const deg = Math.PI / 180;
 const K = 8.988e9;
@@ -35,6 +37,7 @@ export default {
           yLabel: 'F (N)',
           series: [{ f: (d) => (K * 6e-12) / d ** 2, label: 'F' }],
           marks: [{ at: [0.3, (K * 6e-12) / 0.09], label: '0.599 N at 0.3 m' }],
+          move: moves.twoCharges,
         },
         r`Forces from several charges add as vectors (superposition): find each one's size and direction, then add them tip to tail.`,
         {

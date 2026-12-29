@@ -6,6 +6,8 @@
 // app's own): written for the Philippine REE board, subtopic by subtopic in the
 // syllabus's order. Magnetic-circuit basics are in Electromagnetism; alternators
 // and induction motors in Machinery 2.
+import * as moves from '../../moves/electrical-machinery-1';
+
 const r = String.raw;
 const deg = Math.PI / 180;
 
@@ -249,6 +251,7 @@ export default {
           yLabel: 'η (%)',
           series: [{ f: (x) => (100 * x * 40000) / (x * 40000 + 180 + x * x * 651), label: 'η' }],
           marks: [{ x: Math.sqrt(180 / 651), label: 'losses equal' }],
+          move: moves.transformerEfficiency,
         },
         r`A distribution transformer is energized all day but loaded only part of it, so it is judged by **all-day efficiency**: the day's energy out over the day's energy in, with the core loss counted for all 24 hours.`,
       ],
@@ -724,6 +727,7 @@ export default {
             { f: (t) => 1 / Math.sqrt(t), label: 'series', dashed: true },
           ],
           legend: false,
+          move: moves.dcMotors,
         },
         r`| Motor | Speed | Starting torque | Uses |
 |---|---|---|---|

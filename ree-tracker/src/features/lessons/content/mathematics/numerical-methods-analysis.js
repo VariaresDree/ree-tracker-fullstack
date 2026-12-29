@@ -6,6 +6,7 @@
 // app's own): written for the Philippine REE board, subtopic by subtopic in the
 // syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/numerical-methods-analysis';
 
 const r = String.raw;
 
@@ -625,6 +626,7 @@ Halving $h$ halves a forward error but quarters a central one. Too small an $h$ 
           ],
           marks: [{ x: 0.25 }, { x: 0.5 }, { x: 0.75 }],
           legend: false,
+          move: moves.strips,
         },
         r`| Rule | Formula | Strips | Error |
 |---|---|---|---|

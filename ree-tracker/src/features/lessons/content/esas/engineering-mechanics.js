@@ -7,6 +7,7 @@
 // subtopic in the syllabus's order. Physics for Engineers covers the basic
 // laws; this lesson applies them to structures and machines.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/engineering-mechanics';
 
 const r = String.raw;
 const G = 9.81;
@@ -506,6 +507,7 @@ export default {
           yLabel: 'y (m)',
           series: [{ f: cliff, label: 'y', area: true }],
           marks: [{ x: 53.6, label: '53.6 m' }],
+          move: moves.thrown,
         },
       ],
       keyIdeas: [

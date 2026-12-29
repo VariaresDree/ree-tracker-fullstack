@@ -6,6 +6,7 @@
 // the syllabus's order. Engineering Economics covers present worth, IRR,
 // payback and break-even quantity.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/technopreneurship-project-management';
 
 const r = String.raw;
 
@@ -407,6 +408,7 @@ The financials start with the **break-even point**, where revenue covers fixed a
             { f: (q) => PLAN.fc + PLAN.v * q, label: 'total cost', dashed: true, colour: colourOf(1) },
           ],
           marks: [{ x: breakEvenUnits(), label: 'break-even' }],
+          move: moves.breakEven,
         },
         r`| Measure | Formula | Tells you |
 |---|---|---|

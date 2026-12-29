@@ -9,6 +9,7 @@
 // Machinery 2; transformers in Machinery 1; lighting design in System &
 // Illumination.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/electrical-apparatus-devices';
 
 const r = String.raw;
 
@@ -508,6 +509,7 @@ export default {
           xLabel: 'x (cm)',
           yLabel: 'g (kV/cm)',
           series: [{ f: (x) => 11 / (x * Math.log(1.6 / 0.6)), label: 'g', area: true }],
+          move: moves.cableStress,
         },
         r`For a given outer radius the maximum stress is least when $\ln\frac{R}{r} = 1$, so $r = \frac{R}{e}$; graded insulation (better material near the conductor) evens the stress further.`,
       ],

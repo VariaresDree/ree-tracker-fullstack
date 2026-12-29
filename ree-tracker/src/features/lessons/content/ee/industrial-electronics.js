@@ -10,6 +10,7 @@
 // RTDs, thermocouples, strain gauges and PLC timing in Instrumentation &
 // Control.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/industrial-electronics';
 
 const r = String.raw;
 
@@ -246,6 +247,7 @@ export default {
           ],
           legend: false,
           marks: [{ x: 90, label: '90°' }],
+          move: moves.firingAngle,
         },
         r`A converter's output ripples at the **pulse number** times the supply frequency: 6f for a three-phase full converter. Higher pulse numbers (12-pulse, as in HVDC) mean smaller ripple and fewer harmonics. Source inductance delays the handover between SCRs (**overlap**, μ), costing $\frac{3\omega L_sI_d}{\pi}$ of output in a three-phase bridge; input power factor is about $0.955\cos\alpha$.`,
       ],

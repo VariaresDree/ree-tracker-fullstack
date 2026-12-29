@@ -7,6 +7,7 @@
 // the Philippine REE board, subtopic by subtopic in the syllabus's order.
 // Chemistry for Engineers covers ppm conversions, BOD and hardness.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/environmental-science-engineering';
 
 const r = String.raw;
 
@@ -277,6 +278,7 @@ export default {
           ],
           legend: false,
           marks: [{ x: criticalTime(), label: 'lowest' }],
+          move: moves.oxygenSag,
         },
         r`Treatment removes the load before discharge: **primary** treatment settles out solids, **secondary** treatment lets bacteria consume the organic matter, and **tertiary** treatment removes nutrients and disinfects. Nitrogen and phosphorus left in the water feed algal blooms, **eutrophication**, which in turn strip the oxygen.`,
       ],

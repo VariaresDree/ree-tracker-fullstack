@@ -7,6 +7,7 @@
 // in the syllabus's order. Probability & Statistics teaches counting, the basic
 // rules and descriptive measures; this lesson builds on them.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/engineering-data-analytics';
 
 const r = String.raw;
 
@@ -451,6 +452,7 @@ The normal curve has skewness 0 and kurtosis 3. Tolerances stack by **variances*
             { f: (x) => normalPdf(x, 200, 5), colour: colourOf(0) },
           ],
           legend: false,
+          move: moves.samplingMeans,
         },
         r`| Statistic | Centre | Spread | Distribution |
 |---|---|---|---|

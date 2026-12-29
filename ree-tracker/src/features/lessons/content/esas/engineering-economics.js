@@ -6,6 +6,7 @@
 // figures are this app's own): written for the Philippine REE board,
 // subtopic by subtopic in the syllabus's order. Money is in pesos.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/engineering-economics';
 
 const r = String.raw;
 
@@ -635,6 +636,7 @@ export default {
           yLabel: 'NPW (₱ thousands)',
           series: [{ f: (p) => -100 + 30 * PA(p / 100, 5), label: 'NPW', area: true }],
           marks: [{ x: 15.24, label: 'IRR' }],
+          move: moves.investment,
         },
         r`**Payback** ignores interest and asks how long the cash takes to come back, $\frac{C_0}{\text{net yearly cash}}$; **discounted payback** counts interest and is always longer. Simple **rate of return** is net yearly profit over capital. Between alternatives, compare the extra investment's return, not each IRR alone.`,
       ],

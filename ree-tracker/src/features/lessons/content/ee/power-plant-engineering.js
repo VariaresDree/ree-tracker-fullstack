@@ -7,6 +7,8 @@
 // order. Thermodynamic cycles in detail are in ESAS › Basic Thermodynamics;
 // generators and turbines' electrical side in Machinery 2; load factors in
 // Distribution.
+import * as moves from '../../moves/power-plant-engineering';
+
 const r = String.raw;
 
 // A PV module's current against voltage: 10.5 A short circuit, 49.5 V open.
@@ -609,6 +611,7 @@ export default {
             { f: (h) => 3000 + 8 * h, label: 'peaker', dashed: true },
           ],
           marks: [{ x: 1200, label: '1200 h' }],
+          move: moves.baseOrPeaker,
         },
         r`| Tariff | Charges |
 |---|---|

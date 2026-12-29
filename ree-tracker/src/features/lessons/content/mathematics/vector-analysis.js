@@ -5,6 +5,7 @@
 // problems and figures are this app's own): written for the Philippine REE
 // board, subtopic by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/vector-analysis';
 
 const r = String.raw;
 
@@ -105,6 +106,7 @@ It is a number, commutative and distributive; for the unit vectors, $\hat i\cdot
             { mag: 4, angle: -90, from: 'A', colour: 1, dashed: true },
           ],
           arcs: [{ from: 0, to: polarOf(3, 4).angle, label: 'θ' }],
+          move: moves.dotProduct,
         },
         r`| Quantity | Formula |
 |---|---|

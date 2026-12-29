@@ -8,6 +8,7 @@
 // conversions are in ESAS Quantities; ε₀, μ₀, R = ρL/A and circular mils in
 // Circuits 1; e and the Coulomb constant in Electromagnetism.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/quantities-units-constants-ee';
 
 const r = String.raw;
 
@@ -214,6 +215,7 @@ export default {
           yLabel: 'R (Ω)',
           series: [{ f: (t) => Math.max(0, (0.5 * (234.5 + t)) / 254.5), label: 'R', area: true }],
           marks: [{ x: -234.5, label: '−234.5' }, { x: 70.9, label: '70.9' }],
+          move: moves.windingHeat,
         },
         r`The **temperature coefficient** α is the fractional change per degree; it depends on the reference temperature, $\alpha_t = \frac{1}{T_0 + t}$: 0.00427 at 0 °C and 0.00393 at 20 °C for copper. Some materials (carbon, semiconductors, thermistors) have negative coefficients; alloys such as manganin and constantan nearly zero, for precision resistors.`,
       ],

@@ -2,10 +2,9 @@
 // sliders change, what to read off, and its questions (figures/MovingFigure.jsx says
 // how). The lesson file places them; movingFigures.test.js checks every setting.
 import { colourOf } from '../figures/figureMath';
-import { choose, handsAt, num } from '../figures/moving';
+import { choose, handsAt, num, peso } from '../figures/moving';
 
 const pct = (v) => `${num(v, 1)}%`;
-const peso = (v) => `₱${Math.round(v).toLocaleString('en-US')}`;
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const line = (n) => Array.from({ length: n }, (_, i) => i);
 const sup = (n) => String(n).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);

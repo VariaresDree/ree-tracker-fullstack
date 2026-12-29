@@ -8,6 +8,7 @@
 // board, subtopic by subtopic in the syllabus's order. The processor examples
 // use the 8085 and 8086.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/microprocessor-systems-and-logic-circuits';
 
 const r = String.raw;
 
@@ -796,6 +797,7 @@ export default {
             { f: () => 0.25 * 12, label: 'average', dashed: true, colour: colourOf(1) },
           ],
           legend: false,
+          move: moves.pulses,
         },
       ],
       keyIdeas: [

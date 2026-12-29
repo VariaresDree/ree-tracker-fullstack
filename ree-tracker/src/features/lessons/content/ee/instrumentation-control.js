@@ -8,6 +8,7 @@
 // Circuits 2, metering multipliers in Apparatus & Devices, control theory
 // (transfer functions, stability) in Feedback Control Systems.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/instrumentation-control';
 
 const r = String.raw;
 
@@ -541,6 +542,7 @@ export default {
             { f: alias, label: 'alias', dashed: true, colour: colourOf(1) },
           ],
           legend: false,
+          move: moves.sampling,
         },
         r`So an **anti-aliasing filter** goes before the converter. An N-bit **ADC** divides its range into $2^N$ steps; its resolution is $\frac{\text{range}}{2^N}$ and its ideal signal-to-noise ratio $6.02N + 1.76$ dB. Field signals often travel as a **4–20 mA** current loop, which ignores lead resistance and shows a broken wire as 0 mA.`,
       ],

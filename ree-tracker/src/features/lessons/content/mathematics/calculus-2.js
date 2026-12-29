@@ -5,6 +5,7 @@
 // text, problems and figures are this app's own): written for the Philippine
 // REE board, subtopic by subtopic in the syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/calculus-2';
 
 const r = String.raw;
 
@@ -115,6 +116,7 @@ export default {
           series: [{ f: (x) => x * x, area: true, colour: colourOf(0) }],
           marks: [{ y: 3 }],
           legend: false,
+          move: moves.underSquare,
         },
         r`Shortcuts:
 

@@ -5,6 +5,7 @@
 // app's own): written for the Philippine REE board, subtopic by subtopic in the
 // syllabus's order.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/math-in-the-modern-world';
 
 const r = String.raw;
 
@@ -506,6 +507,7 @@ A **tessellation** covers the plane with no gaps or overlaps. Around each vertex
           ],
           marks: [{ at: [2, 6] }],
           legend: false,
+          move: moves.planning,
         },
         r`**Steps**: name the variables; write the objective and every constraint, including $x, y \ge 0$; find each corner by solving two boundary lines together; check the corner meets every other constraint; evaluate the objective at each corner.
 

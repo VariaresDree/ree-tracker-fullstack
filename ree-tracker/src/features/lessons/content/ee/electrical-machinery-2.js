@@ -6,6 +6,8 @@
 // REE board, subtopic by subtopic in the syllabus's order. Transformers and DC
 // machines are in Machinery 1; power-system stability builds on the power-angle
 // curve here.
+import * as moves from '../../moves/electrical-machinery-2';
+
 const r = String.raw;
 const deg = Math.PI / 180;
 
@@ -210,6 +212,7 @@ export default {
           yLabel: 'P (MW)',
           series: [{ f: (d) => 4.032 * Math.sin(d * deg), label: 'P', area: true }],
           marks: [{ x: 25, label: 'δ = 25°' }, { y: 4.032, label: 'pull-out' }],
+          move: moves.powerAngle,
         },
       ],
       keyIdeas: [
@@ -401,6 +404,7 @@ export default {
             { f: (n) => torque(1 - n / 1800, { R2: 0.5 }), label: '2R₂', dashed: true },
           ],
           marks: [{ y: 449.5, label: 'T max 450 N·m' }],
+          move: moves.slipTorque,
         },
       ],
       keyIdeas: [

@@ -8,6 +8,7 @@
 // order. Examples are in C or Java, the languages board items use most.
 // Number systems and logic are in Microprocessor Systems and Logic Circuits.
 import { colourOf } from '../../figures/figureMath';
+import * as moves from '../../moves/computer-programming';
 
 const r = String.raw;
 
@@ -79,6 +80,7 @@ export default {
             },
           ],
           legend: false,
+          move: moves.growth,
         },
       ],
       keyIdeas: [
