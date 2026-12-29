@@ -153,7 +153,7 @@ describe('POST /import-pack', () => {
     it('refuses the whole pack, listing every problem, and writes nothing', async () => {
         vi.mocked(prisma.assignedExam.findMany).mockResolvedValue([{ title: 'algebra - test' }]);
         const res = await send(pack({
-            questions: [q(1, { answer: 'E' }), q(2, { text: 'Costs $5.' }), q(3, { topic: 'Basket weaving' }), q(4, { options: ['1', '1', '2', '3'], answer: '2' })],
+            questions: [q(1, { answer: 'E' }), q(2, { text: 'Costs $5.' }), q(3, { topic: 'Basket weaving' }), q(4, { options: ['1', '1', '2', '3'], answer: '2' }), q(5, { text: 'In Prob. 23, what is the current?' })],
             sets: [{ title: 'Algebra - Test', timeLimitMins: 30, items: [1, 9] }],
         }));
         expect(res.status).toBe(200);
@@ -163,6 +163,7 @@ describe('POST /import-pack', () => {
             'Item 1: the answer "E" is none of its choices.',
             'Item 2: a $ is unmatched (write \\$ for a dollar sign).',
             'Item 4: two choices read the same.',
+            expect.stringMatching(/^Item 5 leans on something a learner can't see \("In Prob\. 23"\)/),
             expect.stringMatching(/A set named "Algebra - Test" already exists/),
             '"Algebra - Test" lists item 9, which isn\'t in the pack.',
         ]));

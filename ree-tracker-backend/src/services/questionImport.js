@@ -11,6 +11,7 @@ const { resolveTopic } = require('./topicResolver');
 const { storageOrder, buildVersionSnapshot } = require('./reviewService');
 const { questionCreateSchema } = require('../schemas/questionSchemas');
 const { alreadyAsked } = require('./repeats');
+const { needsContext } = require('../engine/keyCheck');
 const { TX_OPTS } = require('../utils/txOpts');
 const { matchOption } = require('../utils/sanitizeOptions');
 const { normalizeSubject, SUBJECT_VARIANTS } = require('../utils/subject');
@@ -37,6 +38,7 @@ async function itemProblems(data) {
     else if (!await resolveTopic(data.subject, data.subtopic, { crossSubject: false })) reasons.push('unknown-topic');
     if (!matchOption(data.answer, data.options)) reasons.push('key-not-an-option');
     if (!String(data.fixedExplanation ?? '').trim()) reasons.push('missing-explanation');
+    if (needsContext(data)) reasons.push('needs-context');
     if ([data.text, ...data.options, data.fixedExplanation].some(hasUnbalancedMath)) reasons.push('unbalanced-math');
     return reasons;
 }

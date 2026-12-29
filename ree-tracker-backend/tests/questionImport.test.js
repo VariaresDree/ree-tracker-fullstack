@@ -85,6 +85,7 @@ describe('POST /api/questions/import', () => {
             item({ text: 'Other subject topic?', subtopic: 'Fluid Mechanics' }),
             item({ text: 'Bad subject?', subject: 'Chemistry' }),
             { text: 'Shape?' },
+            item({ text: 'In Prob. 23, what is the starting current?' }),
         ]);
         expect(res.body.queued).toHaveLength(1);
         const reasons = Object.fromEntries(res.body.rejected.map((r) => [r.index, r.reasons]));
@@ -95,6 +96,7 @@ describe('POST /api/questions/import', () => {
         expect(reasons[5]).toContain('unknown-topic');
         expect(reasons[6]).toContain('invalid-subject');
         expect(reasons[7].length).toBeGreaterThan(0);
+        expect(reasons[8]).toEqual(['needs-context']);
     });
 
     it('refuses a stem already live or pending, and a repeat within the paste', async () => {

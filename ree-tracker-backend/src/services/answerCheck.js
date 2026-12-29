@@ -34,7 +34,7 @@ const { HASH_SQL } = require('../utils/questionHash');
 const FLAG = 'answer-check';
 const JOB = 'answer-check';
 const TASK = 'check'; // patient: nobody waits for the hourly run (config/aiModels)
-const BATCHES_PER_RUN = 10;
+const BATCHES_PER_RUN = 20; // RUN_MS ends most runs first: the first ten took 5 minutes
 // The free server sleeps 15 minutes after its last request, and a batch can take almost 7.
 const RUN_MS = 8 * 60_000;
 const PAUSE_MS = 15_000;
