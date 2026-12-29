@@ -162,7 +162,7 @@ More tools to add later, and how: [`UNITS_AND_TOOLS.md`](UNITS_AND_TOOLS.md). Ol
 
 **Battles**
 - **Don't merge or deploy during a battle night** (8:50 to 9:45 PM on Sundays). Nothing is lost if it happens, but everyone is cut off while the server restarts.
-- **A battle's statistics are saved after its places** (`services/battle/sittings.js`): about 30 s for the last of 36 people who finish together, about 3 s when they finish apart. Four are recorded at a time, so everyone else using the app still gets a database connection. Each table is read once and written once (`services/telemetrySteps.js`); a new step must keep to that: `tests/integration/recordSitting.dbtest.js` counts the trips.
+- **A battle's statistics are saved after its places** (`services/battle/sittings.js`): about 40 s for the last of 36 people who finish together, about 3 s when they finish apart. Four are recorded at a time, so everyone else using the app still gets a database connection. Each table is read once and written once (`services/telemetrySteps.js`); a new step must keep to that: `tests/integration/recordSitting.dbtest.js` counts the trips.
 - **One instance for live rooms.** There is no socket.io Redis adapter.
   - Completion is already safe across instances (a single DB transaction claims it).
   - Live broadcasts are not: running two backend instances needs `@socket.io/redis-adapter` and sticky sessions.
