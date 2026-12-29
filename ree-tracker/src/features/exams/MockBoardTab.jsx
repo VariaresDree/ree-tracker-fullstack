@@ -5,7 +5,7 @@
 // already has that profile chosen (and offers to resume a saved sitting).
 //
 // The short mock leads, as the tab's hero: a sitting people finish. The full PRC board led
-// until 2026-12-29, and of the first 37 mocks one had 100 items or more. The others follow as
+// until 2026-12-29, and of learners' first 27 mocks none had 100 items. The others follow as
 // small tiles, closest to the board first, and the whole tile is the way in.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';

@@ -8,6 +8,7 @@ const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success:
 vi.mock('react-hot-toast', () => ({ default: toast }));
 import { apiRequest } from '../../../services/dbQueries';
 vi.mock('../../people/ProfileCard', () => ({ default: ({ name, onClose }) => <div role="dialog" aria-label={name}><button type="button" onClick={onClose}>Close</button></div> }));
+vi.mock('./ClassNote', () => ({ default: ({ week, onClose }) => <div role="dialog" aria-label="Class note">{week.answers}<button type="button" onClick={onClose}>Cancel</button></div> }));
 import LearnersPanel from './LearnersPanel';
 import { classSplit, groupOf, lastLine, rightOf, splitOf } from './learnerGroups';
 
@@ -41,6 +42,15 @@ describe('Admin › Learners', () => {
     expect(names()).toEqual(['Dan']);
     expect(table().getByText('Never')).toBeInTheDocument();
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('writes the class note from the week it was sent', async () => {
+    apiRequest.mockResolvedValue({ asOf: NOW, learners: LEARNERS, week: { learners: 1, answers: 14 } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a class note' }));
+    expect(await screen.findByRole('dialog', { name: 'Class note' })).toHaveTextContent('14');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Class note' })).toBeNull();
   });
 
   it('opens on who has gone quiet from Admin’s front page', async () => {

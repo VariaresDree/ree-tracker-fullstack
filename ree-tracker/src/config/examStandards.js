@@ -19,8 +19,8 @@ export const PRC_TIMES = {
   BLENDED: 5 * 3600,
 };
 
-// The short mock's lengths, the middle one unless changed. 36 of the first 37 mocks
-// anyone sat had under 100 items, most of them on one subject (2026-12-28).
+// The short mock's lengths, the middle one unless changed. None of the first
+// 27 mocks learners sat had 100 items, and 26 were on one subject (2026-12-29).
 export const SHORT_MOCK_COUNTS = [20, 30, 50];
 export const SHORT_MOCK_COUNT = 30;
 

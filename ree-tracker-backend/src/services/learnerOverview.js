@@ -31,10 +31,19 @@ function buildOverview({ users, answers, exams, devices }) {
     return [...of.values()].sort((a, b) => (b.lastAnsweredAt?.getTime() ?? 0) - (a.lastAnsweredAt?.getTime() ?? 0) || a.displayName.localeCompare(b.displayName));
 }
 
+/** Pure: the class's last 7 days beside the 7 before, from the grouped rows (`subject` null: all of them). */
+function buildWeek(rows) {
+    const of = (recent) => rows.find((r) => r.recent === recent && r.whole) ?? { learners: 0, answers: 0, right: 0 };
+    const subjects = Object.fromEntries(CANONICAL_SUBJECTS.map((s) => [s, 0]));
+    for (const r of rows) if (r.recent && !r.whole && normalizeSubject(r.subject) in subjects) subjects[normalizeSubject(r.subject)] += r.answers;
+    const [now, before] = [of(true), of(false)];
+    return { learners: now.learners, answers: now.answers, right: now.right, subjects, before: { learners: before.learners, answers: before.answers } };
+}
+
 async function learnerOverview(now = new Date()) {
     const since = new Date(now.getTime() - WEEK_MS);
     const lessonsSince = manilaDateOf(new Date(now.getTime() - LESSON_DAYS * 24 * 60 * 60 * 1000));
-    const [users, answers, exams, devices, lessons] = await Promise.all([
+    const [users, answers, exams, devices, lessons, weeks] = await Promise.all([
         prisma.user.findMany({ where: { role: 'USER' }, select: { id: true, displayName: true, createdAt: true } }),
         prisma.$queryRaw`
             SELECT "userId", "subject", COUNT(*)::int AS "total",
@@ -54,8 +63,16 @@ async function learnerOverview(now = new Date()) {
             SELECT COUNT(DISTINCT s."userId")::int AS "learners", COUNT(*)::int AS "subtopics"
             FROM "UserSubtopic" s JOIN "User" u ON u."id" = s."userId"
             WHERE s."done" AND s."doneOn" >= ${lessonsSince} AND u."role" = 'USER'`,
+        // The class's week, for the note to its group chat; admins' own answers aren't the class's.
+        prisma.$queryRaw`
+            SELECT x."recent", x."subject", GROUPING(x."subject") = 1 AS "whole", COUNT(*)::int AS "answers",
+                   COUNT(*) FILTER (WHERE x."isCorrect")::int AS "right", COUNT(DISTINCT x."userId")::int AS "learners"
+            FROM (SELECT a."createdAt" >= ${since} AS "recent", a."subject", a."isCorrect", a."userId"
+                  FROM "QuestionAttempt" a JOIN "User" u ON u."id" = a."userId"
+                  WHERE a."createdAt" >= ${new Date(since.getTime() - WEEK_MS)} AND a."createdAt" <= ${now} AND u."role" = 'USER') x
+            GROUP BY GROUPING SETS ((x."recent"), (x."recent", x."subject"))`,
     ]);
-    return { asOf: now.toISOString(), lessons: { days: LESSON_DAYS, learners: lessons[0]?.learners ?? 0, subtopics: lessons[0]?.subtopics ?? 0 }, learners: buildOverview({ users, answers, exams, devices }) };
+    return { asOf: now.toISOString(), week: buildWeek(weeks), lessons: { days: LESSON_DAYS, learners: lessons[0]?.learners ?? 0, subtopics: lessons[0]?.subtopics ?? 0 }, learners: buildOverview({ users, answers, exams, devices }) };
 }
 
-module.exports = { learnerOverview, buildOverview };
+module.exports = { learnerOverview, buildOverview, buildWeek };

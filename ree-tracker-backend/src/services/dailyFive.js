@@ -1,5 +1,5 @@
 // Today's five: five questions a day, the same for the whole class, by board weight. The first
-// battle night had 3 of 36 learners, and the class answers at every hour (2026-12-27): this is
+// battle night had 1 of 34 learners, and the class answers at every hour (2026-12-27): this is
 // the same set and a result to compare, at whatever time suits. Answered in Practice; nothing
 // about a learner is kept here, since their saved answers already say it.
 const prisma = require('../config/db');
