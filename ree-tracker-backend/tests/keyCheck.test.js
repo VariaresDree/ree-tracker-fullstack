@@ -82,6 +82,33 @@ describe('needsContext', () => {
     });
 });
 
+// A key nobody can work out (2026-12-30): the solution reaches 3506 and writes "≈ 3480".
+describe('a result "rounded" to another number', () => {
+    const doubt = (fixedExplanation, answer, text = 'How many milligrams?') => explanationDoubts(fixedExplanation, { text, answer });
+    it('is found, in any unit and any typing', () => {
+        expect(doubt('$$ m=3506\\ \\text{mg}\\approx3480\\ \\text{mg} $$', '3,480')).toBe('3506 ≈ 3480');
+        expect(doubt('$$ d=0.1370\\ \\text{m}\\approx 138\\ \\text{mm} $$', '$138\\ \\text{mm}$')).toBe('0.1370 ≈ 138');
+        expect(doubt('$$ \\Phi = 35,714\\ \\text{lm} \\approx 35,000\\ \\text{lumens} $$', '35,000 lumens')).toBe('35714 ≈ 35000');
+        expect(doubt('$139(53)/(220 \\times 0.75) = 44.6 \\approx 44$ A.', '44 A')).toBe('44.6 ≈ 44');
+        expect(doubt('It is = 15{,}688.75 A ≈ 15.6 kA', '15.6 kA')).toBeNull(); // a bare unit isn't read
+        expect(doubt('$I = 15{,}688.75 \\text{ A} ≈ 15.4 \\text{ kA}$', '15.4 kA')).toBe('15688.75 ≈ 15.4');
+    });
+    it('is not a real rounding, a unit written another way, a step on the way, or the nearest choice asked for', () => {
+        for (const [ex, key] of [
+            ['$$ P=14014\\ \\text{W}\\approx 14.0\\ \\text{kW} $$', '14.0 kW'],
+            ['$$ \\eta=0.7907\\approx 79.1\\% $$', '79.1%'],
+            ['$$ N=2.5\\approx 3 $$', '3'],
+            ['$$ I=864\\approx 865 $$', '865 W'], // a last digit: under half a percent
+            ['$$ I=44.6\\approx 44 $$', '12 A'],
+            ['$$ F=3506\\approx 3.48\\times10^{3} $$', '3.48 N'],
+            ['$$ t=346.4\\ \\text{s}\\approx5\\ \\text{min} $$', '5 min and 47 sec'],
+            ['$$ x=0\\approx 0 $$', '0'],
+        ]) expect(doubt(ex, key), ex).toBeNull();
+        expect(doubt('$$ A=0.197\\approx 0.200 $$', '0.200 kPa', 'What is most nearly the stress?')).toBeNull();
+        expect(explanationDoubts('$$ m=3506\\approx3480 $$')).toBeNull();
+    });
+});
+
 describe('explanationDoubts', () => {
     it('catches a choice equal to the key but written another way', () => {
         const twins = (key, other) => duplicateOptions(['$7$', other, '$9$', key], key);

@@ -19,7 +19,7 @@
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { questionContentHash } = require('@ree/shared');
-const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, AI_DISAGREES, DOUBT_RE, CONTEXT_RE } = require('../engine/keyCheck');
+const { findIssues, learnersChoseOther, MIN_LEARNERS, REASONS, AI_DISAGREES, DOUBT_RE, CONTEXT_RE, APPROX_RE, NEAREST_RE } = require('../engine/keyCheck');
 const { HASH_SQL } = require('../utils/questionHash');
 const { withJobRun } = require('./jobRuns');
 const repeats = require('./repeats');
@@ -42,6 +42,8 @@ function scanPage(afterId) {
         SELECT "id", "answer", "options",
                substring("fixedExplanation" from ${LINE_RE}) AS "line",
                btrim(substring(regexp_replace("fixedExplanation", '\\s+', ' ', 'g') from ${`(?i)${DOUBT_RE}`})) AS "doubt",
+               CASE WHEN "fixedExplanation" ~ '≈|\\\\approx' AND "text" !~* ${NEAREST_RE}
+                    THEN ARRAY(SELECT m[1] FROM regexp_matches("fixedExplanation", ${APPROX_RE}, 'g') m) END AS "approx",
                CASE WHEN position('![' IN "text" || array_to_string("options", ' ')) = 0
                     THEN substring(regexp_replace("text", '\\s+', ' ', 'g') from ${`(?i)(?:^|[^a-z])${CONTEXT_RE}`}) END AS "context",
                ${HASH_SQL('Question')} AS "hash"
@@ -104,7 +106,7 @@ async function scanBank() {
                 const rows = await scanPage(after);
                 for (const r of rows) {
                     hashOf.set(r.id, r.hash);
-                    const issues = findIssues({ answer: r.answer, options: r.options, fixedExplanation: r.line ? `**Answer:** ${r.line}` : null, doubt: r.doubt ?? null, context: r.context ?? null });
+                    const issues = findIssues({ answer: r.answer, options: r.options, fixedExplanation: r.line ? `**Answer:** ${r.line}` : null, doubt: r.doubt ?? null, approx: r.approx, context: r.context ?? null });
                     for (const i of issues) found.set(`${r.id}|${i.reason}`, { questionId: r.id, ...i, hash: r.hash });
                 }
                 scanned += rows.length;
@@ -256,6 +258,7 @@ const REFUSED = {
     'in-battle': "It's in a running battle. Try again when the battle ends.",
     'unbalanced-math': 'Its math has an unbalanced $. Fix it with another AI or the editor.',
     'missing-explanation': 'It has no explanation. Fix it with another AI or the editor.',
+    'explanation-doubts': 'Its explanation doesn’t fit that answer. Fix it with another AI or the editor.',
 };
 
 /**
@@ -270,7 +273,7 @@ const REFUSED = {
 async function resolveCheck(checkId, { action, answer }, adminId) {
     const check = await prisma.questionCheck.findUnique({
         where: { id: checkId },
-        select: { id: true, reason: true, detail: true, resolvedAt: true, question: { select: { id: true, text: true, options: true, answer: true, fixedExplanation: true, isFlagged: true } } },
+        select: { id: true, reason: true, detail: true, contentHash: true, resolvedAt: true, question: { select: { id: true, text: true, options: true, answer: true, fixedExplanation: true, isFlagged: true } } },
     });
     if (!check) return { status: 404, error: 'Not found.' };
     if (check.resolvedAt) return { status: 409, error: ALREADY };
@@ -301,6 +304,11 @@ async function resolveCheck(checkId, { action, answer }, adminId) {
         await prisma.question.update({ where: { id: q.id }, data: { isFlagged: true } });
         const { count } = await close('removed');
         return { status: 200, closed: count };
+    }
+    // These two argue from the question as it was: a correction made since would be undone.
+    if (['explanation-names-other', AI_DISAGREES].includes(check.reason)) {
+        const [now] = await prisma.$queryRaw`SELECT ${HASH_SQL('Question')} AS "hash" FROM "Question" WHERE "id" = ${q.id}`;
+        if (now?.hash !== check.contentHash) return { status: 409, error: REFUSED.stale };
     }
     // use-option; with no answer given, the option its explanation works out.
     if (answer === undefined && ['explanation-names-other', AI_DISAGREES].includes(check.reason)) answer = check.detail?.option;

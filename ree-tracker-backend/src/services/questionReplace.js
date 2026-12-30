@@ -84,7 +84,7 @@ function refusalFor(row, item, plan, open) {
     // One that isn't there (rejected in review) isn't asked for.
     if (String(row.fixedExplanation ?? '').trim() && !String(item.fixedExplanation ?? '').trim()) return 'missing-explanation';
     if ([item.text, ...item.options, item.fixedExplanation].some(hasUnbalancedMath)) return 'unbalanced-math';
-    if (!item.undo && explanationDoubts(item.fixedExplanation)) return 'explanation-doubts';
+    if (!item.undo && explanationDoubts(item.fixedExplanation, item)) return 'explanation-doubts';
     // An AI's reply that lost a picture is refused; Undo puts back a version that never had it.
     if (!item.undo && picturesIn(row).some((src) => !picturesIn(item).includes(src))) return 'missing-picture';
     return null;

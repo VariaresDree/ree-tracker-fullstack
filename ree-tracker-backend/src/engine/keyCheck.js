@@ -177,9 +177,38 @@ const DOUBT_RE = '(.{0,80}(?:' + [
 ].join('|') + ').{0,80})';
 const DOUBT = new RegExp(DOUBT_RE, 'i');
 
-/** The words in which an explanation admits its question doesn't fit, or null. */
-function explanationDoubts(explanation) {
-    return DOUBT.exec(String(explanation ?? '').replace(/\s+/g, ' '))?.[1].trim() ?? null;
+// A result written "≈" another number, with the units between them (2026-12-30). For both JS and Postgres.
+const NUMBER = '[0-9]+(?:(?:,|[{],[}])[0-9]{3})*(?:[.][0-9]+)?';
+const APPROX_RE = `(=\\s*${NUMBER}(?:\\\\ |[\\s,;$~]|\\\\[,;!]|\\\\(?:text|mathrm)[{][^{}]*[}]|\\^[{]?[0-9][}]?)*(?:\\\\approx|≈)[\\s$]*${NUMBER})(?![0-9]|[.,][0-9]|[{],[}][0-9]|\\s*(?:\\\\times|\\\\cdot|\\\\frac|\\\\pi|\\\\sqrt|\\^|/))`;
+// A question that asks for the nearest choice may round as it likes.
+const NEAREST_RE = 'near(?:est|ly)|closest|approximate';
+const NEAREST = new RegExp(NEAREST_RE, 'i');
+// Half a percent: under it are last digits; over it, all 32 live hits were a key nobody can work out.
+const ROUNDING = 0.005;
+
+/**
+ * A result "rounded" to a key it doesn't round to ("3506 ≈ 3480"), or null. `steps`
+ * are APPROX_RE's matches. A power of ten is a change of unit (14014 W ≈ 14.0 kW);
+ * past a fifth, the two aren't the same quantity (346 s ≈ 5 min 47 s).
+ */
+function forcedRounding(steps, answer) {
+    const key = normMath(answer).replace(/,/g, '');
+    for (const step of steps ?? []) {
+        const [a, b] = step.split(/\\approx|≈/).map((part) => new RegExp(NUMBER).exec(part)[0].replace(/[{},]/g, ''));
+        const near = Number(b) * 10 ** Math.round(Math.log10(a / b));
+        const off = Math.abs(a - near);
+        const place = b.includes('.') ? -b.split('.')[1].length : /0*$/.exec(b)[0].length;
+        const rounds = off <= 0.500001 * 10 ** place * (near / b);
+        if (!rounds && off > ROUNDING * a && off < 0.2 * a && containsMath(key, b)) return `${a} ≈ ${b}`;
+    }
+    return null;
+}
+
+/** The words (or the rounding, given the question's `answer`) in which an explanation admits its question doesn't fit, or null. */
+function explanationDoubts(explanation, { text, answer } = {}) {
+    const s = String(explanation ?? '');
+    return DOUBT.exec(s.replace(/\s+/g, ' '))?.[1].trim()
+        ?? (answer && !NEAREST.test(text ?? '') ? forcedRounding(Array.from(s.matchAll(new RegExp(APPROX_RE, 'g')), (m) => m[1]), answer) : null);
 }
 
 // A question that can't be answered on its own: it leans on another problem, or
@@ -316,13 +345,13 @@ function learnersChoseOther(picks) {
 
 /**
  * Every finding for one question: [{ reason, detail }]. `q.doubt` is
- * explanationDoubts already worked out, and `q.context` needsContext (the bank scan does both in Postgres).
+ * explanationDoubts' words already found, `q.approx` its roundings, and `q.context` needsContext (the bank scan does all three in Postgres).
  */
 function findIssues(q, picks = null) {
     const out = [];
     const named = explanationNamesOther(q);
     if (named) out.push({ reason: 'explanation-names-other', detail: { option: named, line: answerLine(q.fixedExplanation)?.slice(0, 300) ?? null } });
-    const doubt = q.doubt === undefined ? explanationDoubts(q.fixedExplanation) : q.doubt;
+    const doubt = q.doubt === undefined ? explanationDoubts(q.fixedExplanation, q) : q.doubt ?? forcedRounding(q.approx, q.answer);
     if (doubt) out.push({ reason: 'explanation-doubts', detail: { line: doubt } });
     const context = q.context === undefined ? needsContext(q) : q.context;
     if (context) out.push({ reason: 'needs-context', detail: { line: context } });
@@ -339,6 +368,6 @@ const AI_DISAGREES = 'ai-disagrees';
 const REASONS = Object.freeze(['explanation-names-other', AI_DISAGREES, 'two-answers', 'needs-context', 'explanation-doubts', 'learners-chose-other', 'duplicate-options']);
 
 module.exports = {
-    MIN_LEARNERS, LEARNER_MARGIN, REASONS, AI_DISAGREES, DOUBT_RE, CONTEXT_RE, needsContext,
+    MIN_LEARNERS, LEARNER_MARGIN, REASONS, AI_DISAGREES, DOUBT_RE, CONTEXT_RE, APPROX_RE, NEAREST_RE, needsContext,
     explanationDoubts, normMath, sameOptionForm, constantValue, answerLine, containsMath, explanationNamesOther, duplicateOptions, learnersChoseOther, findIssues,
 };
