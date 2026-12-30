@@ -191,6 +191,11 @@ async function checkBatch(items, { run = runTask, task = TASK } = {}) {
     return { asked: items.length, checked, listed: listed.length };
 }
 
+/** Takes away the cards of questions corrected since: they argue against a version that is gone, and keep the new one from being checked. */
+const closeStale = () => prisma.$executeRaw`
+    UPDATE "QuestionCheck" c SET "resolvedAt" = now(), "resolution" = 'gone' FROM "Question" q
+    WHERE q."id" = c."questionId" AND c."reason" = ${AI_DISAGREES} AND c."resolvedAt" IS NULL AND c."contentHash" <> ${HASH_SQL('q')}`;
+
 let running = false;
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref(); });
 
@@ -211,6 +216,7 @@ async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, task =
     const tries = task === TASK ? BUSY_TRIES : 1;
     let failures = 0;
     try {
+        await closeStale();
         for (;;) {
             const items = await nextBatch(again);
             if (!items.length) { out.done = true; break; }

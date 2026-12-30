@@ -165,7 +165,7 @@ async function importPack(given, userId) {
         if ([q.text, q.explanation, ...q.options].some(hasUnbalancedMath)) problems.push(`${label}: a $ is unmatched (write \\$ for a dollar sign).`);
         const context = needsContext(q);
         if (context) problems.push(`${label} leans on something a learner can't see ("${context}"). Put what it needs in its own text, or attach the picture.`);
-        const doubt = explanationDoubts(q.explanation);
+        const doubt = explanationDoubts(q.explanation, { text: q.text, answer });
         if (doubt) problems.push(`${label}: its explanation says its numbers or choices don't fit ("${doubt}"). Correct the question, not the explanation.`);
         for (const p of explanationProblems(q.explanation, answer)) problems.push(`${label}: ${p}.`);
         byRef.set(String(q.ref), { q, answer, key: stemKey(q.text), same: choicesKey(q.options, answer) });

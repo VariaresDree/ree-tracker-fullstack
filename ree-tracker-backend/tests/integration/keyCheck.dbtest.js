@@ -31,6 +31,9 @@ beforeAll(async () => {
             // Its explanation admits the choices don't fit; the words break over two lines.
             { id: Q(4), subject: 'ESAS', subtopic: 'Statics', text: `${RUN} jet`, options: ['0.192 m/s', '0.3 m/s'], answer: '0.192 m/s', difficulty: 2,
                 fixedExplanation: 'It works out to 19.2 m/s, so 0.192 is the Intended\nprinted key.\n\n**Answer:** 0.192 m/s' },
+            // 3506 "rounded" to the key; the same where the nearest choice is asked for is fine.
+            ...['How many milligrams?', 'It is most nearly:'].map((ask, i) => ({ id: Q(5 + i), subject: 'ESAS', subtopic: 'Statics', text: `${RUN} salt ${ask}`, options: ['3,840', '3,480'], answer: '3,480', difficulty: 2,
+                fixedExplanation: '$$ m=3.506\\ \\text{g} $$\n\n$$ m=3506\\ \\text{mg}\\approx3480\\ \\text{mg} $$\n\n**Answer:** 3,480 mg' })),
         ],
     });
     await prisma.questionAttempt.createMany({
@@ -44,8 +47,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await prisma.questionAttempt.deleteMany({ where: { userId: { in: USERS } } });
-    await prisma.questionVersion.deleteMany({ where: { questionId: { in: [Q(1), Q(2), Q(3), Q(4)] } } });
-    await prisma.question.deleteMany({ where: { id: { in: [Q(1), Q(2), Q(3), Q(4)] } } });
+    await prisma.questionVersion.deleteMany({ where: { questionId: { in: [1, 2, 3, 4, 5, 6].map(Q) } } });
+    await prisma.question.deleteMany({ where: { id: { in: [1, 2, 3, 4, 5, 6].map(Q) } } });
     await prisma.userTopicPerformance.deleteMany({ where: { userId: { in: USERS } } });
     await prisma.user.deleteMany({ where: { id: { in: USERS } } });
     await prisma.$disconnect();
@@ -63,6 +66,8 @@ describe('questions to check', () => {
         const [q4] = await checksFor(Q(4));
         expect(q4).toMatchObject({ reason: 'explanation-doubts', resolvedAt: null });
         expect(q4.detail.line).toContain('Intended printed key');
+        expect((await checksFor(Q(5))).map((c) => [c.reason, c.detail])).toEqual([['explanation-doubts', { line: '3506 ≈ 3480' }]]);
+        expect(await checksFor(Q(6))).toEqual([]);
         const [q3] = await checksFor(Q(3));
         expect(q3).toMatchObject({ reason: 'learners-chose-other' });
         expect(q3.detail).toMatchObject({ option: 'B', chose: 4, right: 1, learners: 5 });

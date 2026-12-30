@@ -92,4 +92,18 @@ describe('the answer check', () => {
         expect(await __test.checkBatch(items, { run: ai({ 7: 'B' }) })).toMatchObject({ checked: 0 });
         expect(await checkedAt(7)).toBeNull();
     });
+
+    // 31 corrected questions kept their cards until the next scan, and one press would have undone the correction (2026-12-30).
+    it('never puts its answer into a question corrected since, and the next run takes the card away', async () => {
+        await prisma.question.create({ data: row(8, { answer: '1 A', fixedExplanation: '**Answer:** 1 A' }) });
+        await runAnswerCheck({ force: true, pause: async () => {}, run: ai({ 7: 'D', 8: 'C' }) });
+        const where = { questionId_reason: { questionId: Q(8), reason: 'ai-disagrees' } };
+        const found = await prisma.questionCheck.findUnique({ where });
+        expect(found).toMatchObject({ resolvedAt: null, detail: { option: '3 A' } });
+        await prisma.question.update({ where: { id: Q(8) }, data: { answer: '4 A', fixedExplanation: '**Answer:** 4 A', qualityCheckedAt: new Date() } });
+        expect(await resolveCheck(found.id, { action: 'use-option' }, 'admin')).toMatchObject({ status: 409 });
+        expect((await prisma.question.findUnique({ where: { id: Q(8) } })).answer).toBe('4 A');
+        await runAnswerCheck({ force: true, pause: async () => {}, run: ai({}) });
+        expect(await prisma.questionCheck.findUnique({ where })).toMatchObject({ resolution: 'gone' });
+    });
 });

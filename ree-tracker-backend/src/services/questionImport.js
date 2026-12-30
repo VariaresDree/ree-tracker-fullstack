@@ -39,7 +39,7 @@ async function itemProblems(data) {
     if (!matchOption(data.answer, data.options)) reasons.push('key-not-an-option');
     if (!String(data.fixedExplanation ?? '').trim()) reasons.push('missing-explanation');
     if (needsContext(data)) reasons.push('needs-context');
-    if (explanationDoubts(data.fixedExplanation)) reasons.push('explanation-doubts');
+    if (explanationDoubts(data.fixedExplanation, data)) reasons.push('explanation-doubts');
     if ([data.text, ...data.options, data.fixedExplanation].some(hasUnbalancedMath)) reasons.push('unbalanced-math');
     return reasons;
 }
