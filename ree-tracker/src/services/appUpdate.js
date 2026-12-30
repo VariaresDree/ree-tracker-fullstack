@@ -15,9 +15,11 @@
 //   1. The new service worker takes over as soon as it is installed
 //      (registerType 'autoUpdate', so a deploy never waits on closed tabs).
 //   2. The page reloads into it at a safe moment, never on an exam or a
-//      practice screen: straight away if the app has only just opened, when
-//      the app is put in the background, or on the next move to a calm
-//      screen. A toast offers the reload now. Admin counts as busy, and so does
+//      practice screen: straight away if the app has only just opened and nobody
+//      has touched it, when the app is put in the background, or on the next move
+//      to a calm screen. A toast offers the reload now, but never over a session:
+//      it used to sit on a practice set or a timed exam until it was tapped
+//      (2026-12-30). Admin counts as busy, and so does
 //      any save still on its way (2026-12-27: switching tabs during a pack import
 //      reloaded the page, so the app never heard that the import had worked).
 //   3. The app asks for updates itself, every 15 minutes while in view, on
@@ -70,6 +72,7 @@ let deps = {
     now: () => Date.now(),
     fetchImpl: (...a) => globalThis.fetch(...a),
     hidden: () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
+    touched: () => globalThis.navigator?.userActivation?.hasBeenActive === true,
 };
 
 /** Reload into the new version if it's safe now; true when it reloaded. */
@@ -83,14 +86,16 @@ export function applyUpdateIfSafe({ pathname } = {}) {
 
 /**
  * A new version has taken over (the service worker's onNeedReload). Reload
- * now if the app has only just opened or is in the background and on a calm
- * screen; otherwise wait for a safe moment and offer it in a toast.
+ * now if the app has only just opened, untouched, or is in the background, and
+ * on a calm screen; otherwise wait for a safe moment. The toast offers it on a
+ * calm screen or Admin; leaving a session applies it anyway, so nothing is said there.
  */
 export function onNewVersionReady() {
     state.pending = true;
-    const fresh = deps.now() - state.bootAt < FRESH_LOAD_MS;
+    const fresh = deps.now() - state.bootAt < FRESH_LOAD_MS && !deps.touched();
     if ((fresh || deps.hidden()) && applyUpdateIfSafe()) return;
-    deps.notify();
+    const { pathname } = globalThis.location;
+    if (!BUSY.test(pathname) || pathname.startsWith('/admin')) deps.notify();
 }
 
 /** Ask the server for a newer service worker, and compare the version beacon. */
@@ -172,6 +177,7 @@ export function __resetAppUpdate(overrides = {}) {
         now: () => Date.now(),
         fetchImpl: () => Promise.reject(new Error('no fetch')),
         hidden: () => false,
+        touched: () => false,
         ...overrides,
     };
 }

@@ -28,7 +28,8 @@ describe('QuestionFormulas', () => {
     fireEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Use the coefficient at the first temperature.')).toBeInTheDocument();
-    expect(screen.getByText(/Formula cards: Electric Circuits 1 \(2\)/).closest('a')).toHaveAttribute('href', '/library?tab=formulas');
+    // The link reads the cards itself, so it can come after the formula.
+    expect((await screen.findByText(/Formula cards: Electric Circuits 1 \(2\)/)).closest('a')).toHaveAttribute('href', '/library?tab=formulas');
   });
 
   it('only the link when no formula is clear, and nothing without cards', async () => {

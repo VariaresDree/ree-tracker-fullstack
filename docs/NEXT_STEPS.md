@@ -99,6 +99,10 @@ Classes, when a second review group joins.
 
 **Not worth building on now:** notes (none written), more rewards, more content. They are well ahead of the use.
 
+**An update no longer interrupts** (built 2026-12-30). Over 45 days, learners who opened the app and had it change version within three
+minutes went on to answer 6 times in 15, against 114 in 173 otherwise. The first group may have been away longer, so this isn't proof.
+Read both again about 20 January, leaving out any tester's account.
+
 **The list being built:** [speed, Library, Admin, Settings and structure](superpowers/specs/2026-12-23-library-admin-settings-and-speed.md),
 measured on every screen. Speed: Today opens at once (#483); the mock board and the first download are lighter (#484). The two largest files are split. The list is complete, and every lesson has a moving drawing.
  Phase 1, [Settings in short pages](superpowers/specs/2026-12-23-settings-pages-design.md), is live (#469). Phase 2, Admin, is
