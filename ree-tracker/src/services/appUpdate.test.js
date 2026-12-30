@@ -34,12 +34,36 @@ describe('a new version taking over', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it('mid-exam it waits, offers the reload, and applies it on the next calm screen', () => {
+  // Someone already tapping, or typing a password, would lose it to the reload.
+  it('does not reload under someone who has started using it, however fresh', () => {
+    __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS - 1, touched: () => true });
+    onNewVersionReady();
+    expect(reload).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(applyUpdateIfSafe({ pathname: '/library' })).toBe(true);
+  });
+
+  it.each(['/practice', '/simulator', '/battle/X1', '/focus'])('says nothing over %s', (path) => {
+    __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS * 10 });
+    window.history.replaceState(null, '', path);
+    onNewVersionReady();
+    expect(notify).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('offers it on Admin, which can stay open all day', () => {
+    __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS * 10 });
+    window.history.replaceState(null, '', '/admin');
+    onNewVersionReady();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('mid-exam it waits, and applies on the next calm screen', () => {
     __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS * 10 });
     window.history.replaceState(null, '', '/simulator');
     onNewVersionReady();
     expect(reload).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledTimes(1);
     expect(applyUpdateIfSafe({ pathname: '/simulator' })).toBe(false);
     expect(applyUpdateIfSafe({ pathname: '/' })).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);

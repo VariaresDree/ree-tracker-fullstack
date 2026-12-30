@@ -34,7 +34,8 @@ window.addEventListener('vite:preloadError', (event) => { recoverFromChunkFailur
 
 // A toast with Reload, not a blocking confirm(): the dialog stopped whatever
 // the learner was doing (mid-question, mid-exam) to ask. The reload also
-// happens by itself at the next safe moment (services/appUpdate).
+// happens by itself at the next safe moment (services/appUpdate). It goes after
+// 10 s: left up, it would follow the learner into a session.
 const offerReload = () => {
   toast((t) => (
     <span className="flex items-center gap-3">
@@ -47,7 +48,7 @@ const offerReload = () => {
         Reload
       </button>
     </span>
-  ), { id: 'app-update', duration: Infinity });
+  ), { id: 'app-update', duration: 10_000 });
 };
 
 // A new deployment's service worker takes over as soon as it installs
