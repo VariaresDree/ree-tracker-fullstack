@@ -75,6 +75,10 @@ describe('recording a sitting', () => {
         expect(data.activityCalendar).toEqual({ [day]: 4 });
         expect(data.profile.totalAnswered).toBe(4);
         expect(data.profile.dailyMath + data.profile.dailyESAS + data.profile.dailyEE).toBe(4);
+        // Readiness: a topic is practised once a question in it is answered (the owner, 2026-12-30).
+        const readiness = express().use('/api/readiness', require('../../src/routes/readinessRoutes'));
+        const score = (await request(readiness).get('/api/readiness').set('Authorization', `Bearer ${learner(7)}`)).body;
+        expect(score.breakdown.coveredSubtopics).toBe(4);
         // The score still counts a blank as a miss.
         expect(await prisma.questionAttempt.count({ where: { userId: learner(7) } })).toBe(TOPICS);
     });
