@@ -10,7 +10,7 @@ import { ListChecks } from '../../../components/ui/icons';
 import { apiRequest } from '../../../services/dbQueries';
 
 const FLAG = 'answer-check';
-// The older calculations an AI wrote, which another AI checked with the key in view (2026-12-30).
+// The older questions an AI wrote, which another AI checked with the key in view (2026-12-30).
 const AGAIN_FLAG = 'answer-recheck';
 // Pressed by hand: enough to see it work, not enough to use up the day's free AI.
 const ROUNDS = 10;
@@ -54,9 +54,9 @@ export default function BankCheck({ onListed }) {
     const enabled = value === 'on';
     setSaving(true);
     try {
-      await apiRequest(`/api/config/flags/${AGAIN_FLAG}`, 'PUT', { enabled, description: 'The hourly check goes over the older AI-written calculations too.' });
+      await apiRequest(`/api/config/flags/${AGAIN_FLAG}`, 'PUT', { enabled, description: 'The hourly check goes over the older AI-written questions too.' });
       setStatus((s) => s && { ...s, again: { ...s.again, enabled } });
-      toast.success(enabled ? 'The older calculations are next, once the unchecked ones are done.' : 'The older calculations are left as they are.');
+      toast.success(enabled ? 'The older questions are next, once the unchecked ones are done.' : 'The older questions are left as they are.');
     } catch (err) {
       toast.error(err.message || 'Couldn’t change it. Try again.');
     } finally { setSaving(false); }
@@ -87,6 +87,7 @@ export default function BankCheck({ onListed }) {
   const checked = status?.subjects.reduce((t, s) => t + s.checked, 0) || 0;
   const left = total - checked;
   const older = status?.again?.left || 0;
+  const seen = status?.again?.seen || 0;
 
   return (
     <Card as="section" elevated padding="md" className="flex flex-col gap-5 min-w-0" aria-labelledby="bank-check-title">
@@ -140,7 +141,7 @@ export default function BankCheck({ onListed }) {
               <div className="min-w-0 flex-1 basis-72">
                 <p className="text-sm font-semibold text-textMain">Go over the older ones again</p>
                 <p className="text-sm text-muted2 mt-0.5 max-w-prose">
-                  <span className="tabular-nums">{n(older)}</span> older calculations written by an AI were checked by another AI that could see the key. This answers them without it, once the unchecked ones are done.
+                  <span className="tabular-nums">{n(older)}</span> older questions written by an AI were checked by another AI that could see the key. This answers them without it, once the unchecked ones are done.{seen > 0 && ` The ${n(seen)} learners have answered go first.`}
                 </p>
               </div>
               <SegmentedControl size="sm" label="Go over the older ones again" value={status.again.enabled ? 'on' : 'off'} onChange={changeAgain}

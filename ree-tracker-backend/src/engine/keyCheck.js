@@ -174,6 +174,8 @@ const DOUBT_RE = '(.{0,80}(?:' + [
     'keyed options? (?:corresponds? to|is the)',
     'printed (?:option|choice)s? (?:labels|uses|are)[ ]',
     'no (?:listed|given|printed) (?:option|choice) matches',
+    // 2026-12-30: 2 live hits, both real.
+    '(?:is not an option|aligns with the (?:options|choices)|form in the (?:options|choices))',
 ].join('|') + ').{0,80})';
 const DOUBT = new RegExp(DOUBT_RE, 'i');
 

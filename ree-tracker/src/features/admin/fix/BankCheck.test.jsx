@@ -43,9 +43,9 @@ describe('Checking the bank', () => {
   });
 
   it('offers a second round for the ones another AI checked with the key in view, off until switched on', async () => {
-    apiRequest.mockImplementation(async (url) => (url === '/api/questions/answer-check' ? { ...STATUS, enabled: true, again: { enabled: false, left: 14844 } } : {}));
+    apiRequest.mockImplementation(async (url) => (url === '/api/questions/answer-check' ? { ...STATUS, enabled: true, again: { enabled: false, left: 15776, seen: 2706 } } : {}));
     render(<BankCheck />);
-    expect(await screen.findByText(/older calculations written by an AI/)).toHaveTextContent('14,844 older calculations');
+    expect(await screen.findByText(/older questions written by an AI/)).toHaveTextContent(/^15,776 older questions .* The 2,706 learners have answered go first\.$/);
     const [, off] = screen.getAllByRole('radio', { name: 'Off' });
     expect(off).toBeChecked();
     fireEvent.click(screen.getAllByRole('radio', { name: 'On' })[1]);
