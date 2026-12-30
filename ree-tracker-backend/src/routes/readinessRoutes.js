@@ -33,6 +33,7 @@ router.get('/', authMiddleware, async (req, res) => {
         // Calculus") would otherwise count as two covered topics. Attempts
         // attribute through their question's topicId; unmapped/legacy rows
         // COALESCE back to the stored label. Tagged templates = bound params.
+        // An item left blank doesn't cover its topic: only an answer does.
         // The bank's topic count is the same for everyone and moves only when
         // the bank does, so it comes with the other bank-wide counts, kept
         // until a question changes (services/bankCounts).
@@ -45,6 +46,7 @@ router.get('/', authMiddleware, async (req, res) => {
                 LEFT JOIN "Topic" t ON t."id" = q."topicId"
                 WHERE qa."userId" = ${req.user.id}
                   AND q."isFlagged" = false
+                  AND qa."selectedAnswer" IS DISTINCT FROM ''
             `,
         ]);
         const coveredTopicCount = coveredRow?.n ?? 0;
