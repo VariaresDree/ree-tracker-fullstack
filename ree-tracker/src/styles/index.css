@@ -887,7 +887,10 @@ body {
       animation-duration: 0.01ms !important;
       animation-delay: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /* None, not a very short one: 0.01ms on every element made each size change land a
+         frame late, so what measures itself (a long formula fitting its line) read the old
+         size and stopped early. Android's battery saver turns this setting on. */
+      transition: none !important;
       scroll-behavior: auto !important;
     }
     .stagger-fade-in > * {
@@ -1484,6 +1487,9 @@ body {
 }
 /* A full-size fraction keeps off the lines above and below. */
 .reading .katex:has(.mfrac) { margin-block: 0.15em; }
+/* And off its own next line, when the formula is long enough to take two. */
+.reading .katex .base,
+[data-wrap] .katex .base { margin-block: 0.12em; }
 /* A step above the text it heads (16 to 17px). */
 .reading .text-h3 { font-size: 1.125rem; }
 .reading .math-text table { font-size: 0.9375em; }

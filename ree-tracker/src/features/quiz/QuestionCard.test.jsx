@@ -70,7 +70,7 @@ describe('QuestionCard — rendering', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(7);
 
     // Prompt rendered via the mocked LatexRenderer
-    expect(screen.getAllByTestId('latex')[0]).toHaveTextContent('What is $\\sin(2x)$?');
+    expect(screen.getAllByTestId('latex')[0]).toHaveTextContent('What is $\\sin(2x)$\u2060?');
   });
 
   it('asks for the rating first only where a pick commits the answer', () => {
@@ -270,9 +270,10 @@ describe('QuestionCard — reviewing state', () => {
     const correct = getOption('A');
     expect(correct.className).toMatch(/accent-success/);
 
-    // Wrong selection (B) is the one with strikethrough container
+    // Wrong selection (B) is red with an X; a line through it made its numbers hard to read
     const wrong = getOption('B');
-    expect(wrong.querySelector('.line-through')).toBeTruthy();
+    expect(wrong.className).toMatch(/accent-danger/);
+    expect(wrong.querySelector('.line-through')).toBeNull();
   });
 
   it('renders a check icon next to the correct answer and an X icon next to the wrong pick', () => {

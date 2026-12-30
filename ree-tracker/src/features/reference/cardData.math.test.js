@@ -8,6 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import katex from 'katex';
+import { withMathDelimiters } from '../../utils/mathDelimiters';
+import { readingText } from '../../utils/readingText';
+import { formulaLines, stackLines, wrapPieces } from './fastMathText';
 
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(__dirname, '../../../../ree-tracker-backend/scripts/data/cards');
@@ -28,6 +31,23 @@ describe('formula card data', () => {
       for (const text of textsOf(require(file))) {
         for (const m of String(text ?? '').matchAll(/\$([^$]+)\$/g)) {
           try { katex.renderToString(m[1], { throwOnError: true }); } catch (e) { broken.push(`${m[1].slice(0, 60)}: ${e.message.slice(0, 80)}`); }
+        }
+      }
+      expect(broken).toEqual([]);
+    });
+
+    // As a phone breaks a long one (FitLines): a cut in the wrong place showed a card as red code.
+    it(`${path.basename(path.dirname(file))}/${path.basename(file)}: every formula still renders once it is broken over lines`, () => {
+      const broken = [];
+      const data = require(file);
+      for (const { f } of [...data.drafts, ...data.revisions]) {
+        if (!f) continue;
+        for (const line of formulaLines(withMathDelimiters(f))) {
+          for (const part of [line, wrapPieces(line), ...(stackLines(line) || []).flatMap((p) => [p, wrapPieces(p)])]) {
+            for (const m of readingText(part).matchAll(/\$([^$]+)\$/g)) {
+              try { katex.renderToString(m[1], { throwOnError: true }); } catch (e) { broken.push(`${m[1].slice(0, 60)}: ${e.message.slice(0, 80)}`); }
+            }
+          }
         }
       }
       expect(broken).toEqual([]);

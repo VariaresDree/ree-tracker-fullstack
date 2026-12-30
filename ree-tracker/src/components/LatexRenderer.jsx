@@ -4,7 +4,9 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { gluePunctuation, normalizeMathDelimiters, pesoInMath, PESO_MACRO } from '../utils/mathDelimiters';
+import rehypeScripts from '../utils/rehypeScripts';
 import remarkPipeTables from '../utils/remarkPipeTables';
+import { repairMath } from '../utils/repairMath';
 import Figure, { isFigureSrc } from './Figure';
 import 'katex/dist/katex.min.css'; // CRITICAL: The stylesheet that makes the math render beautifully
 
@@ -49,6 +51,7 @@ const KATEX = [rehypeKatex, {
     strict: (code) => (code === 'unknownSymbol' ? 'ignore' : 'warn'),
     macros: { '\\peso': PESO_MACRO },
 }];
+const REHYPE_PLUGINS = [KATEX, rehypeScripts];
 
 // `node` is taken out so it never reaches the DOM as an attribute.
 // eslint-disable-next-line no-unused-vars
@@ -92,11 +95,11 @@ const LatexRenderer = ({ content, className = "", compact = false, inline = fals
             <LatexErrorBoundary content={content}>
                 <ReactMarkdown
                     remarkPlugins={inline ? INLINE_REMARK_PLUGINS : REMARK_PLUGINS}
-                    rehypePlugins={rehypePlugins ? [KATEX, ...rehypePlugins] : [KATEX]}
+                    rehypePlugins={rehypePlugins ? [...REHYPE_PLUGINS, ...rehypePlugins] : REHYPE_PLUGINS}
                     urlTransform={keepFigures}
                     components={{ p: inline ? InlineP : BlockP, table: Table, img: inline || still ? StillPicture : Picture, ...components }}
                 >
-                    {gluePunctuation(pesoInMath(normalizeMathDelimiters(content)))}
+                    {gluePunctuation(pesoInMath(normalizeMathDelimiters(repairMath(content))))}
                 </ReactMarkdown>
             </LatexErrorBoundary>
         </Tag>

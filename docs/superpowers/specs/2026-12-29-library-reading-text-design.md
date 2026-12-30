@@ -39,7 +39,7 @@ Measured on a 375 px phone, 2026-12-29:
 ## What stays
 
 The words of every lesson and card, the drawings (another branch, `claude/moving-lessons`), the look of the printed formula sheet, the
-44rem reading column, question cards and explanations elsewhere in the app, and the first download.
+44rem reading column, question cards and explanations elsewhere in the app (changed 2026-12-30, below), and the first download.
 
 ## Plan
 
@@ -66,3 +66,20 @@ The words of every lesson and card, the drawings (another branch, `claude/moving
 
 **Watch for:** a formula wider than a phone (it must split or scroll, never spill); a table of formulas on a phone; a long
 subtopic name at 24 px; the printed formula sheet unchanged; the boot screen, which shares `text-fluid-sm`.
+
+## Added 2026-12-30: formula code on a phone, and questions
+
+- **The fault.** The larger text made more formulas too wide for a phone, and the step that wraps them cut Wallis's Formula inside its
+  `\begin{cases}`: red code instead of a formula. The first round checked every lesson but not every card. `cutTop` (fastMathText.js) now cuts
+  only outside braces, brackets, `\left…\right` and `\begin…\end`, and `cardData.math.test.js` breaks and draws every formula in the card files.
+- **Order of steps for a wide line:** shrink to 88%, break at each "=", shrink to 70%, wrap; a tall bracket still too long gets plain big ones,
+  which a line can break inside.
+- **Reduced motion** (Android's battery saver turns it on) gave every element a 0.01 ms transition, so the fitter measured the old size and 86
+  cards were cut. It is `transition: none` now; a test holds it.
+- **Questions** use the same text. Stored text that shows as code is put right as it is drawn, not in the database: `repairMath` (missing `$`
+  marks, a formula over two lines, a price inside a formula) and `rehypeScripts` (powers and subscripts typed as text). Both leave alone what has
+  two readings.
+- **Checked** on live data at 360 px: 2,275 cards, 50 lessons, 1,641 questions (the ones with the fault, the widest, and a sample of 990). No
+  error, no code, nothing past the edge.
+
+**Watch for:** the formula sheet's `\char36{}` is a dollar sign inside a formula; `plainDollars` turns it back for the LaTeX export.

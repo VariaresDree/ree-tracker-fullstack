@@ -16,7 +16,7 @@ import { Sparkles, RefreshCw } from '../../components/ui/icons';
 import ExplanationBody from './ExplanationBody';
 
 const PANEL = 'p-5 sm:p-6 rounded-[var(--radius-lg)] bg-surface2/40 border shadow-inner';
-const BODY = 'text-sm sm:text-base text-textMain/90 leading-relaxed overflow-x-auto custom-scrollbar';
+const BODY = 'text-base text-textMain leading-relaxed overflow-x-auto custom-scrollbar';
 
 /**
  * @param question     the answered question ({ fixedExplanation, answer, … })

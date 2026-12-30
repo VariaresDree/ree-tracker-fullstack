@@ -44,7 +44,8 @@ const NEEDS_MARKDOWN = /\\\(|\\\[|[*`|#[\]]|^\s*[-+>]\s|^\s*\d+\.\s/;
  * when the string needs the full Markdown renderer.
  */
 export function mathSegments(content) {
-  const s = pesoInMath(String(content));
+  // Some cards write "motor\\'s": in LaTeX that is an accent, "motorś".
+  const s = pesoInMath(String(content)).replace(/\\'/g, "'");
   if (BLOCK_OR_ESCAPED.test(s) || NEEDS_MARKDOWN.test(s.replace(/\$[^$]+\$/g, 'x'))) return null;
   const out = [];
   let last = 0;
@@ -60,43 +61,101 @@ export function mathSegments(content) {
   return out;
 }
 
-const SPACING = /^\\(?:quad|[ ,;:])/;
-const TEXT_ONLY = /^(\()?\\text\{([^{}]*)\}(\))?([,;.]?)$/;
+// Space at either end, written any way. Plain trim() left the backslash of a last "\ ".
+const EDGE_SPACE = /^(?:\s|\\[ ,;:]|\\q?quad)+|(?:\s|\\[ ,;:]|\\q?quad)+$/g;
+// A LaTeX command, or a backslash and the character it escapes (\; \{ \|).
+const COMMAND = /^\\(?:[a-zA-Z]+|[\s\S])/;
+const OPENS = /^(?:\{|\\\{|\\left(?![a-zA-Z])|\\begin(?![a-zA-Z]))/;
+const CLOSES = /^(?:\}|\\\}|\\right(?![a-zA-Z])|\\end(?![a-zA-Z]))/;
 
 /**
- * A formula line too wide even when shrunk, cut into pieces that can wrap like
- * words: at top-level `\quad` and after a top-level comma followed by a space
- * (a list "a,\ b,\ c"). A piece that is only a \text{…} note becomes plain text,
- * which wraps; KaTeX can't break inside \text. Returns text with $…$ pieces.
+ * `body` cut where `at` says, only at its top level: never inside braces, a
+ * \left…\right pair or a \begin…\end block (a cut there leaves two halves KaTeX
+ * can't read, and a phone showed the code in red), nor inside plain brackets.
+ * `at(rest, made)` sees the text from here on and how many cuts came before, and
+ * gives [keep, drop]: characters left with the piece before, then dropped.
  */
-export function wrapPieces(value) {
-  const m = typeof value === 'string' ? /^\$([^$]+)\$$/.exec(value.trim()) : null;
-  if (!m) return value;
-  const body = m[1];
+function cutTop(body, at) {
   const pieces = [];
   let depth = 0;
+  let round = 0;
   let start = 0;
-  for (let i = 0; i < body.length; i += 1) {
-    const ch = body[i];
-    if (ch === '\\') {
-      if (depth === 0 && body.startsWith('\\quad', i)) {
-        pieces.push(body.slice(start, i));
-        start = i + 5;
-        i += 4;
-      } else i += 1;
-    } else if (ch === '{') depth += 1;
-    else if (ch === '}') depth -= 1;
-    else if (ch === ',' && depth === 0 && SPACING.test(body.slice(i + 1))) {
-      pieces.push(body.slice(start, i + 1));
-      const skip = SPACING.exec(body.slice(i + 1))[0].length;
-      start = i + 1 + skip;
-      i += skip;
+  let i = 0;
+  while (i < body.length) {
+    const rest = body.slice(i);
+    const cut = depth === 0 && round === 0 && i > start ? at(rest, pieces.length) : null;
+    if (cut) {
+      pieces.push(body.slice(start, i + cut[0]));
+      start = i + cut[0] + cut[1];
+      if (cut[0] + cut[1] > 0) { i = start; continue; }
     }
+    if (OPENS.test(rest)) depth += 1;
+    else if (CLOSES.test(rest)) depth = Math.max(0, depth - 1);
+    else if (rest[0] === '(' || rest[0] === '[') round += 1;
+    else if (rest[0] === ')' || rest[0] === ']') round = Math.max(0, round - 1);
+    const command = COMMAND.exec(rest)?.[0];
+    // The bracket after \left or \right goes with it: \left( … \right] is one pair.
+    i += command ? command.length + (/^\\(?:left|right)$/.test(command) ? 1 : 0) : 1;
   }
   pieces.push(body.slice(start));
-  return pieces
-    .map((p) => p.trim())
-    .filter(Boolean)
+  return pieces.map((p) => p.replace(EDGE_SPACE, '')).filter(Boolean);
+}
+
+const bodyOf = (value) => (typeof value === 'string' ? /^\$([^$]+)\$$/.exec(value.trim())?.[1] ?? null : null);
+const SPACING = /^\\(?:quad(?![a-zA-Z])|[ ,;:])/;
+const TEXT_ONLY = /^(\()?\\text\{([^{}]*)\}(\))?([,;.]?)$/;
+
+// At a top-level \quad, and after a comma followed by a space ("a,\ b,\ c").
+const atList = (rest) => {
+  if (/^\\quad(?![a-zA-Z])/.test(rest)) return [0, 5];
+  const space = rest[0] === ',' && SPACING.exec(rest.slice(1));
+  return space ? [1, space[0].length] : null;
+};
+// "x = a = b" breaks before its second =. An arrow, or an "and", starts another
+// statement, so the = after it stays with it: "⇒ x = …", never "⇒ x" alone.
+const EQUALS = /^(?:=|\\(?:approx|equiv)(?![a-zA-Z]))/;
+const ARROW = /^\\(?:Rightarrow|implies|iff|Leftrightarrow|Longrightarrow)(?![a-zA-Z])/;
+const JOINS = /^\\text\{[^{}]*\b(?:and|or|when|if|for|with|where)\b[^{}]*\}/;
+/** A line that starts with one of them: it carries on from the line above. */
+export const CARRIES_ON = /^\$(?:=|\\(?:approx|equiv|Rightarrow|implies|iff|Leftrightarrow|Longrightarrow)(?![a-zA-Z]))/;
+// Worth a line of its own in a list: a statement or a note, not the 2 of "n = 1,\ 2,\ 3".
+const STATEMENT = /[=<>]|\\(?:le|ge|leq|geq|neq|approx|to|in|sim|propto|implies|text|Rightarrow)(?![a-zA-Z])/;
+
+/**
+ * A formula line too wide for its box, as the lines a textbook would set. One kind
+ * of break at a time, since each line is measured again: a statement a line, then a
+ * line for each "⇒ …", then one for each "= …" after the first. Null when there is nowhere
+ * to break it.
+ */
+export function stackLines(value) {
+  const body = bodyOf(value);
+  if (!body) return null;
+  const list = cutTop(body, atList);
+  if (list.length > 1 && list.every((p) => STATEMENT.test(p))) return list.map((p) => `$${p.replace(TRAIL, '')}$`);
+  const steps = cutTop(body, (rest) => (ARROW.test(rest) ? [0, 0] : null));
+  if (steps.length > 1) return steps.map((p) => `$${p}$`);
+  let seen = 0;
+  const chain = cutTop(body, (rest) => {
+    if (JOINS.test(rest)) seen = 0;
+    if (!EQUALS.test(rest)) return null;
+    seen += 1;
+    return seen > 1 ? [0, 0] : null;
+  });
+  return chain.length > 1 ? chain.map((p) => `$${p}$`) : null;
+}
+
+/** A line can't break between \left( and \right), so a bracket too long for the screen gets big ones of one size. */
+export const looseBrackets = (tex) => tex.replace(/\\(left|right)\s*(\\?[^\sA-Za-z]|\\[a-zA-Z]+)/g, (_, side, mark) => (mark === '.' ? '' : `\\Big${side[0]}${mark}`));
+
+/**
+ * The last resort for a line with nowhere left to break: pieces that wrap like
+ * words, at the same places. A piece that is only a \text{…} note becomes plain
+ * text, which wraps; KaTeX can't break inside \text. Returns text with $…$ pieces.
+ */
+export function wrapPieces(value) {
+  const body = bodyOf(value);
+  if (!body) return value;
+  return cutTop(body, atList)
     .map((p) => {
       const t = TEXT_ONLY.exec(p);
       return t ? `${t[1] || ''}${t[2].trim()}${t[3] || ''}${t[4]}` : textAsWords(p);
@@ -104,7 +163,12 @@ export function wrapPieces(value) {
     .join(' ');
 }
 
-const EDGE_SPACE = /^(?:\s|\\[ ,;:]|\\q?quad)+|(?:\s|\\[ ,;:]|\\q?quad)+$/g;
+const BREAKS = /[-+=<>]|\\(?:cdot|times|cap|cup|pm|mp|le|ge|approx)(?![a-zA-Z])/;
+// KaTeX lets a line break after a + even inside brackets: "(V −" then "V_d)²". Braces round
+// a short bracket hold it together; a long one may still have to break.
+const keepBrackets = (tex) => tex.replace(/(\\[a-zA-Z]+)?(\((?:[^(){}\\]|\\[a-zA-Z]+|_\{[^{}]*\}|\^\{[^{}]*\}){1,40}\))/g, (all, command, group) => (
+  /^\\(?:left|right|[bB]igg?[lr]?)$/.test(command || '') || !BREAKS.test(group) ? all : `${command || ''}{${group}}`
+));
 
 // Words inside a piece ("\text{first digit } 0\text{–}6") come out as plain text,
 // which wraps; the math between stays math. A \text{} holding braces or
@@ -113,7 +177,7 @@ function textAsWords(piece) {
   let out = '';
   let math = '';
   const flush = () => {
-    const core = math.replace(EDGE_SPACE, '');
+    const core = keepBrackets(math.replace(EDGE_SPACE, ''));
     if (core) out += `${/^\s|^\\[ ,;:q]/.test(math) && out && !out.endsWith(' ') ? ' ' : ''}$${core}$${/\s$|\\[ ,;:]$|quad$/.test(math) ? ' ' : ''}`;
     else if (math && out && !out.endsWith(' ')) out += ' ';
     math = '';
@@ -121,22 +185,25 @@ function textAsWords(piece) {
   let i = 0;
   let depth = 0;
   while (i < piece.length) {
-    if (depth === 0 && piece.startsWith('\\text{', i)) {
+    const rest = piece.slice(i);
+    if (depth === 0 && rest.startsWith('\\text{')) {
       const close = piece.indexOf('}', i + 6);
-      const inner = close === -1 ? null : piece.slice(i + 6, close);
+      const inner = close === -1 ? null : piece.slice(i + 6, close).replace(/\\([%'])/g, '$1');
       if (inner !== null && !/[{\\$]/.test(inner)) {
+        // "(\text{running motors})": the brackets go with the words.
+        const opens = /\($/.test(math) && piece[close + 1] === ')';
+        if (opens) math = math.slice(0, -1);
         flush();
-        out += inner;
-        i = close + 1;
+        out += opens ? `${out && !/\s$/.test(out) ? ' ' : ''}(${inner})` : inner;
+        i = close + (opens ? 2 : 1);
         continue;
       }
     }
-    const ch = piece[i];
-    if (ch === '\\' && i + 1 < piece.length) { math += ch + piece[i + 1]; i += 2; continue; }
-    if (ch === '{') depth += 1;
-    else if (ch === '}') depth -= 1;
-    math += ch;
-    i += 1;
+    if (OPENS.test(rest)) depth += 1;
+    else if (CLOSES.test(rest)) depth = Math.max(0, depth - 1);
+    const step = COMMAND.exec(rest)?.[0].length ?? 1;
+    math += rest.slice(0, step);
+    i += step;
   }
   flush();
   return out.trim();
@@ -148,37 +215,20 @@ const TRAIL = /(?:\s|\\q?quad|\\[ ,;:!]|[,;])+$/;
 /**
  * A long formula split into its lines: a card often packs two or three
  * results into one line ("x = …;\qquad y = …"), which ran off a phone's screen.
- * Splits a single $…$ at top-level `;` and `\qquad`, never inside braces
- * (so \text{…; …} stays whole), and returns each part as its own $…$. Anything
- * else comes back as one line, unchanged.
+ * Splits a single $…$ (or $$…$$, on its own line) at top-level `;` and `\qquad`,
+ * and returns each part as its own $…$. Anything else comes back as one line.
  */
 export function formulaLines(value) {
   if (typeof value !== 'string') return [value];
-  const s = value.trim();
-  const m = /^\$([^$]+)\$$/.exec(s);
-  if (!m || m[1].includes('\\begin')) return [value];
-  const body = m[1];
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < body.length; i += 1) {
-    const ch = body[i];
-    if (ch === '\\') {
-      if (depth === 0 && body.startsWith('\\qquad', i)) {
-        parts.push(body.slice(start, i));
-        start = i + 6;
-        i += 5;
-      } else i += 1; // an escaped character (\; \{ \,) or a command's first letter
-    } else if (ch === '{') depth += 1;
-    else if (ch === '}') depth -= 1;
-    else if (ch === ';' && depth === 0) {
-      parts.push(body.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(body.slice(start));
-  const lines = parts.map((p) => p.replace(LEAD, '').replace(TRAIL, '')).filter(Boolean);
-  return lines.length > 1 ? lines.map((p) => `$${p}$`) : [value];
+  const own = /^\$\$([^$]+)\$\$$/.exec(value.trim());
+  const whole = own ? `$${own[1].trim().replace(/\s*\n\s*/g, ' ')}$` : value;
+  const body = bodyOf(whole);
+  if (!body) return [value];
+  const lines = cutTop(body, (rest) => {
+    if (rest[0] === ';') return [0, 1];
+    return /^\\qquad(?![a-zA-Z])/.test(rest) ? [0, 6] : null;
+  }).map((p) => p.replace(LEAD, '').replace(TRAIL, '')).filter(Boolean);
+  return lines.length > 1 ? lines.map((p) => `$${p}$`) : [whole];
 }
 
 /** Split a list into chunks of `size` (each mounted by LazyMount as it nears the screen). */

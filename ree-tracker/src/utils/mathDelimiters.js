@@ -23,7 +23,8 @@ export function normalizeMathDelimiters(content) {
 // render ("Unrecognized Unicode character", then "No character metrics") and
 // prints in a fallback font. Inside $…$ it becomes the \peso macro
 // (LatexRenderer's KaTeX options); outside math it is plain text and fine.
-export const PESO_MACRO = String.raw`\mathrlap{\raisebox{0.3em}{\kern-0.1em\scriptsize =}}\mathrm{P}`;
+// Inside \text{} (a unit, "₱/day") those commands are errors, so there it is the plain character.
+export const PESO_MACRO = String.raw`\TextOrMath{₱}{\mathrlap{\raisebox{0.3em}{\kern-0.1em\scriptsize =}}\mathrm{P}}`;
 export function pesoInMath(content) {
     const s = String(content);
     if (!s.includes('\u20B1')) return s;

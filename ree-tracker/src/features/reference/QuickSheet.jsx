@@ -76,7 +76,7 @@ function SheetRow({ card, hidden, onReveal }) {
         {name}
         <span className="min-w-0 flex flex-col gap-0.5">
           {main ? (
-            <FitLines lines={formulaLines(withMathDelimiters(main))} className="text-lg text-textMain [&_.katex-display]:!text-left [&_.katex-display>.katex]:!text-left" />
+            <FitLines lines={formulaLines(withMathDelimiters(main))} className="text-lg text-textMain [&_.katex-display]:!text-left [&_.katex-display>.katex]:!text-left [&_[data-cont]]:pl-5 [&_[data-wrap]]:pl-5 [&_[data-wrap]]:-indent-5" />
           ) : card.dimensionless ? (
             <span className="text-sm text-muted2">Dimensionless</span>
           ) : null}

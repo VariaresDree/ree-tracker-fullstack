@@ -6,6 +6,7 @@
 // Pure: the print preview and the LaTeX file both draw from it.
 import { stripChoicePrefix } from '@ree/shared';
 import { explanationSections, structureExplanation } from '@ree/shared/explanation';
+import { repairMath } from '../../utils/repairMath';
 
 const STEP = /^(\d{1,2})\.\s+(.*)$/;
 const SYMBOLS = [[/\\Omega/g, '\u03A9'], [/\\mu/g, '\u03BC'], [/\u00B5/g, '\u03BC'], [/\\times/g, '\u00D7'], [/\^\{?\\circ\}?/g, '\u00B0'], [/\\%/g, '%']];
@@ -75,7 +76,7 @@ function paragraphs(text) {
  *   `label` heads a part (its first piece only); `n` numbers a step
  */
 export function solutionParts(item) {
-  const sections = explanationSections(structureExplanation(String(item.explanation ?? '')));
+  const sections = explanationSections(structureExplanation(repairMath(item.explanation)));
   return sections.flatMap(({ label, body }) => {
     if (!body || (label === 'Answer' && repeatsAnswer(item, body))) return [];
     const text = label === 'Answer' ? withoutMatching(body) : body;
