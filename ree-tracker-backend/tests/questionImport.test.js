@@ -86,6 +86,7 @@ describe('POST /api/questions/import', () => {
             item({ text: 'Bad subject?', subject: 'Chemistry' }),
             { text: 'Shape?' },
             item({ text: 'In Prob. 23, what is the starting current?' }),
+            item({ text: 'Forced key?', fixedExplanation: '**Solution:** 0.386 H. Match the intended board exam key value.\n\n**Answer:** 2 A' }),
         ]);
         expect(res.body.queued).toHaveLength(1);
         const reasons = Object.fromEntries(res.body.rejected.map((r) => [r.index, r.reasons]));
@@ -97,6 +98,7 @@ describe('POST /api/questions/import', () => {
         expect(reasons[6]).toContain('invalid-subject');
         expect(reasons[7].length).toBeGreaterThan(0);
         expect(reasons[8]).toEqual(['needs-context']);
+        expect(reasons[9]).toEqual(['explanation-doubts']);
     });
 
     it('refuses a stem already live or pending, and a repeat within the paste', async () => {

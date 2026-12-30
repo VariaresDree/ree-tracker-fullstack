@@ -116,10 +116,11 @@ describe('replaceQuestions', () => {
             fix(row, { answer: 'Nope' }),
             { ...fix(row), id: `${RUN}-missing` },
             fix(row, { fixedExplanation: 'Stray $x' }),
+            fix(row, { fixedExplanation: 'It is 3 A. The listed option corresponding to the standard problem value is 2 A.' }),
         ], U);
         expect(res.applied).toEqual([]);
         expect(res.skipped.map((s) => s.reason)).toEqual([
-            'needs-key-confirmation', 'stale', 'options-reordered', 'option-count-changed', 'key-not-an-option', 'not-found', 'unbalanced-math',
+            'needs-key-confirmation', 'stale', 'options-reordered', 'option-count-changed', 'key-not-an-option', 'not-found', 'unbalanced-math', 'explanation-doubts',
         ]);
         expect((await prisma.question.findUnique({ where: { id: Q(4) } })).qualityCheckedAt).toBeNull();
         expect(await prisma.questionVersion.count({ where: { questionId: Q(4) } })).toBe(0);
