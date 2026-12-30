@@ -122,6 +122,23 @@ describe('the daily reminder in a browser', () => {
     expect(screen.getByRole('note')).toHaveTextContent('Private DNS');
   });
 
+  it.each(['ready', 'blocked', 'unsupported', 'ios-home-screen', 'unconfigured'])('while it is off, the calendar can remind at the hour picked (%s)', (can) => {
+    support = can;
+    const { rerender } = render(<NotificationSettings />);
+    const dates = () => new URL(screen.getByRole('link', { name: 'Add to calendar' }).href).searchParams.get('dates');
+    expect(dates()).toMatch(/T110000Z\//); // 2 AM isn't offered, so 7 PM in Manila
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '6' } });
+    rerender(<NotificationSettings />);
+    expect(dates()).toMatch(/T220000Z\//);
+  });
+
+  it('once the reminder is on, the calendar is not offered too', () => {
+    registered = true;
+    prefs = { ...prefs, dailyReminderEnabled: true, reminderHour: 19 };
+    render(<NotificationSettings />);
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
+  });
+
   it('other failures show no steps', async () => {
     enableWebPush.mockRejectedValueOnce(Object.assign(new Error('Web push server: no answer'), { step: 'server' }));
     render(<NotificationSettings />);

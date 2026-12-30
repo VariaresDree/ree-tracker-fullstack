@@ -15,6 +15,9 @@
 // streak about to break, reviews due, today's plan task) and the on-device
 // one is cancelled, so it never comes twice; otherwise the on-device reminder
 // stands in (services/reminderPrefs applyDailyReminder).
+//
+// While it's off in a browser, the same hour can go in the learner's own calendar
+// (2026-12-31): phones that can't reach Google's push service had no other way.
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Capacitor } from '@capacitor/core';
@@ -23,6 +26,9 @@ import { useNotificationSlice } from '../../store/slices';
 import { applyDailyReminder, saveReminderHour } from '../../services/reminderPrefs';
 import { disableWebPush, webPushOn, webPushSupport } from '../../services/webPush';
 import { formatHour, turnOnWebReminder } from '../../services/webReminder';
+import { dailyPracticeEvent } from '../../services/dailyCalendar';
+import { useStore } from '../../store/useStore';
+import AddToCalendar from '../../components/AddToCalendar';
 import { FormField, Select, SegmentedControl } from '../../components/ui';
 import { BellOff } from '../../components/ui/icons';
 
@@ -102,6 +108,10 @@ export default function NotificationSettings() {
     }
   };
 
+  const examDate = useStore((s) => s.stats?.examDate);
+  // The hour the server would send at, for the calendar too.
+  const calendarHour = SERVER_HOURS.includes(notifications.reminderHour) ? notifications.reminderHour : 19;
+
   const changeReminderHour = async (hour) => {
     setNotificationPrefs({ reminderHour: hour });
     if (!isNative) {
@@ -152,13 +162,31 @@ export default function NotificationSettings() {
       {pushHelp && !reminderOn && (
         <div role="note" aria-labelledby="push-help-title" className="bg-bg border border-border rounded-[var(--radius-lg)] p-4 flex flex-col gap-2 min-w-0">
           <p id="push-help-title" className="text-sm font-medium text-textMain">Your phone couldn’t reach Google’s push service</p>
-          <p className="text-xs text-muted2">Chrome gets the reminder through it. This is a phone setting, not REE.ai. Try these, then turn the reminder on again:</p>
+          <p className="text-xs text-muted2">Chrome gets the reminder through it. This is a phone setting, not REE.ai. Your calendar works without it (below). Or try these, then turn the reminder on again:</p>
           <ol className="list-decimal pl-5 text-xs text-muted2 flex flex-col gap-1">
             <li>Settings › Network › <b className="text-textMain font-medium">Private DNS</b>: set it to Automatic or Off. Ad-blocking DNS often blocks it.</li>
             <li>Turn off any VPN or ad-blocker app.</li>
             <li>Play Store: update <b className="text-textMain font-medium">Google Play services</b> and Chrome.</li>
             <li>Settings › Apps › Google Play services and Chrome › Battery: <b className="text-textMain font-medium">Unrestricted</b>.</li>
           </ol>
+        </div>
+      )}
+
+      {!isNative && !reminderOn && (
+        <div role="group" aria-label="Reminder in your calendar" className="flex flex-col gap-3 min-w-0">
+          <p className="text-xs text-muted2">
+            <span className="font-medium text-textMain">Or use your calendar.</span> It works on any phone and needs no notifications from REE.ai: an event every day at the time you pick{examDate ? ', until your exam' : ''}. Your calendar alerts you as it does for anything else in it.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-40">
+              <FormField label="Time">
+                <Select value={calendarHour} onChange={(e) => setNotificationPrefs({ reminderHour: Number(e.target.value) })}>
+                  {SERVER_HOURS.map((h) => <option key={h} value={h}>{formatHour(h)}</option>)}
+                </Select>
+              </FormField>
+            </div>
+            <AddToCalendar event={dailyPracticeEvent({ hour: calendarHour, examDate })} file="daily-practice.ics" size="md" />
+          </div>
         </div>
       )}
 

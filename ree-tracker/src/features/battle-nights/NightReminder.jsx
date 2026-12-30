@@ -7,14 +7,11 @@ import { Capacitor } from '@capacitor/core';
 import toast from 'react-hot-toast';
 import { NIGHT_REMINDER_LATEST_MS } from '@ree/shared/battleNights';
 import { Button } from '../../components/ui';
-import { Bell, CalendarDays } from '../../components/ui/icons';
+import { Bell } from '../../components/ui/icons';
+import AddToCalendar from '../../components/AddToCalendar';
 import { reportError } from '../../services/appHealth';
 import { enableWebPush, isPushServiceError, webFailureText, webPushOn, webPushSupport } from '../../services/webPush';
-import { downloadBlob } from '../exam-export/deliver';
-import { googleCalendarUrl, nightIcs } from './nightCalendar';
-
-// These open a calendar file in their own Calendar; elsewhere Google's opens.
-const takesFile = () => /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+import { nightEvent } from './nightCalendar';
 
 export default function NightReminder({ night, now }) {
   const [on, setOn] = useState(webPushOn);
@@ -41,13 +38,10 @@ export default function NightReminder({ night, now }) {
     }
   };
 
-  const calendar = <><CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" /> Add to calendar</>;
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border2/60 pt-3">
       <p className="text-sm text-muted2 w-full">{canPush && on ? 'This device will remind you about an hour before.' : 'You’re in. Don’t miss it:'}</p>
-      {takesFile()
-        ? <Button size="sm" variant="secondary" onClick={() => downloadBlob(new Blob([nightIcs(night)], { type: 'text/calendar' }), 'battle-night.ics')}>{calendar}</Button>
-        : <Button size="sm" variant="secondary" as="a" href={googleCalendarUrl(night)} target="_blank" rel="noopener noreferrer">{calendar}</Button>}
+      <AddToCalendar event={nightEvent(night)} file="battle-night.ics" />
       {canPush && !on && (
         <Button size="sm" variant="ghost" onClick={remind} loading={busy} disabled={busy}><Bell size={16} strokeWidth={1.75} aria-hidden="true" /> Remind me</Button>
       )}
