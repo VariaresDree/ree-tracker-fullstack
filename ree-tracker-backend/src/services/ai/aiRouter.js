@@ -45,12 +45,18 @@ function plan(taskId, { env = process.env, now = Date.now() } = {}) {
     return [...healthy, ...cooling];
 }
 
+// The same model has another id at each host: "gpt-oss-120b", "openai/gpt-oss-120b", "openai/gpt-oss-120b:free".
+const modelName = (id) => String(id).split('/').pop().replace(/:.*$/, '');
+
+/** `avoid`: models already asked, for a second opinion that is one. */
 async function runTask(
-    { task: taskId = 'general', contents, system, json, maxTokens, temperature },
+    { task: taskId = 'general', contents, system, json, maxTokens, temperature, avoid = [] },
     { env = process.env, callModelImpl = callModel, logger = null, now = () => Date.now() } = {},
 ) {
     const task = TASKS[taskId] || TASKS.general;
-    const models = plan(taskId, { env, now: now() });
+    const all = plan(taskId, { env, now: now() });
+    const models = all.filter((m) => !avoid.some((id) => modelName(id) === modelName(m.model)));
+    if (all.length && !models.length) throw new AiUnavailableError('No other AI model is available.', [], 'exhausted');
     if (!models.length) {
         throw new AiUnavailableError('No AI provider is configured for this feature.', [], 'unconfigured');
     }

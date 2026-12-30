@@ -9,8 +9,8 @@
 // key, the question is marked checked. Where it doesn't, it is asked again with
 // the question's own solution in front of it, since a first answer is wrong more
 // often than a key is; only one it still disagrees with is listed in Questions to
-// check, with the explanation it would write. Nothing about a question changes
-// until the admin says so.
+// check, with the explanation it would write; one in words goes to another model
+// first. Nothing about a question changes until the admin says so.
 //
 // The riskiest go first: written or pasted by an AI, where a hand count on
 // 2026-12-28 found about 1 in 15 wrong against 1 in 150 for the review packs.
@@ -47,6 +47,8 @@ const BUSY_MS = 60_000;
 const BUSY_TRIES = 3;
 // A calculation has to be worked out in full; one in words is a short answer.
 const SIZE = { calculation: 5, conceptual: 20 };
+// With the first two asks inside this, a third still ends before the 4 minutes the admin's screen waits.
+const THIRD_ASK_MS = 2 * 60_000;
 const LETTERS = 'ABCDEF';
 
 const JSON_RULE = 'Return one JSON object and nothing else. Inside its strings, write every LaTeX backslash twice (\\\\frac).';
@@ -114,19 +116,20 @@ async function nextBatch(again = false) {
     if (!first) return [];
     const calculation = first.type === 'calculation';
     return prisma.$queryRaw`
-        SELECT q."id", q."text", q."options", q."answer", q."fixedExplanation", ${HASH_SQL('q')} AS "hash"
+        SELECT q."id", q."type", q."text", q."options", q."answer", q."fixedExplanation", ${HASH_SQL('q')} AS "hash"
         FROM "Question" q
         WHERE ${waiting(again)} AND (q."type" = 'calculation') = ${calculation}
         ORDER BY ${RISK}, random()
         LIMIT ${calculation ? SIZE.calculation : SIZE.conceptual}`;
 }
 
-async function ask(contents, count, { run, task }) {
-    const res = await run({ task, contents, system: SYSTEM, json: true, temperature: 0 }, { logger });
+async function ask(contents, count, { run, task, avoid }) {
+    const res = await run({ task, contents, system: SYSTEM, json: true, temperature: 0, ...(avoid && { avoid }) }, { logger });
     const parsed = parseModelJson(res.text);
     if (!parsed.ok) throw new Error(`The AI's reply wasn't JSON (${parsed.message}).`);
     const read = readItems(parsed.value, count);
     if (!read.size) throw new Error(`The AI answered none of ${count} questions.`);
+    read.model = res.model;
     return read;
 }
 
@@ -136,6 +139,8 @@ async function ask(contents, count, { run, task }) {
  * working ended on the bank's answer, under the letter of a wrong one.
  */
 function argued(q, { choice, explanation }) {
+    // What the prompt asks it to write when it agrees; one wrote it beside a wrong letter.
+    if (/^\W*the bank is right\b/i.test(explanation)) return q.answer;
     const option = q.options[choice] ?? null;
     const line = answerLine(explanation);
     if (option === null || !line || containsMath(normMath(line), normMath(option))) return option;
@@ -153,6 +158,7 @@ function usable(explanation, option) {
 
 /** One batch: { asked, checked, listed }. A question the AI skipped is left for another run. */
 async function checkBatch(items, { run = runTask, task = TASK } = {}) {
+    const started = Date.now();
     const first = await ask(askPrompt(items), items.length, { run, task });
     const agreed = [];
     const doubted = [];
@@ -162,7 +168,8 @@ async function checkBatch(items, { run = runTask, task = TASK } = {}) {
         if (q.options[a.choice] === q.answer && !a.issue) agreed.push(q);
         else doubted.push({ q, value: a.value || q.options[a.choice], issue: a.issue });
     });
-    const listed = [];
+    let listed = [];
+    let cleared = 0;
     let stopped = null;
     if (doubted.length) {
         try {
@@ -174,6 +181,17 @@ async function checkBatch(items, { run = runTask, task = TASK } = {}) {
                 if (option === q.answer) agreed.push(q);
                 else listed.push({ q, detail: { option, explanation: usable(a.explanation, option), ...(issue && { issue }), ...(!option && value && { value }) } });
             });
+            // One in words is a matter of knowing, and a model that is wrong stays wrong when asked again: of the
+            // first 24 listed, 22 keys were right. Another model that gives the key unprompted settles it.
+            const words = listed.filter(({ q }) => q.type === 'conceptual');
+            if (words.length && Date.now() - started < THIRD_ASK_MS) {
+                const other = await ask(askPrompt(words.map(({ q }) => q)), words.length, { run, task, avoid: [first.model, second.model].filter(Boolean) })
+                    .catch((error) => { logger.warn('Answer check: no third opinion', { error: error.message }); return new Map(); });
+                const right = new Set(words.map(({ q }) => q).filter((q, i) => { const a = other.get(i + 1); return a && !a.issue && q.options[a.choice] === q.answer; }));
+                agreed.push(...right);
+                listed = listed.filter(({ q }) => !right.has(q));
+                cleared = right.size;
+            }
         } catch (error) { stopped = error; } // what the first ask settled is still kept
     }
     const now = new Date();
@@ -190,7 +208,7 @@ async function checkBatch(items, { run = runTask, task = TASK } = {}) {
         });
     }
     if (stopped) throw Object.assign(stopped, { partial: { asked: items.length, checked, listed: 0 } });
-    return { asked: items.length, checked, listed: listed.length };
+    return { asked: items.length, checked, listed: listed.length, ...(cleared && { cleared }) };
 }
 
 /** Takes away the cards of questions corrected since: they argue against a version that is gone, and keep the new one from being checked. */
@@ -212,8 +230,8 @@ async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, task =
     if (!force && !(await isFlagEnabled(FLAG).catch(() => false))) return { skipped: 'off' };
     running = true;
     const again = await isFlagEnabled(AGAIN_FLAG).catch(() => false);
-    const out = { batches: 0, asked: 0, checked: 0, listed: 0, done: false };
-    const add = (r) => { out.asked += r.asked; out.checked += r.checked; out.listed += r.listed; };
+    const out = { batches: 0, asked: 0, checked: 0, listed: 0, cleared: 0, done: false };
+    const add = (r) => { out.asked += r.asked; out.checked += r.checked; out.listed += r.listed; out.cleared += r.cleared || 0; };
     const until = now() + RUN_MS;
     const tries = task === TASK ? BUSY_TRIES : 1;
     let failures = 0;

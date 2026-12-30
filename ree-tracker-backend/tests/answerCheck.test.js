@@ -79,6 +79,34 @@ describe('one batch', () => {
         expect(prisma.questionCheck.upsert).not.toHaveBeenCalled();
     });
 
+    it('takes “the bank is right” for a yes, whatever letter comes with it', async () => {
+        const run = reply([{ n: 1, choice: 'C' }], [{ n: 1, choice: 'C', explanation: 'The bank is right.' }]);
+        expect(await checkBatch([Q(1)], { run })).toMatchObject({ checked: 1, listed: 0 });
+    });
+
+    // 22 of 24 doubts on questions in words were the AI's own mistake, made twice by the same model (2026-12-30).
+    it('asks another model about a question in words before listing it, without the key', async () => {
+        const words = (n) => Q(n, { type: 'conceptual' });
+        const by = (model, items) => ({ model, text: JSON.stringify({ items }) });
+        const run = vi.fn()
+            .mockResolvedValueOnce(by('gpt-oss-120b', [{ n: 1, choice: 'C' }, { n: 2, choice: 'C' }, { n: 3, choice: 'C' }]))
+            .mockResolvedValueOnce(by('openai/gpt-oss-120b', [{ n: 1, choice: 'C' }, { n: 2, choice: 'C' }, { n: 3, choice: 'C' }]))
+            .mockResolvedValueOnce(by('gemini-3.5-flash', [{ n: 1, choice: 'B' }, { n: 2, choice: 'D' }, { n: 3, choice: 'B', issue: 'Two choices are right.' }]));
+        expect(await checkBatch([words(1), words(2), words(3)], { run })).toEqual({ asked: 3, checked: 1, listed: 2, cleared: 1 });
+        const [third] = run.mock.calls[2];
+        expect(third.avoid).toEqual(['gpt-oss-120b', 'openai/gpt-oss-120b']);
+        expect(third.contents).not.toMatch(/bank/i);
+        expect(prisma.questionCheck.upsert.mock.calls.map(([a]) => a.create.questionId)).toEqual(['q2', 'q3']);
+    });
+
+    it('lists it as before when no other model answers, and never asks a third time about a calculation', async () => {
+        const run = vi.fn().mockResolvedValueOnce({ text: '{"items":[{"n":1,"choice":"C"}]}' }).mockResolvedValueOnce({ text: '{"items":[{"n":1,"choice":"C"}]}' }).mockRejectedValue(new Error('busy'));
+        expect(await checkBatch([Q(1, { type: 'conceptual' })], { run })).toMatchObject({ checked: 0, listed: 1 });
+        const sums = reply([{ n: 1, choice: 'C' }], [{ n: 1, choice: 'C' }], [{ n: 1, choice: 'B' }]);
+        expect(await checkBatch([Q(1, { type: 'calculation' })], { run: sums })).toMatchObject({ listed: 1 });
+        expect(sums).toHaveBeenCalledTimes(2);
+    });
+
     it('asks again when it disagrees, and lists only what it still disagrees with', async () => {
         const run = reply(
             [{ n: 1, choice: 'C', value: '3 A' }, { n: 2, choice: 'none', value: '9 A' }, { n: 3, choice: 'B', issue: 'Two choices are right.' }, { n: 4, choice: 'D' }],
