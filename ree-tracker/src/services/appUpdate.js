@@ -29,6 +29,8 @@
 //      never brings the new one, the worker is stuck: it is unregistered and
 //      its caches cleared, then the page reloads (once per version).
 
+import { useOverlays } from '../store/overlays';
+
 /** The build that is running (vite.config.js `define`). */
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 export const UPDATE_CHECK_MS = 15 * 60_000;
@@ -41,9 +43,12 @@ export const STUCK_AFTER_CHECKS = 3;
 // practice session, a focus timer, a scan, a battle, or an admin's import or edit.
 const BUSY = /^\/(admin|practice|simulator|focus|scan|gauntlet|diagnostic|battle|review|arena|library\/quiz)(\/|$)/;
 
+// Formula cards being studied are at /library, so the address alone doesn't tell.
+const inSession = (pathname) => BUSY.test(pathname) || useOverlays.getState().sessionOpen;
+
 /** May the page reload now without costing the learner anything? */
 export function isSafeToReload(pathname = globalThis.location?.pathname || '/') {
-    return state.saving === 0 && !BUSY.test(pathname);
+    return state.saving === 0 && !inSession(pathname);
 }
 
 /** `request` (a save on its way) keeps the page from reloading until it settles. */
@@ -95,7 +100,7 @@ export function onNewVersionReady() {
     const fresh = deps.now() - state.bootAt < FRESH_LOAD_MS && !deps.touched();
     if ((fresh || deps.hidden()) && applyUpdateIfSafe()) return;
     const { pathname } = globalThis.location;
-    if (!BUSY.test(pathname) || pathname.startsWith('/admin')) deps.notify();
+    if (!inSession(pathname) || pathname.startsWith('/admin')) deps.notify();
 }
 
 /** Ask the server for a newer service worker, and compare the version beacon. */

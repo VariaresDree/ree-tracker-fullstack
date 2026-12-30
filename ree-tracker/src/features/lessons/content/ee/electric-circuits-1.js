@@ -265,7 +265,7 @@ export default {
         },
       ],
       traps: [
-        r`The 12 V source with 2 Ω enters the equations as a current $\frac{12}{2} = 6$ A into node A.`,
+        r`A voltage source in series with a resistor enters a node equation as a current: 12 V behind 2 Ω is $\frac{12}{2} = 6$ A into the node.`,
         r`Write every current as leaving the node, or every one as entering, and keep to it: mixing the two flips signs.`,
       ],
       check: [
@@ -1101,7 +1101,7 @@ export default {
       ],
       traps: [
         r`Inductive reactance rises with frequency; capacitive falls.`,
-        r`Element voltages in an ac circuit add as phasors: here 46.9 V and 88.3 V make 100 V, not 135 V.`,
+        r`Element voltages in an ac circuit add as phasors: 46.9 V across a resistor and 88.3 V across an inductor in series make 100 V, not 135 V.`,
       ],
       check: [
         { q: r`At 60 Hz, what is the reactance of a 100 µF capacitor?`, a: r`$X_C = \frac{1}{2\pi(60)(100 \times 10^{-6})} = 26.5$ Ω.` },

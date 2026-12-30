@@ -755,7 +755,7 @@ One minute of great-circle arc on the Earth is one nautical mile, 1.852 km.`,
       ],
       traps: [
         r`The sides are angles (arcs), so never mix them with lengths until the very end ($\text{distance} = R \times \text{side in radians}$).`,
-        r`Use latitudes, not their complements, in the distance formula above; the colatitude form uses cosines where this one has sines.`,
+        r`With latitudes, $\cos c = \sin\phi_1\sin\phi_2 + \cos\phi_1\cos\phi_2\cos\Delta\lambda$. With colatitudes, the sines and cosines of those two angles swap: don't mix the forms.`,
       ],
       check: [
         { q: r`Between what limits does the angle sum of a spherical triangle lie?`, a: r`More than $180^\circ$, less than $540^\circ$.` },

@@ -23,6 +23,7 @@ import { Suspense, useEffect, useMemo, useState, useDeferredValue } from 'react'
 import { lazy } from '../../utils/lazyWithRetry';
 import { Link } from 'react-router-dom';
 import { formatTimeOfDay } from '../../utils/time';
+import { useOverlays } from '../../store/overlays';
 import { useStore } from '../../store/useStore';
 import { Input, SegmentedControl, EmptyState, Button, Card, CardWatermark, Grid, IconChip, Skeleton, StatusPill } from '../../components/ui';
 import { BookOpen, Search, RefreshCw, Sparkles, ChevronRight, LayoutGrid, History, Printer, Target, GraduationCap } from '../../components/ui/icons';
@@ -173,6 +174,13 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
   const [studyMode, setStudyMode] = useState('browse');
   const [drilling, setDrilling] = useState(false);
   const busy = studying || drilling;
+  // A session has the screen, as Practice's does: a phone's bars go, and the title, the
+  // search and the filters with them. They took its top half on every card.
+  const setSessionOpen = useOverlays((s) => s.setSessionOpen);
+  useEffect(() => {
+    setSessionOpen(busy);
+    return () => setSessionOpen(false);
+  }, [busy, setSessionOpen]);
   const startStudying = (cardsToStudy, mode = 'browse') => {
     setStudyCards(cardsToStudy);
     setStudyMode(mode);
@@ -340,7 +348,7 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
     <div className="flex flex-col gap-4 animate-in fade-in">
       {/* One row of controls: search (bypasses the hierarchy), the kind filter
           (applies everywhere), and the drill. */}
-      <div className="flex flex-wrap items-center gap-2">
+      {!busy && <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-52">
           <Search size={15} strokeWidth={1.75} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <Input
@@ -352,12 +360,10 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
           />
         </div>
         <SegmentedControl label="Card kind" size="sm" value={kind} onChange={setKind} options={KIND_OPTIONS} />
-        {!busy && cards.length > 0 && (
-          <Button size="sm" variant="secondary" onClick={openDrill}>
-            <Target size={14} strokeWidth={1.75} aria-hidden="true" /> Drill
-          </Button>
-        )}
-      </div>
+        <Button size="sm" variant="secondary" onClick={openDrill}>
+          <Target size={14} strokeWidth={1.75} aria-hidden="true" /> Drill
+        </Button>
+      </div>}
 
       {!busy && dueCards.length > 0 && (
         // The tab's hero while cards are due: the one thing to do here first.
@@ -379,7 +385,7 @@ export default function ReferenceBrowser({ initialSearch = '', initialKind = 'al
         </p>
       )}
 
-      {!isSearching && breadcrumbItems.length > 1 && <Breadcrumb items={breadcrumbItems} onNavigate={navigateBreadcrumb} />}
+      {!busy && !isSearching && breadcrumbItems.length > 1 && <Breadcrumb items={breadcrumbItems} onNavigate={navigateBreadcrumb} />}
 
       {drilling ? (
         <Suspense fallback={<SheetFallback />}>

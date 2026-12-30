@@ -23,6 +23,7 @@ import useTabParam from '../hooks/useTabParam';
 import { Page, PageHeader, Tabs, TabPanel, Skeleton, SectionHeader } from '../components/ui';
 import { ChevronLeft } from '../components/ui/icons';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { useOverlays } from '../store/overlays';
 import LibraryHome from '../features/library-home/LibraryHome';
 import { ALL, TABS, tileId } from '../features/library-home/sections';
 
@@ -70,6 +71,8 @@ export default function Library() {
     setParams((prev) => { const p = new URLSearchParams(prev); p.delete('q'); p.set('tab', id); return p; }, { replace: !params.get('q') });
   };
   const small = useMediaQuery('(max-width: 1279px)');
+  // Formula cards being studied or drilled have the screen to themselves.
+  const inSession = useOverlays((s) => s.sessionOpen);
   const sectionRef = useRef(null);
   const linksRef = useRef(null);
   useEffect(() => {
@@ -131,7 +134,7 @@ export default function Library() {
 
       {tab === 'formulas' && (
         <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col gap-4">
-          <SectionHeader title="Formula cards" description="Every formula and constant by topic, to look up or drill." />
+          {!inSession && <SectionHeader title="Formula cards" description="Every formula and constant by topic, to look up or drill." />}
           <ErrorBoundary name="Formula cards"><Suspense fallback={<TabFallback />}><ReferenceBrowser
             // A new deep link opens afresh, even with Formula cards already open.
             key={deepLink.topic ? `${deepLink.subject}|${deepLink.topic}` : deepLink.search || 'browse'}
@@ -217,9 +220,9 @@ export default function Library() {
         </>
       ) : tab === ALL ? body : (
         <div>
-          <Link to="/library" replace onClick={toFront} className="inline-flex items-center gap-1 min-h-11 mb-2 text-sm font-medium text-muted2 hover:text-textMain">
+          {!inSession && <Link to="/library" replace onClick={toFront} className="inline-flex items-center gap-1 min-h-11 mb-2 text-sm font-medium text-muted2 hover:text-textMain">
             <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> All of Library
-          </Link>
+          </Link>}
           <div ref={sectionRef} role="region" aria-label={`Library: ${section.label}`} tabIndex={-1} className="outline-hidden min-w-0">{body}</div>
         </div>
       )}

@@ -62,6 +62,15 @@ describe('ReferenceStudyMode', () => {
     expect(screen.queryByRole('button', { name: 'Show answer' })).not.toBeInTheDocument();
   });
 
+  // On a phone the ratings were a scroll below every card.
+  it('keeps Show answer, then the ratings, in the bar at the foot of the screen', () => {
+    const { container } = render(<ReferenceStudyMode cards={CARDS} mode="review" reviews={{ rate: vi.fn(() => Promise.resolve()), rowFor: () => null }} onExit={vi.fn()} />);
+    const bar = container.querySelector('[data-session-actions]');
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Show answer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
+    expect(bar).toContainElement(screen.getByRole('group', { name: 'How well did you know it?' }));
+  });
+
   it('shows the longer interval a card has earned', () => {
     const row = rateCard(rateCard(NEW_CARD, 'good'), 'good'); // 10 days
     render(<ReferenceStudyMode cards={CARDS} reviews={{ rate: vi.fn(() => Promise.resolve()), rowFor: () => row }} onExit={vi.fn()} />);

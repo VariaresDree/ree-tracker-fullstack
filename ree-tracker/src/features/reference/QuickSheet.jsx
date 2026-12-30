@@ -19,20 +19,26 @@
 import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card } from '../../components/ui';
-import { ChevronDown, Eye, EyeOff, LayoutGrid, Printer } from '../../components/ui/icons';
+import { ChevronDown, Eye, EyeOff, GraduationCap, LayoutGrid, Printer } from '../../components/ui/icons';
 import { withMathDelimiters } from '../../utils/mathDelimiters';
 import { GENERAL, groupCards } from './groupCards';
 import CardBody, { CardMath, FitLines } from './CardBody';
 import { chunked, formulaLines } from './fastMathText';
 import LazyMount from './LazyMount';
 import UnitsLink from './UnitsLink';
+import { hasLesson, topicLessonLink } from '../lessons/lessonContent';
 
 const ROWS_PER_CHUNK = 25;
 const ROW_HEIGHT = 72;
 
 const sourceOf = (s) => s?.title && `${s.title}${s.edition ? ` (${s.edition})` : ''}${s.section ? ` · ${s.section}` : ''}`;
 
-function SheetRow({ card, hidden, onReveal }) {
+// The card's own subtopic in its lesson, when there is one.
+const lessonOf = (c) => (c.subtopic?.id && c.topic?.name && hasLesson(c.subject, c.topic.name)
+  ? `${topicLessonLink(c.subject, c.topic.name)}&at=${encodeURIComponent(c.subtopic.id)}` : null);
+
+// `toLesson`: a way to the subtopic's page, for a sheet that isn't in the lesson itself.
+function SheetRow({ card, hidden, onReveal, toLesson = false }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const isConstant = card.kind === 'constant';
@@ -92,7 +98,14 @@ function SheetRow({ card, hidden, onReveal }) {
             <CardBody card={card} withAnswer={false} />
             <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
               {sourceOf(card.source) ? <span className="text-xs text-muted2 [overflow-wrap:anywhere]">{sourceOf(card.source)}</span> : <span />}
-              <UnitsLink card={card} />
+              <span className="flex flex-wrap items-center gap-1">
+                {toLesson && lessonOf(card) && (
+                  <Button as={Link} to={lessonOf(card)} variant="ghost" size="sm" className="text-xs text-[var(--accent-text)]">
+                    <GraduationCap size={12} strokeWidth={1.75} aria-hidden="true" /> Read it in the lesson
+                  </Button>
+                )}
+                <UnitsLink card={card} />
+              </span>
             </div>
           </>
         )}
@@ -102,11 +115,11 @@ function SheetRow({ card, hidden, onReveal }) {
 }
 
 // Rows in chunks, each typeset when it nears the screen; `eager` draws the first at once.
-function Rows({ cards, eager, hidden, onReveal }) {
+function Rows({ cards, eager, ...row }) {
   return chunked(cards, ROWS_PER_CHUNK).map((chunk, i) => (
     <LazyMount key={chunk[0].id} eager={eager && i === 0} estimate={chunk.length * ROW_HEIGHT}>
       <ul className="divide-y divide-border">
-        {chunk.map((c) => <SheetRow key={c.id} card={c} hidden={hidden(c)} onReveal={onReveal} />)}
+        {chunk.map((c) => <SheetRow key={c.id} card={c} {...row} hidden={row.hidden(c)} />)}
       </ul>
     </LazyMount>
   ));
@@ -115,12 +128,12 @@ function Rows({ cards, eager, hidden, onReveal }) {
 const named = (g) => g.subgroups.length > 1 || (g.subgroups.length === 1 && g.subgroups[0].label !== GENERAL);
 
 // A group's rows, under its smaller named groups when it has them.
-function GroupRows({ group, eager, hidden, onReveal }) {
-  if (!named(group)) return <Rows cards={group.subgroups[0]?.cards || group.cards} eager={eager} hidden={hidden} onReveal={onReveal} />;
+function GroupRows({ group, eager, ...row }) {
+  if (!named(group)) return <Rows cards={group.subgroups[0]?.cards || group.cards} eager={eager} {...row} />;
   return group.subgroups.map((sg, i) => (
     <div key={sg.label} className="flex flex-col">
       <p className="text-label font-semibold pt-3">{sg.label} · {sg.cards.length}</p>
-      <Rows cards={sg.cards} eager={eager && i === 0} hidden={hidden} onReveal={onReveal} />
+      <Rows cards={sg.cards} eager={eager && i === 0} {...row} />
     </div>
   ));
 }
@@ -198,7 +211,7 @@ export default function QuickSheet({ cards, scopeLabel, by = 'topic', topicOrder
 
       {single ? (
         <Card as="section" padding="md" aria-label={scopeLabel}>
-          <GroupRows group={groups[0]} eager hidden={hidden} onReveal={reveal} />
+          <GroupRows group={groups[0]} eager hidden={hidden} onReveal={reveal} toLesson />
         </Card>
       ) : groups.map((g, gi) => (
         <Card
@@ -213,13 +226,14 @@ export default function QuickSheet({ cards, scopeLabel, by = 'topic', topicOrder
             <h3 id={`${anchorOf(g)}-${gi}-h`} className="text-h3 text-textMain min-w-0 [overflow-wrap:anywhere]">
               {g.label} <span className="ml-1 text-xs font-normal text-muted2 tabular-nums">{g.cards.length}</span>
             </h3>
-            {onStudy && (
+            {/* One card is no set to study: Study these, above, has it. */}
+            {onStudy && g.cards.length > 1 && (
               <Button size="sm" variant="ghost" className="shrink-0" onClick={() => onStudy(g.cards)} aria-label={`Study the ${g.label} cards`}>
                 <LayoutGrid size={14} strokeWidth={1.75} aria-hidden="true" /> Study
               </Button>
             )}
           </div>
-          <GroupRows group={g} eager={gi === 0} hidden={hidden} onReveal={reveal} />
+          <GroupRows group={g} eager={gi === 0} hidden={hidden} onReveal={reveal} toLesson />
         </Card>
       ))}
     </div>

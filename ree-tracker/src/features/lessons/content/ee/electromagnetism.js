@@ -610,7 +610,7 @@ export default {
         },
       ],
       traps: [
-        r`A 1 mm gap needs four times the ampere-turns of half a metre of steel here.`,
+        r`An air gap takes most of the ampere-turns: 1 mm of it can need four times what half a metre of steel does.`,
         r`Iron's μ falls as it saturates: read H from the B-H curve when B is high.`,
       ],
       check: [

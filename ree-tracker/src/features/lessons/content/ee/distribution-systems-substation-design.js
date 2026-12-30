@@ -259,7 +259,7 @@ export default {
         },
       ],
       traps: [
-        r`Compare a per-phase drop with PHASE voltage (7967 V here), not line voltage.`,
+        r`Compare a per-phase drop with PHASE voltage (7967 V on a 13.8 kV system), not line voltage.`,
         r`A single-phase circuit has two conductors: double the drop.`,
       ],
       check: [

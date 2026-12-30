@@ -6,7 +6,8 @@
 // next"; the last page gathers what's left. The page is in the URL (?at=), and
 // the device remembers it per topic (lessonPlaces). Electric Circuits 1 was one
 // page about 56 phone screens long; that layout is still there, as "Read it
-// all on one page" (?view=whole).
+// all on one page" (?view=whole). ?view=review is the topic's review sheet
+// (LessonReview): only what to remember, the formulas and the traps.
 //
 // The read tick is the same one as Progress › Topics › Syllabus. Ticking the
 // last subtopic also ticks the topic's Read.
@@ -19,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Button, Card, Modal, ProgressIndicator, Skeleton } from '../../components/ui';
-import { ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, Crosshair, ListChecks } from '../../components/ui/icons';
+import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, Crosshair, ListChecks } from '../../components/ui/icons';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { useReferenceCards } from '../reference/useReferenceCards';
 import { topicCardsLink } from '../reference/topicCards';
@@ -28,6 +29,7 @@ import { useSyllabus } from '../syllabus/useSyllabus';
 import { drillPreset, launchPractice, subtopicDrillPreset } from '../active-recall/presets';
 import { anchorOf, CONTENTS, loadLesson, sectionFor } from './lessonContent';
 import { END, leftAt, markCheck, missedIn, tidy, useLessonPlaces } from './lessonPlaces';
+import LessonReview from './LessonReview';
 import LessonSection, { CheckItem, Markdown } from './LessonSection';
 import QuickCheck, { QUICK_CHECK } from './QuickCheck';
 
@@ -199,12 +201,13 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
   const shown = rows.filter((r) => !r.off);
   const readCount = shown.filter((r) => r.done).length;
 
-  // Which page: the start, one subtopic's, the end, or all on one.
+  // Which page: the start, one subtopic's, the end, the review sheet, or all on one.
   const at = params.get('at');
   const whole = params.get('view') === 'whole';
-  const index = whole ? -1 : shown.findIndex((r) => r.id === at);
+  const review = params.get('view') === 'review';
+  const index = whole || review ? -1 : shown.findIndex((r) => r.id === at);
   const row = shown[index];
-  const page = whole ? 'whole' : row ? 'step' : at === END ? 'end' : 'start';
+  const page = whole ? 'whole' : review ? 'review' : row ? 'step' : at === END ? 'end' : 'start';
 
   const searchFor = (patch) => {
     const p = new URLSearchParams(params);
@@ -285,6 +288,8 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
     return item ? [{ ...m, item }] : [];
   });
 
+  const cardsOf = (r) => (r.subtopicId && cardsBySubtopic.get(r.subtopicId)) || [];
+  const practiseTopic = () => launchPractice(navigate, drillPreset({ topicId, topic, subject }));
   const sectionProps = (r, i) => {
     const section = sectionOf(r);
     const name = section?.name ?? r.name;
@@ -292,7 +297,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
       index: i + 1,
       row: r,
       section,
-      cards: (r.subtopicId && cardsBySubtopic.get(r.subtopicId)) || [],
+      cards: cardsOf(r),
       questions: (r.subtopicId && drills.counts.get(r.subtopicId)) || 0,
       missed: missed.filter((m) => m.section === name).map((m) => m.index),
       onMark: (checkIndex, wasMissed) => mark(name, checkIndex, wasMissed),
@@ -366,7 +371,7 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
         <nav aria-label="Lesson pages" className="flex flex-col sm:flex-row-reverse sm:justify-between gap-2 border-t border-border pt-5">
           <div className="flex flex-col sm:flex-row-reverse gap-2 min-w-0">
             {/* One main button a page: the quick check, until the subtopic is read. */}
-            <Button size="lg" variant={checkable && !row.done ? 'secondary' : 'primary'} className="min-w-0 h-auto min-h-12 whitespace-normal text-left" onClick={() => { if (!row.done) toggleRead(row); go(); }}>
+            <Button size="lg" variant={checkable && !row.done ? 'secondary' : 'primary'} className="min-w-0 h-auto min-h-12 py-2.5 whitespace-normal text-left" onClick={() => { if (!row.done) toggleRead(row); go(); }}>
               {row.done ? `${onward.charAt(0).toUpperCase()}${onward.slice(1)}` : `Done, ${onward}`} <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             </Button>
             {!row.done && <Button size="lg" variant="ghost" onClick={go}>Skip for now</Button>}
@@ -378,22 +383,22 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
       </>
     );
   } else if (page === 'end') {
-    body = <EndPage topic={topic} rows={shown} read={readCount} checks={checks} toPage={toPage} onMark={mark} onPractise={() => launchPractice(navigate, drillPreset({ topicId, topic, subject }))} />;
-  } else {
-    body = (
-      <>
-        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-          <Button size="lg" className="min-w-0 h-auto min-h-12 whitespace-normal text-left" onClick={() => open({ at: goOn.id })}>
-            {left ? `Carry on: ${goOn.name}` : readCount === 0 ? `Start: ${goOn.name}` : readCount < shown.length ? `Next: ${goOn.name}` : 'Read it again'} <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-          </Button>
-          {checks.length > 0 && (
-            <Button size="lg" variant="secondary" onClick={() => open({ at: END })}>{checks.length} to look at again</Button>
-          )}
-        </div>
-        {contentsCard}
-      </>
-    );
-  }
+    body = <EndPage topic={topic} rows={shown} read={readCount} checks={checks} toPage={toPage} onMark={mark} onPractise={practiseTopic} />;
+  } else if (page === 'review') {
+    body = content === undefined ? <Skeleton className="h-40" /> : <LessonReview topic={topic} rows={shown} sectionOf={sectionOf} cardsOf={cardsOf} toPage={toPage} onPractise={practiseTopic} />;
+  } else body = contentsCard;
+
+  // Under the title, above the overview: a phone showed fifteen lines before it.
+  const begin = page === 'start' && shown.length > 0 && (
+    <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+      <Button size="lg" className="min-w-0 h-auto min-h-12 py-2.5 whitespace-normal text-left" onClick={() => open({ at: goOn.id })}>
+        {left ? `Carry on: ${goOn.name}` : readCount === 0 ? `Start: ${goOn.name}` : readCount < shown.length ? `Next: ${goOn.name}` : 'Read it again'} <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+      </Button>
+      {checks.length > 0 && (
+        <Button size="lg" variant="secondary" onClick={() => open({ at: END })}>{checks.length} to look at again</Button>
+      )}
+    </div>
+  );
 
   const stepping = page === 'step' || page === 'end';
   const article = (
@@ -415,15 +420,22 @@ export default function TopicLesson({ subject, topic, topicId, rows, ready, acti
         )}
         {!stepping && (
           <>
-            {overview}
+            {begin}
+            {page === 'review' && <p className="text-fluid-base text-muted2">The review sheet: what to remember from every subtopic, its formulas and its traps. Tap a name to read it in full.</p>}
             <div className="flex flex-wrap items-center gap-2">
+              {page === 'start' && content && shown.length > 0 && (
+                <Button size="sm" variant="secondary" onClick={() => open({ view: 'review' })}>
+                  <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" /> Review sheet
+                </Button>
+              )}
               <Button as={Link} to={cardsTo.to} state={cardsTo.state} size="sm" variant="secondary">
-                <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" /> All its formula cards
+                <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" /> Formula cards
               </Button>
               {shown.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => (whole ? openStart() : open({ view: 'whole' }))}>{whole ? 'One subtopic at a time' : 'Read it all on one page'}</Button>
+                <Button size="sm" variant="ghost" onClick={() => (page === 'start' ? open({ view: 'whole' }) : openStart())}>{page === 'start' ? 'Read it all on one page' : 'One subtopic at a time'}</Button>
               )}
             </div>
+            {page !== 'review' && overview}
           </>
         )}
       </header>

@@ -110,6 +110,27 @@ describe('Lessons', () => {
     expect(screen.getByText('Schaum’s Outline of College Algebra')).toBeInTheDocument();
   });
 
+  it('the review sheet: what to remember, the formulas and the traps of each subtopic, and nothing else', async () => {
+    at('/library?tab=lessons&subject=Mathematics&topic=Algebra');
+    // The first thing under the title is how to start, above the overview.
+    const start = await screen.findByRole('button', { name: /^Next: Functions/ });
+    expect(start.compareDocumentPosition(await screen.findByText('Algebra is the language of every other topic.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review sheet' }));
+    expect(screen.getByTestId('where').textContent).toContain('view=review');
+    const expr = screen.getByRole('region', { name: 'Algebraic Expressions' });
+    expect(within(expr).getByText('Rules for exponents and radicals.')).toBeInTheDocument();
+    expect(within(expr).getByRole('list', { name: 'Remember' })).toHaveTextContent('a^{m+n}');
+    expect(within(expr).getByRole('list', { name: 'Board traps' })).toHaveTextContent('a^2 + b^2');
+    expect(within(expr).getByText('Product of Powers')).toBeInTheDocument();
+    expect(within(expr).getByRole('link', { name: 'Algebraic Expressions' }).getAttribute('href')).toContain('at=s1');
+    expect(screen.queryByText('Worked example')).toBeNull();
+    expect(screen.queryByText('Algebra is the language of every other topic.')).toBeNull();
+    // Functions has no lesson and no cards yet, so there is nothing of it to review.
+    expect(screen.queryByRole('region', { name: 'Functions' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Practise Algebra/ }));
+    expect(navigated.at(-1).to).toBe('/practice');
+  });
+
   it('Practise drills the subtopic; Mark as read ticks it as Progress does', async () => {
     at('/library?tab=lessons&subject=Mathematics&topic=Algebra&view=whole');
     const fns = await screen.findByRole('region', { name: /Functions/ });
