@@ -28,7 +28,7 @@ describe('QuestionFormulas', () => {
     fireEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Use the coefficient at the first temperature.')).toBeInTheDocument();
-    // The link reads the cards itself, so it can come after the formula.
+    // The link reads the cards for itself, so it can come a moment later.
     expect((await screen.findByText(/Formula cards: Electric Circuits 1 \(2\)/)).closest('a')).toHaveAttribute('href', '/library?tab=formulas');
   });
 
