@@ -167,6 +167,8 @@ const DOUBT_RE = '(.{0,80}(?:' + [
     'tabulated rounded value',
     '(?:board exam key|exam conditions|see NOTES)',
     '[(]as printed',
+    // 2026-12-30: 6 live hits, all real.
+    '(?:standard item condition|used in the review problem|the item.s reference convention|value in options|standard effective section)',
     // Missed until 2026-12-28: 8 live hits, all real.
     '(?:option typo|print shift)',
     'keyed options? (?:corresponds? to|is the)',

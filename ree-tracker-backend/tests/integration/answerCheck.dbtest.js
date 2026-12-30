@@ -17,7 +17,7 @@ let others;
 beforeAll(async () => {
     // Whatever another test left waiting is set aside, so a batch holds only these.
     others = (await prisma.question.findMany({ where: { qualityCheckedAt: null }, select: { id: true } })).map((q) => q.id);
-    await prisma.question.updateMany({ where: { id: { in: others } }, data: { qualityCheckedAt: new Date(0) } });
+    await prisma.question.updateMany({ where: { id: { in: others } }, data: { qualityCheckedAt: new Date() } });
     await prisma.question.createMany({
         data: [
             row(1), row(2, { source: 'ai' }), row(3, { source: 'external_ai', type: 'calculation' }),
@@ -49,6 +49,23 @@ describe('the answer check', () => {
             batch.forEach((id) => seen.add(id));
         }
         expect(seen).not.toContain(Q(4));
+    });
+
+    // An AI marked these while looking at the key (2026-12-30): a second round of its own switch.
+    it('goes over the older AI-written calculations again only when asked to, after the unchecked ones', async () => {
+        const old = new Date('2026-11-09T00:00:00Z');
+        await prisma.question.createMany({ data: [
+            row(11, { source: 'web', type: 'calculation', qualityCheckedAt: old }), row(12, { source: 'ai', qualityCheckedAt: old }),
+            row(13, { type: 'calculation', qualityCheckedAt: old }), row(14, { source: 'ai', type: 'calculation', qualityCheckedAt: new Date() }),
+        ] });
+        const reach = async (again) => { const ids = new Set(); for (let i = 0; i < 12; i += 1) (await __test.nextBatch(again)).forEach((q) => ids.add(q.id)); return [...ids].filter((id) => [11, 12, 13, 14].some((n) => id === Q(n))); };
+        expect(await reach(false)).toEqual([]);
+        await prisma.question.updateMany({ where: { id: { in: [Q(1), Q(2), Q(3)] } }, data: { qualityCheckedAt: new Date() } });
+        expect(await __test.nextBatch(false)).toEqual([]);
+        expect((await __test.nextBatch(true)).map((q) => q.id)).toEqual([Q(11)]);
+        expect((await answerCheckStatus()).again).toMatchObject({ enabled: false, left: 1 });
+        await prisma.question.updateMany({ where: { id: { in: [Q(1), Q(2), Q(3)] } }, data: { qualityCheckedAt: null } });
+        await prisma.question.deleteMany({ where: { id: { in: [Q(11), Q(12), Q(13), Q(14)] } } });
     });
 
     it('marks what it agrees with, lists what it twice disagrees with, and a scan leaves that alone', async () => {

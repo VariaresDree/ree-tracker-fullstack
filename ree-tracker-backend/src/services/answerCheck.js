@@ -32,6 +32,11 @@ const { AI_DISAGREES, answerLine, normMath, containsMath, explanationNamesOther 
 const { HASH_SQL } = require('../utils/questionHash');
 
 const FLAG = 'answer-check';
+// The second round (2026-12-30): 14,844 calculations an AI wrote were marked by
+// pasting them to another AI, which could see the key. Of 1,337 like them that
+// this check answered without it, 56 drew a doubt, and most of those were wrong.
+const AGAIN_FLAG = 'answer-recheck';
+const FIRST_RUN = new Date('2026-12-29T04:00:00Z'); // before it, nothing was checked without the key
 const JOB = 'answer-check';
 const TASK = 'check'; // patient: nobody waits for the hourly run (config/aiModels)
 const BATCHES_PER_RUN = 20; // RUN_MS ends most runs first: the first ten took 5 minutes
@@ -92,22 +97,24 @@ function readItems(value, count) {
     return out;
 }
 
-/** Live, not checked, not already listed, and readable without a picture. */
-const WAITING = Prisma.sql`
-    q."isFlagged" = false AND q."qualityCheckedAt" IS NULL AND q."answer" = ANY(q."options")
+/** Marked before this check began, written by an AI, and with numbers to get wrong. */
+const OLDER = Prisma.sql`(q."qualityCheckedAt" < ${FIRST_RUN} AND q."type" = 'calculation' AND q."source" IN ('ai', 'external_ai', 'web'))`;
+/** Live, not checked (or, `again`, one of the older), not already listed, and readable without a picture. */
+const waiting = (again) => Prisma.sql`
+    q."isFlagged" = false AND (q."qualityCheckedAt" IS NULL${again ? Prisma.sql` OR ${OLDER}` : Prisma.empty}) AND q."answer" = ANY(q."options")
     AND position('![' in q."text" || array_to_string(q."options", ' ')) = 0
     AND NOT EXISTS (SELECT 1 FROM "QuestionCheck" c WHERE c."questionId" = q."id" AND c."reason" = ${AI_DISAGREES} AND c."resolvedAt" IS NULL)`;
-const RISK = Prisma.sql`(q."source" IN ('ai', 'external_ai')) DESC`;
+const RISK = Prisma.sql`(q."qualityCheckedAt" IS NULL) DESC, (q."source" IN ('ai', 'external_ai')) DESC`;
 
-/** The next batch, all of one type, riskiest first. At random within that, so one the AI keeps skipping can't hold up the rest. */
-async function nextBatch() {
-    const [first] = await prisma.$queryRaw`SELECT q."type", q."source" IN ('ai', 'external_ai') AS "risky" FROM "Question" q WHERE ${WAITING} ORDER BY ${RISK}, random() LIMIT 1`;
+/** The next batch, all of one type, the unchecked before the older and riskiest first. At random within that, so one the AI keeps skipping can't hold up the rest. */
+async function nextBatch(again = false) {
+    const [first] = await prisma.$queryRaw`SELECT q."type", q."source" IN ('ai', 'external_ai') AS "risky" FROM "Question" q WHERE ${waiting(again)} ORDER BY ${RISK}, random() LIMIT 1`;
     if (!first) return [];
     const calculation = first.type === 'calculation';
     return prisma.$queryRaw`
         SELECT q."id", q."text", q."options", q."answer", q."fixedExplanation", ${HASH_SQL('q')} AS "hash"
         FROM "Question" q
-        WHERE ${WAITING} AND (q."type" = 'calculation') = ${calculation}
+        WHERE ${waiting(again)} AND (q."type" = 'calculation') = ${calculation}
         ORDER BY ${RISK}, random()
         LIMIT ${calculation ? SIZE.calculation : SIZE.conceptual}`;
 }
@@ -197,6 +204,7 @@ async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, task =
     if (running) return { skipped: 'running' };
     if (!force && !(await isFlagEnabled(FLAG).catch(() => false))) return { skipped: 'off' };
     running = true;
+    const again = await isFlagEnabled(AGAIN_FLAG).catch(() => false);
     const out = { batches: 0, asked: 0, checked: 0, listed: 0, done: false };
     const add = (r) => { out.asked += r.asked; out.checked += r.checked; out.listed += r.listed; };
     const until = now() + RUN_MS;
@@ -204,7 +212,7 @@ async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, task =
     let failures = 0;
     try {
         for (;;) {
-            const items = await nextBatch();
+            const items = await nextBatch(again);
             if (!items.length) { out.done = true; break; }
             try {
                 add(await checkBatch(items, { run, task }));
@@ -231,15 +239,17 @@ async function runAnswerCheck({ batches = BATCHES_PER_RUN, force = false, task =
 
 /** The switch, the last run, and how far each subject has got. */
 async function answerCheckStatus() {
-    const [enabled, subjects, lastRun] = await Promise.all([
+    const [enabled, again, subjects, lastRun] = await Promise.all([
         isFlagEnabled(FLAG).catch(() => false),
+        isFlagEnabled(AGAIN_FLAG).catch(() => false),
         prisma.$queryRaw`
             SELECT q."subject", COUNT(*)::int AS "total",
-                   COUNT(q."qualityCheckedAt")::int AS "checked"
+                   COUNT(q."qualityCheckedAt")::int AS "checked",
+                   (COUNT(*) FILTER (WHERE ${OLDER}))::int AS "older"
             FROM "Question" q WHERE q."isFlagged" = false GROUP BY q."subject" ORDER BY COUNT(*) DESC`,
         prisma.jobRun.findFirst({ where: { job: JOB }, orderBy: { startedAt: 'desc' }, select: { startedAt: true, ok: true, summary: true } }),
     ]);
-    return { enabled, running, lastRun, subjects };
+    return { enabled, running, lastRun, subjects, again: { enabled: again, left: subjects.reduce((n, s) => n + (s.older || 0), 0) } };
 }
 
 module.exports = { JOB, FLAG, runAnswerCheck, answerCheckStatus, __test: { askPrompt, judgePrompt, readItems, usable, nextBatch, checkBatch } };

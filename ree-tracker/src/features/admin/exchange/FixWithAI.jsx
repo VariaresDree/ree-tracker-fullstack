@@ -44,6 +44,7 @@ const REFUSALS = {
   'in-battle': "It's in a running battle. Try again when the battle ends.",
   'needs-key-confirmation': 'A changed key has to be ticked on purpose.',
   'missing-explanation': 'It has no explanation.',
+  'explanation-doubts': 'Its explanation says the numbers or choices don’t fit. Ask the AI to correct the question instead.',
   'missing-picture': 'The reply dropped its picture. Put the ![…](/figures/…) line back.',
   'bad-picture': 'A picture needs a description, and has to be a PNG, WebP or JPEG of at most 300 KB.',
   'unbalanced-math': 'Unbalanced $ in the math.',
