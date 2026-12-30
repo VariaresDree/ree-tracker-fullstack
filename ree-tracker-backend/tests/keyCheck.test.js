@@ -110,6 +110,11 @@ describe('a result "rounded" to another number', () => {
 });
 
 describe('explanationDoubts', () => {
+    it('reads a solution that leans on its choices (2026-12-30, live)', () => {
+        for (const text of ['The standard value that aligns with the options, though 1.0 is stated.', 'It is 900 kJ/kg, which is not an option.', '1111111 (all-ones form in the choices)']) expect(explanationDoubts(text), text).toBeTruthy();
+        for (const text of ['The options suggesting standard alloys are incorrect.', 'March, not one of the choices, is another month.']) expect(explanationDoubts(text), text).toBeNull();
+    });
+
     it('catches a choice equal to the key but written another way', () => {
         const twins = (key, other) => duplicateOptions(['$7$', other, '$9$', key], key);
         for (const [key, other] of [

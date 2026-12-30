@@ -70,7 +70,7 @@ describe('QuestionCard — rendering', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(7);
 
     // Prompt rendered via the mocked LatexRenderer
-    expect(screen.getAllByTestId('latex')[0]).toHaveTextContent('What is $\\sin(2x)$\u2060?');
+    expect(screen.getAllByTestId('latex')[0]).toHaveTextContent('What is $\\sin(2x)\\text{?}$');
   });
 
   it('asks for the rating first only where a pick commits the answer', () => {

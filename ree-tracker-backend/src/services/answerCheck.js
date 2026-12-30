@@ -97,16 +97,18 @@ function readItems(value, count) {
     return out;
 }
 
-/** Marked before this check began, written by an AI, and with numbers to get wrong. */
-const OLDER = Prisma.sql`(q."qualityCheckedAt" < ${FIRST_RUN} AND q."type" = 'calculation' AND q."source" IN ('ai', 'external_ai', 'web'))`;
+/** A learner has answered it: a wrong key there has already misled someone. */
+const SEEN = Prisma.sql`(q."id" IN (SELECT a."questionId" FROM "QuestionAttempt" a JOIN "User" u ON u."id" = a."userId" AND u."role" = 'USER'))`;
+/** Marked before this check began, written by an AI, and with numbers to get wrong or answered by a learner. */
+const OLDER = Prisma.sql`(q."qualityCheckedAt" < ${FIRST_RUN} AND q."source" IN ('ai', 'external_ai', 'web') AND (q."type" = 'calculation' OR ${SEEN}))`;
 /** Live, not checked (or, `again`, one of the older), not already listed, and readable without a picture. */
 const waiting = (again) => Prisma.sql`
     q."isFlagged" = false AND (q."qualityCheckedAt" IS NULL${again ? Prisma.sql` OR ${OLDER}` : Prisma.empty}) AND q."answer" = ANY(q."options")
     AND position('![' in q."text" || array_to_string(q."options", ' ')) = 0
     AND NOT EXISTS (SELECT 1 FROM "QuestionCheck" c WHERE c."questionId" = q."id" AND c."reason" = ${AI_DISAGREES} AND c."resolvedAt" IS NULL)`;
-const RISK = Prisma.sql`(q."qualityCheckedAt" IS NULL) DESC, (q."source" IN ('ai', 'external_ai')) DESC`;
+const RISK = Prisma.sql`(q."qualityCheckedAt" IS NULL) DESC, ${SEEN} DESC, (q."source" IN ('ai', 'external_ai')) DESC`;
 
-/** The next batch, all of one type, the unchecked before the older and riskiest first. At random within that, so one the AI keeps skipping can't hold up the rest. */
+/** The next batch, all of one type, the unchecked before the older, those learners have answered first, then the riskiest. At random within that, so one the AI keeps skipping can't hold up the rest. */
 async function nextBatch(again = false) {
     const [first] = await prisma.$queryRaw`SELECT q."type", q."source" IN ('ai', 'external_ai') AS "risky" FROM "Question" q WHERE ${waiting(again)} ORDER BY ${RISK}, random() LIMIT 1`;
     if (!first) return [];
@@ -251,11 +253,13 @@ async function answerCheckStatus() {
         prisma.$queryRaw`
             SELECT q."subject", COUNT(*)::int AS "total",
                    COUNT(q."qualityCheckedAt")::int AS "checked",
-                   (COUNT(*) FILTER (WHERE ${OLDER}))::int AS "older"
+                   (COUNT(*) FILTER (WHERE ${OLDER}))::int AS "older",
+                   (COUNT(*) FILTER (WHERE ${OLDER} AND ${SEEN}))::int AS "seen"
             FROM "Question" q WHERE q."isFlagged" = false GROUP BY q."subject" ORDER BY COUNT(*) DESC`,
         prisma.jobRun.findFirst({ where: { job: JOB }, orderBy: { startedAt: 'desc' }, select: { startedAt: true, ok: true, summary: true } }),
     ]);
-    return { enabled, running, lastRun, subjects, again: { enabled: again, left: subjects.reduce((n, s) => n + (s.older || 0), 0) } };
+    const sum = (key) => subjects.reduce((n, s) => n + (s[key] || 0), 0);
+    return { enabled, running, lastRun, subjects, again: { enabled: again, left: sum('older'), seen: sum('seen') } };
 }
 
 module.exports = { JOB, FLAG, runAnswerCheck, answerCheckStatus, __test: { askPrompt, judgePrompt, readItems, usable, nextBatch, checkBatch } };

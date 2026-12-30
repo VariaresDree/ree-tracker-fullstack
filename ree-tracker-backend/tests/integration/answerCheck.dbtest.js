@@ -63,9 +63,19 @@ describe('the answer check', () => {
         await prisma.question.updateMany({ where: { id: { in: [Q(1), Q(2), Q(3)] } }, data: { qualityCheckedAt: new Date() } });
         expect(await __test.nextBatch(false)).toEqual([]);
         expect((await __test.nextBatch(true)).map((q) => q.id)).toEqual([Q(11)]);
-        expect((await answerCheckStatus()).again).toMatchObject({ enabled: false, left: 1 });
+        expect((await answerCheckStatus()).again).toMatchObject({ enabled: false, left: 1, seen: 0 });
+
+        // One a learner has answered goes first, in words too (2026-12-30): 2,706 of the older had been. An admin's answer doesn't count.
+        await prisma.question.create({ data: row(15, { source: 'ai', qualityCheckedAt: old }) });
+        await prisma.user.createMany({ data: [{ id: `${RUN}-u`, email: `${RUN}-u@example.test` }, { id: `${RUN}-a`, email: `${RUN}-a@example.test`, role: 'ADMIN' }] });
+        const answered = (userId, n) => ({ userId, questionId: Q(n), subject: 'EE', subtopic: 'Circuits', selectedAnswer: '2 A', isCorrect: true, mode: 'DRILL' });
+        await prisma.questionAttempt.createMany({ data: [answered(`${RUN}-u`, 15), answered(`${RUN}-a`, 12)] });
+        for (let i = 0; i < 6; i += 1) expect((await __test.nextBatch(true)).map((q) => q.id)).toEqual([Q(15)]);
+        expect((await answerCheckStatus()).again).toMatchObject({ left: 2, seen: 1 });
+        await prisma.questionAttempt.deleteMany({ where: { questionId: { startsWith: RUN } } });
+        await prisma.user.deleteMany({ where: { id: { startsWith: RUN } } });
         await prisma.question.updateMany({ where: { id: { in: [Q(1), Q(2), Q(3)] } }, data: { qualityCheckedAt: null } });
-        await prisma.question.deleteMany({ where: { id: { in: [Q(11), Q(12), Q(13), Q(14)] } } });
+        await prisma.question.deleteMany({ where: { id: { in: [Q(11), Q(12), Q(13), Q(14), Q(15)] } } });
     });
 
     it('marks what it agrees with, lists what it twice disagrees with, and a scan leaves that alone', async () => {
