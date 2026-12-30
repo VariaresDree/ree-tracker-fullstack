@@ -4,6 +4,54 @@
 @source "../../index.html";
 @source not "../**/*.test.*";
 
+/* The app's own font files (scripts/build-fonts.py), not Google's: a first visit waits on no other
+   server, and they hold the raised and lowered digits and signs Google's leave out, which a phone
+   drew in a font of its own beside Inter's. The symbols load on the first page that shows one. The
+   root, the angle and a few more are the formulas' font: Inter's root looks like a tick, and it has
+   no angle. */
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+20B1, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/inter-symbols.woff2') format('woff2');
+  unicode-range: U+0100-017F, U+0233, U+02B0-02B8, U+02E1-02E3, U+0370-03FF, U+1D43-1D6A, U+2070-209F, U+2113, U+2126, U+2150-215E, U+2190-21FF, U+2202, U+2206, U+220F, U+2211, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2713, U+2717;
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('katex/dist/fonts/KaTeX_Main-Regular.woff2') format('woff2');
+  unicode-range: U+2207-2208, U+2213, U+221A, U+221D, U+2220, U+2225, U+2229-222A, U+2261, U+226A-226B, U+22A5, U+22EF, U+27E8-27E9;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+20B1, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../assets/fonts/inter-symbols.woff2') format('woff2');
+  unicode-range: U+0100-017F, U+0233, U+02B0-02B8, U+02E1-02E3, U+0370-03FF, U+1D43-1D6A, U+2070-209F, U+2113, U+2126, U+2150-215E, U+2190-21FF, U+2202, U+2206, U+220F, U+2211, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2713, U+2717;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/fraunces-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+20B1, U+2122, U+2212, U+2215;
+}
+
 /* `pointer-coarse:` is used in several places (Button.jsx's `icon` size, the
    touch-target fixes below) to grow a hit target on touch devices without
    bloating it for mouse users. It is NOT a Tailwind v4 built-in variant — it

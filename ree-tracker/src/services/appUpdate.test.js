@@ -125,12 +125,13 @@ describe('the shell cache’s names', () => {
     vi.unstubAllGlobals();
   });
 
-  it('drops the retired shell by its old name', async () => {
+  it('drops the retired shell by its old name, and the fonts Google served', async () => {
     const del = vi.fn(() => Promise.resolve(true));
     vi.stubGlobal('caches', { delete: del });
     const { dropRetiredShell } = await import('./appUpdate');
     dropRetiredShell();
     expect(del).toHaveBeenCalledWith(`workbox-precache-v2-${location.origin}/`);
+    expect(del).toHaveBeenCalledWith('google-fonts');
     vi.unstubAllGlobals();
   });
 });
