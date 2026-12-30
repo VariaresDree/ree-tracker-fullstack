@@ -30,6 +30,9 @@ import { applyDailyReminder } from '../services/reminderPrefs';
 import { owesOptIn } from '../services/optInRound';
 import { webPushOn, webPushSupport } from '../services/webPush';
 import { formatHour, turnOnWebReminder } from '../services/webReminder';
+import { dailyPracticeEvent } from '../services/dailyCalendar';
+import { useStore } from '../store/useStore';
+import AddToCalendar from './AddToCalendar';
 
 // How many inline copies are mounted (a results screen hosting the offer).
 let inlineHosts = 0;
@@ -51,6 +54,9 @@ function registerInlineHost() {
 export default function NotificationOptIn({ inline = false }) {
   const { notifications, optInEligible, setNotificationPrefs, markOptInPrompted } = useNotificationSlice();
   const [busy, setBusy] = useState(false);
+  // This phone can't reach Google's push service: trying again won't help, its calendar will.
+  const [toCalendar, setToCalendar] = useState(false);
+  const examDate = useStore((s) => s.stats?.examDate);
   const hostedInline = useSyncExternalStore(subscribeHosts, countHosts) > 0;
 
   // Layout effect: register before paint, so the floating copy never flashes
@@ -71,7 +77,8 @@ export default function NotificationOptIn({ inline = false }) {
     setBusy(true);
     try {
       if (!isNative) {
-        const { ok, refused, hour, message } = await turnOnWebReminder(notifications.reminderHour);
+        const { ok, refused, hour, message, pushHelp } = await turnOnWebReminder(notifications.reminderHour);
+        if (pushHelp) { setToCalendar(true); return; }
         if (ok) {
           setNotificationPrefs({ enabled: true, dailyReminderEnabled: true, reminderHour: hour });
           toast.success(message);
@@ -115,12 +122,19 @@ export default function NotificationOptIn({ inline = false }) {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-textMain">Keep your streak alive?</p>
             <p className="text-xs text-muted2 mt-1">
-              {iosNeedsInstall
+              {toCalendar
+                ? 'Your phone couldn’t reach Google’s push service. Your own calendar can remind you every day instead.'
+                : iosNeedsInstall
                 ? 'On iPhone and iPad, add REE.ai to your Home Screen first (Share → Add to Home Screen). Open it from there, then turn reminders on in Settings.'
                 : `A daily nudge at ${formatHour(notifications.reminderHour ?? 19)} with what’s due, and a note when your reviewer posts an exam. Change the time in Settings.`}
             </p>
             <div className="flex items-center gap-2 mt-3">
-              {iosNeedsInstall ? (
+              {toCalendar ? (
+                <>
+                  <AddToCalendar event={dailyPracticeEvent({ hour: notifications.reminderHour ?? 19, examDate })} file="daily-practice.ics" variant="primary" onClickCapture={() => setTimeout(dismiss, 0)} />
+                  <Button size="sm" variant="ghost" onClick={dismiss}>Not now</Button>
+                </>
+              ) : iosNeedsInstall ? (
                 <Button size="sm" variant="secondary" onClick={dismiss}>Got it</Button>
               ) : (
                 <>

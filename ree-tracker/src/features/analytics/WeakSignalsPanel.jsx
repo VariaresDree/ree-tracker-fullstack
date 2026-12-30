@@ -30,8 +30,8 @@ export default function WeakSignalsPanel({ data }) {
       <Card elevated>
         <EmptyState
           icon={Crosshair}
-          title="No blind spots or time sinks yet"
-          description="Pick a confidence level on every answer — a topic you get wrong while sure is the signal this page tracks."
+          title="No blind spots or time sinks"
+          description="Topics you get wrong while sure, and ones slower than the board’s pace, show here. It goes by the confidence you pick on each answer."
           action={<Button onClick={() => navigate('/practice')}>Start a practice set</Button>}
         />
       </Card>

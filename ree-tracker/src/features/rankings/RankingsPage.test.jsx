@@ -12,6 +12,9 @@ let day = '2026-12-17';
 vi.mock('../../hooks/useManilaDay', () => ({ useManilaDay: () => day }));
 
 const { default: RankingsPage } = await import('./RankingsPage');
+// The page loads these when they show. Loaded here, a slow first load on a busy machine
+// can't outlast the first test's wait (it failed twice so, 2026-12-30 and 31).
+await Promise.all([import('./PeriodTab'), import('./OverallTab')]);
 
 function UrlProbe() { const l = useLocation(); return <p data-testid="url">{l.pathname + l.search}</p>; }
 const page = (entry) => <MemoryRouter initialEntries={[entry]}><RankingsPage /><UrlProbe /></MemoryRouter>;

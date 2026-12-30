@@ -87,6 +87,19 @@ describe('NotificationOptIn', () => {
     await vi.waitFor(() => expect(slice.markOptInPrompted).toHaveBeenCalled());
   });
 
+  it('a phone that can’t reach the push service is offered its own calendar instead', async () => {
+    turnOnWebReminder.mockResolvedValueOnce({ ok: false, pushHelp: true, message: 'x' });
+    renderAt('/');
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on reminders' }));
+    const link = await screen.findByRole('link', { name: 'Add to calendar' });
+    expect(new URL(link.href).searchParams.get('recur')).toMatch(/^RRULE:FREQ=DAILY/);
+    expect(screen.queryByRole('button', { name: 'Turn on reminders' })).toBeNull();
+    expect(slice.markOptInPrompted).not.toHaveBeenCalled();
+    link.addEventListener('click', (e) => e.preventDefault());
+    fireEvent.click(link);
+    await vi.waitFor(() => expect(slice.markOptInPrompted).toHaveBeenCalled());
+  });
+
   it('shows only where there is something to turn on', () => {
     for (const s of ['unsupported', 'unconfigured', 'blocked']) {
       support = s;

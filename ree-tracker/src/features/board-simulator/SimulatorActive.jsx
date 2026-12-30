@@ -147,14 +147,16 @@ export default function SimulatorActive({ engine, onExitReview, onLeave, isOnlin
       <div className="flex flex-col gap-6 min-w-0">
 
         {assignedTitle && !isReview && (
-          <div className="flex flex-wrap items-center justify-between gap-2 -mb-3">
-            <p className="text-sm font-semibold text-textMain min-w-0 break-words" aria-hidden="true">
+          // One row: on a phone the title and the button took two, and pushed half the
+          // choices off the screen. The heading above has the title in full.
+          <div className="flex items-center justify-between gap-2 -mb-3">
+            <p className="text-sm font-semibold text-textMain min-w-0 break-words max-sm:truncate" title={assignedTitle} aria-hidden="true">
               {assignedSection && <span className="font-medium text-muted2">{assignedSection} · </span>}
               {assignedTitle}
             </p>
             {onLeave && (
-              <Button size="sm" variant="ghost" onClick={onLeave} aria-label="Leave for now. The clock keeps running; resume from Exams › Assigned.">
-                Leave for now
+              <Button size="sm" variant="ghost" className="shrink-0" onClick={onLeave} aria-label="Leave for now. The clock keeps running; resume from Exams › Assigned.">
+                Leave<span className="max-sm:hidden"> for now</span>
               </Button>
             )}
           </div>

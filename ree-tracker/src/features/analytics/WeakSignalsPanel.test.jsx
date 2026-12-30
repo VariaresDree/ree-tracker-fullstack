@@ -64,7 +64,7 @@ describe('WeakSignalsPanel', () => {
 
   it('explains what it tracks when there is nothing yet', () => {
     renderPanel({ blindSpots: [], timeSinks: [], recentConfidentMisses: [] });
-    expect(screen.getByText('No blind spots or time sinks yet')).toBeInTheDocument();
+    expect(screen.getByText('No blind spots or time sinks')).toBeInTheDocument();
   });
 
   // It said "None — your confident answers are holding up" above a list of
