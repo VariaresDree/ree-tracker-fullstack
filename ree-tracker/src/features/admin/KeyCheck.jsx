@@ -412,7 +412,7 @@ export default function KeyCheck({ onTotal }) {
       {exactRepeats > 0 && (kind === 'all' || kind === REPEAT) && (
         <Card padding="md" className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-textMain min-w-0 flex-1 basis-56">
-            <span className="font-semibold tabular-nums">{plural(exactRepeats, 'repeat')}</span> {exactRepeats === 1 ? 'has' : 'have'} the same choices and key as another question, and the same words but for one or two that a copy leaves out. They can be merged without a look.
+            <span className="font-semibold tabular-nums">{plural(exactRepeats, 'repeat')}</span> {exactRepeats === 1 ? 'has' : 'have'} the same key as another question, and the same words but for one or two that a copy leaves out. They can be merged without a look.
           </p>
           {confirmExact ? (
             <div className="flex flex-wrap gap-2">

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 // Repeated questions (2026-12-26): whether two stems with the same choices and key are the same question.
-const { form, readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats } = require('../src/engine/repeats');
+const { form, readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats, sameSums } = require('../src/engine/repeats');
 const kind = (a, b) => sameQuestion(readStem(a), readStem(b));
 
 describe('a choice, however its math is typed', () => {
@@ -118,6 +118,25 @@ describe('twoAnswers', () => {
         expect(two('A truss of coplanar members is called what?', 'A truss of non-coplanar members is called what?')).toBe(false);
         expect(two('Find $A \\times (B \\times C)$ for the vectors given.', 'Find $(A \\times B) \\times C$ for the vectors given.')).toBe(false);
         expect(two('What is the unit of force?', 'What is the unit of electromotive force?')).toBe(false);
+    });
+});
+
+// Papers give one problem other wrong choices and other words, so neither was compared (2026-12-31): 791 groups on the live bank.
+describe('sameSums', () => {
+    const q = (text, answer) => ({ text, answer });
+    it('takes three equal numbers and the key for the same problem, however it is worded', () => {
+        const pump = q('A pump lifts 200 L/s of water through 15 m at an efficiency of 80%. What power does it take?', '36.8 kW');
+        expect(sameSums(pump, q('A pump lifts $200\\ \\text{L/s}$ of water through $15\\ \\text{m}$ at an efficiency of $80\\%$. What power does it take?', '$36.8\\ \\text{kW}$'))).toBe('exact');
+        expect(sameSums(pump, q('What is the power taken by a pump that is 80% efficient and lifts 200 L/s of water by 15 m?', '36.8 kW'))).toBe('alike');
+    });
+    it('is not another key, another number or sign, too few numbers, other words, or a key that points at the choices', () => {
+        const a = q('Loads of 50 A, 75 A and 100 A hang on a 6000 V line. What is the voltage at the end?', '5955 V');
+        expect(sameSums(a, { ...a, answer: '5945 V' })).toBeNull();
+        expect(sameSums(a, { ...a, text: a.text.replace('75', '85') })).toBeNull();
+        expect(sameSums(q('Solve x + 2 = 5, y - 3 = 1', '4'), q('Solve x - 2 = 5, y - 3 = 1', '4'))).toBeNull();
+        expect(sameSums(q('A coil of 5 ohms takes 10 A from a dc source. Find its voltage.', '50 V'), q('A resistor of 5 ohms takes a current of 10 A. What is the voltage?', '50 V'))).toBeNull();
+        expect(sameSums(a, q('A tank 50 m wide and 75 m long holds 100 kg of salt in 6000 L of brine. How much is left after an hour?', '5955 V'))).toBeNull();
+        expect(sameSums({ ...a, answer: 'None of these' }, { ...a, answer: 'None of these' })).toBeNull();
     });
 });
 

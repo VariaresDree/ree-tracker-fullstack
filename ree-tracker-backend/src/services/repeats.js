@@ -14,7 +14,7 @@
 const { createHash } = require('node:crypto');
 const prisma = require('../config/db');
 const { Prisma } = require('@prisma/client');
-const { NOTATION, LONE, THOUSANDS, STOP, WRAP, form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, findRepeats } = require('../engine/repeats');
+const { NOTATION, LONE, THOUSANDS, STOP, WRAP, form, stemForm, readStem, sameQuestion, sameAsked, digitsOf, sameSums, surelySameSums, twoAnswers, findRepeats } = require('../engine/repeats');
 const questionBankCache = require('./questionBankCache');
 const { TX_OPTS } = require('../utils/txOpts');
 
@@ -23,6 +23,7 @@ const TWO_ANSWERS = 'two-answers';
 // Past this many questions, a set of choices ("True ;; False") says nothing about the question.
 const GROUP_MAX = 100;
 const MERGE_CHUNK = 200;
+const SEVERAL = /([0-9]+[^0-9]+){2}[0-9]/; // three numbers or more
 
 /**
  * A choice, its typing set aside, as `form` does in JS. Swaps and a translate,
@@ -45,9 +46,13 @@ const sameSql = Prisma.sql`(SELECT md5(string_agg(o."c", '|' ORDER BY o."c" COLL
 /** A stem, set aside the same way: close enough to find the pairs `sameAsked` then judges. */
 const stemSql = (col) => Prisma.sql`rtrim(${formSql(col)}, '?!:_')`;
 
+/** `digitsOf` in SQL: close enough to find the pairs `sameSums` then judges. Written out, since an unnest took 7 s over the bank and this 1.3. */
+const digitsSql = (col) => Prisma.sql`(SELECT concat_ws(',', ${Prisma.join([...'123456789'].map((d) => Prisma.sql`length(replace(t."s", ${d}, ''))`))})
+    FROM (SELECT regexp_replace(translate(${col}, '¹²³⁴⁵⁶⁷⁸⁹₁₂₃₄₅₆₇₈₉', '123456789123456789'), '[^1-9]+', '', 'g') AS "s" OFFSET 0) t)`;
+
 /**
- * The live questions that share subject and key with another, and either the
- * choices in any order (`group`) or the text (`asks`), the copy to keep first:
+ * The live questions that share subject and key with another, and the choices in
+ * any order (`group`), the text (`asks`) or its digits (`sums`), the copy to keep first:
  * the most answered, then one in an assigned exam, then one with an
  * explanation, then the oldest. Grouped in Postgres, so about one question in
  * seven crosses the network, not the whole bank.
@@ -56,20 +61,23 @@ function candidates() {
     return prisma.$queryRaw`
         WITH "live" AS (
             SELECT q."id", q."subject", q."text", q."answer", q."createdAt", q."fixedExplanation" IS NOT NULL AS "explained",
-                   ${sameSql} AS "same", md5(${stemSql(Prisma.sql`q."text"`)} || '>' || ${formSql(Prisma.sql`q."answer"`)}) AS "said"
+                   ${sameSql} AS "same", md5(${stemSql(Prisma.sql`q."text"`)} || '>' || ${formSql(Prisma.sql`q."answer"`)}) AS "said",
+                   ${digitsSql(Prisma.sql`q."text"`)} || '>' || ${formSql(Prisma.sql`q."answer"`)} AS "digits"
             FROM "Question" q WHERE NOT q."isFlagged"
         ), "grouped" AS (
             SELECT *, COUNT(*) OVER (PARTITION BY "subject", "same") BETWEEN 2 AND ${GROUP_MAX} AS "shares",
-                   COUNT(*) OVER (PARTITION BY "subject", "said") BETWEEN 2 AND ${GROUP_MAX} AS "echoes" FROM "live"
+                   COUNT(*) OVER (PARTITION BY "subject", "said") BETWEEN 2 AND ${GROUP_MAX} AS "echoes",
+                   COUNT(*) OVER (PARTITION BY "subject", "digits") BETWEEN 2 AND ${GROUP_MAX} AND "text" ~ ${SEVERAL.source} AS "adds" FROM "live"
         ), "used" AS (SELECT DISTINCT unnest("questionIds") AS "id" FROM "AssignedExam"),
         "tries" AS (SELECT "questionId", COUNT(*) AS "n" FROM "QuestionAttempt" GROUP BY 1)
         SELECT g."id", g."text", g."answer",
                CASE WHEN g."shares" THEN md5(g."subject" || chr(31) || g."same") END AS "group",
-               CASE WHEN g."echoes" THEN g."subject" || g."said" END AS "asks"
+               CASE WHEN g."echoes" THEN g."subject" || g."said" END AS "asks",
+               CASE WHEN g."adds" THEN md5(g."subject" || g."digits") END AS "sums"
         FROM "grouped" g
         LEFT JOIN "used" u ON u."id" = g."id"
         LEFT JOIN "tries" t ON t."questionId" = g."id"
-        WHERE g."shares" OR g."echoes"
+        WHERE g."shares" OR g."echoes" OR g."adds"
         ORDER BY COALESCE(t."n", 0) DESC, (u."id" IS NOT NULL) DESC, g."explained" DESC, g."createdAt", g."id"`;
 }
 
@@ -93,9 +101,20 @@ async function findSpares() {
     // merges into stays put this time, so no pair names a spare as its keeper.
     const gone = new Set(spares.map((s) => s.id));
     const keeps = new Set(spares.map((s) => s.keep));
+    const pair = (id, keep, kind) => { spares.push({ id, keep, kind, otherChoices: true }); gone.add(id); keeps.add(keep); };
+    const left = (group) => group.filter((r) => !gone.has(r.id)).sort((a, b) => keeps.has(b.id) - keeps.has(a.id));
     for (const group of groupsOf(rows, 'asks')) {
-        const [keep, ...rest] = group.filter((r) => !gone.has(r.id)).sort((a, b) => keeps.has(b.id) - keeps.has(a.id));
-        for (const r of rest) if (!keeps.has(r.id) && sameAsked(keep, r)) spares.push({ id: r.id, keep: keep.id, kind: 'exact', otherChoices: true });
+        const [keep, ...rest] = left(group);
+        for (const r of rest) if (!keeps.has(r.id) && sameAsked(keep, r)) pair(r.id, keep.id, 'exact');
+    }
+    // One problem in other words, with other wrong choices.
+    for (const group of groupsOf(rows, 'sums')) {
+        const kept = [];
+        for (const { id, text, answer } of left(group)) {
+            const q = { id, answer, stem: readStem(text) };
+            const match = keeps.has(id) ? null : kept.map((k) => [k.id, sameSums(k, q)]).filter(([, kind]) => kind).sort((a, b) => (b[1] === 'exact') - (a[1] === 'exact'))[0];
+            if (match) pair(id, ...match); else kept.push(q);
+        }
     }
     return spares;
 }
@@ -146,9 +165,9 @@ const choicesForm = (q) => `${q.options.map(form).sort().join('|')}>${form(q.ans
  * For each question about to come in ({ subject, text, options, answer }), the
  * one that already asks it, or null: { text } with its `id` in the live bank,
  * its `index` earlier in the same list, or neither in the review queue, and
- * `otherChoices` when only the text and the key match. Only rows with one of
- * these keys are compared, and only those with the same choices or text cross
- * the network.
+ * `otherChoices` when only the text and the key match, or the numbers, the key
+ * and nearly all the words. Only rows with one of these keys are compared, and
+ * only those with the same choices, text or digits cross the network.
  */
 async function alreadyAsked(items) {
     if (!items.length) return [];
@@ -162,16 +181,19 @@ async function alreadyAsked(items) {
         )
         SELECT q."id", q."subject", q."text", q."options", q."answer" FROM "near" q
         WHERE ${sameSql} = ANY(${[...new Set(items.map(sameKey))]}::text[])
+           OR ${digitsSql(Prisma.sql`q."text"`)} = ANY(${[...new Set(items.filter((i) => SEVERAL.test(i.text)).map((i) => digitsOf(i.text)))]}::text[])
            OR ${stemSql(Prisma.sql`q."text"`)} = ANY(${[...new Set(items.map((i) => form(i.text).replace(/[?!:_]+$/, '')))]}::text[])
         ORDER BY q."id" NULLS LAST`;
     const known = new Map();
     const keyOf = (q) => `${q.subject}|${choicesForm(q)}`;
     const saidOf = (q) => `${q.subject}>${stemForm(q.text)}>${form(q.answer)}`;
+    const sumsOf = (q) => `${q.subject}#${digitsOf(q.text)}#${form(q.answer)}`;
     const put = (key, q) => known.set(key, [...(known.get(key) || []), q]);
     const add = (q) => {
         const seen = { id: q.id, index: q.index, text: q.text, answer: q.answer, stem: readStem(q.text) };
         put(keyOf(q), seen);
         put(saidOf(q), seen);
+        put(sumsOf(q), seen);
     };
     rows.forEach(add);
     return items.map((item, index) => {
@@ -181,7 +203,8 @@ async function alreadyAsked(items) {
         const alike = near.length < GROUP_MAX ? near.filter((k) => sameQuestion(k.stem, stem)) : [];
         const match = alike.find((k) => sameQuestion(k.stem, stem) === 'exact') ?? alike[0];
         if (match) return { id: match.id ?? undefined, index: match.index, text: match.text };
-        const said = (known.get(saidOf(item)) || []).find((k) => sameAsked(k, item));
+        const said = (known.get(saidOf(item)) || []).find((k) => sameAsked(k, item))
+            ?? (known.get(sumsOf(item)) || []).find((k) => surelySameSums(k, { ...item, stem }));
         if (said) return { id: said.id ?? undefined, index: said.index, text: said.text, otherChoices: true };
         add({ ...item, id: undefined, index });
         return null;
@@ -214,7 +237,7 @@ async function mergeSpares(pairs) {
             const ok = chunk.filter(({ id, keep }) => {
                 const [a, b] = [byId.get(id), byId.get(keep)];
                 const same = a && b && id !== keep && !spares.has(keep) && a.subject === b.subject
-                    && (sameAsked(a, b) || (choicesForm(a) === choicesForm(b) && sameQuestion(readStem(b.text), readStem(a.text))));
+                    && (sameAsked(a, b) || sameSums(a, b) || (choicesForm(a) === choicesForm(b) && sameQuestion(readStem(b.text), readStem(a.text))));
                 if (!same) stale.push(id);
                 return same;
             });
@@ -260,4 +283,4 @@ async function mergeSpares(pairs) {
     return { merged, stale, exams: examIds.size };
 }
 
-module.exports = { formSql, REASON, TWO_ANSWERS, findTwoAnswers, findSpares, alreadyAsked, mergeSpares, mergedIds };
+module.exports = { formSql, digitsSql, REASON, TWO_ANSWERS, findTwoAnswers, findSpares, alreadyAsked, mergeSpares, mergedIds };

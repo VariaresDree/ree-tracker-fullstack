@@ -145,6 +145,39 @@ function sameAsked(a, b) {
         && !POINTS.test(a.answer) && wordsOf(a.text).some((w) => !BARE.has(w));
 }
 
+/** How often each digit from 1 to 9 stands in a stem: the same in any order and typing. Zeros don't count, since 1.00 is 1. */
+function digitsOf(text) {
+    const digits = String(text ?? '').replace(/[¹²³⁴-⁹₁-₉]/g, (c) => DIGITS[c]).replace(/[^1-9]/g, '');
+    return [...'123456789'].map((d) => digits.replaceAll(d, '').length).join(',');
+}
+
+// Fewer numbers than this could be shared by chance, and so could the key.
+const SUMS_MIN = 3;
+const SUMS_ALIKE = 0.35;
+
+/**
+ * Whether two questions ({ text, answer }) are one problem, whatever their wrong
+ * choices are (2026-12-31): the same key and three or more equal numbers, signs
+ * included, and a third of the words. 'exact' when the words match as
+ * `sameQuestion` has it, else 'alike', or null. Read on the live bank: nearly all
+ * the reworded ones were the same, but a load factor and a capacity factor can
+ * share it all, so someone looks at those.
+ */
+function sameSums(a, b) {
+    if (form(a.answer) !== form(b.answer) || POINTS.test(a.answer)) return null;
+    const [x, y] = [a.stem ?? readStem(a.text), b.stem ?? readStem(b.text)];
+    if (x.numbers !== y.numbers || new Set(x.numbers.split('|')[0].split(' ')).size < SUMS_MIN) return null;
+    if (sameWords(x, y)) return 'exact';
+    const shared = [...x.words].filter((w) => y.words.has(w)).length;
+    return shared / (x.words.size + y.words.size - shared) >= SUMS_ALIKE ? 'alike' : null;
+}
+
+/** `sameSums` sure enough to act on with nobody looking (the imports): nearly the same words too. */
+const surelySameSums = (a, b) => {
+    const kind = sameSums(a, b);
+    return kind === 'exact' || (!!kind && !!sameQuestion(a.stem ?? readStem(a.text), b.stem ?? readStem(b.text)));
+};
+
 /**
  * Whether two questions ({ text, options, answer }) are the same one with two
  * keys, so that one of them teaches a wrong answer (2026-12-28). Each key has to
@@ -188,4 +221,4 @@ function findRepeats(rows) {
     return out;
 }
 
-module.exports = { NOTATION, LONE, THOUSANDS, STOP, WRAP, form, stemForm, readStem, sameQuestion, sameAsked, twoAnswers, wordsApart, findRepeats };
+module.exports = { NOTATION, LONE, THOUSANDS, STOP, WRAP, form, stemForm, readStem, sameQuestion, sameAsked, digitsOf, sameSums, surelySameSums, twoAnswers, wordsApart, findRepeats };
