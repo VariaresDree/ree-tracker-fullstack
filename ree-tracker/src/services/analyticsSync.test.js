@@ -134,9 +134,20 @@ describe('mergeServerIntoStats', () => {
     const out = mergeServerIntoStats(
       { activityCalendar: { '2026-07-11': 12 } },
       { activityCalendar: { '2026-07-10': 30, '2026-07-11': 5 } },
+      '2026-07-11',
     );
     // local (today's optimistic key) overlays; server-only days preserved.
     expect(out.activityCalendar).toEqual({ '2026-07-10': 30, '2026-07-11': 12 });
+  });
+
+  it('a past day the server counts lower takes the server’s, unless its answers are still to be sent', () => {
+    const here = { activityCalendar: { '2026-07-05': 300, '2026-07-11': 12 } };
+    const server = { activityCalendar: { '2026-07-05': 40, '2026-07-11': 12 }, profile: { totalAnswered: 52 } };
+    const out = mergeServerIntoStats(here, server, '2026-07-11');
+    expect(out.activityCalendar['2026-07-05']).toBe(40);
+    expect(out.totalAnswered).toBe(52);
+    const offline = mergeServerIntoStats(here, server, '2026-07-11', new Set(['2026-07-05']));
+    expect(offline.activityCalendar['2026-07-05']).toBe(300);
   });
 
   it('takes server theta/streak as canonical, and totalAnswered server-authoritative', () => {
@@ -168,6 +179,7 @@ describe('mergeServerIntoStats', () => {
       // local is one day ahead by 7 (un-synced optimistic answers today)
       { activityCalendar: { '2026-07-10': 30, '2026-07-11': 12 } },
       { activityCalendar: { '2026-07-10': 30, '2026-07-11': 5 }, profile: { totalAnswered: 35 } },
+      '2026-07-11',
     );
     const calendarSum = Object.values(out.activityCalendar).reduce((s, n) => s + n, 0);
     expect(out.totalAnswered).toBe(42);       // server 35 + optimistic delta 7

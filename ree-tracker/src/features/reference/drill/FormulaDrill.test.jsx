@@ -68,7 +68,8 @@ describe('FormulaDrill, choosing', () => {
     const { right } = answerFor();
     fireEvent.click(choices().find((o) => o.textContent.includes(right)));
     expect(reviews.rate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Next/ })).toBeInTheDocument();
+    // In the bar at the foot of the screen: under a miss's whole card, Next was a scroll away.
+    expect(document.querySelector('[data-session-actions]')).toContainElement(screen.getByRole('button', { name: /Next/ }));
   });
 
   it('saves Again for a miss, shows the whole card, and scores it at the end', () => {

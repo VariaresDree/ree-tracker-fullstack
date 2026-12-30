@@ -59,7 +59,9 @@ export default function ItemReview({ items, headingLevel = 3 }) {
         />
       )}
       <div ref={itemRef} tabIndex={-1} className={ITEM_FOCUS_CLASS}>
-        <QuestionSurface className="gap-6">
+        {/* On a phone the panel round this is frame enough: a card in it, with the solution's
+            own, left the solution 210 of 360 px. */}
+        <QuestionSurface className="gap-6 max-sm:!p-0 max-sm:!bg-transparent max-sm:!border-0 max-sm:![box-shadow:none] max-sm:!rounded-none">
           <p className="text-xs font-medium text-textMain">{itemOf(items.indexOf(item), items.length)}</p>
           <QuestionCard
             question={question}

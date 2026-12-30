@@ -82,6 +82,7 @@ Ranked by what the figures above say. Size: S is under a day, M is one pull requ
 | 26 | **Questions and solutions you can read on a phone.** Built 2026-12-30 ([design](superpowers/specs/2026-12-29-library-reading-text-design.md)): the lessons' reading text everywhere a question is shown, formulas fitted to the screen, and no formula code left in about 1,000 questions that showed some | A wide formula card (Wallis's Formula) showed its code in red on a phone, and the search for others found these | Done |
 | 25 | **Fonts from the app itself.** Built 2026-12-30: no request to Google's servers, 24 kB less on a first visit (first paint is no sooner), and the raised digits, ≤, √ and ∠ in the same font as the words or the formulas. With it, a unit no longer parts from its number at the end of a line | A first visit waited on another company's server; √ (in 1,129 questions), ⁻ (755) and ₂ (516) came from whatever font the phone had | Done |
 | 27 | **A review sheet per topic, and card study that fits a phone.** Built 2026-12-30: what to remember, formulas and traps of a topic in a third of the length; Show answer and the ratings always in view. After the holidays, about 20 January, count formula card reviews and subtopics read | Studying a card meant scrolling to its ratings every time, and before the board there was only the whole lesson to reread | Done |
+| 28 | **Blank items no longer count as answered.** Built 2026-12-30: 437 of learners' 9,304 recorded answers were blanks, over 27 study days. Daily counts from before it drop a little, by that much. Readiness still counts a topic met only by a blank as covered: the owner's call | An empty mock filled the daily target, kept the streak and opened Gauntlet tiers | Done |
 | 20 | **Battles keep how sure you were, and say your place.** Built 2026-12-29: a rating given after the pick never left the phone, so 75% of learners' battle answers were saved as unrated against 6% in mocks. About 10 January, read that share again; it should be near the mocks' | A rating starts review cards and feeds Confidence and Blind spots, and battles are over half the answers. The ones already lost can't be recovered | Done |
 | 19 | **Mock and battle results say what to work on.** Built 2026-12-29: the subject that cost the most, one button for its three weakest topics, then the five missed most. About 10 January, see whether a practice session follows a mock | A short mock listed nearly every question missed as a "weak topic" (21 rows, 2,090 px of a phone), and Blind spots claimed a match when nothing had been rated | Done |
 
@@ -137,9 +138,6 @@ Read both figures again with the next measurement.
 
 - [ ] **`NODE_VERSION` = 22** on Render › the backend service › Environment. `render.yaml` now says 22, but a value typed in the
   dashboard wins. Node 20 no longer gets security fixes, and CI already tests on 22.
-- [ ] **The installed app on the Android tablet** (froze on its logo, 2026-12-30). After the fix is live: open REE.ai in Chrome and
-  wait a minute, close Chrome fully once, then open the installed app with a Chrome tab still open. If it freezes again, note
-  Chrome's version (Settings › About Chrome): the fix needs 123 or later.
 - [ ] **A phone check** on a real iPhone and a real Android phone: post a profile photo, open a lesson, start a practice set.
 - [ ] **Copy the history archive to Drive:** `Documents/ree-history/history-2026-11-11.jsonl.gz` and its `.json`.
 - [ ] **Yes or no:** drop the empty `PracticeSet` table (unused since #455).

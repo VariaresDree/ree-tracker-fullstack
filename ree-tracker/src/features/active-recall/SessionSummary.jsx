@@ -139,7 +139,8 @@ export default function SessionSummary({ summary, loading, onAgain, onRest, rest
               {missedCount > 0 && <Link className={LINK} to="/library?tab=notebook">Open mistakes</Link>}
               <Link className={LINK} to="/progress?tab=topics">See your progress</Link>
               <Link className={LINK} to="/" aria-label={`Back to Today, ${doneToday} of ${target} answered today`}>
-                Back to Today <span className="text-muted2 tabular-nums">· {doneToday}/{target}</span>
+                {/* The link is a flex row, which drops a plain space. */}
+                Back to Today<span className="text-muted2 tabular-nums whitespace-pre">{' · '}{doneToday}/{target}</span>
               </Link>
             </div>
           </>

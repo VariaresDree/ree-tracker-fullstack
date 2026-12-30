@@ -72,7 +72,7 @@ export default function ExamNavigator({ count, currentIndex, onSelect, isAnswere
           numberOf={numberOf}
         />
       ) : (
-      <div ref={scrollRef} {...drag} className="flex overflow-x-auto gap-2.5 pb-4 items-center px-2 scroll-smooth [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface2/50 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-500/80 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-gray-400">
+      <div ref={scrollRef} {...drag} className="flex overflow-x-auto gap-2.5 pt-1 pb-4 items-center px-2 scroll-smooth [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface2/50 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-500/80 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-gray-400">
         {only === 'todo' && canFilter && todo.length === 0 && <p className="text-sm text-muted2 px-1">Every item is answered, and none is marked.</p>}
         {indices.map((idx) => {
           const answered = !!isAnswered?.(idx);

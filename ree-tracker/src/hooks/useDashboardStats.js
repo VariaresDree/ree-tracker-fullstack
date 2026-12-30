@@ -18,7 +18,7 @@ import { useReconnectKey } from './useConnection';
 import { fetchReadinessScore } from '../services/dbQueries';
 import {
   cachedDashboardStats, lastStudyDay, mergeServerIntoStats, renormalizeDashboardStats,
-  subscribeDashboardStats, syncDashboardStats,
+  subscribeDashboardStats, syncDashboardStats, unsentDays,
 } from '../services/analyticsSync';
 
 /** KPI values, from the same microTopics aggregate the heatmap uses. */
@@ -119,7 +119,7 @@ export function useDashboardStats({ withReadiness = false } = {}) {
   // The store already holds the merged result; merging again at render keeps
   // answers recorded after the fetch on top (the answered total is the server
   // count plus this device's not-yet-synced excess).
-  const activeStats = useMemo(() => mergeServerIntoStats(stats, sqlData, today), [stats, sqlData, today]);
+  const activeStats = useMemo(() => mergeServerIntoStats(stats, sqlData, today, unsentDays()), [stats, sqlData, today]);
   const kpi = useMemo(() => deriveKpi(activeStats, today), [activeStats, today]);
 
   // The server has answered, or can't: false while these are the numbers this device

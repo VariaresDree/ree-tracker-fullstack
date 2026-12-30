@@ -48,7 +48,8 @@ export default function SessionBar({ index, total, about = false, noun, answered
         <span className={`shrink-0 text-xs text-muted2 tabular-nums ${submit ? 'max-sm:hidden' : 'max-[359px]:hidden'}`}>{answered} answered</span>
       )}
       {detail}
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0">{children}{submit}</div>
+      {/* Text at the end of the row, not a button, needs the room a button has inside it. */}
+      <div className={`ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0 ${submit ? '' : 'max-sm:pr-2'}`}>{children}{submit}</div>
     </div>
   );
 }

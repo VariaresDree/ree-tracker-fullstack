@@ -4,9 +4,16 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 // database, so what a save costs is its trips there: one query per topic made a
 // 20-question battle across the board take 9 seconds to record.
 
+// The dashboard signs in through Firebase; here a token is its learner's id.
+const firebaseAuth = require('firebase-admin/auth');
+firebaseAuth.getAuth = () => ({ verifyIdToken: async (token) => ({ uid: token, email: `${token}@example.test` }) });
+
 const { createRequire } = require('module');
 const prisma = require('../../src/config/db');
 const { recordAttempts } = require('../../src/services/telemetryService');
+const { manilaDateOf } = require('@ree/shared');
+const express = require('express');
+const request = require('supertest');
 
 const { Client } = createRequire(require.resolve('../../src/config/db'))('pg');
 
@@ -26,7 +33,7 @@ const save = (n, ids, tag, { sessionId = `${RUN}-s-${tag}`, over } = {}) =>
     recordAttempts({ userId: learner(n), sessionId, mode: 'BATTLE', attempts: answers(ids, tag, over) });
 
 beforeAll(async () => {
-    await prisma.user.createMany({ data: [1, 2, 3, 4, 5, 6].map((n) => ({ id: learner(n), email: `${learner(n)}@example.test` })) });
+    await prisma.user.createMany({ data: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: learner(n), email: `${learner(n)}@example.test` })) });
     await prisma.question.createMany({
         data: [...across, ...together].map((n) => ({
             id: Q(n), subject: n < TOPICS ? SUBJECTS[n % 3] : 'EE', subtopic: n < TOPICS ? `${RUN} topic ${n}` : `${RUN} one topic`,
@@ -59,6 +66,19 @@ describe('recording a sitting', () => {
         expect(one).toBeLessThanOrEqual(14);
     });
 
+    it('counts what was answered, not what was left blank, on the dashboard and the study calendar', async () => {
+        await save(7, across, 'part-empty', { over: (n) => ({ userAnswer: n < 4 ? 'a' : '' }) });
+        const day = manilaDateOf(new Date());
+        expect(await prisma.activityLog.findMany({ where: { userId: learner(7) }, select: { date: true, count: true } })).toEqual([{ date: day, count: 4 }]);
+        const app = express().use('/api/analytics', require('../../src/routes/analyticsRoutes'));
+        const { data } = (await request(app).get(`/api/analytics/dashboard/${learner(7)}`).set('Authorization', `Bearer ${learner(7)}`)).body;
+        expect(data.activityCalendar).toEqual({ [day]: 4 });
+        expect(data.profile.totalAnswered).toBe(4);
+        expect(data.profile.dailyMath + data.profile.dailyESAS + data.profile.dailyEE).toBe(4);
+        // The score still counts a blank as a miss.
+        expect(await prisma.questionAttempt.count({ where: { userId: learner(7) } })).toBe(TOPICS);
+    });
+
     it('adds to what the learner already had, in every table', async () => {
         await save(3, [0, 1, 2], 'first', { over: (n) => ({ userAnswer: n === 1 ? 'b' : 'a' }) });
         const before = await prisma.userTopicPerformance.findMany({ where: { userId: learner(3) }, orderBy: { topic: 'asc' } });
@@ -69,7 +89,7 @@ describe('recording a sitting', () => {
 
         expect(at(rows, 1)).toMatchObject({ attempts: 2, correct: 1, masteryN: 2, totalTime: 20 });
         expect(at(rows, 1).pMastery).toBeGreaterThan(at(before, 1).pMastery);
-        // A blank counts as answered and says nothing about mastery.
+        // A blank is a try at the topic (a miss), and says nothing about mastery.
         expect(at(rows, 2)).toMatchObject({ attempts: 2, correct: 1, masteryN: 1, pMastery: at(before, 2).pMastery });
         expect(at(rows, 3)).toMatchObject({ attempts: 1, correct: 0, masteryN: 0, pMastery: null });
         expect(at(rows, 0)).toEqual(at(before, 0));
@@ -77,7 +97,7 @@ describe('recording a sitting', () => {
         const card = await prisma.sRSCard.findUnique({ where: { userId_questionId: { userId: learner(3), questionId: Q(1) } } });
         expect(card.repetitions).toBe(1); // the miss started it, the right answer moved it
         const log = await prisma.activityLog.findMany({ where: { userId: learner(3) } });
-        expect(log.map((d) => d.count)).toEqual([6]);
+        expect(log.map((d) => d.count)).toEqual([4]);
         expect(await prisma.thetaHistory.count({ where: { userId: learner(3) } })).toBe(1); // a point a day
         const abilities = await prisma.userAbility.findMany({ where: { userId: learner(3) } });
         expect(abilities.map((a) => a.subject).sort()).toEqual(['EE', 'ESAS', 'Mathematics']);
