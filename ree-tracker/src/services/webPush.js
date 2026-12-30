@@ -15,6 +15,7 @@
 // Firebase Messaging loads only when someone turns the reminder on (it is kept
 // out of the boot download, vite.config.js).
 
+import { describeDevice } from './appHealth';
 import { wakeBackend } from './wakeBackend';
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || '';
@@ -78,15 +79,7 @@ export const isPushServiceError = (err) => /push service/i.test(String(err?.caus
 
 // What App health needs to tell "this phone" from "this app": no personal data.
 const pushContext = (hadSubscription) => {
-  const ua = navigator.userAgent || '';
-  const chrome = ua.match(/Chrome\/(\d+)/)?.[1];
-  const android = ua.match(/Android (\d+)/)?.[1];
-  return [
-    `subscription ${hadSubscription ? 'yes' : 'no'}`,
-    isStandalone() ? 'installed' : 'tab',
-    chrome && `Chrome ${chrome}`,
-    android && `Android ${android}`,
-  ].filter(Boolean).join(', ');
+  return `subscription ${hadSubscription ? 'yes' : 'no'}, ${describeDevice()}`;
 };
 
 /**
