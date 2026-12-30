@@ -442,7 +442,7 @@ Here $a$ may be larger than, smaller than or equal to $b$. With $a = b$ the hype
         },
       ],
       traps: [
-        r`$c^2 = a^2 + b^2$ here; using the ellipse's minus is the classic slip.`,
+        r`A hyperbola has $c^2 = a^2 + b^2$; using the ellipse's minus is the classic slip.`,
         r`$a$ goes with the positive term, even when it is the smaller number.`,
       ],
       check: [

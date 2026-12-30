@@ -524,7 +524,7 @@ export default {
         },
       ],
       traps: [
-        r`The breakaway lies between −2 and 0 here: of the two roots of $\frac{dK}{ds} = 0$, keep the one on the locus.`,
+        r`Not every root of $\frac{dK}{ds} = 0$ is a breakaway: keep the one that lies on the locus.`,
         r`At K = 0 the closed-loop poles ARE the open-loop poles.`,
       ],
       check: [

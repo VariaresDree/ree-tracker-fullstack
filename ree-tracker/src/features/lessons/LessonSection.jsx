@@ -75,12 +75,14 @@ function Body({ items, section }) {
     : <Markdown key={i} text={item} />));
 }
 
-function IconList({ items, icon: Icon, iconColor }) {
+// `label` names the list where no heading does (the review sheet).
+export function IconList({ items, icon: Icon, iconColor, label }) {
   return (
-    <ul className="flex flex-col gap-2.5">
+    <ul aria-label={label} className="flex flex-col gap-2.5">
       {items.map((t, i) => (
-        <li key={i} className="flex items-start gap-2.5 text-fluid-base text-textMain leading-relaxed min-w-0">
-          <Icon size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-[0.3125rem]" style={{ color: iconColor }} />
+        <li key={i} className="flex items-baseline gap-2.5 text-fluid-base text-textMain leading-relaxed min-w-0">
+          {/* On the words' own line: a first line with a fraction is taller than one without. */}
+          <Icon size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 relative top-[0.1875rem]" style={{ color: iconColor }} />
           <div className="min-w-0 flex-1 math-scroll-mobile !pb-0 [&_p]:!m-0"><LatexRenderer content={readingText(t)} /></div>
         </li>
       ))}
@@ -119,7 +121,7 @@ function Example({ example, number }) {
         <p className="text-label">Worked example {number}</p>
         {example.level && <Badge tone={example.level === 'board' ? 'signal' : 'neutral'}>{LEVELS[example.level] || example.level}</Badge>}
       </div>
-      {example.title && <p className="text-h3 text-textMain">{example.title}</p>}
+      {example.title && <p className="text-h3 text-textMain"><LatexRenderer inline content={readingText(example.title)} /></p>}
       <Markdown text={example.problem} />
       {shown > 0 && (
         <ol aria-label={`Worked example ${number} solution`} className="flex flex-col gap-3 border-t border-border pt-4">

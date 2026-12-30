@@ -65,7 +65,9 @@ export default function Flashcard({ card, onFlip, initialFlipped = false, flippe
 
   const measure = useCallback(() => {
     const el = flipped ? backRef.current : frontRef.current;
-    if (el) setActiveHeight(el.scrollHeight);
+    // scrollHeight leaves out the borders, and the scene clips to this: the card's
+    // bottom edge was cut off.
+    if (el) setActiveHeight(el.scrollHeight + el.offsetHeight - el.clientHeight);
   }, [flipped]);
 
   // Re-measure on flip, and on any content resize (KaTeX finishing render,

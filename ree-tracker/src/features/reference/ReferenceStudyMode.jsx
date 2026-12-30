@@ -10,10 +10,15 @@
 // used to be flipped and forgotten: nothing brought a formula back before the
 // exam. At the end, "Practise these topics" puts the formulas to use: two
 // questions on each topic rated (practiseTopics.js).
+//
+// 2026-12-30: Show answer and the ratings sit in the bar at the foot of the screen,
+// as Practice's buttons do. Under a card's back they were a scroll away on a phone,
+// for every card. Previous and Next are beside the count.
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CARD_RATINGS } from '@ree/shared/srs';
-import { Button, EmptyState, StatusPill } from '../../components/ui';
+import SessionActions from '../../components/exam/SessionActions';
+import { Button, EmptyState } from '../../components/ui';
 import { CheckCircle2, ChevronLeft, ChevronRight, X } from '../../components/ui/icons';
 import Flashcard from './Flashcard';
 import UnitsLink from './UnitsLink';
@@ -39,6 +44,12 @@ export default function ReferenceStudyMode({ cards, onExit, reviews = null, mode
   // clicked or tabbed to.
   const wrapperRef = useRef(null);
   useEffect(() => { wrapperRef.current?.focus({ preventScroll: true }); }, []);
+  // A new card starts at its top, wherever the last one was scrolled to.
+  const firstCard = useRef(true);
+  useEffect(() => {
+    if (firstCard.current) { firstCard.current = false; return; }
+    wrapperRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [index]);
   const card = cards[index];
   const atStart = index === 0;
   const atEnd = index === cards.length - 1;
@@ -100,14 +111,18 @@ export default function ReferenceStudyMode({ cards, onExit, reviews = null, mode
       aria-label={reviews
         ? 'Study mode: arrow keys move between cards, 1 to 4 rate a flipped card, Escape exits'
         : 'Study mode: arrow keys move between cards, Escape exits'}
-      className="flex flex-col items-center gap-5 animate-in fade-in outline-hidden"
+      className="flex flex-col items-center gap-4 max-sm:min-h-[calc(100dvh-5rem)] animate-in fade-in outline-hidden scroll-mt-[var(--sticky-top,0.75rem)]"
       onKeyDown={handleKeyDown}
     >
       <div className="w-full flex items-center justify-between gap-3">
         <Button variant="ghost" size="sm" onClick={onExit}>
           <X size={14} strokeWidth={1.75} aria-hidden="true" /> Exit {mode === 'review' ? 'review' : mode === 'drill' ? 'drill' : 'study mode'}
         </Button>
-        <StatusPill tone="neutral" dot={false}>{mode === 'review' ? 'Review ' : ''}{index + 1} / {cards.length}</StatusPill>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={goPrev} disabled={atStart} aria-label="Previous card"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
+          <span className="text-sm font-medium tabular-nums text-muted2">{index + 1} / {cards.length}</span>
+          <Button variant="ghost" size="sm" onClick={goNext} disabled={atEnd} aria-label="Next card"><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
+        </div>
       </div>
 
       <div className="w-full max-w-md flex flex-col gap-1">
@@ -120,31 +135,21 @@ export default function ReferenceStudyMode({ cards, onExit, reviews = null, mode
         />
         <div className="flex items-center justify-between gap-2 min-w-0">
           {tools}
-          <span className="ml-auto"><UnitsLink card={card} /></span>
+          {/* With the answer: before it, the units are a hint. */}
+          {seen.has(card.id) && <span className="ml-auto"><UnitsLink card={card} /></span>}
         </div>
       </div>
 
-      {flippedId !== card.id && !canRate && (
-        <div className="flex flex-col items-center gap-2">
-          <Button variant="secondary" onClick={() => turn(true)}>Show answer</Button>
-          {reviews && <p className="text-xs text-muted2 text-center max-w-md">Say it or write it down first, then rate how well you knew it. It comes back for review when it's due.</p>}
-        </div>
-      )}
-      {canRate && (
-        <>
-          {noteFor?.(card) && <p className="text-xs text-muted2 text-center max-w-md">{noteFor(card)}</p>}
-          <CardRatingButtons row={reviews.rowFor(card.id)} onRate={rateCurrent} />
-        </>
-      )}
+      {!canRate && reviews && <p className="text-xs text-muted2 text-center max-w-md">Say it or write it down first, then rate how well you knew it. It comes back for review when it's due.</p>}
+      {canRate && noteFor?.(card) && <p className="text-xs text-muted2 text-center max-w-md">{noteFor(card)}</p>}
 
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" onClick={goPrev} disabled={atStart} aria-label="Previous card">
-          <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Previous
-        </Button>
-        <Button onClick={goNext} disabled={atEnd} aria-label="Next card">
-          Next <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-        </Button>
-      </div>
+      {(canRate || flippedId !== card.id) && (
+        <SessionActions className="w-full max-w-md justify-center max-sm:mt-auto">
+          {canRate
+            ? <CardRatingButtons row={reviews.rowFor(card.id)} onRate={rateCurrent} />
+            : <Button size="lg" fullWidth onClick={() => turn(true)}>Show answer</Button>}
+        </SessionActions>
+      )}
     </div>
   );
 }

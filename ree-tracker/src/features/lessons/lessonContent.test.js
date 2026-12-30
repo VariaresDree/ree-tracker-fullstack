@@ -87,6 +87,12 @@ describe('lesson content', () => {
 
       // A figure is a Units and tools › Shapes drawing; a wrong id would draw nothing.
       // A figure is a kit drawing (`type`) or a Units and tools › Shapes drawing (`figure`).
+      // The review sheet shows these away from the lesson's figures and examples.
+      it('In short, Remember and the traps make sense on their own', () => {
+        const lines = lesson.subtopics.flatMap((x) => [x.inShort, ...(x.keyIdeas || []), ...(x.traps || [])]);
+        expect(lines.filter((t) => /\bhere\b|\b(formula|figure|circuit|example|table) (above|below)\b/i.test(t || ''))).toEqual([]);
+      });
+
       it('every figure draws, named by its alt text', () => {
         for (const sec of lesson.subtopics || []) {
           for (const f of figuresOf(sec)) {

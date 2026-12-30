@@ -545,7 +545,7 @@ export default {
         },
       ],
       traps: [
-        r`Above a few kilovolts electrons get relativistic and this formula overestimates the speed.`,
+        r`Above a few kilovolts electrons get relativistic and $v = \sqrt{\frac{2eV}{m_e}}$ overestimates the speed.`,
         r`Use kelvin in $\frac{kT}{q}$: 25 °C is 298.15 K.`,
       ],
       check: [

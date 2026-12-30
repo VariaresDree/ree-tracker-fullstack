@@ -91,7 +91,7 @@ export default {
         },
       ],
       traps: [
-        r`A calculator's $\tan^{-1}$ gives $-59.9°$ here: read the quadrant from the signs.`,
+        r`A calculator's $\tan^{-1}$ gives only angles from $-90°$ to $90°$: read the resultant's quadrant from the signs of its components.`,
         r`The law of cosines for a resultant uses $+2F_1F_2\cos\theta$, θ being the angle BETWEEN the forces.`,
       ],
       check: [

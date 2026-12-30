@@ -50,6 +50,8 @@ export default function DrillSetup({ scopes, onStart, onClose }) {
             value={scope.id}
             onChange={setScopeId}
             columns={2}
+            // An odd last one, often the random topic with a long name, takes the row.
+            className="[&>:last-child:nth-child(odd)]:col-span-2"
             options={scopes.map((s) => ({ value: s.id, label: s.label, hint: s.hint ?? `${s.cards.length} card${s.cards.length === 1 ? '' : 's'}` }))}
           />
         </FormField>

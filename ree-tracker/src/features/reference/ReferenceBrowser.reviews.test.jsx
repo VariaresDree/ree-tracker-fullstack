@@ -35,7 +35,7 @@ describe('ReferenceBrowser — card reviews', () => {
     const tiles = [...container.querySelectorAll('button.card-interactive')];
     expect(tiles.length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Review now' }));
-    expect(screen.getByText('Review 1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Exit review/ })).toBeInTheDocument();
   });
 

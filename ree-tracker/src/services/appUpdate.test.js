@@ -7,6 +7,7 @@ import {
   __resetAppUpdate, isSafeToReload, onNewVersionReady, applyUpdateIfSafe, checkForUpdate, startUpdateWatch,
   holdUpdateFor, FRESH_LOAD_MS, STUCK_AFTER_CHECKS, APP_VERSION,
 } from './appUpdate';
+import { useOverlays } from '../store/overlays';
 
 let reload;
 let notify;
@@ -49,6 +50,17 @@ describe('a new version taking over', () => {
     onNewVersionReady();
     expect(notify).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves formula cards being studied alone, though their address is the Library', () => {
+    __resetAppUpdate({ reload, notify, bootAt: 0, now: () => FRESH_LOAD_MS * 10, hidden: () => true });
+    window.history.replaceState(null, '', '/library');
+    useOverlays.getState().setSessionOpen(true);
+    onNewVersionReady();
+    expect(reload).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    useOverlays.getState().setSessionOpen(false);
+    expect(applyUpdateIfSafe({ pathname: '/library' })).toBe(true);
   });
 
   it('offers it on Admin, which can stay open all day', () => {
