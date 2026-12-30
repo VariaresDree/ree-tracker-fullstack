@@ -13,6 +13,7 @@ const START_DELAY_MS = 10_000; // after boot's own requests
 // Longer than the default, so a slow reply on a sleeping server doesn't trip
 // the circuit breaker for the learner's real requests (apiRequest).
 const TIMEOUT_MS = 30_000;
+const SLOW_OPENING_MS = 10_000;
 const PING_KEY = 'ree:version-ping';
 
 // Being offline, a chunk gone after a deploy (main.jsx reloads for that) and
@@ -58,6 +59,26 @@ export function reportError(error) {
   schedule();
 }
 
+/** "installed, Chrome 138, Android 10": tells this phone from this app. No personal data. */
+export function describeDevice() {
+  const ua = navigator.userAgent || '';
+  const chrome = ua.match(/Chrome\/(\d+)/)?.[1];
+  const android = ua.match(/Android (\d+)/)?.[1];
+  const installed = window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true;
+  return [installed ? 'installed' : 'tab', chrome && `Chrome ${chrome}`, android && `Android ${android}`].filter(Boolean).join(', ');
+}
+
+// With a service worker the page is already on the device, so it should arrive at once.
+// Until it does, an installed app shows only its logo, and nothing here can run: a
+// freeze on the owner's tablet left no trace (2026-12-30). This tells of the ones that
+// did open in the end. The time stays out of the message, or each would be a new error.
+function reportSlowOpening() {
+  const arrived = performance.getEntriesByType?.('navigation')?.[0]?.responseStart;
+  if (arrived >= SLOW_OPENING_MS && navigator.serviceWorker?.controller && document.visibilityState === 'visible') {
+    reportError(`Slow to open: the stored page took over 10 s to arrive (${describeDevice()})`);
+  }
+}
+
 async function pingVersion() {
   const stamp = `${APP_VERSION}|${new Date().toDateString()}`;
   try {
@@ -73,6 +94,7 @@ async function pingVersion() {
 export function startAppHealth({ request, whenSignedIn }) {
   if (APP_VERSION === 'dev') return;
   send = request;
+  reportSlowOpening();
   window.addEventListener('error', (event) => reportError(event.error));
   window.addEventListener('unhandledrejection', (event) => reportError(event.reason));
   whenSignedIn(() => setTimeout(() => { pingVersion(); flush(); }, START_DELAY_MS));

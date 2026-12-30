@@ -130,6 +130,16 @@ else if (appName[1] !== CACHE_NAME) {
 if (!/self\.skipWaiting\(\)/.test(sw) || !/clientsClaim\(\)/.test(sw)) {
     problems.push("  sw.js must call self.skipWaiting() and clientsClaim() (registerType: 'autoUpdate'), or new versions wait for every tab to close");
 }
+// The start page and the app's code are read from the shell without this worker
+// (public/shell-routes-sw.js), by the shell's cache name. Under another name the rules
+// find nothing, and the installed app can stay on its logo again.
+const shellRoutes = path.join(path.dirname(SW), 'shell-routes-sw.js');
+const shellName = fs.existsSync(shellRoutes) && fs.readFileSync(shellRoutes, 'utf8').match(/SHELL_CACHE = `([\w-]+)-precache-v2-/);
+const cacheId = sw.match(/setCacheNameDetails\(\{prefix:"([^"]+)"/);
+if (!/importScripts\([^)]*"shell-routes-sw\.js"/.test(sw)) problems.push('  sw.js does not import shell-routes-sw.js: opening the app would wait for the worker');
+if (!shellName || !cacheId || shellName[1] !== cacheId[1]) {
+    problems.push(`  shell cache name drift: sw.js "${cacheId?.[1]}" vs shell-routes-sw.js "${shellName?.[1]}"`);
+}
 // The version beacon the app compares itself with (services/appUpdate.js).
 const beacon = path.join(path.dirname(SW), 'version.json');
 if (!fs.existsSync(beacon)) problems.push('  dist/version.json is missing (versionFile plugin in vite.config.js)');

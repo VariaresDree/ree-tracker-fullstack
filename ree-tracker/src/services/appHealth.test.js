@@ -22,6 +22,28 @@ afterEach(() => vi.useRealTimers());
 
 const errorCalls = () => request.mock.calls.filter(([url]) => url === '/api/user/client-errors');
 
+describe('an app that was slow to open', () => {
+  const open = async ({ arrived, stored = true }) => {
+    vi.resetModules();
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ responseStart: arrived }]);
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: stored ? {} : null } });
+    const health = await import('./appHealth');
+    health.startAppHealth({ request, whenSignedIn: () => {} });
+    await vi.advanceTimersByTimeAsync(3000);
+    return errorCalls().flatMap(([, , body]) => body.errors.map((e) => e.message));
+  };
+  afterEach(() => { vi.restoreAllMocks(); delete navigator.serviceWorker; });
+
+  it('is reported once it opens, with the kind of device', async () => {
+    expect(await open({ arrived: 42_000 })).toEqual([expect.stringMatching(/^Slow to open: .*\(tab/)]);
+  });
+
+  it('is not when the page came quickly, or had to be downloaded', async () => {
+    expect(await open({ arrived: 300 })).toEqual([]);
+    expect(await open({ arrived: 42_000, stored: false })).toEqual([]);
+  });
+});
+
 describe('reporting errors', () => {
   it('sends one with its version and page, not the query string', async () => {
     window.history.pushState({}, '', '/practice?secret=1');

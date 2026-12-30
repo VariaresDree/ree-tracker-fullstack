@@ -131,6 +131,9 @@ Read both figures again with the next measurement.
 
 - [ ] **`NODE_VERSION` = 22** on Render › the backend service › Environment. `render.yaml` now says 22, but a value typed in the
   dashboard wins. Node 20 no longer gets security fixes, and CI already tests on 22.
+- [ ] **The installed app on the Android tablet** (froze on its logo, 2026-12-30). After the fix is live: open REE.ai in Chrome and
+  wait a minute, close Chrome fully once, then open the installed app with a Chrome tab still open. If it freezes again, note
+  Chrome's version (Settings › About Chrome): the fix needs 123 or later.
 - [ ] **A phone check** on a real iPhone and a real Android phone: post a profile photo, open a lesson, start a practice set.
 - [ ] **Copy the history archive to Drive:** `Documents/ree-history/history-2026-11-11.jsonl.gz` and its `.json`.
 - [ ] **Yes or no:** drop the empty `PracticeSet` table (unused since #455).
