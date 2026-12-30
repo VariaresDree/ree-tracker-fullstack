@@ -10,9 +10,8 @@ import { Badge, Button, Card, Disclosure, Skeleton } from '../../components/ui';
 import { Check, CheckCircle2, ChevronUp, Lightbulb, RotateCcw, TriangleAlert } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
 import ErrorBoundary from '../../components/ErrorBoundary';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { readingText } from '../../utils/readingText';
-import { FitLines } from '../reference/CardBody';
-import { formulaLines } from '../reference/fastMathText';
 import { FormulaList } from '../reference/QuickSheet';
 import { anchorOf, CONTENTS } from './lessonContent';
 
@@ -59,19 +58,11 @@ function Figure({ spec, number }) {
   );
 }
 
-// A formula on a line of its own. The capture makes split() give text, formula, text…
-const DISPLAY = /\$\$([\s\S]+?)\$\$/;
-
-// `strong`: a section's In short. A formula on its own line is fitted to the width
-// as on a formula card (one result a line, then smaller, then wrapped): at this
-// size 41 of the lessons' 94 ran off a phone and had to be scrolled sideways.
+// `strong`: a section's In short.
 export function Markdown({ text, strong = false }) {
-  const parts = String(text ?? '').split(DISPLAY);
   return (
     <div className={`text-fluid-base ${strong ? 'font-semibold' : ''} text-textMain leading-relaxed min-w-0 math-scroll-mobile !pb-0 [&_p]:m-0 [&_p+p]:mt-3 [&_table]:w-full`}>
-      {parts.map((part, i) => (i % 2
-        ? <FitLines key={i} className="my-2 text-center" lines={formulaLines(`$${part.trim().replace(/\s*\n\s*/g, ' ')}$`)} />
-        : part.trim() && <LatexRenderer key={i} content={readingText(part)} />))}
+      <ReadingMarkdown text={text} />
     </div>
   );
 }

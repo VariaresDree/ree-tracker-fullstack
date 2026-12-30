@@ -19,6 +19,7 @@
 // glyph icons in src, and the rule is easier to keep with no glyphs at all).
 import { hasUnbalancedMath } from '@ree/shared';
 import { normalizeMathDelimiters } from '../../utils/mathDelimiters';
+import { plainDollars, repairMath } from '../../utils/repairMath';
 
 // --- warnings ---------------------------------------------------------------
 
@@ -709,7 +710,7 @@ export function mathSegment(seg, ctx, { mode = 'block' } = {}) {
  */
 export function prepareField(input, ctx) {
   if (input == null) return { source: '', protectMath: false };
-  const source = normalizeMathDelimiters(String(input));
+  const source = plainDollars(normalizeMathDelimiters(repairMath(input)));
   if (hasUnbalancedMath(source)) {
     if (ctx) ctx.unbalancedFields += 1;
     return { source, protectMath: false };

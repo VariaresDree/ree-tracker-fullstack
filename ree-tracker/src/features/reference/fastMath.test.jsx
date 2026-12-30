@@ -3,7 +3,9 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { MathText } from './fastMath';
-import { formulaLines, mathSegments, katexHtml, wrapPieces, chunked } from './fastMathText';
+import katex from 'katex';
+import { looseBrackets, formulaLines, mathSegments, katexHtml, stackLines, wrapPieces, chunked } from './fastMathText';
+import { readingText } from '../../utils/readingText';
 import LazyMount from './LazyMount';
 
 describe('formulaLines', () => {
@@ -57,6 +59,13 @@ describe('mathSegments and MathText', () => {
     expect(d.querySelector('.katex-display')).not.toBeNull();
   });
 
+  it('draws a peso inside a unit, and an apostrophe as one', () => {
+    const { container } = render(<><MathText content="$\text{₱/kWh}$" /><MathText content="$₱500$" /><MathText content="$(\text{the motor\'s hp})$" /></>);
+    expect(container.querySelector('.katex-error')).toBeNull();
+    expect(container.textContent).toContain('₱/kWh');
+    expect(container.textContent).toContain("the motor's hp");
+  });
+
   it('a bad formula shows in place instead of throwing', () => {
     const { container } = render(<MathText content="$\frac{a}$" />);
     expect(container.textContent.length).toBeGreaterThan(0);
@@ -71,14 +80,84 @@ describe('LazyMount', () => {
   });
 });
 
+// A phone showed Wallis's Formula as red code: it was too wide, and the cut fell inside its cases.
+describe('a formula is never cut where KaTeX can’t read the halves', () => {
+  const CUTS = [
+    String.raw`$\int_0^{\pi/2}\sin^n x\,dx = \int_0^{\pi/2}\cos^n x\,dx = \frac{(n - 1)!!}{n!!}\cdot\begin{cases}\frac{\pi}{2} & n \text{ even}\\ 1 & n \text{ odd}\end{cases}$`,
+    String.raw`$y_{n+1} = y_n + \frac{h}{2}\left[f(x_n, y_n) + f\big(x_{n+1},\ y_n + h\,f(x_n, y_n)\big)\right]$`,
+    String.raw`$G = \left(\frac{x_1 + x_2 + x_3}{3},\ \frac{y_1 + y_2 + y_3}{3}\right)$`,
+    String.raw`$\bar{X} \approx N\!\left(\mu,\ \frac{\sigma^2}{n}\right)\quad \text{for } n \ge 30$`,
+    String.raw`$B^2 - 4AC \begin{cases} < 0 & \text{ellipse} \\ = 0 & \text{parabola} \\ > 0 & \text{hyperbola} \end{cases}$`,
+    String.raw`$x \in \left\{0,\ 1,\ 2\right\},\qquad P(A;\ B) = 0$`,
+  ];
+  const renders = (text) => mathSegments(text).filter((p) => p.math).forEach((p) => {
+    expect(() => katex.renderToString(p.value, { throwOnError: true, displayMode: true }), p.value).not.toThrow();
+  });
+
+  it.each(CUTS)('%s', (tex) => {
+    for (const line of formulaLines(tex)) {
+      renders(line);
+      renders(readingText(wrapPieces(line)));
+      for (const part of stackLines(line) || []) {
+        renders(part);
+        renders(readingText(wrapPieces(part)));
+      }
+    }
+  });
+});
+
+describe('stackLines', () => {
+  it('gives each statement of a list its line, then each = after the first', () => {
+    expect(stackLines(String.raw`$a = 1,\ b = 2,\quad c = 3$`)).toEqual(['$a = 1$', '$b = 2$', '$c = 3$']);
+    expect(stackLines(String.raw`$V = IR = \frac{P}{I}$`)).toEqual(['$V = IR$', String.raw`$= \frac{P}{I}$`]);
+    expect(stackLines('$V = IR$')).toBeNull();
+  });
+
+  it('starts a new statement at an arrow, and keeps its = with it', () => {
+    expect(stackLines(String.raw`$FC_1 + v_1x = FC_2 + v_2x\ \Rightarrow\ x = \frac{FC_2 - FC_1}{v_1 - v_2}$`))
+      .toEqual(['$FC_1 + v_1x = FC_2 + v_2x$', String.raw`$\Rightarrow\ x = \frac{FC_2 - FC_1}{v_1 - v_2}$`]);
+    expect(stackLines(String.raw`$a + jb = c + jd \iff a = c \text{ and } b = d$`)).toEqual(['$a + jb = c + jd$', String.raw`$\iff a = c \text{ and } b = d$`]);
+  });
+
+  it('gives no line of its own to a bare number in a list', () => {
+    expect(stackLines(String.raw`$n = 1,\ 2,\ 3$`)).toBeNull();
+  });
+
+  it('leaves an = inside brackets, a limit or a fraction alone', () => {
+    expect(stackLines(String.raw`$S = \sum_{k=1}^{n} f(k = 2)\ \text{(n = 3)}$`)).toBeNull();
+    expect(stackLines(String.raw`$P(X = 1) = P(Y = 2) = \frac{a = b}{c}$`)).toEqual(['$P(X = 1) = P(Y = 2)$', String.raw`$= \frac{a = b}{c}$`]);
+  });
+
+  it('reads a formula written on its own line', () => {
+    expect(formulaLines('$$\nL = \\int_a^b y\\,dx\n$$')).toEqual(['$L = \\int_a^b y\\,dx$']);
+  });
+});
+
 describe('wrapPieces', () => {
   it('breaks a list after its commas and at quad, keeping math as math', () => {
     expect(wrapPieces(String.raw`$a = 1,\ b = 2,\quad c = 3$`)).toBe('$a = 1,$ $b = 2,$ $c = 3$');
+  });
+
+  it('keeps a bracket with its words, and a short bracket in one piece', () => {
+    expect(wrapPieces(String.raw`$V_1 = V_2\ (\text{intermediate temperatures})$`)).toBe('$V_1 = V_2$ (intermediate temperatures)');
+    expect(wrapPieces(String.raw`$P = k(V - V_d)^2$`)).toBe('$P = k{(V - V_d)}^2$');
+    expect(wrapPieces(String.raw`$y = f(x)\left(a + b\right)$`)).toBe(String.raw`$y = f(x)\left(a + b\right)$`);
   });
 
   it('turns top-level text runs into words, never one inside a fraction', () => {
     expect(wrapPieces(String.raw`$\text{first digit } 0\text{–}6: \text{solids}$`)).toBe('first digit $0$–$6:$ solids');
     expect(wrapPieces(String.raw`$v = \frac{\text{distance}}{t}$`)).toBe(String.raw`$v = \frac{\text{distance}}{t}$`);
     expect(wrapPieces(String.raw`$|A| \ge 29\quad (\text{three sections})$`)).toBe(String.raw`$|A| \ge 29$ (three sections)`);
+  });
+});
+
+describe('a bracket longer than the screen', () => {
+  it('gets brackets a line can break inside, and still draws', () => {
+    const loose = looseBrackets(String.raw`$E = r^2\left(\frac{x}{r}a_x + \frac{y}{r}a_y\right)$`);
+    expect(loose).toBe(String.raw`$E = r^2\Bigl(\frac{x}{r}a_x + \frac{y}{r}a_y\Bigr)$`);
+    expect(looseBrackets(String.raw`\left\{ x \right. + \left\lvert y \right\rvert`)).toBe(String.raw`\Bigl\{ x  + \Bigl\lvert y \Bigr\rvert`);
+    const { container } = render(<MathText content={wrapPieces(loose)} />);
+    expect(container.querySelector('.katex')).toBeTruthy();
+    expect(container.querySelector('.katex-error')).toBeNull();
   });
 });

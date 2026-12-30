@@ -6,24 +6,25 @@
 // renders as plain paragraphs.
 import { useMemo } from 'react';
 import { structureExplanation, explanationSections } from '@ree/shared/explanation';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { Disclosure } from '../../components/ui';
+import { repairMath } from '../../utils/repairMath';
 
 const FOLDED = 'Why the others are wrong';
 
 export default function ExplanationBody({ text }) {
-  const sections = useMemo(() => explanationSections(structureExplanation(text)), [text]);
+  const sections = useMemo(() => explanationSections(structureExplanation(repairMath(text))), [text]);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="reading flex flex-col gap-4">
       {sections.map(({ label, body }, i) => {
         if (label === FOLDED) {
-          return <Disclosure key={i} title={label}><LatexRenderer content={body} /></Disclosure>;
+          return <Disclosure key={i} title={label}><ReadingMarkdown text={body} /></Disclosure>;
         }
         return (
           <div key={i} className="min-w-0">
-            {label && <div className="text-eyebrow mb-1">{label}</div>}
+            {label && <div className="text-sm font-semibold text-muted2 mb-1">{label}</div>}
             <div className={label === 'Answer' ? 'font-semibold text-textMain' : undefined}>
-              <LatexRenderer content={body} />
+              <ReadingMarkdown text={body} />
             </div>
           </div>
         );

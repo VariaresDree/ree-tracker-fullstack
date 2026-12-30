@@ -52,6 +52,13 @@ describe('layout standard', () => {
     expect(least('--fluid-fine')).toBeGreaterThanOrEqual(15);
   });
 
+  // A 0.01ms transition on every element made a formula measure its old size.
+  it('reduced motion means no transition at all, not a very short one', () => {
+    const css = fs.readFileSync(path.join(SRC, 'styles/index.css'), 'utf8');
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{[^}]*transition: none !important;/);
+    expect(css).not.toMatch(/transition-duration:\s*0?\.\d+m?s/);
+  });
+
   it('page grids follow the room they have (<Grid>), not the window', () => {
     expect(scan(/(?<![@\w-])(md|lg|xl):grid-cols-[3-6]\b/, {
       'components/ui/Grid.jsx': 'documents the rule it replaces',

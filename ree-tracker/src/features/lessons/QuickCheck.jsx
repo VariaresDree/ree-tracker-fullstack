@@ -102,7 +102,7 @@ export default function QuickCheck({ subject, topic, row, pool, onPass }) {
           {answered && (
             <>
               {questions[at].fixedExplanation && (
-                <div className="text-sm text-textMain leading-relaxed border-t border-border pt-4 min-w-0 math-scroll-mobile">
+                <div className="text-base text-textMain leading-relaxed border-t border-border pt-4 min-w-0 math-scroll-mobile">
                   <ExplanationBody text={questions[at].fixedExplanation} />
                 </div>
               )}

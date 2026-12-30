@@ -15,6 +15,10 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
+import { readingText } from '../../utils/readingText';
+import { FitLines } from '../reference/CardBody';
+import { formulaLines } from '../reference/fastMathText';
 import { prefersReducedMotion } from '../../motion/presets';
 import { answerAnnouncement } from './answerAnnouncement';
 import { LETTERS } from './examCopy';
@@ -22,6 +26,8 @@ import { shouldIgnoreHotkey } from '../../utils/hotkeys';
 
 const CONFIDENCE_LEVELS = ['LOW', 'MED', 'HIGH'];
 const HOTKEY_TO_CONFIDENCE = { q: 'LOW', w: 'MED', e: 'HIGH' };
+// A choice that is one matrix: a line can't break inside it, so it is fitted to the row.
+const MATRIX = /^\s*\$[^$]*\\begin\{[^$]*\$\s*$/;
 const HOTKEY_TO_OPTION_INDEX = { 1: 0, a: 0, 2: 1, b: 1, 3: 2, c: 2, 4: 3, d: 3 };
 
 /**
@@ -277,8 +283,8 @@ export default function QuestionCard({
       )}
 
       {/* Prompt */}
-      <div className="text-lg sm:text-xl font-semibold text-textMain leading-relaxed overflow-x-auto math-scroll-mobile [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
-        {plainText ? <div className="whitespace-pre-wrap break-words">{prompt}</div> : <LatexRenderer content={prompt} />}
+      <div className="reading text-lg sm:text-xl font-semibold text-textMain leading-relaxed overflow-x-auto math-scroll-mobile [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
+        {plainText ? <div className="whitespace-pre-wrap break-words">{prompt}</div> : <ReadingMarkdown text={prompt} />}
       </div>
 
       {requireConfidence && confidenceRow}
@@ -320,7 +326,6 @@ function OptionRow({ opt, letter, isSelected, isCorrectAnswer, isReviewing, onCl
   // 60% tint it was (2:1 on the option row), and the body text on hover
   // (the accent text read 4.4:1 on sakura's hover tint).
   let letterColor = 'text-muted group-hover:text-textMain';
-  let innerClass = '';
   let icon = null;
   // Colour + icon convey this visually, but aria-checked only reports what the
   // user PICKED — a screen-reader user in review mode had no way to learn which
@@ -342,7 +347,6 @@ function OptionRow({ opt, letter, isSelected, isCorrectAnswer, isReviewing, onCl
       stateClass =
         'bg-[color-mix(in_srgb,var(--accent-danger)_12%,var(--bg-surface))] border-[color-mix(in_srgb,var(--accent-danger)_50%,transparent)] text-[var(--accent-danger)] font-semibold cursor-default';
       letterColor = 'text-[var(--accent-danger)]';
-      innerClass = 'line-through decoration-[color-mix(in_srgb,var(--accent-danger)_40%,transparent)]';
       icon = <XIcon />;
       srState = 'Incorrect — you selected this';
     } else {
@@ -377,11 +381,11 @@ function OptionRow({ opt, letter, isSelected, isCorrectAnswer, isReviewing, onCl
       <span className={`w-7 h-7 shrink-0 flex items-center justify-center rounded-full border border-current font-bold font-mono text-sm transition-colors duration-200 ${letterColor}`}>
         {letter}<span className="sr-only">.</span>
       </span>
-      <div className={`flex-1 min-w-0 flex items-center overflow-x-auto math-scroll-mobile !pb-0 [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0 ${innerClass}`}>
-        {plainText ? <div className="whitespace-pre-wrap break-words">{opt}</div> : <LatexRenderer content={opt} still />}
+      <div className="reading flex-1 min-w-0 flex items-center overflow-x-auto math-scroll-mobile !pb-0 [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
+        {plainText ? <div className="whitespace-pre-wrap break-words">{opt}</div> : MATRIX.test(opt) ? <FitLines lines={formulaLines(opt)} className="flex-1" /> : <LatexRenderer content={readingText(opt)} still />}
       </div>
       {srState && <span className="sr-only">{srState}</span>}
-      {icon && <div className={`ml-4 ${!reduceMotion ? 'animate-in zoom-in duration-200' : ''}`}>{icon}</div>}
+      {icon && <div className={`sm:ml-4 ${!reduceMotion ? 'animate-in zoom-in duration-200' : ''}`}>{icon}</div>}
     </button>
   );
 }

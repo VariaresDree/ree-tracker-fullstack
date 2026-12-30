@@ -8,6 +8,8 @@
 //   - KaTeX draws a formula in boxes, and a browser breaks a line at a box's edge even with no space
 //     there, so "$n$th" or "$x$?" could part.
 // `.reading` (styles/index.css) does the rest: a formula that fits one line is never cut over two.
+import { repairMath } from './repairMath';
+
 const MATH = /(\$\$[\s\S]+?\$\$|\\\$|\$[^$\n]+?\$)/;
 const isInline = (part) => /^\$[^$]/.test(part ?? '');
 
@@ -18,7 +20,7 @@ const NO_BREAK = '\u2060'; // a no-break space alone doesn't hold beside a box
 const SPACE = '\u00a0';
 
 export function readingText(content) {
-  const parts = String(content ?? '').split(MATH);
+  const parts = repairMath(content).split(MATH);
   return parts.map((part, i) => {
     if (i % 2) return isInline(part) && part.includes('\\frac') ? `$\\displaystyle ${part.slice(1)}` : part;
     let text = part.replace(AFTER_NUMBER, `$1${SPACE}`);
