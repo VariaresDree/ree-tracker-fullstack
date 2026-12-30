@@ -5,8 +5,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
 const { Prisma } = require('@prisma/client');
 const prisma = require('../../src/config/db');
-const { form } = require('../../src/engine/repeats');
-const { formSql, findSpares, findTwoAnswers, mergeSpares } = require('../../src/services/repeats');
+const { form, digitsOf } = require('../../src/engine/repeats');
+const { formSql, digitsSql, alreadyAsked, findSpares, findTwoAnswers, mergeSpares } = require('../../src/services/repeats');
 const { scanBank, openChecks, resolveCheck, resolveMany, mergeExact } = require('../../src/services/keyCheck');
 
 const RUN = `rp${Date.now().toString(36)}`;
@@ -36,6 +36,10 @@ beforeAll(async () => {
             { ...base, id: Q(12), text: `Name the unit of ${RUN}`, options: ['henry', 'tesla', 'Ohm', 'weber'], answer: 'Ohm', createdAt: day(2) },
             { ...base, id: Q(13), text: `What raises ${RUN}?`, options: ['heat', 'light', 'rain', 'all of these'], answer: 'all of these', createdAt: day(1) },
             { ...base, id: Q(14), text: `What raises ${RUN}?`, options: ['wind', 'snow', 'ice', 'all of these'], answer: 'all of these', createdAt: day(2) },
+            // One problem, other words and other wrong choices; the same numbers with another key is another problem.
+            { ...base, id: Q(21), text: `A ${RUN} motor of 20 hp at 110 V is 88% efficient with a field of 4 A. What current does its armature take?`, options: ['154 A', '150 A', '160 A', '170 A'], answer: '150 A', createdAt: day(1) },
+            { ...base, id: Q(22), text: `Find the armature current of a ${RUN} motor of 20 hp, 110 V and 88% efficiency whose field takes 4.0 A`, options: ['150 A', '15 A', '95 A', '80 A'], answer: '150 A', createdAt: day(2) },
+            { ...base, id: Q(23), text: `A ${RUN} motor of 20 hp at 110 V is 88% efficient with a field of 4 A. What current does the line give?`, options: ['154 A', '150 A', '160 A', '170 A'], answer: '154 A', createdAt: day(3) },
         ],
     });
     // The answered copy is the one to keep, though it isn't the oldest.
@@ -62,12 +66,15 @@ describe('repeated questions', () => {
         ];
         const rows = await prisma.$queryRaw`SELECT x."c", ${formSql(Prisma.sql`x."c"`)} AS "form" FROM unnest(${typed}::text[]) AS x("c")`;
         expect(rows.map((r) => [r.c, r.form])).toEqual(typed.map((c) => [c, form(c)]));
+        const digits = await prisma.$queryRaw`SELECT ${digitsSql(Prisma.sql`x."c"`)} AS "d" FROM unnest(${typed}::text[]) AS x("c")`;
+        expect(digits.map((r) => r.d)).toEqual(typed.map(digitsOf));
     });
 
     it('finds the copies, however they are typed, and keeps the one learners have answered', async () => {
         expect(mine(await findSpares()).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
             { id: Q(1), keep: Q(2), kind: 'exact' },
             { id: Q(12), keep: Q(11), kind: 'exact', otherChoices: true },
+            { id: Q(22), keep: Q(21), kind: 'alike', otherChoices: true },
             { id: Q(3), keep: Q(2), kind: 'alike' },
         ]);
     });
@@ -84,6 +91,16 @@ describe('repeated questions', () => {
         expect(mine(await findTwoAnswers())).toEqual([]);
         // As it was, for the merges below.
         await prisma.question.update({ where: { id: Q(5) }, data: { answer: amps[0], fixedExplanation: null } });
+    });
+
+    it('an import finds the problem the bank already asks with other wrong choices, when the words are nearly the same', async () => {
+        const item = (text) => ({ subject: 'EE', text, options: ['150 A', '1 A', '2 A', '3 A'], answer: '150 A' });
+        const [near, far] = await alreadyAsked([
+            item(`A ${RUN} motor of 20 hp at 110 V is 88% efficient, with a field current of 4 A. What current does the armature take?`),
+            item(`Rated 20 hp and 110 V, a machine of ${RUN} takes 4 A in its field; how much is left for the armature at 88%?`),
+        ]);
+        expect(near).toMatchObject({ id: Q(21), otherChoices: true });
+        expect(far).toBeNull();
     });
 
     it('leaves a pair alone that is not the same question any more', async () => {
@@ -111,6 +128,9 @@ describe('repeated questions', () => {
         expect(await prisma.question.findUnique({ where: { id: Q(12) } })).toMatchObject({ isFlagged: true, mergedInto: Q(11) });
 
         expect(await resolveMany([found.id], 'merge', USERS[0])).toMatchObject({ settled: 1, exams: 1, failed: [] });
+        const sums = list.items.find((i) => i.question.id === Q(22));
+        expect(sums).toMatchObject({ keep: { id: Q(21) }, detail: { exact: false, otherChoices: true } });
+        expect(await resolveMany([sums.id], 'merge', USERS[0])).toMatchObject({ settled: 1, failed: [] });
         // In the first one's place, and once.
         expect((await prisma.assignedExam.findUnique({ where: { id: EXAM } })).questionIds).toEqual([Q(4), Q(2), Q(5)]);
         expect(await prisma.bookmark.count({ where: { userId: USERS[0], questionId: Q(2) } })).toBe(1);
