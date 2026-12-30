@@ -1,9 +1,14 @@
 // src/features/board-simulator/bySubtopic.js
+import { normalizeSubject } from '@ree/shared';
+
 /**
  * A module set's items by syllabus subtopic (the finer tag when it has one,
  * else its topic): [{ name, right, total, pct }], weakest first.
  */
 export const bySubtopic = (questions) => grouped(questions, (q) => q.subtopicName || q.subtopic || 'Other');
+
+/** True when every question is on one subject: the board's three-subject verdict then says nothing. */
+export const oneSubjectOnly = (questions) => new Set((questions || []).map((q) => normalizeSubject(q.subject))).size === 1;
 
 // One topic holding this share of a set makes it that topic's (the server's homeTopic rule).
 const HOME_SHARE = 0.7;

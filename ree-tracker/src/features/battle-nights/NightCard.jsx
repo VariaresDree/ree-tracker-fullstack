@@ -19,12 +19,15 @@ export default function NightCard({ night, now, onChange, onStale, title = 'Batt
   const [entering, setEntering] = useState(false);
   const phase = phaseAt(night, now);
   const joinable = phase === 'open' || phase === 'live';
+  // Already in tonight's: 'playing', or 'done' once submitted (the server says).
+  const part = phase === 'live' ? night.part : null;
 
   const enter = async () => {
     setEntering(true);
     try {
       const { battleId } = await enterNight(night.id);
-      navigate(`/battle/${battleId}`);
+      // Back into a running exam directly: its clock is going, and the answers so far come back with it.
+      navigate(part === 'playing' ? `/simulator?battleId=${battleId}` : `/battle/${battleId}`);
     } catch (err) {
       toast.error(err?.message === '[OFFLINE]' ? 'You’re offline. The lobby needs a connection.' : err?.message || 'Couldn’t open the lobby. Try again.');
       setEntering(false);
@@ -44,7 +47,13 @@ export default function NightCard({ night, now, onChange, onStale, title = 'Batt
         <p className="text-base font-semibold text-textMain">{nightWhen(night.startsAt)}</p>
         <p className="text-sm text-muted2">{nightSummary(night)}{night.weekly ? ' · every week' : ''}</p>
         {joinable && <p className="text-sm text-textMain tabular-nums">{nowText(night, now)}</p>}
-        {phase === 'live' && <p className="text-xs text-muted2">Just joining? You get a place in the results, and your rating stays the same.</p>}
+        {phase === 'live' && (
+          <p className="text-xs text-muted2">
+            {part === 'playing' ? 'You’re in this one. Your answers so far are saved.'
+              : part === 'done' ? 'Your answers are in. Places come when everyone has finished, or when time is up.'
+                : 'Just joining? You get a place in the results, and your rating stays the same.'}
+          </p>
+        )}
         {phase === 'over' && <p className="text-sm text-textMain">{night.phase === 'over' ? 'This battle night is over.' : 'This one has ended.'}</p>}
         {!joinable && phase !== 'over' && (
           <p className="text-sm text-muted2 [overflow-wrap:anywhere]">
@@ -53,7 +62,7 @@ export default function NightCard({ night, now, onChange, onStale, title = 'Batt
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {joinable && <Button onClick={enter} loading={entering} disabled={entering}>{phase === 'live' ? 'Join now' : 'Join the lobby'}</Button>}
+        {joinable && <Button onClick={enter} loading={entering} disabled={entering}>{phase !== 'live' ? 'Join the lobby' : part === 'playing' ? 'Go back in' : part === 'done' ? 'See who’s left' : 'Join now'}</Button>}
         {phase === 'upcoming' && <ImIn night={night} onChange={onChange} main={main} />}
         {phase !== 'over' && (
           <Button variant="ghost" onClick={() => shareNight(night)}><Share2 size={16} strokeWidth={1.75} aria-hidden="true" /> Share</Button>

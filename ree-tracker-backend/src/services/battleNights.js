@@ -112,8 +112,16 @@ async function lastQuestions(nightId, userId, now = api.now()) {
     return left.length > 0 ? left : rows;
 }
 
+/** This learner's part in a date's battle while it runs: 'playing', 'done' (submitted), or null. */
+async function partIn({ battle, phase }, userId) {
+    if (phase !== 'live') return null;
+    const row = await prisma.battleParticipant.findUnique({ where: { battleId_userId: { battleId: battle.id, userId } }, select: { finishedAt: true } });
+    return row && (row.finishedAt ? 'done' : 'playing');
+}
+
 /** A dated night as a learner sees it. */
-function viewOf({ night, start, battle, phase, signups }, userId, last = null) {
+async function viewOf(d, userId, last = null) {
+    const { night, start, battle, phase, signups } = d;
     const live = phase === 'live' ? battleTiming(battle) : null;
     return {
         id: night.id,
@@ -127,6 +135,7 @@ function viewOf({ night, start, battle, phase, signups }, userId, last = null) {
         goingCount: signups.length,
         going: signups.map((s) => ({ id: s.userId, displayName: s.user?.displayName || fallbackDisplayName(s.userId), avatar: s.user?.avatar ?? null })),
         mine: signups.some((s) => s.userId === userId),
+        part: await partIn(d, userId),
         last,
     };
 }
@@ -144,10 +153,10 @@ const DAY_MS = 24 * 3600 * 1000;
 async function listNights(userId, now = api.now()) {
     const rows = await prisma.battleNight.findMany({ where: { OR: [{ weekly: true }, { startsAt: { gt: new Date(now - DAY_MS) } }] } });
     const [dates, lasts] = await Promise.all([withDates(rows, now), lastDates(rows.map((r) => r.id), userId, now)]);
-    return dates
+    return Promise.all(dates
         .filter((d) => d.phase !== 'over')
         .sort((a, b) => a.start - b.start)
-        .map((d) => viewOf(d, userId, lasts.get(d.night.id)));
+        .map((d) => viewOf(d, userId, lasts.get(d.night.id))));
 }
 
 async function getNight(id, userId, now = api.now()) {

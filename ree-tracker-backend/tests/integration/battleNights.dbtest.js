@@ -144,7 +144,13 @@ describe('opening the lobby', () => {
         await prisma.battle.update({ where: { id: first }, data: { status: 'IN_PROGRESS', startedAt } });
         clock = START + 8 * MIN;
         const live = (await call('get', `/${n.id}`, B)).body.night;
-        expect(live).toMatchObject({ phase: 'live' });
+        expect(live).toMatchObject({ phase: 'live', part: null });
+        // Whoever is in it already is told so, on the page and in the list; then that their answers are in.
+        await prisma.battleParticipant.create({ data: { battleId: first, userId: B, displayName: 'B' } });
+        expect((await call('get', `/${n.id}`, B)).body.night.part).toBe('playing');
+        expect((await call('get', '/', A)).body.items.find((x) => x.id === n.id).part).toBe(null);
+        await prisma.battleParticipant.updateMany({ where: { battleId: first, userId: B }, data: { finishedAt: startedAt } });
+        expect((await call('get', '/', B)).body.items.find((x) => x.id === n.id).part).toBe('done');
         expect(Date.parse(live.endsAt)).toBe(START + 30 * MIN);
         expect((await call('post', `/${n.id}/enter`, B)).body.battleId).toBe(first);
 

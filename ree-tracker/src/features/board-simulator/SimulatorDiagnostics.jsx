@@ -39,7 +39,7 @@ import { listAssignedExams } from '../assigned-exams/assignedExamsApi';
 import { classLine } from '../assigned-exams/examMath';
 import { labelText, setLabel } from '../assigned-exams/setLabel';
 import { scoreTone } from '../../utils/scoreTone';
-import { bySubtopic, byTopic } from './bySubtopic';
+import { bySubtopic, byTopic, oneSubjectOnly } from './bySubtopic';
 import WhatToWorkOn, { PractiseWeakest } from './WhatToWorkOn';
 import { lazy } from '../../utils/lazyWithRetry';
 import { placeLabel } from '../exams/battleModes';
@@ -152,13 +152,18 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
   // subtopic. The board's weighted average, its subject floor and "Not asked"
   // rows mean nothing for it.
   const oneSubjectSet = !!assigned && !isBattle;
+  // Any other sitting on one subject (a Mathematics battle night, an EE mock) reads as a score too: the board's
+  // verdict told a battle's winner "FAILED". The full board's last section has the board's result above it.
+  const asScore = oneSubjectSet || (headingLevel === 1 && oneSubjectOnly(session.questions));
   const topics = oneSubjectSet ? byTopic(session.questions) : null;
   // The topics to work on: the weakest few of the exam's own subject under the
   // pass mark (not the topic of one question it took from another subject).
   const subject = oneSubjectSet ? mainSubject(session.questions) : null;
   const ownTopics = new Set((session.questions || []).filter((q) => normalizeSubject(q.subject) === subject).map((q) => q.subtopic || 'Other'));
   const weak = (topics || []).filter((t) => t.pct < GENERAL_AVERAGE && ownTopics.has(t.name)).slice(0, 3).map((t) => t.name);
-  const passedSet = oneSubjectSet && diagnostics.score >= GENERAL_AVERAGE;
+  const passedSet = asScore && diagnostics.score >= GENERAL_AVERAGE;
+  // In a battle the place is the result, so its score isn't coloured pass or fail.
+  const scoreColour = isBattle ? undefined : passedSet ? 'success' : 'danger';
 
   // A retake or another mock, from the results of an ordinary one. A battle has its
   // room for what comes next, and the full board's result has its own way out.
@@ -180,13 +185,14 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
     <>
       {headingLevel === 1 && <PageHeader title={title} />}
       <ResultsCard
-        score={pending ? (scored ? `${diagnostics.correctItems} / ${diagnostics.totalItems}` : null) : oneSubjectSet ? `${diagnostics.score}%` : `${hasGwa ? diagnostics.generalAverage.toFixed(1) : diagnostics.score}%`}
-        tone={pending ? undefined : oneSubjectSet ? (passedSet ? 'success' : 'danger') : tone}
-        caption={pending ? 'Your score' : oneSubjectSet ? `Score · pass mark ${GENERAL_AVERAGE}%` : `${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
-        verdict={!pending && !oneSubjectSet ? diagnostics.verdict : null}
+        score={pending ? (scored ? `${diagnostics.correctItems} / ${diagnostics.totalItems}` : null) : asScore ? `${diagnostics.score}%` : `${hasGwa ? diagnostics.generalAverage.toFixed(1) : diagnostics.score}%`}
+        tone={pending ? undefined : asScore ? scoreColour : tone}
+        caption={pending ? 'Your score' : asScore ? `Score · pass mark ${GENERAL_AVERAGE}%` : `${hasGwa ? 'General weighted average' : 'Score'} · pass needs ${GENERAL_AVERAGE}% with no subject under ${SUBJECT_FLOOR}%`}
+        verdict={!pending && !asScore ? diagnostics.verdict : null}
         notes={[
-          oneSubjectSet && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
+          asScore && !isBattle && !pending && (passedSet ? `At or above the ${GENERAL_AVERAGE}% pass mark.` : `Under the ${GENERAL_AVERAGE}% pass mark.`),
           !pending && !isBattle && engine?.config?.mode === 'blended' && !engine.config.isPrcStandard && diagnostics.totalItems > 0 && `A short mock: one question moves the score about ${Math.max(1, Math.round(100 / diagnostics.totalItems))} points, so go by several, not one.`,
+          !oneSubjectSet && asScore && change && `Against your last sitting like this, on ${shortDate(change.date)}: ${changeWords(change.overall).toLowerCase()}${change.overall !== 0 ? ' points' : ''}.`,
           isPart && 'A part of the exam: it doesn’t set your place or count for your reviewer.',
           diagnostics.timedOut && 'Time ran out, so your answers were submitted.',
           !pending && halvesLine(session.questions),
@@ -194,7 +200,8 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
         tiles={[
           ...(pending ? [] : [
             { label: 'Correct', value: `${diagnostics.correctItems} / ${diagnostics.totalItems}` },
-            { label: 'Raw score', value: diagnostics.score == null ? '—' : `${diagnostics.score}%` },
+            // The big figure already, on one subject.
+            ...(asScore ? [] : [{ label: 'Raw score', value: diagnostics.score == null ? '—' : `${diagnostics.score}%` }]),
           ]),
           { label: 'Left blank', value: diagnostics.unansweredItems ?? '—' },
           { label: 'Time used', value: formatDuration(diagnostics.timeTakenSecs) },
@@ -271,7 +278,7 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
                 ))}
               </ul>
             </Card>
-          ) : (
+          ) : !asScore && (
           <Card padding="md" className="flex flex-col gap-4">
             <Section className="text-base font-semibold text-textMain">By subject</Section>
             {classAverage && <p className="text-sm text-muted2">{classAverage}.</p>}

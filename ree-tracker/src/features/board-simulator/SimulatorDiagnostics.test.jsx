@@ -41,7 +41,7 @@ describe('what comes next', () => {
   it('a new badge comes just under the score, a battle’s too, and not while others are still answering', () => {
     results(engine());
     const card = screen.getByText('new badges here');
-    expect(card.compareDocumentPosition(screen.getByRole('heading', { name: /By (sub)?(topic|subject)/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(screen.getByRole('heading', { name: /By (sub)?(topic|subject)|What to work on/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
     results(engine(), { isBattle: true });
     expect(screen.getByText('new badges here')).toBeInTheDocument();
@@ -301,6 +301,39 @@ describe('SimulatorDiagnostics', () => {
     renderIt(over, { isBattle: true, battle: { results, sittingSaved: true } });
     expect(screen.getByText('new badges here')).toBeInTheDocument();
     expect(screen.queryByText(/statistics are being saved/)).not.toBeInTheDocument();
+  });
+
+  describe('on one subject', () => {
+    const math = (n, right) => ({ id: `m${n}`, subject: 'Mathematics', subtopic: 'Algebra', answer: 'A', userAnswer: right ? 'A' : 'B' });
+    const four = [math(1, true), math(2, false), math(3, false), math(4, false)];
+    const low = { score: 25, generalAverage: 25, verdict: 'FAILED', subjectScores: { Math: 25, ESAS: null, EE: null } };
+
+    // The winner of a Mathematics battle was told "FAILED", in red, by the board's three-subject rule.
+    it('a battle gives the score and the place, not the board’s verdict', () => {
+      renderIt(low, { isBattle: true, battle: { results: [{ id: 'me', placement: 1 }, { id: 'x', placement: 2 }], sittingSaved: true } }, four);
+      expect(screen.getByText('1st of 2')).toBeInTheDocument();
+      expect(screen.getByText('Score · pass mark 70%')).toBeInTheDocument();
+      expect(screen.queryByText('FAILED')).toBeNull();
+      expect(screen.queryByText(/weighted average/)).toBeNull();
+      expect(screen.queryByText('Not asked')).toBeNull();
+      expect(screen.getByRole('heading', { name: 'What to work on' })).toBeInTheDocument();
+    });
+
+    it('a mock is read against the pass mark, and still against the last one', async () => {
+      fetchMockHistory.mockResolvedValueOnce([
+        { id: 'now', date: '2026-12-31T00:00:00Z', kind: 'subject', isPrcStandard: false, targetSubject: 'Mathematics', score: 25, generalAverage: 25, subjectScores: { Mathematics: 25 } },
+        { id: 'old', date: '2026-12-20T00:00:00Z', kind: 'subject', isPrcStandard: false, targetSubject: 'Mathematics', score: 15, generalAverage: 15, subjectScores: { Mathematics: 15 } },
+      ]);
+      renderIt({ ...low, sessionId: 'now' }, {}, four);
+      expect(screen.getByText('Under the 70% pass mark.')).toBeInTheDocument();
+      expect(screen.queryByText('FAILED')).toBeNull();
+      expect(await screen.findByText(/Against your last sitting like this, on Dec 20: up 10 points\./)).toBeInTheDocument();
+    });
+
+    it('two subjects still get the board’s verdict', () => {
+      renderIt(low, { isBattle: true }, [...four, { id: 'e', subject: 'EE', subtopic: 'Protection', answer: 'A', userAnswer: 'A' }]);
+      expect(screen.getByText('FAILED')).toBeInTheDocument();
+    });
   });
 
   describe('what to work on', () => {
