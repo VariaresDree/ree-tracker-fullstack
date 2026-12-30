@@ -135,6 +135,8 @@ export async function healStuckWorker(remoteVersion) {
 export function dropRetiredShell() {
     const retired = globalThis.caches?.delete?.(`workbox-precache-v2-${globalThis.location?.origin}/`);
     retired?.catch?.(() => {});
+    // Google's font files: the app has its own since 2026-12-30.
+    globalThis.caches?.delete?.('google-fonts')?.catch?.(() => {});
 }
 
 /** Start the update watch. Called once from main.jsx with the registration. */

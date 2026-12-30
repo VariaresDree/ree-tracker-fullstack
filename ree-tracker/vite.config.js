@@ -337,17 +337,6 @@ export default defineConfig(async ({ mode, command }) => {
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          {
-            // Google Fonts CSS + font files (loaded from index.html) so typography
-            // survives offline first-loads instead of falling back to system fonts.
-            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts',
-              expiration: { maxEntries: 30, maxAgeSeconds: 365 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
         ],
       }
     })

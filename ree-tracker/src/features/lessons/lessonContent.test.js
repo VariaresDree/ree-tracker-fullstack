@@ -144,11 +144,12 @@ describe('lesson content', () => {
         }
       });
 
-      // As drawn: readingText adds joins and full-size fractions, and changes no word.
+      // As drawn: readingText moves a unit into its formula and sets fractions full size, and changes no word.
+      const words = (text) => text.replace(/\\displaystyle|\\text|\{\\cdot\}|\{\}\^\{\\circ\}|\\mu(?![a-z])|\\Omega/g, (tex) => ({ '{\\cdot}': '·', '{}^{\\circ}': '°', '\\mu': 'μ', '\\Omega': 'Ω' }[tex] ?? '')).replace(/µ/g, 'μ').replace(/[$\\{}\s]/g, '');
       it('every formula renders', () => {
         for (const text of textsOf(lesson)) {
           const drawn = readingText(text);
-          expect(drawn.replace(/\u2060/g, '').replace(/\u00a0/g, ' ').replace(/\$\\displaystyle /g, '$')).toBe(text);
+          expect(words(drawn)).toBe(words(text));
           for (const { tex, display } of mathIn(drawn)) {
             expect(() => katex.renderToString(tex, { throwOnError: true, displayMode: display }), tex).not.toThrow();
           }

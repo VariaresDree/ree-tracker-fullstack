@@ -83,3 +83,16 @@ subtopic name at 24 px; the printed formula sheet unchanged; the boot screen, wh
   error, no code, nothing past the edge.
 
 **Watch for:** the formula sheet's `\char36{}` is a dollar sign inside a formula; `plainDollars` turns it back for the LaTeX export.
+
+## Added 2026-12-30: units, and the app's own fonts
+
+- **The word joiner never held.** U+2060 between a formula and its unit was meant to stop a line ending there. Measured on 990 questions at
+  360 px, 47 of 213 units still stood alone on the next line, and brackets and question marks parted too. `readingText` now moves what touches a
+  formula inside it. Two formulas left touching ("$3$-$4$-$5$") join into one, since `$$` means another kind.
+- **Fonts.** The bank writes √ in 1,129 questions, ⁻ in 755, ₂ in 516 and ∠ in 228 outside formulas, and Google's Inter files hold none of them.
+  Our files are cut from the official ones (`scripts/build-fonts.py`); every letter has the width it had, so no line moved. Inter's √ looked like
+  a tick, so that sign is KaTeX's.
+- **Not faster to first paint:** 2.4 to 2.5 s on a slow phone either way. Inter is ready at 0.8 s instead of about 2.9 s, so the text no longer
+  changes font as it is read.
+- **Checked:** all 90,046 formula shapes in the bank draw but one (a data fix, with the owner); none of the 56,553 inline ones loses a character
+  to these rules. At 360 px: 2,275 cards, 50 lessons and about 1,900 questions, with no error, no code and nothing past the edge.
