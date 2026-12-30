@@ -23,6 +23,27 @@ self.addEventListener('install', (event) => {
   ]);
 });
 
+// The browser's own lookup obeys a stored file's Vary header, which Workbox ignored: with
+// "Vary: Origin" no code file matched, and nothing opened offline. Vercel sends none, but
+// other servers do (vite preview). A server sends it on every file or on none, and this
+// version's files are stored last, so the last one tells.
+async function dropVary(shell) {
+  const files = (await shell.keys()).filter((r) => new URL(r.url).pathname.startsWith('/assets/'));
+  const last = files.length && await shell.match(files[files.length - 1]);
+  if (!last || !last.headers.has('vary')) return;
+  for (const file of files) {
+    // Workbox is removing the previous version's files at the same moment.
+    const stored = await shell.match(file);
+    if (stored) await shell.put(file, withoutVary(stored));
+  }
+}
+
+function withoutVary({ body, status, statusText, headers }) {
+  const kept = new Headers(headers);
+  kept.delete('vary');
+  return new Response(body, { status, statusText, headers: kept });
+}
+
 // The shell stores the page as /index.html?revision. Copied to "/" only now, when all of
 // this version's files are in: during install, a download cut off would leave a page
 // whose code isn't on the device. The last one is this version's; Workbox may not have
@@ -32,6 +53,7 @@ self.addEventListener('activate', (event) => {
     const shell = await caches.open(SHELL_CACHE);
     const page = (await shell.keys()).filter((r) => new URL(r.url).pathname === '/index.html').pop();
     const stored = page && await shell.match(page);
-    if (stored) await (await caches.open(START_CACHE)).put('/', stored);
+    if (stored) await (await caches.open(START_CACHE)).put('/', withoutVary(stored));
+    await dropVary(shell);
   })());
 });
