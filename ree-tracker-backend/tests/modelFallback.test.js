@@ -86,6 +86,16 @@ describe('runTask', () => {
         expect(calls[0]).toBe(chainFor('report', {})[0].id);
     });
 
+    it('leaves out the models it is told to avoid, whoever hosts them', async () => {
+        const seen = [];
+        const callModelImpl = async ({ provider, model }) => { seen.push(`${provider}:${model}`); const e = new Error('busy'); e.kind = 'unavailable'; throw e; };
+        await runTask({ task: 'check', contents: 'x', avoid: ['openai/gpt-oss-120b'] }, { env: ALL_KEYS, callModelImpl, now: clock().now }).catch(() => {});
+        expect(seen.length).toBeGreaterThan(0);
+        expect(seen.filter((id) => id.includes('gpt-oss-120b'))).toEqual([]);
+        const only = { CEREBRAS_API_KEY: 'k', GROQ_API_KEY: 'k' };
+        await expect(runTask({ task: 'check', contents: 'x', avoid: ['gpt-oss-120b'] }, { env: only, callModelImpl })).rejects.toThrow(/No other AI model/);
+    });
+
     it('cools a model down after a 404 so the next request skips it', async () => {
         const c = clock();
         const first = chainFor('report', {})[0].id;
