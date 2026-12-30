@@ -245,7 +245,7 @@ export default defineConfig(async ({ mode, command }) => {
         // Adds a `notificationclick` handler to the generated SW (public/) so a
         // tap on the in-page Pomodoro notification focuses/opens the app. Local
         // notifications only — no push subscription or FCM involved.
-        importScripts: ['notifications-sw.js'],
+        importScripts: ['notifications-sw.js', 'shell-routes-sw.js'],
         cleanupOutdatedCaches: true,
         // A new name, so every device downloads its shell afresh. A deploy left
         // some with the app page cached under a chunk's address (a missing asset
