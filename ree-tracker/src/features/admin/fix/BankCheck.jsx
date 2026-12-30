@@ -10,6 +10,8 @@ import { ListChecks } from '../../../components/ui/icons';
 import { apiRequest } from '../../../services/dbQueries';
 
 const FLAG = 'answer-check';
+// The older calculations an AI wrote, which another AI checked with the key in view (2026-12-30).
+const AGAIN_FLAG = 'answer-recheck';
 // Pressed by hand: enough to see it work, not enough to use up the day's free AI.
 const ROUNDS = 10;
 const n = (x) => Number(x || 0).toLocaleString();
@@ -48,6 +50,18 @@ export default function BankCheck({ onListed }) {
     } finally { setSaving(false); }
   };
 
+  const changeAgain = async (value) => {
+    const enabled = value === 'on';
+    setSaving(true);
+    try {
+      await apiRequest(`/api/config/flags/${AGAIN_FLAG}`, 'PUT', { enabled, description: 'The hourly check goes over the older AI-written calculations too.' });
+      setStatus((s) => s && { ...s, again: { ...s.again, enabled } });
+      toast.success(enabled ? 'The older calculations are next, once the unchecked ones are done.' : 'The older calculations are left as they are.');
+    } catch (err) {
+      toast.error(err.message || 'Couldn’t change it. Try again.');
+    } finally { setSaving(false); }
+  };
+
   const checkNow = async () => {
     stop.current = false;
     const sum = { asked: 0, checked: 0, listed: 0 };
@@ -72,6 +86,7 @@ export default function BankCheck({ onListed }) {
   const total = status?.subjects.reduce((t, s) => t + s.total, 0) || 0;
   const checked = status?.subjects.reduce((t, s) => t + s.checked, 0) || 0;
   const left = total - checked;
+  const older = status?.again?.left || 0;
 
   return (
     <Card as="section" elevated padding="md" className="flex flex-col gap-5 min-w-0" aria-labelledby="bank-check-title">
@@ -117,9 +132,21 @@ export default function BankCheck({ onListed }) {
                 <Button size="sm" variant="secondary" onClick={() => { stop.current = true; }}>Stop after this batch</Button>
                 <p role="status" className="text-sm text-textMain tabular-nums">Asking the AI… {n(now.asked)} answered, {n(now.checked)} agreed, {n(now.listed)} to settle</p>
               </>
-            ) : left > 0 && <Button size="sm" variant="secondary" onClick={checkNow}>Check some now</Button>}
+            ) : (left > 0 || (status.again?.enabled && older > 0)) && <Button size="sm" variant="secondary" onClick={checkNow}>Check some now</Button>}
             {!now && lastLine(status.lastRun) && <p className="text-sm text-muted2">{lastLine(status.lastRun)}</p>}
           </div>
+          {older > 0 && (
+            <div className="flex flex-wrap items-start justify-between gap-3 border-t border-border pt-4">
+              <div className="min-w-0 flex-1 basis-72">
+                <p className="text-sm font-semibold text-textMain">Go over the older ones again</p>
+                <p className="text-sm text-muted2 mt-0.5 max-w-prose">
+                  <span className="tabular-nums">{n(older)}</span> older calculations written by an AI were checked by another AI that could see the key. This answers them without it, once the unchecked ones are done.
+                </p>
+              </div>
+              <SegmentedControl size="sm" label="Go over the older ones again" value={status.again.enabled ? 'on' : 'off'} onChange={changeAgain}
+                options={[{ value: 'on', label: 'On', disabled: saving }, { value: 'off', label: 'Off', disabled: saving }]} />
+            </div>
+          )}
         </>
       )}
     </Card>

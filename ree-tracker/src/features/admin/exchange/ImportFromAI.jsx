@@ -32,6 +32,7 @@ const REASON_WORDS = {
   reworded: 'The bank or the review queue already asks this in other words.',
   'key-not-an-option': 'The answer key matches none of the options.',
   'missing-explanation': 'It has no explanation.',
+  'explanation-doubts': 'Its explanation says the numbers or choices don’t fit. Correct the question first.',
   'needs-context': 'It leans on another problem or a figure the learner can’t see. Put what it needs in its own text.',
   'unbalanced-math': 'Unbalanced $ in the math.',
   'unknown-topic': "This topic isn't in this subject's syllabus.",

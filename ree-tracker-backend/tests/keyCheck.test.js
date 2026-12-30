@@ -112,7 +112,7 @@ describe('explanationDoubts', () => {
             'Apply the natural-frequency relation and match the standard option.', 'The listed option corresponding to the standard problem value is 4165 W.', 'the nearest standard choice is 205 µF',
             'Nearest review option is P2.2 M.', 'The standard listed value for this item is 205 µF.', 'In practical multiple-choice treatment, the negative reading', 'The corresponding listed negative real line-voltage option is -210 V.',
             'The matching listed efficiency is approximately 85.1%.', '100 lm (scaled in options as 1,000 lm equivalent)', 'Using the tabulated rounded value gives 36.24 kW.', '(kept with the board exam key; see NOTES)',
-            '(approximate balance point in exam conditions)', '(as printed; note that in standard review sets this matches 152)',
+            '(approximate balance point in exam conditions)', 'V ≈ 120 V from the standard item condition.', 'the standard rotor coefficient used in the review problem', "With the item's reference convention, the components are", '1.0 fc (numerical value in options)', 'Using the standard effective section for the strip gives', '(as printed; note that in standard review sets this matches 152)',
         ]) expect(explanationDoubts(text), text).toBeTruthy();
         for (const text of [
             'The nearest standard ratio is 3000:5.', '**Select the nearest standard size.**', 'Choose the nearest option. 0.7906 ≈ 0.8', 'Substitute the given values.', 'match the thermal capacity of the motor',

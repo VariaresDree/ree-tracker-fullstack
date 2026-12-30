@@ -42,6 +42,16 @@ describe('Checking the bank', () => {
     expect(await screen.findByRole('radio', { name: 'On' })).toBeChecked();
   });
 
+  it('offers a second round for the ones another AI checked with the key in view, off until switched on', async () => {
+    apiRequest.mockImplementation(async (url) => (url === '/api/questions/answer-check' ? { ...STATUS, enabled: true, again: { enabled: false, left: 14844 } } : {}));
+    render(<BankCheck />);
+    expect(await screen.findByText(/older calculations written by an AI/)).toHaveTextContent('14,844 older calculations');
+    const [, off] = screen.getAllByRole('radio', { name: 'Off' });
+    expect(off).toBeChecked();
+    fireEvent.click(screen.getAllByRole('radio', { name: 'On' })[1]);
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/api/config/flags/answer-recheck', 'PUT', expect.objectContaining({ enabled: true })));
+  });
+
   it('checks some now, batch by batch, until nothing is left, and has the list read again', async () => {
     runs = [{ asked: 25, checked: 24, listed: 1 }, { asked: 8, checked: 8, listed: 0 }, { asked: 0, checked: 0, listed: 0, done: true }];
     const onListed = vi.fn();
