@@ -34,9 +34,9 @@ export default function FlashcardMode({ session, handleFlashcardReveal, handleFl
         <button
           ref={revealRef}
           onClick={handleFlashcardReveal}
-          className="w-full py-12 bg-surface2/20 hover:bg-surface2/40 border-2 border-dashed border-border2/60 hover:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] rounded-[var(--radius-default)] text-muted hover:text-[var(--accent-text)] font-semibold transition duration-300 cursor-pointer shadow-sm hover:-translate-y-1 flex items-center justify-center gap-2"
+          className="w-full py-12 bg-surface2/20 hover:bg-surface2/40 border-2 border-dashed border-border2/60 hover:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] rounded-[var(--radius-default)] text-textMain hover:text-[var(--accent-text)] font-semibold transition duration-300 cursor-pointer shadow-sm hover:-translate-y-1 flex items-center justify-center gap-2"
         >
-          Show answer <KBD>Space</KBD>
+          Show answer <KBD className="pointer-coarse:hidden">Space</KBD>
         </button>
       ) : (
         <div className="animate-in fade-in slide-in-from-bottom-4 flex flex-col gap-8">
@@ -76,7 +76,7 @@ export default function FlashcardMode({ session, handleFlashcardReveal, handleFl
                     )}
                     style={{ color: r.accent, '--rating-accent': r.accent }}
                   >
-                    {r.label} <span className="block mt-1 font-mono text-micro normal-case">[{r.key}]</span>
+                    {r.label} <span className="block mt-1 font-mono text-micro normal-case pointer-coarse:hidden">[{r.key}]</span>
                   </button>
                 ))}
               </div>

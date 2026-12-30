@@ -66,6 +66,17 @@ describe('blanks', () => {
     const answer = (questionId, over = {}) => ({ questionId, subject: 'EE', subtopic: 'Machines', isCorrect: false, confidenceLevel: 'UNRATED', timeSpentMs: 5000, selectedAnswer: 'B', answeredAt: at, ...over });
     const blank = (questionId, over) => answer(questionId, { selectedAnswer: '', ...over });
 
+    // An empty mock filled the daily target, kept the streak and opened the Gauntlet.
+    it('are no study: a sitting left empty adds no day, and a part-empty one counts what was answered', async () => {
+        const c = calendar(['2026-12-21']);
+        expect(await saveActivity(c.db, { userId: 'u', rows: [blank('q1'), blank('q2')], insertedCount: 2 })).toEqual([]);
+        expect([...c.log.keys()]).toEqual(['2026-12-21']);
+        expect(nextStreak({ user: { globalStreak: 4 }, calendar: ['2026-12-21'], days: [] })).toBe(4);
+        expect(nextStreak({ user: { globalStreak: 0 }, calendar: [], days: [] })).toBe(0);
+        expect(await saveActivity(c.db, { userId: 'u', rows: [blank('q1'), answer('q2'), answer('q3')], insertedCount: 3 })).toEqual(['2026-12-22']);
+        expect(c.log.get('2026-12-22')).toBe(2);
+    });
+
     it('make no review card and move none', async () => {
         const db = { $executeRaw: vi.fn() };
         const cards = new Map([['q1', { easeFactor: 2.5, interval: 6, repetitions: 2, nextReviewDate: at }]]);

@@ -51,6 +51,7 @@ async function plannedProgress(userId, tasks) {
                     JOIN "Question" q ON q."id" = qa."questionId"
                     LEFT JOIN "Topic" t ON t."id" = q."topicId"
                     WHERE qa."userId" = ${userId}
+                      AND qa."selectedAnswer" IS DISTINCT FROM '' -- left blank
                       AND ${answeredAt} >= ${from} AND ${answeredAt} < ${to}
                     GROUP BY 1, 2`,
                 prisma.examSession.findMany({

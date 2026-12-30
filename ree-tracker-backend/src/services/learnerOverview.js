@@ -50,7 +50,8 @@ async function learnerOverview(now = new Date()) {
                    COUNT(*) FILTER (WHERE "isCorrect")::int AS "right",
                    COUNT(*) FILTER (WHERE "createdAt" >= ${since})::int AS "week",
                    MAX("createdAt") AS "last"
-            FROM "QuestionAttempt" GROUP BY "userId", "subject"`,
+            FROM "QuestionAttempt" WHERE "selectedAnswer" IS DISTINCT FROM '' -- not the ones left blank
+            GROUP BY "userId", "subject"`,
         // Different posted exams taken, alone or in a battle; a deleted try doesn't count.
         prisma.$queryRaw`
             SELECT "userId", COUNT(DISTINCT "config"->>'assignedExamId')::int AS "n"
@@ -69,7 +70,8 @@ async function learnerOverview(now = new Date()) {
                    COUNT(*) FILTER (WHERE x."isCorrect")::int AS "right", COUNT(DISTINCT x."userId")::int AS "learners"
             FROM (SELECT a."createdAt" >= ${since} AS "recent", a."subject", a."isCorrect", a."userId"
                   FROM "QuestionAttempt" a JOIN "User" u ON u."id" = a."userId"
-                  WHERE a."createdAt" >= ${new Date(since.getTime() - WEEK_MS)} AND a."createdAt" <= ${now} AND u."role" = 'USER') x
+                  WHERE a."createdAt" >= ${new Date(since.getTime() - WEEK_MS)} AND a."createdAt" <= ${now} AND u."role" = 'USER'
+                    AND a."selectedAnswer" IS DISTINCT FROM '') x
             GROUP BY GROUPING SETS ((x."recent"), (x."recent", x."subject"))`,
     ]);
     return { asOf: now.toISOString(), week: buildWeek(weeks), lessons: { days: LESSON_DAYS, learners: lessons[0]?.learners ?? 0, subtopics: lessons[0]?.subtopics ?? 0 }, learners: buildOverview({ users, answers, exams, devices }) };

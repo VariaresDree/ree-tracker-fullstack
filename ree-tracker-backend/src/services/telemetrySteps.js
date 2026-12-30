@@ -160,14 +160,17 @@ async function saveSession(db, { userId, sessionId, mode, targetSubject, rows, h
  * `rows` here are the QuestionAttempt rows as written; `insertedCount` is how
  * many really landed. Returns the days that got any: a day trimmed to zero by
  * the skipDuplicates race writes no ActivityLog row, so it is no study day.
+ * Items left blank aren't answers: a mock submitted empty used to fill the daily
+ * target, keep the streak and open Gauntlet tiers (2026-12-30).
  */
 async function saveActivity(db, { userId, rows, insertedCount }) {
     const buckets = new Map();
-    for (const row of rows) {
+    const answered = rows.filter((row) => !isBlank(row));
+    for (const row of answered) {
         const day = manilaDateOf(row.answeredAt || new Date());
         buckets.set(day, (buckets.get(day) || 0) + 1);
     }
-    if (insertedCount < rows.length) {
+    if (insertedCount < answered.length) {
         trimBucketsTo(buckets, insertedCount);
     }
 
@@ -195,6 +198,7 @@ async function saveActivity(db, { userId, rows, insertedCount }) {
  * @param {string[]} days     the days this batch has answers on
  */
 function nextStreak({ user, calendar, days }) {
+    if (days.length === 0) return user?.globalStreak ?? 0;
     if (days.every((day) => calendar.includes(day))) return Math.max(user?.globalStreak ?? 0, 1);
     return currentRun([...calendar, ...days]);
 }

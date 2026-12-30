@@ -7,7 +7,7 @@
 // diverged from what the Dashboard displayed. Now the fetch + normalization +
 // merge live here, and the merged result is WRITTEN INTO the store — all
 // surfaces read the same reconciled numbers.
-import { effectiveStreak, lastStudyDay, todayManila } from '@ree/shared';
+import { dayBefore, effectiveStreak, lastStudyDay, manilaDateOf, todayManila } from '@ree/shared';
 import { apiRequest } from './dbQueries';
 import { useStore } from '../store/useStore';
 import { clearedAnalytics } from './clearedAnalytics';
@@ -78,14 +78,20 @@ export function dailyCountsToday(stats, today = todayManila()) {
   return { dailyMath: count(stats?.dailyMath), dailyESAS: count(stats?.dailyESAS), dailyEE: count(stats?.dailyEE) };
 }
 
+const NONE = new Set();
+/** The Manila days of the answers this device still has to send. */
+export const unsentDays = () => new Set((useStore.getState().syncQueue || []).flatMap((a) => (a.createdAt ? [manilaDateOf(a.createdAt)] : [])));
+
 /**
  * Pure: reconcile local optimistic stats with a NORMALIZED server payload.
  * Merge rules (unchanged from the Dashboard's historical behavior):
  *  - microTopics: per-topic, local wins only when it has MORE attempts
  *    (a fresh optimistic answer the server hasn't aggregated yet);
  *  - matrix: whichever side has the larger total;
- *  - activityCalendar: server base, local per-day entries overlay (local keys
- *    are only ever today's Manila key, written by the optimistic mirror);
+ *  - activityCalendar: server base; a higher count here wins only for a day that
+ *    can hold answers the server hasn't seen (today, yesterday, `unsent`).
+ *    It used to win for any day, so a day the server corrects downward stayed
+ *    wrong on this device for good (2026-12-30, items left blank);
  *  - counters (streak/daily/totals): max of both sides — but the streak and
  *    the daily counts enter the max only as they stand today (see below);
  *  - theta/thetaHistory: server is canonical when present.
@@ -93,8 +99,9 @@ export function dailyCountsToday(stats, today = todayManila()) {
  * @param {object|null} savedStats   local store stats (optimistic)
  * @param {object|null} sqlData normalized dashboard payload (microTopics already client-shaped)
  * @param {string} [today]      Manila YYYY-MM-DD; defaults to now
+ * @param {Set<string>} [unsent] the days of answers still in this device's queue (unsentDays)
  */
-export function mergeServerIntoStats(savedStats, sqlData, today = todayManila()) {
+export function mergeServerIntoStats(savedStats, sqlData, today = todayManila(), unsent = NONE) {
   if (!savedStats && !sqlData) return null;
   if (!sqlData) return savedStats;
 
@@ -145,6 +152,7 @@ export function mergeServerIntoStats(savedStats, sqlData, today = todayManila())
   const activityCalendar = { ...serverCalendar };
   let optimisticDelta = 0;
   for (const [day, raw] of Object.entries(localCalendar)) {
+    if (day < dayBefore(today) && !unsent.has(day)) continue;
     const localCount = Number(raw) || 0;
     const serverCount = Number(serverCalendar[day]) || 0;
     if (localCount > serverCount) {
@@ -272,7 +280,7 @@ function hydrateFromRaw(raw, uid) {
   };
   const owner = stats?.uid ?? ownerUid;
   const own = owner && owner !== uid ? {} : stats || {};
-  setStats({ ...mergeServerIntoStats(own, normalized), uid });
+  setStats({ ...mergeServerIntoStats(own, normalized, undefined, unsentDays()), uid });
   return normalized;
 }
 

@@ -100,8 +100,12 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
             // already used — see the answeredAt notes on the model for why the day
             // a question was ANSWERED is not the day its batch reached the server.
             prisma.$queryRaw`
+                -- An item left blank ('') is scored as a miss, but it isn't an
+                -- answer: the calendar, the total, the daily target and the week
+                -- leave it out, as saveActivity does (services/telemetrySteps).
                 WITH base AS (
                     SELECT "subject", "confidenceLevel", "isCorrect", "mode",
+                           "selectedAnswer" IS DISTINCT FROM '' AS answered,
                            COALESCE("answeredAt", "createdAt") AS at
                     FROM "QuestionAttempt"
                     WHERE "userId" = ${uid}
@@ -110,15 +114,15 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
                        ${manilaDaySql(Prisma.sql`at`)} AS k1,
                        NULL::boolean AS k2,
                        COUNT(*)::int AS n
-                FROM base GROUP BY 2
+                FROM base WHERE answered GROUP BY 2
                 UNION ALL
                 SELECT 'daily', "subject", NULL::boolean, COUNT(*)::int
-                FROM base WHERE at >= ${utcStartOfDay} GROUP BY 2
+                FROM base WHERE answered AND at >= ${utcStartOfDay} GROUP BY 2
                 UNION ALL
                 -- The seven days up to the last answer, not up to now, so
                 -- Today can still name the short subject after a gap.
                 SELECT 'week', "subject", NULL::boolean, COUNT(*)::int
-                FROM base WHERE at > (SELECT MAX(at) FROM base) - INTERVAL '7 days' GROUP BY 2
+                FROM base WHERE answered AND at > (SELECT MAX(at) FROM base WHERE answered) - INTERVAL '7 days' GROUP BY 2
                 UNION ALL
                 SELECT 'matrix', "confidenceLevel", "isCorrect", COUNT(*)::int
                 FROM base GROUP BY 2, 3
@@ -252,10 +256,8 @@ router.get('/dashboard/:uid', authMiddleware, requireSelf('uid'), async (req, re
         // totalAnswered is NOT re-derived here — it's the same value computed
         // above from the activityCalendar rollup (Σ of every day), so the
         // Dashboard KPI and the Consistency Matrix's own total are structurally
-        // guaranteed to agree. (modeBreakdown's own attempt sum happens to equal
-        // it too, since both scan QuestionAttempt unfiltered by date — but
-        // computing it twice from two different queries is exactly the
-        // maintenance hazard that caused the original drift.)
+        // guaranteed to agree. (modeBreakdown's attempts also count the items left
+        // blank, so its sum can be higher.)
 
         // The stored streak is only rewritten when answers are recorded, so it
         // outlives a missed day ("3-day streak" days after the run broke). Serve
