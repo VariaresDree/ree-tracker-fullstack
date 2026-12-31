@@ -10,7 +10,7 @@
 //     Ones that would break grading or rendering (an empty or repeated
 //     option, unbalanced `$`, no question) block Save; the rest only warn.
 import { useMemo, useState } from 'react';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import ExplanationBody from '../quiz/ExplanationBody';
 import { useStore } from '../../store/useStore';
 import { Button, Modal, FormField, Select, Input } from '../../components/ui';
@@ -47,7 +47,7 @@ function Preview({ q }) {
   return (
     <section aria-label="Preview" className="flex flex-col gap-3 p-4 rounded-[var(--radius-lg)] border border-border bg-surface2/50">
       <p className="text-eyebrow text-muted2">Preview</p>
-      <div className="text-sm text-textMain leading-relaxed min-w-0"><LatexRenderer content={q.text || ''} /></div>
+      <div className="reading text-sm text-textMain leading-relaxed min-w-0"><ReadingMarkdown text={q.text || ''} /></div>
       <ol className="flex flex-col gap-1.5">
         {options.map((o, i) => {
           const isKey = o === q.answer && o !== '';
@@ -60,7 +60,7 @@ function Preview({ q }) {
                 : { borderColor: 'var(--border)' }}
             >
               <span className="font-semibold text-muted2 tabular-nums">{LETTERS[i] || i + 1}</span>
-              <span className="min-w-0 flex-1 text-textMain">{o ? <LatexRenderer content={o} inline /> : <em className="text-muted2">empty</em>}</span>
+              <div className="reading min-w-0 flex-1 text-textMain">{o ? <ReadingMarkdown text={o} /> : <em className="text-muted2">empty</em>}</div>
               {isKey && <span className="text-xs font-medium" style={{ color: 'var(--accent-success)' }}>Correct</span>}
             </li>
           );

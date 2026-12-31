@@ -83,7 +83,7 @@ export function IconList({ items, icon: Icon, iconColor, label }) {
         <li key={i} className="flex items-baseline gap-2.5 text-fluid-base text-textMain leading-relaxed min-w-0">
           {/* On the words' own line: a first line with a fraction is taller than one without. */}
           <Icon size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 relative top-[0.1875rem]" style={{ color: iconColor }} />
-          <div className="min-w-0 flex-1 math-scroll-mobile !pb-0 [&_p]:!m-0"><LatexRenderer content={readingText(t)} /></div>
+          <div className="reading min-w-0 flex-1 math-scroll-mobile !pb-0 [&_p]:!m-0"><ReadingMarkdown text={t} /></div>
         </li>
       ))}
     </ul>

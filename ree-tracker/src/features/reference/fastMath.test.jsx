@@ -90,6 +90,10 @@ describe('breakBeforeSigns', () => {
     const parts = [...katex.renderToString(tex, { throwOnError: true }).matchAll(/class="base"/g)];
     expect(parts).toHaveLength(3); // P_d | = E_bI_a | ≈ Tω: each piece keeps its sign
   });
+  it('a long piece with nowhere else to break may break after its sign', () => {
+    expect(breakBeforeSigns('Q = 2\\pi(\\text{maximum energy stored})/(\\text{energy lost per cycle})')).not.toContain('nobreak');
+    expect(breakBeforeSigns('y = \\text{a first rather long term} + \\text{a second rather long term}')).toContain('=\\nobreak');
+  });
 });
 
 describe('mathSegments and MathText', () => {

@@ -1,7 +1,7 @@
 // src/features/library/VaultDataGrid.jsx
 import { useState, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { useStore } from '../../store/useStore';
 import { fetchFlaggedQuestions } from '../../services/dbQueries';
 import { Button, Modal, FormField, Select, Input, Badge, SegmentedControl, StatusPill, EmptyState } from '../../components/ui';
@@ -227,8 +227,8 @@ export default function VaultDataGrid({
                               )}
                           </div>
 
-                          <div className="text-sm text-textMain leading-relaxed math-scroll-mobile min-w-0">
-                              <LatexRenderer content={q.text} />
+                          <div className="reading text-sm text-textMain leading-relaxed math-scroll-mobile min-w-0">
+                              <ReadingMarkdown text={q.text} />
                           </div>
                       </div>
 

@@ -52,7 +52,7 @@ function steps(text) {
   return out.map((s) => ({ ...s, md: s.md.trim() })).filter((s) => s.md);
 }
 
-/** Text into paragraphs, each display formula with the words before it. */
+/** Text into paragraphs, each display formula with the words before it, and with formulas straight before it (they line up). */
 function paragraphs(text) {
   const out = [];
   let inMath = false;
@@ -61,7 +61,7 @@ function paragraphs(text) {
     const display = /^\s*\$\$/.test(line);
     if (!inMath && !line.trim()) { fresh = true; continue; }
     const last = out[out.length - 1];
-    const joins = inMath || !fresh || (display && last && !/\$\$/.test(last));
+    const joins = inMath || !fresh || (display && last && (!/\$\$/.test(last) || /\$\$\s*$/.test(last)));
     if (joins && last !== undefined) out[out.length - 1] += `${fresh && !inMath ? '\n\n' : '\n'}${line}`;
     else out.push(line);
     fresh = false;

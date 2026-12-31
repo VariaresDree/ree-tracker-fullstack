@@ -16,6 +16,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { Badge, Button, Card, Disclosure, EmptyState, FormField, Input, SegmentedControl, Select, StatusPill } from '../../../components/ui';
 import { BookOpen, Layers, Pencil, Search } from '../../../components/ui/icons';
 import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
 import { withMathDelimiters } from '../../../utils/mathDelimiters';
 import { GENERAL, groupCards } from '../groupCards';
 import { SYLLABUS_SUBJECTS } from '@ree/shared';
@@ -57,9 +58,9 @@ function CardRow({ card, reasons, inTopic = false, children }) {
         <div className="flex gap-2 shrink-0">{children}</div>
       </div>
       {(card.formulaLatex || card.valueUnit) && (
-        <div className="bg-bg border border-border rounded-[var(--radius-default)] px-3 py-2 math-scroll-mobile min-w-0 text-sm">
+        <div className="reading bg-bg border border-border rounded-[var(--radius-default)] px-3 py-2 math-scroll-mobile min-w-0 text-sm">
           {/* withMathDelimiters, as Flashcard.jsx renders it for learners. */}
-          <LatexRenderer content={withMathDelimiters(card.formulaLatex || card.valueUnit)} />
+          <ReadingMarkdown text={withMathDelimiters(card.formulaLatex || card.valueUnit)} />
         </div>
       )}
       <div className="text-xs text-muted2 line-clamp-2 [overflow-wrap:anywhere] [&_p]:!m-0">

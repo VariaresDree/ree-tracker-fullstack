@@ -6,7 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Button, FormField, Select, Modal, Badge } from '../../components/ui';
 import { Sparkles, FileText, FileUp, X, TriangleAlert, Check } from '../../components/ui/icons';
 import AiStatusNote from '../../components/AiStatusNote';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import ExplanationBody from '../quiz/ExplanationBody';
 
 export default function LibraryIngestion({
@@ -219,8 +219,8 @@ export default function LibraryIngestion({
                           student will see it. It previously printed raw source
                           (`\frac{...}`), which made malformed formulas impossible
                           to spot at exactly the moment they should be caught. */}
-                      <div className="text-sm font-medium text-textMain mb-4 leading-relaxed bg-bg p-3 rounded-[var(--radius-default)] border border-border/50 math-scroll-mobile min-w-0 [&_p]:!m-0">
-                          <LatexRenderer content={q.text || q.question} />
+                      <div className="reading text-sm font-medium text-textMain mb-4 leading-relaxed bg-bg p-3 rounded-[var(--radius-default)] border border-border/50 math-scroll-mobile min-w-0 [&_p]:!m-0">
+                          <ReadingMarkdown text={q.text || q.question} />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
@@ -235,9 +235,9 @@ export default function LibraryIngestion({
                                   : undefined}
                               >
                                   <span className="font-mono opacity-50 shrink-0">{String.fromCharCode(65 + optIdx)}.</span>
-                                  <span className="min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0">
-                                      <LatexRenderer content={opt} />
-                                  </span>
+                                  <div className="reading min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0">
+                                      <ReadingMarkdown text={opt} />
+                                  </div>
                                   {/* Correct answer was signalled by colour alone. */}
                                   {isAnswer && (
                                       <>

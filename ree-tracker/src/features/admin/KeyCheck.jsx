@@ -24,6 +24,7 @@ import toast from 'react-hot-toast';
 import { Badge, Button, Card, EmptyState, Grid, SegmentedControl, Skeleton, StatusPill, StickyToolbar } from '../../components/ui';
 import { Check, Layers, Pencil, RefreshCw, ShieldAlert, Trash2 } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import ExplanationBody from '../quiz/ExplanationBody';
 import QuestionEditModal from '../library/QuestionEditModal';
 import { apiRequest, fetchQuestionById, updateQuestionInBank } from '../../services/dbQueries';
@@ -113,12 +114,12 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
             <Badge tone="neutral">{q.subject} · {q.subtopic}</Badge>
           </div>
         </div>
-        <div className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0"><LatexRenderer content={q.text} /></div>
+        <div className="reading text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0"><ReadingMarkdown text={q.text} /></div>
         {twoKeys && (
           <div className="min-w-0">
             <p className="text-eyebrow text-muted2 mb-0.5">The other copy</p>
-            <div className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0">
-              {other ? <LatexRenderer content={other.text} /> : 'The other copy has changed or left the bank. Check the bank again.'}
+            <div className="reading text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0">
+              {other ? <ReadingMarkdown text={other.text} /> : 'The other copy has changed or left the bank. Check the bank again.'}
             </div>
           </div>
         )}
@@ -131,7 +132,7 @@ function CheckCard({ item, busy, selected, onSelect, onSettle, onEdit }) {
               <li key={i} className={`flex flex-wrap items-baseline gap-2 min-w-0 rounded-[var(--radius-sm)] px-1.5 py-1 ${isKey ? 'font-semibold text-textMain' : 'text-muted2'}`}
                 style={flagged ? { background: 'color-mix(in srgb, var(--color-reeAmber) 14%, transparent)' } : undefined}>
                 <span className="font-mono opacity-60 shrink-0">{letter(i)}.</span>
-                <span className="min-w-0 math-scroll-mobile"><LatexRenderer inline content={o} /></span>
+                <div className="reading min-w-0 grow basis-48"><ReadingMarkdown text={o} /></div>
                 {isKey && <Badge tone="success" className="shrink-0"><Check size={12} strokeWidth={2.5} aria-hidden="true" /> Key</Badge>}
                 {o === named && <Badge tone="signal" className="shrink-0">{byAi ? 'AI’s answer' : 'Explanation’s answer'}</Badge>}
                 {keys[1] === o && <Badge tone="signal" className="shrink-0">The other copy’s key</Badge>}
@@ -230,7 +231,7 @@ function RepeatCard({ item, busy, selected, onSelect, onSettle }) {
           {copies.map(([label, text]) => (
             <div key={label} className="min-w-0">
               <dt className="text-eyebrow text-muted2 mb-0.5">{label}</dt>
-              <dd className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0">{text ? <LatexRenderer content={text} /> : 'That copy is no longer in the bank. Check the bank again.'}</dd>
+              <dd className="reading text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0">{text ? <ReadingMarkdown text={text} /> : 'That copy is no longer in the bank. Check the bank again.'}</dd>
             </div>
           ))}
         </dl>

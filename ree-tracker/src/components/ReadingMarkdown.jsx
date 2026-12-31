@@ -18,8 +18,12 @@ const ALONE = /^[ \t]*\$([^$\n]+)\$[ \t]*[.,;]?[ \t]*$/gm;
 // The capture makes split() give text, formula, text…
 const DISPLAY = /\$\$([\s\S]+?)\$\$/;
 
-/** `still`: pictures don't open when tapped, for text inside a button. */
-export default function ReadingMarkdown({ text, still = false }) {
+/**
+ * `still`: pictures don't open when tapped, for text inside a button. `prepare`: what the words go
+ * through before they are drawn (paper has its own).
+ */
+export default function ReadingMarkdown({ text, still = false, prepare = readingText }) {
+  if (text == null || text === '') return null;
   const parts = normalizeMathDelimiters(repairMath(text)).replace(ALONE, (_, tex) => `$$${tex}$$`).split(DISPLAY);
   const blocks = [];
   parts.forEach((part, i) => {
@@ -30,5 +34,5 @@ export default function ReadingMarkdown({ text, still = false }) {
   });
   return blocks.map((block, i) => (Array.isArray(block)
     ? <FitLines key={i} className={blocks.length > 1 ? 'my-2 ml-6' : undefined} lines={block} />
-    : <LatexRenderer key={i} content={readingText(block)} still={still} />));
+    : <LatexRenderer key={i} content={prepare(block)} still={still} />));
 }

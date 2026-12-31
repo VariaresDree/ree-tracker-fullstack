@@ -9,6 +9,7 @@ import LatexRenderer from '../../../components/LatexRenderer';
 import { SHORT_LABEL } from '../../exam-export/drawExamPaper';
 import { partLabel } from '../paperText';
 import { PaperSheet, SheetColumn } from './PaperSheet';
+import { PaperChoice, PaperText } from './PaperText';
 import { KEY_GAP_MM, practiceText, showsParts } from './layout';
 
 const TEN = 10;
@@ -65,14 +66,14 @@ export function SolutionPart({ part }) {
     return (
       <div className="ree-sol-step">
         <b className="ree-sol-n">{part.n}</b>
-        <LatexRenderer content={part.md} className="ree-sol-text" />
+        <PaperText text={part.md} className="ree-sol-text" />
       </div>
     );
   }
   return (
     <div className={part.label === 'Why the others are wrong' ? 'ree-sol-part ree-sol-others' : 'ree-sol-part'}>
       {part.label && <b className="ree-sol-label">{part.label}.</b>}
-      <LatexRenderer content={part.md} className="ree-sol-text" />
+      <PaperText text={part.md} className="ree-sol-text" />
     </div>
   );
 }
@@ -87,7 +88,7 @@ export function SolutionHead({ item, first }) {
         <span className="ree-sol-num">{item.n}</span>
         <div>
           {matched
-            ? <div className="ree-sol-answer"><b className="ree-sol-letter">{item.answerLetter}</b><LatexRenderer inline content={optionText(item.options[item.answerIndex]) || '\u00A0'} /></div>
+            ? <div className="ree-sol-answer"><b className="ree-sol-letter">{item.answerLetter}</b><PaperChoice text={optionText(item.options[item.answerIndex]) || '\u00A0'} /></div>
             : <div className="ree-sol-answer"><em>The stored answer matches none of the options:</em> <LatexRenderer inline content={optionText(item.answer) || 'none'} /></div>}
           {topic && <div className="ree-sol-topic">{topic}</div>}
         </div>

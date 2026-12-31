@@ -8,8 +8,8 @@
 // second. In edit mode the whole item is a button that opens its editor.
 import { memo } from 'react';
 import { stripChoicePrefix } from '@ree/shared';
-import LatexRenderer from '../../../components/LatexRenderer';
 import { chooseOptionLayout } from '../paperText';
+import { PaperChoice, PaperText } from './PaperText';
 
 const letterOf = (i) => String.fromCharCode(65 + i);
 
@@ -20,7 +20,7 @@ function ItemBlock({ item, onEdit }) {
     <div className="ree-item" data-item={item.n}>
       <span className="ree-item-n">{item.n}.</span>
       <div className="ree-item-body">
-        {item.text ? <LatexRenderer content={item.text} className="ree-stem" /> : <div className="ree-stem">&nbsp;</div>}
+        {item.text ? <PaperText text={item.text} className="ree-stem" /> : <div className="ree-stem">&nbsp;</div>}
         {item.figure && <div className="ree-figure">Figure not in the question bank.</div>}
         <div
           className="ree-options"
@@ -29,7 +29,7 @@ function ItemBlock({ item, onEdit }) {
           {options.map((o, i) => (
             <div key={i} className="ree-opt">
               <span className="ree-opt-letter">({letterOf(i)})</span>
-              <LatexRenderer inline content={o || '\u00A0'} />
+              <PaperChoice text={o || '\u00A0'} />
             </div>
           ))}
         </div>

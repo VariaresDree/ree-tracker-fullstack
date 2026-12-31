@@ -14,7 +14,7 @@ import { useStore } from '../../../store/useStore';
 import { Badge, Button, Card, FormField, Grid, Input, ProgressIndicator, SegmentedControl, Select, StatusPill, Textarea } from '../../../components/ui';
 import { Check, Copy, Download, ExternalLink, TriangleAlert, Wrench } from '../../../components/ui/icons';
 import FileDrop from '../../../components/FileDrop';
-import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
 import { fetchQuestionsForChecking, previewReplacements, replaceQuestions } from '../../../services/dbQueries';
 import { buildFixPrompt } from '../../../services/externalPrompts';
 import { canDownloadFiles, copyText, downloadBlob } from '../../exam-export/deliver';
@@ -84,12 +84,12 @@ function Side({ title, q, tint }) {
   return (
     <div className="flex flex-col gap-2 min-w-0 rounded-[var(--radius-default)] border border-border p-3" style={tint ? { borderColor: tint } : undefined}>
       <p className="text-eyebrow">{title}</p>
-      <div className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0"><LatexRenderer content={q.text} /></div>
+      <div className="reading text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!m-0"><ReadingMarkdown text={q.text} /></div>
       <ul className="flex flex-col gap-1 text-xs min-w-0">
         {q.options.map((o, i) => (
           <li key={i} className={`flex items-center gap-2 min-w-0 ${o === q.answer ? 'font-semibold text-textMain' : 'text-muted2'}`}>
             <span className="font-mono opacity-60 shrink-0">{String.fromCharCode(65 + i)}.</span>
-            <span className="min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0"><LatexRenderer content={o} /></span>
+            <div className="reading min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0"><ReadingMarkdown text={o} /></div>
             {o === q.answer && <><Check size={13} strokeWidth={2.5} className="shrink-0" style={{ color: 'var(--accent-success)' }} aria-hidden="true" /><span className="sr-only">Answer key</span></>}
           </li>
         ))}

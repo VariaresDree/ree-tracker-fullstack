@@ -33,6 +33,10 @@ const TEX = { µ: '\\mu ', μ: '\\mu ', Ω: '\\Omega ', '°': '{}^{\\circ}', '·
 // KaTeX reads ² as a power, outside \text.
 const inMath = (text) => text.replace(/[µμΩ°·%(₱]|[⁻¹²³⁴]+|[^µμΩ°·%(₱⁻¹²³⁴]+/g, (run) => TEX[run] ?? (/^[⁻¹²³⁴]/.test(run) ? run : `\\text{${run}}`));
 
+/** Text for paper: only the long formulas in a sentence change, to break before a sign. */
+export const breakLongFormulas = (content) => repairMath(content).split(MATH)
+  .map((part, i) => (i % 2 && isInline(part) && part.length > MAY_WRAP + 2 ? `$${breakBeforeSigns(part.slice(1, -1))}$` : part)).join('');
+
 export function readingText(content) {
   const parts = repairMath(content).split(MATH);
   for (let i = 1; i < parts.length; i += 2) {

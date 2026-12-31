@@ -207,7 +207,9 @@ export function inColumns(lines) {
 /** A formula in a sentence that takes two lines starts the second with its sign ("= Tω"), and never leaves "=" at the end of the first. */
 export function breakBeforeSigns(tex) {
   const parts = cutTop(tex, (rest) => (RELATION(rest) ? [0, 0] : null));
-  return parts.map((part, i) => (i === 0 ? part : `\\allowbreak ${part.replace(/^(?:\\[a-zA-Z]+|.)/, '$&\\nobreak ')}`)).join(' ');
+  // A long piece with nowhere else to break may still break after its sign: else it runs off a narrow column.
+  const stuck = (part) => part.length > 45 && cutTop(part, (rest) => (/^(?:[-+]|\\(?:times|cdot|pm)(?![a-zA-Z]))/.test(rest) ? [0, 0] : null)).length === 1;
+  return parts.map((part, i) => (i === 0 ? part : `\\allowbreak ${stuck(part) ? part : part.replace(/^(?:\\[a-zA-Z]+|.)/, '$&\\nobreak ')}`)).join(' ');
 }
 
 /** A line can't break between \left( and \right), so a bracket too long for the screen gets big ones of one size. */

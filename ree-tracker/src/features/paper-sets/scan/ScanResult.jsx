@@ -10,6 +10,8 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { VERDICT, stripChoicePrefix } from '@ree/shared';
 import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
+import ExplanationBody from '../../quiz/ExplanationBody';
 import { Button, Card, StatusPill } from '../../../components/ui';
 import { ArrowRight, CheckCircle2, CloudOff, History, Play, ScanLine } from '../../../components/ui/icons';
 import { itemsPreset, launchPractice } from '../../active-recall/presets';
@@ -42,7 +44,7 @@ function Missed({ missed }) {
           <li key={item.n}>
             <Card padding="sm" glass={false} className="flex flex-col gap-2">
               <p className="text-eyebrow">{`Item ${item.n}`}</p>
-              <LatexRenderer content={item.text} className="text-sm text-textMain" />
+              <div className="reading text-sm text-textMain"><ReadingMarkdown text={item.text} /></div>
               <p className="text-sm text-muted2">
                 {'Your answer: '}
                 <strong className="text-textMain">{answerLabel(answer)}</strong>
@@ -56,7 +58,7 @@ function Missed({ missed }) {
               {item.explanation && (
                 <div className="text-sm text-muted2">
                   <p className="text-eyebrow mb-1">Solution</p>
-                  <LatexRenderer content={item.explanation} />
+                  <ExplanationBody text={item.explanation} />
                 </div>
               )}
             </Card>

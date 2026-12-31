@@ -47,6 +47,9 @@ npm run audit:all --workspace=ree-tracker-backend    # SQL, route sign-in checks
 
 - **The repository is public.** Never commit handout text, module packs, keys, or a learner's details.
 - **Production:** reads only, unless the owner says yes to that write. The owner merges pull requests.
+- **Don't search Supabase's logs for routine checks.** Every search counts against a monthly allowance (Log Query) shared with
+  the owner's other project. Errors are in the `AppError` table. If only the logs can answer, ask for one source and the
+  shortest time that could hold it, once.
 - **Database changes only add,** as a migration made with `prisma migrate diff`. Never `db push` to production, and never run
   `migrate:taxonomy` there.
 - **Days are Manila days:** `todayManila()` from `@ree/shared`, never the UTC date.
