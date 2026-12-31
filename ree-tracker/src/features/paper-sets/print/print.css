@@ -124,6 +124,12 @@
 }
 .ree-sheet-type .math-text th,
 .ree-edit-preview .math-text th { background: none; font-weight: 700; }
+/* A formula that fits a line moves to the next one whole, as on the screens. */
+.ree-sheet-type .math-text .katex:not(.katex-display > .katex) { display: inline-block; max-width: 100%; }
+/* Formulas on lines of their own (FitLines), at the words' edge: a step has its own indent. */
+.ree-sheet-type .fit-lines { margin: 0.6mm 0; row-gap: 0.3mm; }
+.ree-sheet-type .fit-lines .katex-display { padding: 0.3mm 0 !important; }
+.ree-sheet-type .fit-lines > [data-line] { overflow: visible; }
 /* Too wide even at 70%: the formula breaks after its operators (KaTeX sets
    each piece in its own box), left-aligned, as the LaTeX paper does. */
 .ree-sheet-type .katex-display.ree-display-wrap > .katex,
@@ -227,9 +233,9 @@
 .ree-item {
   position: relative;
   display: grid;
-  grid-template-columns: 7mm minmax(0, 1fr);
+  grid-template-columns: 7.8mm minmax(0, 1fr); /* "100." on one line */
 }
-.ree-item-n { font-weight: 700; }
+.ree-item-n { font-weight: 700; white-space: nowrap; }
 .ree-item-body { min-width: 0; display: flex; flex-direction: column; gap: 1.2mm; }
 .ree-figure {
   height: 26mm;
@@ -300,7 +306,7 @@
 .ree-body-key { gap: 4mm; }
 .ree-solution { border-top: 0.5pt solid #000; padding-top: 1.4mm; display: flex; flex-direction: column; gap: 0.7mm; }
 .ree-col > .ree-block:first-child .ree-solution { border-top-color: transparent; }
-.ree-sol-head { display: grid; grid-template-columns: 7mm minmax(0, 1fr); line-height: 1.25; }
+.ree-sol-head { display: grid; grid-template-columns: 7.8mm minmax(0, 1fr); line-height: 1.25; }
 .ree-sol-num { font-size: 11pt; font-weight: 700; }
 .ree-sol-answer { font-size: 9.5pt; font-weight: 700; padding-top: 0.2mm; }
 .ree-sol-letter {
@@ -312,7 +318,7 @@
   line-height: 4mm;
 }
 .ree-sol-topic { margin-top: 0.4mm; font-size: 7pt; line-height: 1.3; color: #444; }
-.ree-sol-part, .ree-sol-step { margin-left: 7mm; font-size: 8.8pt; line-height: 1.28; }
+.ree-sol-part, .ree-sol-step { margin-left: 7.8mm; font-size: 8.8pt; line-height: 1.28; }
 .ree-sol-step { display: grid; grid-template-columns: 4mm minmax(0, 1fr); }
 .ree-sol-others { font-size: 8.2pt; }
 /* The label runs into the first line of its part. */

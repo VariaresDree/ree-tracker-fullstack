@@ -10,7 +10,7 @@ import { refreshLiveTOS } from '../../../services/liveTaxonomy';
 import { planBatches, calculationCount, MAX_QUESTIONS } from '../../../services/aiPrompts';
 import { useAiStatus } from '../../../hooks/useAiStatus';
 import AiStatusNote from '../../../components/AiStatusNote';
-import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
 import ExplanationBody from '../../quiz/ExplanationBody';
 import { Button, Card, Badge, ProgressIndicator, StatusPill } from '../../../components/ui';
 import { Sparkles, X, Check, TriangleAlert } from '../../../components/ui/icons';
@@ -174,8 +174,8 @@ export function GeneratedItem({ q, idx, g, disabled }) {
           <p className="text-xs" style={{ color: 'var(--color-reeAmber-text)' }}>Checker: {q.check.issue}</p>
         )}
 
-        <div className="text-sm text-textMain leading-relaxed math-scroll-mobile min-w-0 [&_p]:!m-0">
-          <LatexRenderer content={q.text} />
+        <div className="reading text-sm text-textMain leading-relaxed math-scroll-mobile min-w-0 [&_p]:!m-0">
+          <ReadingMarkdown text={q.text} />
         </div>
 
         <div className="grid grid-cols-1 @xl:grid-cols-2 gap-2">
@@ -192,7 +192,7 @@ export function GeneratedItem({ q, idx, g, disabled }) {
                     : undefined}
               >
                 <span className="font-mono opacity-60 shrink-0">{String.fromCharCode(65 + i)}.</span>
-                <span className="min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0"><LatexRenderer content={opt} /></span>
+                <div className="reading min-w-0 flex-1 math-scroll-mobile [&_p]:!m-0"><ReadingMarkdown text={opt} /></div>
                 {isAnswer && <><Check size={14} strokeWidth={2.5} className="shrink-0" style={{ color: 'var(--accent-success)' }} aria-hidden="true" /><span className="sr-only">Answer key</span></>}
                 {isCheckPick && <span className="text-micro shrink-0" style={{ color: 'var(--accent-danger)' }}>Checker</span>}
               </div>

@@ -18,7 +18,7 @@ import { sanitizeOptions, stripChoicePrefix } from '../../utils/sanitizeOptions'
 import { isKnownTopic } from '../../utils/topicLabels';
 import { Button, Grid, Modal, FormField, Select, Input, Textarea, Badge, EmptyState, StatusPill, ProgressIndicator } from '../../components/ui';
 import { Shield, Sparkles, TriangleAlert } from '../../components/ui/icons';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { needsAnswerCheck } from '../admin/ai/answerCheck';
 import AnswerCheckBar from './AnswerCheckBar';
 import toast from 'react-hot-toast';
@@ -462,20 +462,20 @@ export default function ReviewQueue({ resyncVaultMetadata }) {
                           </div>
                       ) : (
                           <>
-                              <div className="text-sm text-textMain mb-4">
-                                  <LatexRenderer content={q.content || q.text || q.question || "No content available."} />
+                              <div className="reading text-sm text-textMain mb-4">
+                                  <ReadingMarkdown text={q.content || q.text || q.question || "No content available."} />
                               </div>
 
                               <Grid kind="pair" gap="sm">
                                   {q.options && q.options.map((opt, i) => (
                                       <div
                                         key={i}
-                                        className="p-3 rounded-[var(--radius-default)] text-xs font-mono border"
+                                        className="p-3 rounded-[var(--radius-default)] text-xs font-mono border flex gap-2 min-w-0"
                                         style={opt === q.answer
                                           ? { background: 'color-mix(in srgb, var(--accent-success) 10%, transparent)', borderColor: 'color-mix(in srgb, var(--accent-success) 30%, transparent)', color: 'var(--accent-success)', fontWeight: 700 }
                                           : undefined}
                                       >
-                                          {String.fromCharCode(65 + i)}. <LatexRenderer content={opt} />
+                                          <span>{String.fromCharCode(65 + i)}.</span> <div className="reading min-w-0 flex-1"><ReadingMarkdown text={opt} /></div>
                                       </div>
                                   ))}
                               </Grid>

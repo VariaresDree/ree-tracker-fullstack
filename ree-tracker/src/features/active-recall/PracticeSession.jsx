@@ -4,7 +4,7 @@
 // Apart from Practice.jsx because it brings the maths typesetter and the question
 // card, which the setup screen shouldn't wait for.
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import Scratchpad from '../../components/Scratchpad';
 import { lazy } from '../../utils/lazyWithRetry';
 import { Button, Badge, Modal, Page, QuestionSurface } from '../../components/ui';
@@ -206,8 +206,8 @@ export default function PracticeSession({ review, isOnline }) {
               // rendering there is handled inside FlashcardMode.
               <>
                   <div className="flex justify-end mb-4">{itemActions}</div>
-                  <div className="text-xl sm:text-2xl font-medium text-textMain leading-relaxed relative z-10 mb-10 overflow-x-auto math-scroll-mobile drop-shadow-sm [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
-                      <LatexRenderer content={currentQ.text || currentQ.question} />
+                  <div className="reading text-xl sm:text-2xl font-medium text-textMain leading-relaxed relative z-10 mb-10 overflow-x-auto math-scroll-mobile drop-shadow-sm [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
+                      <ReadingMarkdown text={currentQ.text || currentQ.question} />
                   </div>
                   <FlashcardMode session={session} handleFlashcardReveal={handleFlashcardReveal} handleFlashcardRating={handleFlashcardRating} />
               </>

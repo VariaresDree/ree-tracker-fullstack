@@ -20,6 +20,7 @@ import {
 } from '../../components/ui';
 import { Shield, Sparkles, Plus, X, RefreshCw, Pencil, Copy, Trash2 } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { withMathDelimiters } from '../../utils/mathDelimiters';
 import { isKnownTopic, labelForGenerated } from '../../utils/topicLabels';
 import { refreshLiveTOS } from '../../services/liveTaxonomy';
@@ -163,8 +164,8 @@ function CardForm({ form, setForm, sources, dynamicTOS, cards = [] }) {
                 </FormField>
             )}
             {form.kind !== 'constant' && form.formulaLatex.trim() && (
-                <div className="bg-bg border border-border rounded-[var(--radius-default)] px-3 py-2 math-scroll-mobile min-w-0 text-sm">
-                    <LatexRenderer content={withMathDelimiters(form.formulaLatex)} />
+                <div className="reading bg-bg border border-border rounded-[var(--radius-default)] px-3 py-2 math-scroll-mobile min-w-0 text-sm">
+                    <ReadingMarkdown text={withMathDelimiters(form.formulaLatex)} />
                 </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -177,8 +178,8 @@ function CardForm({ form, setForm, sources, dynamicTOS, cards = [] }) {
             </div>
             <datalist id="card-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
             {form.valueUnit.trim() && (
-                <div className="text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!mb-0">
-                    <LatexRenderer content={withMathDelimiters(form.valueUnit)} />
+                <div className="reading text-sm text-textMain math-scroll-mobile min-w-0 [&_p]:!mb-0">
+                    <ReadingMarkdown text={withMathDelimiters(form.valueUnit)} />
                 </div>
             )}
             <label className="flex items-center gap-2 text-xs text-muted2 cursor-pointer select-none">
@@ -673,11 +674,11 @@ export default function ReferenceAdminV2() {
                                                 {aiSource === 'file' && row.topic && <Badge tone="neutral">{row.topic}</Badge>}
                                             </div>
                                             {(row.formulaLatex || row.valueUnit) && (
-                                                <div className="mt-2 bg-bg border border-border rounded-[var(--radius-default)] px-3 py-2 math-scroll-mobile min-w-0 text-sm">
+                                                <div className="reading mt-2 bg-bg border border-border rounded-[var(--radius-default)] px-3 py-2 math-scroll-mobile min-w-0 text-sm">
                                                     {/* Defensive, same as cardRow below: the generation prompt asks
                                                         for $-delimited output, but an occasional model slip
                                                         shouldn't show raw LaTeX in the pre-queue preview. */}
-                                                    <LatexRenderer content={withMathDelimiters(row.formulaLatex || row.valueUnit)} />
+                                                    <ReadingMarkdown text={withMathDelimiters(row.formulaLatex || row.valueUnit)} />
                                                 </div>
                                             )}
                                             <div className="text-xs text-muted2 mt-1 line-clamp-2 [overflow-wrap:anywhere] [&_p]:!m-0">

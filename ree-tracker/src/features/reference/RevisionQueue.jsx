@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, Skeleton, StatusPill } from '../../components/ui';
 import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { approveCardRevision, bulkApproveCardRevisions, fetchCardRevisions, rejectCardRevision } from '../../services/dbQueries';
 
 // The fields a rewrite can change, in the order they read on a card.
@@ -37,7 +38,7 @@ function Value({ field, value }) {
       </ul>
     );
   }
-  return <span className="min-w-0 math-scroll-mobile"><LatexRenderer inline content={String(value)} /></span>;
+  return <div className="reading min-w-0 math-scroll-mobile"><ReadingMarkdown text={String(value)} /></div>;
 }
 
 function RevisionCard({ item, busy, onApprove, onReject }) {

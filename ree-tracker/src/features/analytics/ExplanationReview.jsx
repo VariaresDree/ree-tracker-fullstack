@@ -3,6 +3,7 @@ import { fetchPendingExplanations, restoreExplanation, updateExplanationStatus, 
 import { Button, Card, EmptyState, Modal, SectionHeader, Skeleton } from '../../components/ui';
 import { Check, CheckCircle2, TriangleAlert, X } from '../../components/ui/icons';
 import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import ExplanationBody from '../quiz/ExplanationBody';
 import toast from 'react-hot-toast';
 
@@ -209,8 +210,8 @@ export default function ExplanationReview() {
                                 <div className="text-micro font-bold uppercase tracking-widest text-muted mb-2">
                                     Question
                                 </div>
-                                <div className="text-xs text-textMain leading-relaxed">
-                                    <LatexRenderer content={q.text} />
+                                <div className="reading text-xs text-textMain leading-relaxed">
+                                    <ReadingMarkdown text={q.text} />
                                 </div>
                             </div>
                             <div className="bg-surface2 rounded-[var(--radius-default)] p-3 mb-4">

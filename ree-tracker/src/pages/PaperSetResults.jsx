@@ -16,7 +16,7 @@ import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { VERDICT } from '@ree/shared';
 import { formatPrintId, normalizePrintId, scorePaperSheet } from '@ree/shared/paperSets';
-import LatexRenderer from '../components/LatexRenderer';
+import ReadingMarkdown from '../components/ReadingMarkdown';
 import {
   Button, Card, DataTable, EmptyState, Grid, KpiTile, Modal, Page, PageHeader, Panel, Skeleton, StatusPill,
 } from '../components/ui';
@@ -330,7 +330,7 @@ function Results({ set, draw, sheetsApi }) {
                           {` \u00B7 ${pct(x.p * 100)} correct \u00B7 key ${x.key}`}
                           {x.topWrong ? ` \u00B7 most chose ${x.topWrong} (${x.counts[x.topWrong]})` : ''}
                         </p>
-                        <LatexRenderer content={it?.text || ''} className="text-sm text-textMain" />
+                        <div className="reading text-sm text-textMain"><ReadingMarkdown text={it?.text || ''} /></div>
                       </Card>
                     </li>
                   );

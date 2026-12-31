@@ -21,6 +21,7 @@ export function fitDisplays(root) {
   if (!root) return;
   const pct = (v) => `${(Math.max(MIN_DISPLAY_SCALE, v) * 100).toFixed(1)}%`;
   root.querySelectorAll('.katex-display').forEach((el) => {
+    if (el.closest('.fit-lines')) return; // fitted already, line by line
     el.style.fontSize = '';
     el.classList.remove('ree-display-wrap');
     const room = el.clientWidth;

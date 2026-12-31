@@ -20,6 +20,7 @@ import {
 } from '../../../components/ui';
 import { Check, ChevronDown, ChevronLeft, ChevronUp, Shuffle, Trash2 } from '../../../components/ui/icons';
 import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
 import ExplanationBody from '../../quiz/ExplanationBody';
 import { fetchPaginatedQuestions, fetchVaultQuestions } from '../../../services/dbQueries';
 import { difficultyOf, difficultyTone } from '../../library/difficulty';
@@ -55,7 +56,7 @@ function Choices({ q }) {
           return (
             <li key={`${i}-${option}`} className="flex gap-2 items-start min-w-0">
               <span className="font-mono text-xs text-muted2 pt-0.5">{letter(i)}</span>
-              <div className="min-w-0 flex-1 math-scroll-mobile"><LatexRenderer content={option} /></div>
+              <div className="reading min-w-0 flex-1 math-scroll-mobile"><ReadingMarkdown text={option} /></div>
               {isKey && <StatusPill dot={false} tone="success"><Check size={12} strokeWidth={2.5} aria-hidden="true" /> Key</StatusPill>}
             </li>
           );
@@ -96,7 +97,7 @@ function BankRow({ q, picked, full, onToggle }) {
         </label>
         <div className="min-w-0 flex-1 flex flex-col gap-2">
           <QuestionMeta q={q} />
-          <div className="text-sm text-textMain leading-relaxed math-scroll-mobile min-w-0 break-words"><LatexRenderer content={q.text} /></div>
+          <div className="reading text-sm text-textMain leading-relaxed math-scroll-mobile min-w-0 break-words"><ReadingMarkdown text={q.text} /></div>
           <Choices q={q} />
         </div>
       </Card>

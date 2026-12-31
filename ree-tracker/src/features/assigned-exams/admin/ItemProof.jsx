@@ -2,7 +2,7 @@
 // preview, Proofread): the stem, the choices with the key marked, what keeps
 // it from the app's layout, and the explanation as learners read it, folded.
 // `children` goes under the explanation: first-try numbers, an Edit button.
-import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
 import ExplanationBody from '../../quiz/ExplanationBody';
 import { StatusPill } from '../../../components/ui';
 import { CircleAlert } from '../../../components/ui/icons';
@@ -18,7 +18,7 @@ export default function ItemProof({ label, meta, text, options = [], answer, exp
         {problems.length > 0 && <StatusPill tone="danger">{problems.length === 1 ? '1 problem' : `${problems.length} problems`}</StatusPill>}
         {meta && <span className="text-xs text-muted2">{meta}</span>}
       </div>
-      <div className="text-sm text-textMain leading-relaxed min-w-0 break-words"><LatexRenderer content={text || ''} /></div>
+      <div className="reading text-sm text-textMain leading-relaxed min-w-0 break-words"><ReadingMarkdown text={text || ''} /></div>
       <ol className="flex flex-col gap-1.5" aria-label="Choices">
         {options.map((o, i) => {
           const isKey = answer != null && o === answer;
@@ -31,7 +31,7 @@ export default function ItemProof({ label, meta, text, options = [], answer, exp
                 : { borderColor: 'var(--border)' }}
             >
               <span className="font-semibold text-muted2 tabular-nums">{LETTERS[i] || i + 1}</span>
-              <span className="min-w-0 flex-1 text-textMain break-words"><LatexRenderer content={o} inline /></span>
+              <div className="reading min-w-0 flex-1 text-textMain break-words"><ReadingMarkdown text={o} /></div>
               {isKey && <span className="text-xs font-medium" style={{ color: 'var(--accent-success)' }}>Key</span>}
             </li>
           );
