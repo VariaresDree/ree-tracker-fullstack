@@ -35,6 +35,8 @@ const MIN_SCALE = 0.8;
 const WRAP_SCALE = 0.58;
 // Left sides wider than this share of the box leave no room for columns.
 const LEFT_SHARE = 0.5;
+// Each break is measured again. No group needs this many; a rule that never settles must not freeze the page.
+const MAX_PASSES = 12;
 const INDENT = 20; // [data-cont]'s, in styles/index.css
 
 // A formula's own width, whatever its box: its parts are laid out in one row. Offsets, not
@@ -90,7 +92,8 @@ export function FitLines({ lines, centre = false, className }) {
     if (!box) return undefined;
     let width = -1;
     const lineEls = [...box.querySelectorAll(':scope > [data-line]')];
-    const set = (next) => setBroken({ sig, flat, ...next });
+    const passes = fitted?.passes ?? 0;
+    const set = (next) => setBroken({ sig, flat, passes: passes + 1, ...next });
     const startOver = () => { width = -1; if (fitted) flushSync(() => setBroken(null)); else fitTogether(job); };
     const job = {
       // Only a change of width matters; the heights this sets must not refit. More room
@@ -111,7 +114,7 @@ export function FitLines({ lines, centre = false, className }) {
         if (!width) return;
         const scaleOf = (i) => width / (left + right[i]);
         const scale = Math.min(1, ...rows.map((row, i) => (row.wrap ? 1 : scaleOf(i))));
-        if (scale < COMFORT) {
+        if (scale < COMFORT && passes < MAX_PASSES) {
           if (columns && left > width * LEFT_SHARE) return set({ rows, flat: true });
           const broken = (split, under) => rows.flatMap((row, i) => {
             const parts = !row.wrap && scaleOf(i) < under ? split(row.tex) : null;
@@ -124,7 +127,7 @@ export function FitLines({ lines, centre = false, className }) {
           if (scale < MIN_SCALE) return set({ rows: rows.map((row, i) => (scaleOf(i) < MIN_SCALE ? { ...row, wrap: true } : row)) });
         }
         const loose = rows.map((row, i) => (wrapped[i] < MIN_SCALE ? { ...row, tex: looseBrackets(row.tex) } : row));
-        if (loose.some((row, i) => row.tex !== rows[i].tex)) return set({ rows: loose });
+        if (passes < MAX_PASSES && loose.some((row, i) => row.tex !== rows[i].tex)) return set({ rows: loose });
         if (scale < 1) box.style.fontSize = `${Math.floor(scale * 100) - 1}%`;
         wrapped.forEach((ratio, i) => { if (ratio < 1) lineEls[i].style.fontSize = `${Math.max(WRAP_SCALE * 100, Math.floor(ratio * 100) - 1)}%`; });
         return undefined;

@@ -158,7 +158,8 @@ export function splitSum(value) {
   const terms = cutTop(body, (rest) => (/^[-+]/.test(rest) ? [0, 0] : null));
   const cuts = terms.slice(1).flatMap((_, k) => {
     const [first, second] = [terms.slice(0, k + 1).join(' '), terms.slice(k + 1).join(' ')];
-    const unary = /(?:[-+=<>(,;:{_^]|\\(?:times|cdot|approx|equiv|le|ge|leq|geq|ne|neq|to|iff|implies|Rightarrow|pm|quad|[ ,;:]))\s*$/.test(first);
+    // An empty start ("{}", of a line that carries on) is no line: cut off, it left the rest as wide, for ever.
+    const unary = /(?:^(?:\{\})?|[-+=<>(,;:{_^]|\\(?:times|cdot|approx|equiv|le|ge|leq|geq|ne|neq|to|iff|implies|Rightarrow|pm|quad|[ ,;:]))\s*$/.test(first);
     return unary || cutTop(second, (rest) => (RELATION(rest) ? [0, 0] : null)).length > 1 ? [] : [{ first, second, uneven: Math.abs(first.length - second.length) }];
   });
   if (cuts.length === 0) return null;

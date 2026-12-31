@@ -66,6 +66,23 @@ describe('splitSum', () => {
   });
 });
 
+// A line cut off an empty piece of itself was as wide as before and was cut again, for ever: the page froze (2026-12-31).
+describe('breaking a line comes to an end', () => {
+  it.each([
+    '${}- 2(50.0t)(70.0t)(0.5)$', '${}+ a$', '$- a$', '$= -a$', '${}- a - b + c$',
+    '$x = - a + b - c = {}- d + e \\Rightarrow {}+ f$',
+  ])('%s', (tex) => {
+    let rows = [tex];
+    for (let round = 0; round < 12; round += 1) {
+      const next = rows.flatMap((r) => stackLines(r) ?? splitSum(r) ?? [r]);
+      if (next.length === rows.length) break;
+      rows = next;
+    }
+    expect(rows.flatMap((r) => splitSum(r) ?? [])).toEqual([]);
+    for (const r of rows) expect(r.replace(/[${}\s]/g, ''), rows.join(' | ')).not.toBe('');
+  });
+});
+
 describe('breakBeforeSigns', () => {
   it('lets a formula in a sentence break before a sign, never after it, and still draws', () => {
     const tex = breakBeforeSigns('P_d = E_bI_a \\approx T\\omega');
