@@ -10,6 +10,7 @@
 //     number, and a "(" or "?" from its formula. No character holds the two together, so what touches
 //     a formula goes inside it, and then moves or breaks with it.
 // `.reading` (styles/index.css) does the rest: a formula that fits one line is never cut over two.
+import { breakBeforeSigns } from '../features/reference/fastMathText';
 import { repairMath } from './repairMath';
 
 const MATH = /(\$\$[\s\S]+?\$\$|\\\$|\$[^$\n]+?\$)/;
@@ -23,6 +24,8 @@ const AFTER_MATH = new RegExp(String.raw`^(?:( ?)(${UNITS})|((?:st|nd|rd|th)(?!\
 // "2 × 10⁻⁴" and "20 + j15" are one number: in braces a line can't break at their sign. Not an exponent's
 // or a command's own digits (x^2 × 10³, \frac12 × 10³).
 const ONE_NUMBER = /(?<!\\[a-zA-Z]+\s*|[\d.,}^_])\d[\d.,]*\s*(?:\\times\s*10\s*\^\s*(?:\{[^{}]*\}|\d)|[+-]\s*j\s*\d[\d.]*)/g;
+// Shorter than this, a formula fits any line.
+const MAY_WRAP = 30;
 const BEFORE_MATH = /[(“₱]$/;
 const SPACE = '\u00a0';
 
@@ -35,6 +38,7 @@ export function readingText(content) {
   for (let i = 1; i < parts.length; i += 2) {
     if (!isInline(parts[i])) continue;
     let body = parts[i].slice(1, -1).replace(ONE_NUMBER, '{$&}');
+    if (body.length > MAY_WRAP) body = breakBeforeSigns(body);
     if (body.includes('\\frac')) body = `\\displaystyle ${body}`;
     parts[i - 1] = parts[i - 1].replace(BEFORE_MATH, (mark) => { body = inMath(mark) + body; return ''; });
     // "$3$-$4$-$5$": with the hyphen inside, two formulas touch, and "$$" would mean another kind.

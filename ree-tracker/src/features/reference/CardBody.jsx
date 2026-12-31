@@ -12,25 +12,39 @@
 //
 // On the sheet this is black on white because printFormulas.css resets the theme's
 // colours inside it, not because of anything here.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { withMathDelimiters } from '../../utils/mathDelimiters';
 import { readingText } from '../../utils/readingText';
 import { cn } from '../../components/ui';
 import { cardAnswer } from './cardAnswer';
 import { MathText } from './fastMath';
-import { CARRIES_ON, formulaLines, looseBrackets, stackLines, wrapPieces } from './fastMathText';
+import { CARRIES_ON, formulaLines, inColumns, looseBrackets, splitSum, stackLines, wrapPieces } from './fastMathText';
 
 /** A symbol, formula, value or unit, with or without its $ delimiters. */
 export function CardMath({ value, inline = false, display = false, className }) {
   return <MathText content={withMathDelimiters(value)} inline={inline} display={display} className={className} />;
 }
 
-// A line a little too wide just shrinks. Under COMFORT it breaks where a textbook would
-// (stackLines) instead, and only a line with nowhere to break shrinks on, to MIN_SCALE.
+// Lines a little too wide just shrink, all of them by the same amount. Under COMFORT a line
+// breaks where a textbook would (stackLines) instead. With nowhere left to break the columns
+// go, and then a line shrinks on, to MIN_SCALE, or wraps.
 const COMFORT = 0.88;
-const MIN_SCALE = 0.7;
+const MIN_SCALE = 0.8;
 // A wrapped line holding a part too long to break shrinks further, for a handful of cards.
 const WRAP_SCALE = 0.58;
+// Left sides wider than this share of the box leave no room for columns.
+const LEFT_SHARE = 0.5;
+const INDENT = 20; // [data-cont]'s, in styles/index.css
+
+// A formula's own width, whatever its box: its parts are laid out in one row. Offsets, not
+// getBoundingClientRect, which a flipping card's turn would change.
+function widthOf(el) {
+  const bases = el?.querySelectorAll('.katex-html > .base');
+  if (!bases?.length) return el?.scrollWidth ?? 0;
+  const last = bases[bases.length - 1];
+  return last.offsetLeft + last.offsetWidth - bases[0].offsetLeft + 1;
+}
 
 // Every waiting box measures, then every box changes. One box at a time, each change made the
 // browser lay the whole sheet out again for the next to measure: 145 cards froze a phone.
@@ -38,78 +52,82 @@ const waiting = new Set();
 function fitTogether(box) {
   if (waiting.size === 0) {
     queueMicrotask(() => { // after React's commit, before the browser paints
-      const boxes = [...waiting].filter((b) => b.changed());
+      const jobs = [...waiting];
       waiting.clear();
-      boxes.forEach((b) => b.reset());
-      const ratios = boxes.map((b) => b.measure());
-      boxes.forEach((b, i) => b.apply(ratios[i]));
+      // In one go: React would draw a new break a moment later, and the screen would show the
+      // group unfitted until then, on opening and at every turn of a tablet.
+      flushSync(() => {
+        const boxes = jobs.filter((b) => b.changed());
+        boxes.forEach((b) => b.reset());
+        const sizes = boxes.map((b) => b.measure());
+        boxes.forEach((b, i) => b.apply(sizes[i]));
+      });
     });
   }
   waiting.add(box);
 }
 
 /**
- * Formula lines that fit their box: each is drawn in display style (full-size
- * fractions); one too wide for a phone shrinks a little, then takes a line for
- * each "= …", then shrinks to 70%, and past that wraps after = and + like a
- * sentence. Measured after layout, and again when the width or the fonts change.
- * `data-cont` marks a line that carries on from the one above, `data-wrap` one
- * that wraps, for a left-aligned sheet to indent.
+ * A group of formula lines, set as a textbook sets them: one statement a line, in display
+ * style, all one size, with their "=" signs (or arrows, or labels) in one column. Too wide for
+ * a phone, the group shrinks a little; then a long line takes a line for each "= …", under the
+ * first, or a second line from its "+"; then the columns go and the lines start at one left
+ * edge; and past 80% a line wraps like a sentence. Measured after layout, before it is
+ * painted, and again when the width or the fonts change.
+ * `centre` puts the whole group in the middle of its box; its lines still line up.
  */
-export function FitLines({ lines, className }) {
+export function FitLines({ lines, centre = false, className }) {
   const ref = useRef(null);
-  const sig = lines.join('\n');
+  const sig = JSON.stringify(lines);
   // How the lines are broken, for these lines at this width; null: as they came.
   const [broken, setBroken] = useState(null);
-  const rows = broken?.sig === sig ? broken.rows : null;
+  const fitted = broken?.sig === sig ? broken : null;
+  const rows = useMemo(() => fitted?.rows ?? JSON.parse(sig).map((tex) => ({ tex })), [fitted, sig]);
+  const flat = !!fitted?.flat;
+  const columns = useMemo(() => (flat || rows.some((r) => r.wrap) ? null : inColumns(rows.map((r) => r.tex))), [rows, flat]);
   useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return undefined;
     let width = -1;
     const lineEls = [...box.querySelectorAll(':scope > [data-line]')];
-    const now = rows ?? sig.split('\n').map((tex) => ({ tex }));
-    const startOver = () => { width = -1; if (rows) setBroken(null); else fitTogether(job); };
+    const set = (next) => setBroken({ sig, flat, ...next });
+    const startOver = () => { width = -1; if (fitted) flushSync(() => setBroken(null)); else fitTogether(job); };
     const job = {
       // Only a change of width matters; the heights this sets must not refit. More room
       // than the lines were broken for starts over: a turned phone may need no breaks.
       changed: () => {
         const last = width;
         if (box.clientWidth === last) return false;
-        if (last > 0 && box.clientWidth > last && rows) { setBroken(null); return false; }
+        if (last > 0 && box.clientWidth > last && fitted) { setBroken(null); return false; }
         return true;
       },
-      reset: () => lineEls.forEach((line) => { line.style.fontSize = ''; }),
+      reset: () => { box.style.fontSize = ''; lineEls.forEach((line) => { line.style.fontSize = ''; }); },
       measure: () => {
         width = box.clientWidth;
-        return lineEls.map((line, i) => {
-          const el = now[i]?.wrap ? line : line.querySelector('.katex-display');
-          return el?.clientWidth ? el.clientWidth / el.scrollWidth : 1;
-        });
+        const parts = lineEls.map((line, i) => (rows[i].wrap ? [0, 0] : columns ? [...line.children].map(widthOf) : [0, widthOf(line) + (rows[i].cont ? INDENT : 0)]));
+        return { left: Math.max(0, ...parts.map((p) => p[0])), right: parts.map((p) => p[1]), wrapped: lineEls.map((line, i) => (rows[i].wrap && line.clientWidth ? line.clientWidth / line.scrollWidth : 1)) };
       },
-      apply: (ratios) => {
-        let changed = false;
-        const next = now.flatMap((row, i) => {
-          const ratio = ratios[i];
-          if (ratio >= 1) return [row];
-          if (row.wrap) {
-            const loose = ratio < MIN_SCALE ? looseBrackets(row.tex) : row.tex;
-            if (loose !== row.tex) { changed = true; return [{ ...row, tex: loose }]; }
-            lineEls[i].style.fontSize = `${Math.max(WRAP_SCALE * 100, Math.floor(ratio * 100) - 1)}%`;
-            return [row];
+      apply: ({ left, right, wrapped }) => {
+        if (!width) return;
+        const scaleOf = (i) => width / (left + right[i]);
+        const scale = Math.min(1, ...rows.map((row, i) => (row.wrap ? 1 : scaleOf(i))));
+        if (scale < COMFORT) {
+          if (columns && left > width * LEFT_SHARE) return set({ rows, flat: true });
+          const broken = (split, under) => rows.flatMap((row, i) => {
+            const parts = !row.wrap && scaleOf(i) < under ? split(row.tex) : null;
+            return parts ? parts.map((tex, k) => ({ tex, cont: row.cont || (k > 0 && CARRIES_ON.test(tex)) })) : [row];
+          });
+          for (const next of [broken(stackLines, COMFORT), broken(splitSum, MIN_SCALE)]) {
+            if (next.length > rows.length) return set({ rows: next });
           }
-          const stacked = ratio < COMFORT ? stackLines(row.tex) : null;
-          if (stacked) {
-            changed = true;
-            return stacked.map((tex, k) => ({ tex, cont: row.cont || (k > 0 && CARRIES_ON.test(tex)) }));
-          }
-          if (ratio >= MIN_SCALE) {
-            lineEls[i].style.fontSize = `${Math.floor(ratio * 100) - 1}%`;
-            return [row];
-          }
-          changed = true;
-          return [{ ...row, wrap: true }];
-        });
-        if (changed) setBroken({ sig, rows: next });
+          if (columns) return set({ rows, flat: true }); // full size matters more than the column
+          if (scale < MIN_SCALE) return set({ rows: rows.map((row, i) => (scaleOf(i) < MIN_SCALE ? { ...row, wrap: true } : row)) });
+        }
+        const loose = rows.map((row, i) => (wrapped[i] < MIN_SCALE ? { ...row, tex: looseBrackets(row.tex) } : row));
+        if (loose.some((row, i) => row.tex !== rows[i].tex)) return set({ rows: loose });
+        if (scale < 1) box.style.fontSize = `${Math.floor(scale * 100) - 1}%`;
+        wrapped.forEach((ratio, i) => { if (ratio < 1) lineEls[i].style.fontSize = `${Math.max(WRAP_SCALE * 100, Math.floor(ratio * 100) - 1)}%`; });
+        return undefined;
       },
     };
     const fit = () => fitTogether(job);
@@ -123,15 +141,20 @@ export function FitLines({ lines, className }) {
       document.fonts?.removeEventListener?.('loadingdone', startOver);
       waiting.delete(job);
     };
-  }, [sig, rows]);
+  }, [sig, fitted, rows, flat, columns]);
   return (
-    <div ref={ref} className={cn('flex flex-col min-w-0 [&_.katex-display]:!my-0 [&_.katex-display]:!py-1', className)}>
-      {(rows ?? lines.map((tex) => ({ tex }))).map((row, i) => (
-        <div key={i} data-line={i} data-cont={row.cont || undefined} data-wrap={row.wrap || undefined} className="min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:thin] [overflow-wrap:anywhere]">
+    <div ref={ref} className={cn('fit-lines', className)} data-columns={columns ? '' : undefined} data-centre={centre || undefined}>
+      {rows.map((row, i) => (columns ? (
+        <div key={i} data-line={i} className="contents">
+          <div data-left="">{columns[i][0] && <CardMath value={columns[i][0]} display />}</div>
+          <div><CardMath value={columns[i][1]} display /></div>
+        </div>
+      ) : (
+        <div key={i} data-line={i} data-cont={row.cont || undefined} data-wrap={row.wrap || undefined}>
           {/* The words of a wrapped line in the formula's own letters, like the lines round it. */}
           {row.wrap ? <MathText content={readingText(wrapPieces(row.tex))} className="[font-family:KaTeX_Main,serif] text-[1.08em] [&_.katex]:!text-[1em]" /> : <CardMath value={row.tex} display />}
         </div>
-      ))}
+      )))}
     </div>
   );
 }
@@ -144,13 +167,13 @@ export function FormulaWell({ value, size = 'lg', className }) {
   return (
     <div
       className={cn(
-        'bg-bg border border-border rounded-[var(--radius-default)] min-w-0 text-center text-textMain',
+        'bg-bg border border-border rounded-[var(--radius-default)] min-w-0 text-textMain',
         size === 'lg' ? 'px-3 py-3 text-lg' : 'px-2 py-1.5 text-sm',
         className,
       )}
       data-card-answer=""
     >
-      <FitLines lines={formulaLines(withMathDelimiters(value))} className={size === 'lg' ? 'gap-1.5' : 'gap-1'} />
+      <FitLines centre lines={formulaLines(withMathDelimiters(value))} />
     </div>
   );
 }

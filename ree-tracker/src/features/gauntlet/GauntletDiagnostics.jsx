@@ -19,9 +19,7 @@ import ResultsCard from '../../components/exam/ResultsCard';
 import NoteButton from '../notebook/NoteButton';
 import { questionTarget } from '../notebook/targets';
 import { useItemTools } from '../quiz/useItemTools';
-import LatexRenderer from '../../components/LatexRenderer';
 import ReadingMarkdown from '../../components/ReadingMarkdown';
-import { readingText } from '../../utils/readingText';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import NewBadgeCard from '../achievements/NewBadgeCard';
 import { Badge, Button, Card, CardTitle, Grid, Page, PageHeader, ProgressIndicator } from '../../components/ui';
@@ -175,12 +173,12 @@ export default function GauntletDiagnostics({ diagnostics, level }) {
                     <div className="p-3 rounded-[var(--radius-default)] border min-w-0" style={{ borderColor: 'color-mix(in srgb, var(--accent-danger) 40%, transparent)' }}>
                       <span className="text-eyebrow block mb-1" style={{ color: 'var(--accent-danger)' }}>Your answer</span>
                       <div className="reading text-base text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]">
-                        {item.userAnswer ? <LatexRenderer inline content={readingText(item.userAnswer)} /> : <span className="text-muted2">Left blank</span>}
+                        {item.userAnswer ? <ReadingMarkdown text={item.userAnswer} /> : <span className="text-muted2">Left blank</span>}
                       </div>
                     </div>
                     <div className="p-3 rounded-[var(--radius-default)] border min-w-0" style={{ borderColor: 'color-mix(in srgb, var(--accent-success) 40%, transparent)' }}>
                       <span className="text-eyebrow block mb-1" style={{ color: 'var(--accent-success)' }}>Correct answer</span>
-                      <div className="reading text-base font-semibold text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]"><LatexRenderer content={readingText(item.correctAnswer || '—')} /></div>
+                      <div className="reading text-base font-semibold text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]"><ReadingMarkdown text={item.correctAnswer || '—'} /></div>
                     </div>
                   </Grid>
                   <SolutionPanel

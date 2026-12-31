@@ -21,7 +21,9 @@ export function katexHtml(tex, display = false) {
   const key = `${display ? 'D' : 'I'}${tex}`;
   let html = cache.get(key);
   if (html === undefined) {
-    html = katex.renderToString(tex, {
+    // Fractions in a matrix's rows touched one another.
+    const roomy = /\\begin\{[^}]*\}[\s\S]*\\[td]?frac/.test(tex) ? `\\def\\arraystretch{1.5}${tex}` : tex;
+    html = katex.renderToString(roomy, {
       displayMode: display,
       throwOnError: false,
       errorColor: 'var(--accent-danger)',
@@ -116,8 +118,9 @@ const atList = (rest) => {
 const EQUALS = /^(?:=|\\(?:approx|equiv)(?![a-zA-Z]))/;
 const ARROW = /^\\(?:Rightarrow|implies|iff|Leftrightarrow|Longrightarrow)(?![a-zA-Z])/;
 const JOINS = /^\\text\{[^{}]*\b(?:and|or|when|if|for|with|where)\b[^{}]*\}/;
-/** A line that starts with one of them: it carries on from the line above. */
-export const CARRIES_ON = /^\$(?:=|\\(?:approx|equiv|Rightarrow|implies|iff|Leftrightarrow|Longrightarrow)(?![a-zA-Z]))/;
+const COMPARES = /^(?:[=<>]|\\(?:approx|equiv|le|ge|leq|geq|ne|neq|ll|gg|sim|simeq|cong|propto|to|rightarrow|longrightarrow|mapsto)(?![a-zA-Z]))/;
+/** A line that starts with one of them, or with splitSum's sign: it carries on from the line above. */
+export const CARRIES_ON = /^\$(?:=|\{\}[-+]|\\(?:approx|equiv|Rightarrow|implies|iff|Leftrightarrow|Longrightarrow)(?![a-zA-Z]))/;
 // Worth a line of its own in a list: a statement or a note, not the 2 of "n = 1,\ 2,\ 3".
 const STATEMENT = /[=<>]|\\(?:le|ge|leq|geq|neq|approx|to|in|sim|propto|implies|text|Rightarrow)(?![a-zA-Z])/;
 
@@ -134,7 +137,7 @@ export function stackLines(value) {
   if (list.length > 1 && list.every((p) => STATEMENT.test(p))) return list.map((p) => `$${p.replace(TRAIL, '')}$`);
   const steps = cutTop(body, (rest) => (ARROW.test(rest) ? [0, 0] : null));
   if (steps.length > 1) return steps.map((p) => `$${p}$`);
-  let seen = 0;
+  let seen = EQUALS.test(body) || body.startsWith('{}') ? 1 : 0; // a line that carries on has had its first
   const chain = cutTop(body, (rest) => {
     if (JOINS.test(rest)) seen = 0;
     if (!EQUALS.test(rest)) return null;
@@ -142,6 +145,68 @@ export function stackLines(value) {
     return seen > 1 ? [0, 0] : null;
   });
   return chain.length > 1 ? chain.map((p) => `$${p}$`) : null;
+}
+
+/**
+ * A long sum as two lines, the second starting with its "+" or "−", cut where the halves come
+ * out most even. Null when it has no such sign: not one inside a bracket, nor the minus of "= −x",
+ * nor one on the left of its "=".
+ */
+export function splitSum(value) {
+  const body = bodyOf(value);
+  if (!body) return null;
+  const terms = cutTop(body, (rest) => (/^[-+]/.test(rest) ? [0, 0] : null));
+  const cuts = terms.slice(1).flatMap((_, k) => {
+    const [first, second] = [terms.slice(0, k + 1).join(' '), terms.slice(k + 1).join(' ')];
+    const unary = /(?:[-+=<>(,;:{_^]|\\(?:times|cdot|approx|equiv|le|ge|leq|geq|ne|neq|to|iff|implies|Rightarrow|pm|quad|[ ,;:]))\s*$/.test(first);
+    return unary || cutTop(second, (rest) => (RELATION(rest) ? [0, 0] : null)).length > 1 ? [] : [{ first, second, uneven: Math.abs(first.length - second.length) }];
+  });
+  if (cuts.length === 0) return null;
+  const { first, second } = cuts.reduce((a, b) => (b.uneven < a.uneven ? b : a));
+  return [`$${first}$`, `$${/^\{\}/.test(second) ? '' : '{}'}${second}$`];
+}
+
+// "Y-Δ:" and "\text{end load: }" name what follows them.
+const LABEL = /^\\text\{[^{}]*:\s*\}/;
+const COLON = /^:(?=\s|\\(?:quad|[ ,;:]))/;
+const RELATION = (rest) => ARROW.test(rest) || COMPARES.test(rest);
+// What a group of lines can line up on, the best first: "⟺", "=", a label's colon, or whichever a line has.
+const COLUMNS = [
+  { mark: (rest) => ARROW.test(rest) },
+  { mark: (rest) => EQUALS.test(rest) },
+  { mark: (rest) => COLON.test(rest), label: true },
+  { mark: (rest) => RELATION(rest) || COLON.test(rest), label: true },
+];
+
+function twoParts(body, { mark, label }) {
+  if (/^\{\}[-+]/.test(body)) return ['', `\\quad ${body}`]; // splitSum's second line, under the right side
+  if (RELATION(body)) return ['', `{}${body}`];
+  const named = label && LABEL.exec(body);
+  if (named) return [named[0], body.slice(named[0].length).trim()];
+  const parts = cutTop(body, (rest, made) => (made === 0 && mark(rest) ? [COLON.test(rest) ? 1 : 0, 0] : null));
+  // The empty braces keep the space KaTeX sets before a sign.
+  return parts.length === 2 ? [parts[0], RELATION(parts[1]) ? `{}${parts[1]}` : `\\;${parts[1]}`] : null;
+}
+
+/**
+ * Lines as two columns, so that their "=" signs (or arrows, or labels) stand one under
+ * another: [[left, right], …], a line that carries on having no left. Null when some
+ * line has nothing to line up on.
+ */
+export function inColumns(lines) {
+  const bodies = lines.map(bodyOf);
+  if (lines.length < 2 || !bodies.every(Boolean)) return null;
+  for (const column of COLUMNS) {
+    const rows = bodies.map((body) => twoParts(body, column));
+    if (rows.every(Boolean) && rows.some(([left]) => left)) return rows.map((row) => row.map((tex) => tex && `$${tex}$`));
+  }
+  return null;
+}
+
+/** A formula in a sentence that takes two lines starts the second with its sign ("= Tω"), and never leaves "=" at the end of the first. */
+export function breakBeforeSigns(tex) {
+  const parts = cutTop(tex, (rest) => (RELATION(rest) ? [0, 0] : null));
+  return parts.map((part, i) => (i === 0 ? part : `\\allowbreak ${part.replace(/^(?:\\[a-zA-Z]+|.)/, '$&\\nobreak ')}`)).join(' ');
 }
 
 /** A line can't break between \left( and \right), so a bracket too long for the screen gets big ones of one size. */
@@ -212,6 +277,8 @@ function textAsWords(piece) {
 const LEAD = /^(?:\s|\\q?quad|\\[ ,;:!])+/;
 const TRAIL = /(?:\s|\\q?quad|\\[ ,;:!]|[,;])+$/;
 
+const ONE_FORMULA = /\$\$[^$]+\$\$|^[ \t]*\$[^$\n]+\$[ \t]*$/gm;
+
 /**
  * A long formula split into its lines: a card often packs two or three
  * results into one line ("x = …;\qquad y = …"), which ran off a phone's screen.
@@ -220,6 +287,9 @@ const TRAIL = /(?:\s|\\q?quad|\\[ ,;:!]|[,;])+$/;
  */
 export function formulaLines(value) {
   if (typeof value !== 'string') return [value];
+  // Some cards hold several formulas, each a block or a line of its own.
+  const several = value.trim().match(ONE_FORMULA);
+  if (several?.length > 1 && value.replace(ONE_FORMULA, '').trim() === '') return several.flatMap(formulaLines);
   const own = /^\$\$([^$]+)\$\$$/.exec(value.trim());
   const whole = own ? `$${own[1].trim().replace(/\s*\n\s*/g, ' ')}$` : value;
   const body = bodyOf(whole);

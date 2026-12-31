@@ -58,7 +58,7 @@ describe('FormulaDrill setup', () => {
 describe('FormulaDrill, choosing', () => {
   const answerFor = () => {
     const c = shownCard();
-    return { c, right: `$F_${c.id}$` };
+    return { c, right: `F_${c.id}` };
   };
   const choices = () => within(screen.getByRole('radiogroup', { name: 'Answer choices' })).getAllByRole('radio');
 

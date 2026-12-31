@@ -1538,6 +1538,26 @@ body {
 /* And off its own next line, when the formula is long enough to take two. */
 .reading .katex .base,
 [data-wrap] .katex .base { margin-block: 0.12em; }
+/* A group of formula lines (FitLines): the lines start at one edge, or have their signs in
+   one column, wherever the group sits. As large as a formula in the text around it. */
+.fit-lines {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  row-gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fit-lines[data-columns] { grid-template-columns: max-content max-content; align-items: baseline; }
+.fit-lines[data-centre] { justify-content: center; }
+.fit-lines [data-left] { justify-self: end; }
+.fit-lines > [data-line] { min-width: 0; padding-right: 2px; overflow: auto hidden; scrollbar-width: thin; } /* 2px: a slanted last letter leans out */
+.fit-lines [data-cont] { padding-left: 1.25rem; }
+.fit-lines [data-wrap] { padding-left: 1.25rem; text-indent: -1.25rem; }
+.fit-lines [data-wrap] .katex { text-indent: 0; }
+.fit-lines .katex-display { margin: 0 !important; padding: 0.25rem 0 !important; overflow: visible; }
+.fit-lines .katex-display,
+.fit-lines .katex-display > .katex { text-align: left; }
+.reading .fit-lines .katex-display > .katex { font-size: 1.08em; }
 /* A step above the text it heads (16 to 17px). */
 .reading .text-h3 { font-size: 1.125rem; }
 .reading .math-text table { font-size: 0.9375em; }

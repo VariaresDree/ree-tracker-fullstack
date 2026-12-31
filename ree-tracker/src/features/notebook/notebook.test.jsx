@@ -151,7 +151,7 @@ describe('a card’s note', () => {
       ],
     });
     renderAt(<NotesPanel isOnline />);
-    expect(await screen.findByText('$X_c = 1/(2 pi f C)$')).toBeInTheDocument();
+    expect(await screen.findByText('X_c = 1/(2 pi f C)', { selector: 'annotation' })).toBeTruthy();
     expect(screen.getByText('Plain')).toBeInTheDocument();
     expect(screen.queryByText('$null$')).not.toBeInTheDocument();
   });

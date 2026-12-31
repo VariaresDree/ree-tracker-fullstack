@@ -21,7 +21,7 @@ import { Bookmark, Check, CloudOff, Play, Search, TriangleAlert, X } from '../..
 import { bookmarksPreset, itemsPreset, launchPractice } from '../active-recall/presets';
 import { fetchBookmarks, removeBookmark, saveBookmark } from '../../services/bookmarks';
 import SmartText from '../../components/SmartText';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import SolutionPanel from '../quiz/SolutionPanel';
 import { useAiExplanation } from '../quiz/useAiExplanation';
 import { explanationKey } from '../../services/aiExplanations';
@@ -85,8 +85,8 @@ function BookmarkCard({ item, expanded, onToggle, onRemove, isOnline, ai, sittin
                         <Check size={12} strokeWidth={2.5} aria-hidden="true" /> Correct answer
                       </span>
                     )}
-                    <div className="text-sm text-textMain overflow-x-auto math-scroll-mobile no-scrollbar">
-                      <LatexRenderer content={opt} />
+                    <div className="reading text-sm text-textMain overflow-x-auto math-scroll-mobile no-scrollbar">
+                      <ReadingMarkdown text={opt} />
                     </div>
                   </li>
                 );

@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { MathText } from './fastMath';
 import katex from 'katex';
-import { looseBrackets, formulaLines, mathSegments, katexHtml, stackLines, wrapPieces, chunked } from './fastMathText';
+import { breakBeforeSigns, looseBrackets, formulaLines, inColumns, mathSegments, katexHtml, splitSum, stackLines, wrapPieces, chunked } from './fastMathText';
 import { readingText } from '../../utils/readingText';
 import LazyMount from './LazyMount';
 
@@ -24,9 +24,54 @@ describe('formulaLines', () => {
     expect(formulaLines('8.854 F/m')).toEqual(['8.854 F/m']);
   });
 
+  it('takes several blocks, each on lines of its own', () => {
+    expect(formulaLines('$$\na = 1\n$$\n\n$$\nb = 2,\\qquad c = 3\n$$')).toEqual(['$a = 1$', '$b = 2$', '$c = 3$']);
+    expect(formulaLines('$a = 1$\n$b = 2$')).toEqual(['$a = 1$', '$b = 2$']);
+  });
+
   it('three results become three lines, with their separators trimmed', () => {
     expect(formulaLines(String.raw`$\text{over: } A;\quad \text{critical: } B;\quad \text{under: } C$`))
       .toEqual([String.raw`$\text{over: } A$`, String.raw`$\text{critical: } B$`, String.raw`$\text{under: } C$`]);
+  });
+});
+
+describe('inColumns: what a group of lines stands on', () => {
+  // The owner's two examples (2026-12-31): the lines ran on and broke anywhere.
+  it('an arrow, when every line has one, rather than the < before it', () => {
+    expect(inColumns(formulaLines('$|x| < a \\iff -a < x < a;\\quad |x| > a \\iff x < -a \\text{ or } x > a$'))).toEqual([
+      ['$|x| < a$', '${}\\iff -a < x < a$'], ['$|x| > a$', '${}\\iff x < -a \\text{ or } x > a$'],
+    ]);
+  });
+  it('a label', () => {
+    expect(inColumns(formulaLines('$\\text{Y-Y}: \\frac{V}{a};\\quad \\text{Y-}\\Delta: \\frac{V}{\\sqrt3a}$'))).toEqual([
+      ['$\\text{Y-Y}:$', '$\\;\\frac{V}{a}$'], ['$\\text{Y-}\\Delta:$', '$\\;\\frac{V}{\\sqrt3a}$'],
+    ]);
+    expect(inColumns(['$\\text{end load: } PL$', '$\\text{uniform: } \\frac{wL^2}{2}$'])).toEqual([['$\\text{end load: }$', '$PL$'], ['$\\text{uniform: }$', '$\\frac{wL^2}{2}$']]);
+  });
+  it('the first "=", with a line that carries on under it', () => {
+    expect(inColumns(['$P_d = E_bI_a$', '$= T\\omega$', '${}+ 3$'])).toEqual([['$P_d$', '${}= E_bI_a$'], ['', '${}= T\\omega$'], ['', '$\\quad {}+ 3$']]);
+  });
+  it('nothing, for one line or when a line has no sign', () => {
+    expect(inColumns(['$a = b$'])).toBeNull();
+    expect(inColumns(['$a = b$', '$\\text{for all } n$'])).toBeNull();
+  });
+});
+
+describe('splitSum', () => {
+  it('starts the second line with the sign nearest the middle', () => {
+    expect(splitSum('$\\cos(c) = \\cos(a)\\cos(b) + \\sin(a)\\sin(b)\\cos(C)$')).toEqual(['$\\cos(c) = \\cos(a)\\cos(b)$', '${}+ \\sin(a)\\sin(b)\\cos(C)$']);
+  });
+  it('never at a minus that isn’t a subtraction, a subscript’s sign, inside a bracket, or left of the "="', () => {
+    for (const tex of ['$x = -b$', '$v_+ = v_-$', '$y = (a + b)c$', '$HHV - LHV = h$', '$x = 2 \\times -3$']) expect(splitSum(tex), tex).toBeNull();
+  });
+});
+
+describe('breakBeforeSigns', () => {
+  it('lets a formula in a sentence break before a sign, never after it, and still draws', () => {
+    const tex = breakBeforeSigns('P_d = E_bI_a \\approx T\\omega');
+    expect(tex).toBe('P_d \\allowbreak =\\nobreak  E_bI_a \\allowbreak \\approx\\nobreak  T\\omega');
+    const parts = [...katex.renderToString(tex, { throwOnError: true }).matchAll(/class="base"/g)];
+    expect(parts).toHaveLength(3); // P_d | = E_bI_a | ≈ Tω: each piece keeps its sign
   });
 });
 
@@ -111,6 +156,10 @@ describe('stackLines', () => {
     expect(stackLines(String.raw`$a = 1,\ b = 2,\quad c = 3$`)).toEqual(['$a = 1$', '$b = 2$', '$c = 3$']);
     expect(stackLines(String.raw`$V = IR = \frac{P}{I}$`)).toEqual(['$V = IR$', String.raw`$= \frac{P}{I}$`]);
     expect(stackLines('$V = IR$')).toBeNull();
+  });
+
+  it('counts the "=" a carried-on line starts with', () => {
+    expect(stackLines('$= 1(-3) = -3 + 12 = 9$')).toEqual(['$= 1(-3)$', '$= -3 + 12$', '$= 9$']);
   });
 
   it('starts a new statement at an arrow, and keeps its = with it', () => {

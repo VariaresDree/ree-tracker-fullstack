@@ -151,7 +151,7 @@ describe('lesson content', () => {
       });
 
       // As drawn: readingText moves a unit into its formula and sets fractions full size, and changes no word.
-      const words = (text) => text.replace(/\\displaystyle|\\text|\{\\cdot\}|\{\}\^\{\\circ\}|\\mu(?![a-z])|\\Omega/g, (tex) => ({ '{\\cdot}': '·', '{}^{\\circ}': '°', '\\mu': 'μ', '\\Omega': 'Ω' }[tex] ?? '')).replace(/µ/g, 'μ').replace(/[$\\{}\s]/g, '');
+      const words = (text) => text.replace(/\\(?:allow|no)break /g, '').replace(/\\displaystyle|\\text|\{\\cdot\}|\{\}\^\{\\circ\}|\\mu(?![a-z])|\\Omega/g, (tex) => ({ '{\\cdot}': '·', '{}^{\\circ}': '°', '\\mu': 'μ', '\\Omega': 'Ω' }[tex] ?? '')).replace(/µ/g, 'μ').replace(/[$\\{}\s]/g, '');
       it('every formula renders', () => {
         for (const text of textsOf(lesson)) {
           const drawn = readingText(text);

@@ -1,6 +1,6 @@
 // src/features/active-recall/FlashcardMode.jsx
 import { useEffect, useRef } from 'react';
-import LatexRenderer from '../../components/LatexRenderer';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import { KBD, cn } from '../../components/ui';
 
 // SRS rating scale — colors map to how it felt: again=danger, hard=amber,
@@ -54,8 +54,8 @@ export default function FlashcardMode({ session, handleFlashcardReveal, handleFl
                 <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--accent-success)' }}></span> Answer
             </div>
             {/* 🚀 Margin stripped rendering */}
-            <div className="text-2xl text-textMain font-bold drop-shadow-sm [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
-              <LatexRenderer content={currentQ.answer} />
+            <div className="text-2xl text-textMain font-bold drop-shadow-sm [&_p]:!m-0 [&_.fit-lines]:justify-center">
+              <ReadingMarkdown text={currentQ.answer} />
             </div>
           </div>
 

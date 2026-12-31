@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Button, StatusPill, cn } from '../../../components/ui';
 import { X } from '../../../components/ui/icons';
-import LatexRenderer from '../../../components/LatexRenderer';
+import ReadingMarkdown from '../../../components/ReadingMarkdown';
 import { answerOf } from './drillPlan';
 
 const TILE = 'w-full min-h-12 px-3 py-2 text-sm text-left rounded-[var(--radius-default)] border transition-colors cursor-pointer min-w-0 math-scroll-mobile !pb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]';
@@ -86,7 +86,7 @@ export default function MatchDrill({ rounds, onMiss, onFinish, onExit }) {
             const done = matched.has(card.id);
             return (
               <button key={card.id} type="button" disabled={done} aria-label={`Formula: ${answerOf(card).replace(/\$/g, '')}`} onClick={() => pickAnswer(card)} className={cn(TILE, done ? DONE : off === card.id ? OFF : IDLE, '[&_p]:!m-0')}>
-                <LatexRenderer content={answerOf(card)} />
+                <div className="reading w-full"><ReadingMarkdown text={answerOf(card)} still /></div>
               </button>
             );
           })}
