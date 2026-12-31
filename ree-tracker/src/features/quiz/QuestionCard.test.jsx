@@ -21,6 +21,9 @@ vi.mock('../../components/LatexRenderer', () => ({
   default: ({ content }) => <span data-testid="latex">{content}</span>,
 }));
 
+// jsdom can't read the styles of KaTeX's MathML, which finding a choice by its name needs.
+vi.mock('../reference/CardBody', () => ({ FitLines: ({ lines }) => <span>{lines.join(' ')}</span> }));
+
 const Q = {
   text: 'What is $\\sin(2x)$?',
   options: ['$2\\sin x\\cos x$', '$\\sin^2 x$', '$\\cos 2x$', '$1$'],

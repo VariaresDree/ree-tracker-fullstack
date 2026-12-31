@@ -16,8 +16,7 @@ import toast from 'react-hot-toast';
 import { MISTAKE_CAUSES, MISTAKE_CAUSE_LABELS, isMarkedFixed, toDisplaySubject } from '@ree/shared';
 import { Badge, Button, Card, EmptyState, FormField, SegmentedControl, Select, Skeleton } from '../../components/ui';
 import { CheckCircle2, CloudOff, Play, RotateCcw, Timer, TriangleAlert, NotebookPen } from '../../components/ui/icons';
-import LatexRenderer from '../../components/LatexRenderer';
-import { readingText } from '../../utils/readingText';
+import ReadingMarkdown from '../../components/ReadingMarkdown';
 import SmartText from '../../components/SmartText';
 import SolutionPanel from '../quiz/SolutionPanel';
 import { useAiExplanation } from '../quiz/useAiExplanation';
@@ -80,13 +79,13 @@ function MistakeCard({ item, expanded, onToggle, onTag, isOnline, ai }) {
               <span className="text-eyebrow block mb-1" style={{ color: 'var(--accent-danger)' }}>Your last answer</span>
               <div className="reading text-base text-textMain [&_p]:!m-0 overflow-x-auto">
                 {item.lastAnswer
-                  ? <LatexRenderer inline content={readingText(item.lastAnswer)} />
+                  ? <ReadingMarkdown text={item.lastAnswer} />
                   : <span className="text-muted2">Not recorded</span>}
               </div>
             </div>
             <div className="p-3 rounded-[var(--radius-default)] border" style={{ borderColor: 'color-mix(in srgb, var(--accent-success) 40%, transparent)' }}>
               <span className="text-eyebrow block mb-1" style={{ color: 'var(--accent-success)' }}>Correct answer</span>
-              <div className="reading text-base font-semibold text-textMain [&_p]:!m-0 overflow-x-auto"><LatexRenderer content={readingText(item.correctAnswer || '—')} /></div>
+              <div className="reading text-base font-semibold text-textMain [&_p]:!m-0 overflow-x-auto"><ReadingMarkdown text={item.correctAnswer || '—'} /></div>
             </div>
           </div>
           <SolutionPanel

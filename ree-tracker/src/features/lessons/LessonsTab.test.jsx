@@ -166,19 +166,20 @@ describe('Lessons', () => {
       const fns = await screen.findByRole('region', { name: /Functions/ });
       expect(within(fns).getByText('Figure 2.1')).toBeInTheDocument();
       // A formula on its own line is one result a line, the words around it kept.
-      expect([...fns.querySelectorAll('[data-line] .katex-display annotation')].map((e) => e.textContent)).toEqual(['|a| = 1', 'b = 2']);
+      // The two results stand on one "=".
+      expect([...fns.querySelectorAll('[data-columns] > [data-line]')].map((l) => [...l.querySelectorAll('annotation')].map((e) => e.textContent))).toEqual([['|a|', '{}= 1'], ['b', '{}= 2']]);
       expect(within(fns).getByText('and on.')).toBeInTheDocument();
       expect(within(fns).getByText('Remember')).toBeInTheDocument();
       expect(within(fns).getByText('Board level')).toBeInTheDocument();
-      expect(within(fns).queryByText('$g(2) = 5$')).toBeNull();
+      expect(within(fns).queryByText('g(2) = 5', { selector: 'annotation' })).toBeNull();
       fireEvent.click(within(fns).getByRole('button', { name: 'Show step 1 of 2' }));
-      expect(within(fns).getByText('$g(2) = 5$')).toBeInTheDocument();
-      expect(within(fns).queryByText('$26$')).toBeNull();
+      expect(within(fns).getByText('g(2) = 5', { selector: 'annotation' })).toBeTruthy();
+      expect(within(fns).queryByText('26', { selector: 'annotation' })).toBeNull();
       fireEvent.click(within(fns).getByRole('button', { name: 'Show all' }));
-      expect(within(fns).getByText('$f(5) = 26$')).toBeInTheDocument();
-      expect(within(fns).getByText('$26$')).toBeInTheDocument();
+      expect(within(fns).getByText('f(5) = 26', { selector: 'annotation' })).toBeTruthy();
+      expect(within(fns).getByText('26', { selector: 'annotation' })).toBeTruthy();
       fireEvent.click(within(fns).getByRole('button', { name: /Try it again/ }));
-      expect(within(fns).queryByText('$g(2) = 5$')).toBeNull();
+      expect(within(fns).queryByText('g(2) = 5', { selector: 'annotation' })).toBeNull();
       expect(within(fns).queryByText('No: 2 and -2 give 4.')).toBeNull();
       fireEvent.click(within(fns).getByRole('button', { name: 'Show answer to question 1' }));
       expect(within(fns).getByText('No: 2 and -2 give 4.')).toBeInTheDocument();

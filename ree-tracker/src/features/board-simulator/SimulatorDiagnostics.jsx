@@ -12,9 +12,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { VERDICT, GENERAL_AVERAGE, SUBJECT_FLOOR, mainSubject, normalizeSubject } from '@ree/shared';
-import LatexRenderer from '../../components/LatexRenderer';
 import ReadingMarkdown from '../../components/ReadingMarkdown';
-import { readingText } from '../../utils/readingText';
 import InstallCard from '../../components/InstallCard';
 import NotificationOptIn from '../../components/NotificationOptIn';
 import NewBadgeCard from '../achievements/NewBadgeCard';
@@ -334,11 +332,11 @@ export default function SimulatorDiagnostics({ session, engine, isBattle = false
                     <Grid kind="pair" gap="sm">
                       <div className="p-3 rounded-[var(--radius-default)] border min-w-0" style={{ borderColor: 'color-mix(in srgb, var(--accent-danger) 40%, transparent)' }}>
                         <span className="text-eyebrow block mb-1" style={{ color: 'var(--accent-danger)' }}>Your answer</span>
-                        <div className="reading text-base text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]"><LatexRenderer content={readingText(q.userAnswer || 'No answer')} /></div>
+                        <div className="reading text-base text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]"><ReadingMarkdown text={q.userAnswer || 'No answer'} /></div>
                       </div>
                       <div className="p-3 rounded-[var(--radius-default)] border min-w-0" style={{ borderColor: 'color-mix(in srgb, var(--accent-success) 40%, transparent)' }}>
                         <span className="text-eyebrow block mb-1" style={{ color: 'var(--accent-success)' }}>Correct answer</span>
-                        <div className="reading text-base font-semibold text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]"><LatexRenderer content={readingText(q.answer)} /></div>
+                        <div className="reading text-base font-semibold text-textMain [&_p]:!m-0 overflow-x-auto [overflow-wrap:anywhere]"><ReadingMarkdown text={q.answer} /></div>
                       </div>
                     </Grid>
                     {q.id && (

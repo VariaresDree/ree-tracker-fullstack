@@ -14,11 +14,7 @@
 //   - Removes ~300 lines of duplicated JSX from MCQMode/SimulatorActive/Gauntlet
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import LatexRenderer from '../../components/LatexRenderer';
 import ReadingMarkdown from '../../components/ReadingMarkdown';
-import { readingText } from '../../utils/readingText';
-import { FitLines } from '../reference/CardBody';
-import { formulaLines } from '../reference/fastMathText';
 import { prefersReducedMotion } from '../../motion/presets';
 import { answerAnnouncement } from './answerAnnouncement';
 import { LETTERS } from './examCopy';
@@ -26,8 +22,6 @@ import { shouldIgnoreHotkey } from '../../utils/hotkeys';
 
 const CONFIDENCE_LEVELS = ['LOW', 'MED', 'HIGH'];
 const HOTKEY_TO_CONFIDENCE = { q: 'LOW', w: 'MED', e: 'HIGH' };
-// A choice that is one matrix: a line can't break inside it, so it is fitted to the row.
-const MATRIX = /^\s*\$[^$]*\\begin\{[^$]*\$\s*$/;
 const HOTKEY_TO_OPTION_INDEX = { 1: 0, a: 0, 2: 1, b: 1, 3: 2, c: 2, 4: 3, d: 3 };
 
 /**
@@ -382,7 +376,7 @@ function OptionRow({ opt, letter, isSelected, isCorrectAnswer, isReviewing, onCl
         {letter}<span className="sr-only">.</span>
       </span>
       <div className="reading flex-1 min-w-0 flex items-center overflow-x-auto math-scroll-mobile !pb-0 [&_p]:!m-0 [&_.katex-display]:!m-0 [&_.katex-display]:!py-0">
-        {plainText ? <div className="whitespace-pre-wrap break-words">{opt}</div> : MATRIX.test(opt) ? <FitLines lines={formulaLines(opt)} className="flex-1" /> : <LatexRenderer content={readingText(opt)} still />}
+        {plainText ? <div className="whitespace-pre-wrap break-words">{opt}</div> : <div className="flex-1 min-w-0"><ReadingMarkdown text={opt} still /></div>}
       </div>
       {srState && <span className="sr-only">{srState}</span>}
       {icon && <div className={`sm:ml-4 ${!reduceMotion ? 'animate-in zoom-in duration-200' : ''}`}>{icon}</div>}
