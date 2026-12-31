@@ -37,6 +37,7 @@ const answers = (n) => {
   api.getNight.mockImplementation(async () => ({ night: n, serverNow: Date.now() }));
 };
 let practiceState;
+function ExamProbe() { return <p>exam {new URLSearchParams(useLocation().search).get('battleId')}</p>; }
 function PracticeProbe() { practiceState = useLocation().state; return null; }
 const show = (ui, path = '/') => render(
   <MemoryRouter initialEntries={[path]}>
@@ -44,6 +45,7 @@ const show = (ui, path = '/') => render(
       <Route path="/" element={ui} />
       <Route path="/battle-night/:nightId" element={<BattleNight />} />
       <Route path="/battle/:id" element={<p>battle room</p>} />
+      <Route path="/simulator" element={<ExamProbe />} />
       <Route path="/exams" element={<p>exams page</p>} />
       <Route path="/practice" element={<PracticeProbe />} />
     </Routes>
@@ -113,6 +115,28 @@ describe('on Today', () => {
     expect(await screen.findByText('Started 8 min ago, 22 min left')).toBeInTheDocument();
     expect(screen.getByText(/your rating stays the same/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Join now' })).toBeInTheDocument();
+  });
+
+  // Someone whose app closed mid-battle was told "Just joining? … your rating stays the same", though theirs counts.
+  it('someone already in it is told so, and goes straight back to the exam', async () => {
+    at(8 * MIN);
+    answers(night({ phase: 'live', startedAt: new Date(T).toISOString(), endsAt: new Date(T + 30 * MIN).toISOString(), part: 'playing' }));
+    show(<TodayNight onUrgent={vi.fn()} />);
+    expect(await screen.findByText(/You’re in this one/)).toBeInTheDocument();
+    expect(screen.queryByText(/your rating stays the same/)).toBeNull();
+    api.enterNight.mockResolvedValue({ battleId: 'ABC123' });
+    fireEvent.click(screen.getByRole('button', { name: 'Go back in' }));
+    expect(await screen.findByText('exam ABC123')).toBeInTheDocument();
+  });
+
+  it('someone who has submitted is sent to the room, for the places', async () => {
+    at(8 * MIN);
+    answers(night({ phase: 'live', startedAt: new Date(T).toISOString(), endsAt: new Date(T + 30 * MIN).toISOString(), part: 'done' }));
+    show(<TodayNight onUrgent={vi.fn()} />);
+    expect(await screen.findByText(/Your answers are in/)).toBeInTheDocument();
+    api.enterNight.mockResolvedValue({ battleId: 'ABC123' });
+    fireEvent.click(screen.getByRole('button', { name: 'See who’s left' }));
+    expect(await screen.findByText('battle room')).toBeInTheDocument();
   });
 
   it('a refused lobby says why and reads the night again', async () => {
