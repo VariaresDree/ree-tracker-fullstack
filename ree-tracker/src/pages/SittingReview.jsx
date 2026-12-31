@@ -34,6 +34,7 @@ import { formatClock as formatSecs, formatDuration, formatTimeOfDay } from '../u
 import { REVIEW_FILTERS, filterCounts, filterItems, subjectsIn } from '../features/exams/review/reviewFilters';
 import { missedItems, retakeState, reviewItemToQuestion } from '../features/exams/review/retake';
 import { itemsPreset, launchPractice } from '../features/active-recall/presets';
+import { oneSubjectOnly } from '../features/board-simulator/bySubtopic';
 import { sittingKindLabel } from '../features/board-simulator/profiles';
 import NoteButton, { NoteView } from '../features/notebook/NoteButton';
 import CauseChips from '../features/notebook/CauseChips';
@@ -196,6 +197,8 @@ export default function SittingReview() {
   const correct = items.filter((i) => i.isCorrect).length;
   const blank = items.filter((i) => i.answered === false).length;
   const kind = sittingKindLabel(session.kind, session.isPrcStandard) || 'Sitting';
+  // The board's verdict needs its three subjects, as on the results screen.
+  const verdict = oneSubjectOnly(items) ? null : session.verdict;
   // An assigned sitting is headed by its set's name, its series beside the verdict.
   const setName = session.title ? setLabel(session.title) : null;
   const date = session.createdAt ? new Date(session.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null;
@@ -214,10 +217,10 @@ export default function SittingReview() {
       <PageHeader
         title={setName ? labelText(setName) : `${kind} review`}
         subtitle={[date, `${items.length} items`, session.timeTakenSecs ? `${formatDuration(session.timeTakenSecs)} used` : null].filter(Boolean).join(' · ')}
-        meta={(setName?.series || session.verdict) ? (
+        meta={(setName?.series || verdict) ? (
           <>
             {setName?.series && <Badge tone="neutral">{setName.series}</Badge>}
-            {session.verdict && <Badge tone={VERDICT_TONE[session.verdict] || 'neutral'}>{session.verdict}</Badge>}
+            {verdict && <Badge tone={VERDICT_TONE[verdict] || 'neutral'}>{verdict}</Badge>}
           </>
         ) : null}
         actions={battle && (!rematch || rematch.status === 'WAITING') ? (
